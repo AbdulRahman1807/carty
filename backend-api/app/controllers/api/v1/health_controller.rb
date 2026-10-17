@@ -9,8 +9,8 @@ module Api
         checks = {}
         all_healthy = true
 
-        # 1. Application Process
-        checks[:application] = { status: "up", pid: Process.pid }
+        # 1. Application Process (exclude Process.pid to avoid process reconnaissance disclosure)
+        checks[:application] = { status: "up" }
 
         # 2. Database Connectivity & Query Latency
         begin
@@ -20,7 +20,8 @@ module Api
           checks[:database] = { status: "up", latency_ms: db_latency }
         rescue StandardError => e
           all_healthy = false
-          checks[:database] = { status: "down", error: e.message }
+          error_msg = Rails.env.production? ? "Database service unavailable" : e.message
+          checks[:database] = { status: "down", error: error_msg }
         end
 
         # 3. Background Job Subsystem
@@ -42,7 +43,8 @@ module Api
           end
         rescue StandardError => e
           all_healthy = false
-          checks[:jobs] = { status: "down", error: e.message }
+          error_msg = Rails.env.production? ? "Job queue unavailable" : e.message
+          checks[:jobs] = { status: "down", error: error_msg }
         end
 
         # 4. Cache Store
@@ -53,7 +55,8 @@ module Api
           Rails.cache.delete(test_key)
           checks[:cache] = { status: cached_val == "pong" ? "up" : "degraded" }
         rescue StandardError => e
-          checks[:cache] = { status: "degraded", error: e.message }
+          error_msg = Rails.env.production? ? "Cache store degraded" : e.message
+          checks[:cache] = { status: "degraded", error: error_msg }
         end
 
         total_duration = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time) * 1000).round(2)
@@ -63,7 +66,6 @@ module Api
         render json: {
           status: overall_status,
           timestamp: Time.current.iso8601,
-          environment: Rails.env,
           response_time_ms: total_duration,
           services: checks
         }, status: http_status
@@ -71,3 +73,4 @@ module Api
     end
   end
 end
+
