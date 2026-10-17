@@ -1,0 +1,48 @@
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1e293b; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;">
+  <div style="border-bottom: 2px solid #f59e0b; padding-bottom: 16px; margin-bottom: 24px;">
+    <h1 style="color: #0f172a; margin: 0; font-size: 24px; font-weight: 700;">Carty</h1>
+    <p style="color: #b45309; margin: 4px 0 0 0; font-size: 14px; font-weight: 600;">Payment Received — Under Review</p>
+  </div>
+
+  <p style="font-size: 16px; line-height: 1.5;">Hello <strong><%= @customer_name %></strong>,</p>
+  <p style="font-size: 15px; line-height: 1.5; color: #334155;">
+    We have received your payment of <strong>₹<%= sprintf('%.2f', @order.total.to_f) %></strong> for Order <strong><%= @order.order_number %></strong>.
+  </p>
+
+  <div style="background-color: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 16px; margin: 20px 0;">
+    <h3 style="margin: 0 0 8px 0; font-size: 15px; color: #92400e;">Payment Status</h3>
+    <p style="margin: 0; font-size: 14px; color: #78350f; line-height: 1.5;">
+      Your payment was received after the checkout reservation window or required additional verification. Because of this, our team is currently reviewing your transaction and verifying stock availability.
+    </p>
+  </div>
+
+  <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; margin: 20px 0;">
+    <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+      <tr>
+        <td style="color: #64748b; padding: 4px 0;">Order Number:</td>
+        <td style="font-weight: 600; text-align: right; color: #0f172a;"><%= @order.order_number %></td>
+      </tr>
+      <tr>
+        <td style="color: #64748b; padding: 4px 0;">Status:</td>
+        <td style="text-align: right; color: #d97706; font-weight: 600;">Under Administrative Review</td>
+      </tr>
+      <% if @gateway_ref.present? %>
+      <tr>
+        <td style="color: #64748b; padding: 4px 0;">Payment Reference:</td>
+        <td style="text-align: right; font-family: monospace; color: #475569;"><%= @gateway_ref %></td>
+      </tr>
+      <% end %>
+    </table>
+  </div>
+
+  <h3 style="font-size: 15px; color: #0f172a; margin-top: 20px;">What to expect next</h3>
+  <ul style="font-size: 14px; color: #475569; line-height: 1.6; padding-left: 20px; margin: 8px 0;">
+    <li><strong>No action is needed from you</strong> at this time.</li>
+    <li>Our team is checking inventory availability and confirming order details.</li>
+    <li>You will receive an update by email regarding fulfillment or refund resolution once the review is completed.</li>
+  </ul>
+
+  <div style="margin-top: 28px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 13px; color: #94a3b8; text-align: center;">
+    <p style="margin: 0;">If you have any questions, our support team is available at <a href="mailto:support@cartyshop.store" style="color: #3b82f6;">support@cartyshop.store</a>.</p>
+  </div>
+</div>

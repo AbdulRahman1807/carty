@@ -1,0 +1,8 @@
+# config/recurring.yml
+production:
+  expire_unpaid_orders:
+    class: ExpireUnpaidOrdersJob
+    schedule: "every 5 minutes"
+  recover_stalled_notifications:
+    class: RecoverStalledNotificationsJob
+    schedule: "every 10 minutes"

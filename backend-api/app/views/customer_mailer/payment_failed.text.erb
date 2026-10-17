@@ -1,0 +1,21 @@
+CARTY - PAYMENT ACTION REQUIRED
+=======================================
+Hello <%= @customer_name %>,
+
+We were unable to complete your payment for Order <%= @order.order_number %>.
+
+Reason: <%= @error_message %>
+
+<% if @minutes_remaining > 0 -%>
+RESERVATION STATUS
+---------------------------------------
+Your selected items remain reserved for approximately <%= @minutes_remaining %> minutes.
+Please complete payment before the reservation window expires to guarantee your items.
+<% else -%>
+The checkout reservation window for this order has expired. You can restart checkout at any time to re-reserve stock.
+<% end -%>
+
+To complete your payment, please return to checkout:
+https://cartyshop.store/checkout
+
+Need assistance? Contact our support team at support@cartyshop.store.

@@ -1,0 +1,22 @@
+CARTY - PAYMENT RECEIVED (UNDER REVIEW)
+=======================================
+Hello <%= @customer_name %>,
+
+We have received your payment of ₹<%= sprintf('%.2f', @order.total.to_f) %> for Order <%= @order.order_number %>.
+
+STATUS: UNDER ADMINISTRATIVE REVIEW
+---------------------------------------
+Order Number:     <%= @order.order_number %>
+<% if @gateway_ref.present? -%>
+Payment Reference:<%= @gateway_ref %>
+<% end -%>
+
+PAYMENT STATUS
+Your payment was received after the checkout reservation window or required additional verification. Our team is currently reviewing your transaction and verifying stock availability.
+
+WHAT TO EXPECT NEXT
+* No action is needed from you at this time.
+* Our team is checking inventory availability and confirming order details.
+* You will receive an update by email regarding fulfillment or refund resolution once the review is completed.
+
+Questions? Reach us at support@cartyshop.store.

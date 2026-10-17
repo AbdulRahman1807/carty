@@ -184,7 +184,7 @@ module Api
                 params.to_unsafe_h.merge("note" => "Payment received after inventory released; requires review")
               )
 
-              CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id })
+              CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id }) if defined?(CustomerNotificationJob)
 
               render_success(
                 {
@@ -203,7 +203,7 @@ module Api
               )
               payment.mark_completed!(params.to_unsafe_h)
 
-              CustomerNotificationJob.perform_later("order_confirmation", "Order", order.id)
+              CustomerNotificationJob.perform_later("order_confirmation", "Order", order.id) if defined?(CustomerNotificationJob)
 
               render_success(
                 {
@@ -291,7 +291,7 @@ module Api
                     gateway_response: payload.merge("mismatch" => "Amount mismatch: expected #{expected_paise}, got #{event_amount}")
                   )
                   payment_event.update!(status: "amount_mismatch")
-                  CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id })
+                  CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id }) if defined?(CustomerNotificationJob)
                   return render json: { status: "amount_mismatch" }, status: :ok
                 end
 
@@ -302,7 +302,7 @@ module Api
                     gateway_response: payload.merge("mismatch" => "Currency mismatch: expected #{expected_currency}, got #{event_currency}")
                   )
                   payment_event.update!(status: "currency_mismatch")
-                  CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id })
+                  CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id }) if defined?(CustomerNotificationJob)
                   return render json: { status: "currency_mismatch" }, status: :ok
                 end
 
@@ -321,7 +321,7 @@ module Api
                   )
                   payment.mark_completed!(payload)
                   payment_event.update!(status: "requires_review")
-                  CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id })
+                  CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id }) if defined?(CustomerNotificationJob)
                 else
                   order.update!(
                     status: "confirmed",
@@ -329,7 +329,7 @@ module Api
                   )
                   payment.mark_completed!(payload)
                   payment_event.update!(status: "completed")
-                  CustomerNotificationJob.perform_later("order_confirmation", "Order", order.id)
+                  CustomerNotificationJob.perform_later("order_confirmation", "Order", order.id) if defined?(CustomerNotificationJob)
                 end
 
               when "payment.failed"
@@ -342,7 +342,7 @@ module Api
                 # Pending payment: Record failure without releasing inventory (order remains eligible for retry)
                 payment.mark_failed!(payment_entity["error_description"], payload)
                 payment_event.update!(status: "failed")
-                CustomerNotificationJob.perform_later("payment_failed", "Payment", payment.id)
+                CustomerNotificationJob.perform_later("payment_failed", "Payment", payment.id) if defined?(CustomerNotificationJob)
               end
             end
           end
@@ -428,7 +428,7 @@ module Api
               # Update payment_status without modifying order.status (order retains shipped/review/cancelled status)
               order.update!(payment_status: "refunded")
 
-              CustomerNotificationJob.perform_later("refund_processed", "RefundOperation", refund_op.id)
+              CustomerNotificationJob.perform_later("refund_processed", "RefundOperation", refund_op.id) if defined?(CustomerNotificationJob)
 
               render_success(
                 {
