@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { ROUTES } from '../config/routes.constants';
 import Input from '../components/ui/Input';
+import PaymentAPI, { loadRazorpayScript } from '../api/payment';
 
 type CheckoutStep = 'shipping' | 'review';
 
@@ -211,11 +212,75 @@ export default function Checkout() {
           quantity: item.quantity,
         })),
       };
+
       const res = await orderService.placeOrder(payload);
-      if (res.success) {
-        toast.success('🎉 Order placed successfully!');
-        clearCart();
-        navigate(isAuthenticated ? ROUTES.ORDERS : ROUTES.HOME);
+      const createdOrder = res.data;
+
+      if (res.success && createdOrder?.id) {
+        // Step 1: Initiate Razorpay payment order
+        const paymentRes = await PaymentAPI.createOrder(createdOrder.id);
+        if (!paymentRes.success || !paymentRes.data) {
+          toast.error('Failed to initialize payment gateway. Please try again.');
+          return;
+        }
+
+        const paymentData = paymentRes.data;
+
+        // Step 2: Load Razorpay checkout script
+        const isLoaded = await loadRazorpayScript();
+        if (!isLoaded || !(window as any).Razorpay) {
+          toast.error('Unable to load Razorpay gateway. Please check your connection.');
+          return;
+        }
+
+        // Step 3: Open Razorpay checkout modal
+        const rzp = new (window as any).Razorpay({
+          key: paymentData.key_id,
+          amount: paymentData.amount,
+          currency: paymentData.currency,
+          name: 'Carty',
+          description: `Order #${paymentData.order_number}`,
+          order_id: paymentData.razorpay_order_id,
+          prefill: {
+            name: shippingInfo.fullName,
+            email: shippingInfo.email,
+            contact: shippingInfo.phone,
+          },
+          theme: {
+            color: '#4f46e5',
+          },
+          handler: async (response: any) => {
+            try {
+              const verifyRes = await PaymentAPI.verify({
+                order_id: paymentData.order_id,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              });
+
+              if (verifyRes.success) {
+                toast.success('🎉 Payment verified and order confirmed!');
+                clearCart();
+                navigate(isAuthenticated ? ROUTES.ORDERS : ROUTES.HOME);
+              } else {
+                toast.warning('Payment requires review. Please check your order status.');
+                clearCart();
+                navigate(isAuthenticated ? ROUTES.ORDERS : ROUTES.HOME);
+              }
+            } catch (verifyErr: any) {
+              toast.error('Payment verification failed. Please check your orders.');
+              navigate(isAuthenticated ? ROUTES.ORDERS : ROUTES.HOME);
+            }
+          },
+          modal: {
+            ondismiss: () => {
+              toast.info('Payment was cancelled or dismissed. You can complete it from your orders.');
+              navigate(isAuthenticated ? ROUTES.ORDERS : ROUTES.HOME);
+            },
+          },
+        });
+
+        rzp.open();
       }
     } catch (error: any) {
       const message =

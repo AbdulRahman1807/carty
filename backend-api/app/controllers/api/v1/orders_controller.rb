@@ -136,41 +136,37 @@ module Api
     handle_response(@order)
   end
 end
-      def cancel
-  order = Order.accessible_by(current_ability).find(params[:id])
+  def cancel
+    order = Order.accessible_by(current_ability).find(params[:id])
 
-  unless order.status == "pending"
-    return render_error(
-      "common.operation_failed",
-      "Order cannot be cancelled unless it is pending",
-      :unprocessable_entity
-    )
-  end
-
-  ActiveRecord::Base.transaction do
-    order.order_items.each do |item|
-      variant = item.product_variant
-      next unless variant
-
-      variant.update!(stock: variant.stock + item.quantity)
+    unless order.status == "pending"
+      return render_error(
+        "common.operation_failed",
+        "Order cannot be cancelled unless it is pending",
+        :unprocessable_entity
+      )
     end
 
+    order.release_inventory!
     order.update!(status: "cancelled")
-  end
 
-  render_success(
-  OrderBlueprint.render_as_json(order),
-  "order_cancelled"
-)
-end
+    render_success(
+      OrderBlueprint.render_as_json(order),
+      "order_cancelled"
+    )
+  end
       private
 
       def order_params
-        params.require(:order).permit(
-          :shipping_fee,
-          :tax,
-          shipping_address: %i[full_name email phone address city state zip_code]
-        )
+        if params[:order].present?
+          params.require(:order).permit(
+            :shipping_fee,
+            :tax,
+            shipping_address: %i[full_name email phone address city state zip_code]
+          )
+        else
+          ActionController::Parameters.new
+        end
       end
 
       def update_params

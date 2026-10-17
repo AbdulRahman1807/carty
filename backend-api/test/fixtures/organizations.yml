@@ -1,0 +1,4 @@
+default:
+  name: Carty
+  slug: carty
+  is_active: true

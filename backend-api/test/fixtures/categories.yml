@@ -1,0 +1,4 @@
+clothing:
+  name: Clothing
+  is_active: true
+  organization: default

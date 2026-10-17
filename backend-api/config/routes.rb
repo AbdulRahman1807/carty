@@ -37,6 +37,12 @@ Rails.application.routes.draw do
         end
       end
 
+      # Payments
+      post "payments/create_order", to: "payments#create_order"
+      post "payments/verify", to: "payments#verify"
+      post "payments/webhook", to: "payments#webhook"
+      post "payments/refund", to: "payments#refund"
+
       # Catalog
       resources :categories
 
@@ -47,6 +53,7 @@ Rails.application.routes.draw do
       resources :users
 
       get "dashboard", to: "dashboard#index"
+      get "health",    to: "health#show"
     end
   end
 

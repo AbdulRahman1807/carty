@@ -1,0 +1,6 @@
+tshirt:
+  name: "Classic Tee"
+  description: "A comfortable classic cotton t-shirt"
+  status: "active"
+  organization: default
+  category: clothing

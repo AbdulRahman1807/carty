@@ -1,0 +1,7 @@
+tshirt_medium:
+  product: tshirt
+  name: "Medium"
+  price: 29.99
+  stock: 50
+  sku: "TEE-M"
+  is_active: true

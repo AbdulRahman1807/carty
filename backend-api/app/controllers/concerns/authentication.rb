@@ -21,16 +21,7 @@ module Authentication
   end
 
   def authenticate_with_token
-    token = bearer_token
-    return unless token
-
-    payload = JsonWebToken.decode(token)
-    return unless payload
-
-    Current.user = User.find_by(id: payload[:user_id])
-    return unless Current.user
-
-    true
+    current_user.present?
   end
 
   # ---- Helpers ----
@@ -43,7 +34,11 @@ module Authentication
   end
 
   def current_user
-    Current.user
+    Current.user ||= begin
+      if (token = bearer_token) && (payload = JsonWebToken.decode(token))
+        User.find_by(id: payload[:user_id])
+      end
+    end
   end
 
   def current_org
