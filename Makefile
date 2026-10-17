@@ -24,9 +24,8 @@ dev-containers: stop-containers ## Build and start dev Docker containers
 	@echo "   Backend:  http://localhost:3000"
 
 prod-containers: stop-containers ## Build and start prod Docker containers
-	@echo "Starting AI Prompt Playground in Production Mode..."
-	docker-compose up --build
+	@echo "Starting E-commerce App in Production Mode..."
+	docker compose -f docker-compose.prod.yml up --build
 	@echo "Application should be running at:"
-	@echo "   Frontend: http://localhost:3000"
-	@echo "   Backend:  http://localhost:8001"
+	@echo "   Frontend / Nginx: http://localhost:80"
 

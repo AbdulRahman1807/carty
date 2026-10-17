@@ -27,6 +27,7 @@ const formatError = (error: any): string => {
     if (typeof error === 'string') return error;
     if (Array.isArray(error)) return error.join(', ');
     if (typeof error === 'object') {
+        if (error.message && typeof error.message === 'string') return error.message;
         // If it's a Rails error object like { phone: ["is taken"], email: ["is taken"] }
         return Object.entries(error)
             .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(', ') : msgs}`)
@@ -38,7 +39,7 @@ const formatError = (error: any): string => {
 // --------------------
 // Axios Instance
 // --------------------
-export const API_BASE_URL = import.meta.env.VITE_API_URL;
+export const API_BASE_URL = import.meta?.env?.VITE_API_URL || '/api/v1';
 
 const apiClient = axios.create({
     baseURL: API_BASE_URL,
@@ -84,13 +85,13 @@ apiClient.interceptors.request.use(
 // --------------------
 apiClient.interceptors.response.use(
     (response: AxiosResponse) => {
-        if (process.env.NODE_ENV !== 'production') {
+        if (import.meta.env.DEV) {
             console.info(`✅ ${response.config.method?.toUpperCase()} ${response.config.url}`, response.status);
         }
         return response;
     },
     async (error: AxiosError) => {
-        if (process.env.NODE_ENV !== 'production') {
+        if (import.meta.env.DEV) {
             console.error(
                 `❌ ${error.config?.method?.toUpperCase()} ${error.config?.url}`,
                 error.response?.status,
