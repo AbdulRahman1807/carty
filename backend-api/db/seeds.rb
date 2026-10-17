@@ -3,8 +3,8 @@
 puts "🌱 Seeding database..."
 
 # 1. Create Default Organization
-org = Organization.find_or_create_by!(slug: "looks-mens") do |o|
-  o.name = "Looks Mens"
+org = Organization.find_or_create_by!(slug: "carty") do |o|
+  o.name = "Carty"
   o.is_active = true
 end
 puts "✅ Organization '#{org.name}' ready."
@@ -118,30 +118,44 @@ products_data.each do |p_data|
 end
 
 
-# 4. Create Default Admin User
-admin_email = "admin@jothis.com"
+# 4. Create Admin User (Strictly requires ADMIN_INITIAL_PASSWORD in production)
+admin_email = ENV.fetch("ADMIN_INITIAL_EMAIL", "admin@cartyshop.store")
+admin_password = if Rails.env.production?
+  ENV.fetch("ADMIN_INITIAL_PASSWORD") do
+    abort "❌ ERROR: ADMIN_INITIAL_PASSWORD environment variable must be set in production to seed the admin user."
+  end
+else
+  ENV.fetch("ADMIN_INITIAL_PASSWORD", "password123")
+end
+
 admin_user = User.find_or_initialize_by(email_address: admin_email)
 admin_user.update!(
-  password: "password123",
-  password_confirmation: "password123",
+  password: admin_password,
+  password_confirmation: admin_password,
   role: :admin,
   organization: org,
   name: "Admin",
-  phone_number: "9876543210"
+  phone_number: ENV.fetch("ADMIN_INITIAL_PHONE", "9876543210")
 )
-puts "✅ Admin user '#{admin_email}' ready."
+if Rails.env.production?
+  puts "✅ Production Admin user '#{admin_email}' initialized securely."
+else
+  puts "✅ [DEV ONLY] Admin user '#{admin_email}' ready with development password."
+end
 
-# 5. Create a Customer User (Optional but good for testing)
-customer_email = "customer@example.com"
-customer_user = User.find_or_initialize_by(email_address: customer_email)
-customer_user.update!(
-  password: "password123",
-  password_confirmation: "password123",
-  role: :customer,
-  organization: org,
-  name: "Customer",
-  phone_number: "9876543211"
-)
-puts "✅ Customer user '#{customer_email}' ready."
+# 5. Create a Customer User (Development & Test only)
+unless Rails.env.production?
+  customer_email = "customer@example.com"
+  customer_user = User.find_or_initialize_by(email_address: customer_email)
+  customer_user.update!(
+    password: "password123",
+    password_confirmation: "password123",
+    role: :customer,
+    organization: org,
+    name: "Customer",
+    phone_number: "9876543211"
+  )
+  puts "✅ [DEV ONLY] Customer user '#{customer_email}' ready."
+end
 
 puts "✨ Seeding completed!"

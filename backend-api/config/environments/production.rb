@@ -10,6 +10,16 @@ Rails.application.configure do
   # Disable full error reports
   config.consider_all_requests_local = false
 
+  # Force SSL and secure cookies in production
+  config.force_ssl = ENV.fetch("FORCE_SSL", "true") == "true"
+  config.assume_ssl = ENV.fetch("ASSUME_SSL", "true") == "true"
+
+  # Host Authorization
+  production_host = ENV.fetch("APP_HOST", "cartyshop.store")
+  config.hosts << production_host
+  config.hosts << ".#{production_host}"
+  config.hosts << "localhost" if ENV["ALLOW_LOCAL_HOST"] == "true"
+
   # Cache public files for 1 year
   config.public_file_server.headers = {
     "cache-control" => "public, max-age=#{1.year.to_i}"
@@ -33,14 +43,31 @@ Rails.application.configure do
 
   # Mailer URL configuration
   config.action_mailer.default_url_options = {
-    host: "looksmen.freedynamicdns.org",
-    protocol: "https"
+    host: ENV.fetch("APP_HOST", "cartyshop.store"),
+    protocol: ENV.fetch("APP_PROTOCOL", "https")
   }
+
+  # Production ActionMailer delivery configuration (Resend SMTP or standard SMTP)
+  if ENV["RESEND_API_KEY"].present? || ENV["SMTP_ADDRESS"].present?
+    config.action_mailer.delivery_method = :smtp
+    config.action_mailer.perform_deliveries = true
+    config.action_mailer.smtp_settings = {
+      address: ENV.fetch("SMTP_ADDRESS", "smtp.resend.com"),
+      port: ENV.fetch("SMTP_PORT", 587).to_i,
+      domain: ENV.fetch("APP_HOST", "cartyshop.store"),
+      user_name: ENV.fetch("SMTP_USERNAME", "resend"),
+      password: ENV["RESEND_API_KEY"] || ENV["SMTP_PASSWORD"],
+      authentication: :plain,
+      enable_starttls_auto: true
+    }
+  else
+    config.action_mailer.delivery_method = :log
+  end
 
   # URL helpers (important for ActiveStorage / serializers / Blueprinter)
   Rails.application.routes.default_url_options = {
-    host: "looksmen.freedynamicdns.org",
-    protocol: "https"
+    host: ENV.fetch("APP_HOST", "localhost"),
+    protocol: ENV.fetch("APP_PROTOCOL", "https")
   }
 
   # I18n fallback
