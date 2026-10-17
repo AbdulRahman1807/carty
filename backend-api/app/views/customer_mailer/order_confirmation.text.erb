@@ -1,0 +1,31 @@
+CARTY - ORDER CONFIRMATION
+=======================================
+Hello <%= @customer_name %>,
+
+Thank you for your order! Your payment has been successfully verified, and we are preparing your items for shipment.
+
+ORDER DETAILS
+---------------------------------------
+Order Number:     <%= @order.order_number %>
+Order Date:       <%= @order.created_at.strftime("%B %d, %Y") %>
+Payment Status:   Paid (Verified)
+<% if @payment&.gateway_payment_id.present? -%>
+Payment Reference:<%= @payment.gateway_payment_id %>
+<% end -%>
+
+ITEMS ORDERED
+---------------------------------------
+<% @items.each do |item| -%>
+* <%= item.product_name %><% if item.product_variant&.name.present? %> (<%= item.product_variant.name %>)<% end %>
+  Qty: <%= item.quantity %> | Price: ₹<%= sprintf('%.2f', item.price.to_f) %> | Total: ₹<%= sprintf('%.2f', item.price.to_f * item.quantity) %>
+<% end -%>
+
+SUMMARY
+---------------------------------------
+Subtotal:         ₹<%= sprintf('%.2f', @order.subtotal.to_f) %>
+Tax (18% GST):    ₹<%= sprintf('%.2f', @order.tax.to_f) %>
+Shipping:         ₹<%= sprintf('%.2f', @order.shipping_fee.to_f) %>
+TOTAL PAID:       ₹<%= sprintf('%.2f', @order.total.to_f) %>
+
+Need help? Contact us at support@cartyshop.store.
+Thank you for shopping with Carty!

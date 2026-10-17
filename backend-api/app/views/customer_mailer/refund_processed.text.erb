@@ -1,0 +1,19 @@
+CARTY - REFUND PROCESSED
+=======================================
+Hello <%= @customer_name %>,
+
+A refund has been successfully initiated for Order <%= @order.order_number %>.
+
+REFUND DETAILS
+---------------------------------------
+Refund Amount:    ₹<%= sprintf('%.2f', @refund_operation.amount.to_f) %>
+Order Number:     <%= @order.order_number %>
+Refund Reference: <%= @refund_operation.gateway_refund_id %>
+<% if @payment&.gateway_payment_id.present? -%>
+Original Payment: <%= @payment.gateway_payment_id %>
+<% end -%>
+
+TIMELINE
+Funds will be returned to your original payment method within 5-7 business days depending on your bank.
+
+Questions? Reach us at support@cartyshop.store.
