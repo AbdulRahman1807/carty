@@ -1,123 +1,126 @@
-# 🛒 eCommerce Application
+# 🛒 Carty — Modern Full-Stack E-Commerce
 
-Dockerized full-stack eCommerce application.
+A full-stack, production-ready e-commerce platform built with Rails 8, React (Vite), and PostgreSQL, fully containerized with Docker.
 
-Stack:
-- Backend: Ruby on Rails
-- Frontend: React (Vite)
-- Database: PostgreSQL
-- Containers: Docker & Docker Compose
+## 🚀 Tech Stack
 
-The project uses separate containers for development and production.
+- **Backend API**: Ruby on Rails 8.0 (API mode), Puma, Solid Queue, Solid Cache, CanCanCan, JWT
+- **Frontend Web**: React 18, Vite, TypeScript, Tailwind CSS, TanStack Query, React Router
+- **Database**: PostgreSQL 15 (with pgvector support roadmap)
+- **Containerization**: Docker & Docker Compose (dedicated development and production configurations)
+- **Testing**: Minitest (models, validations, API controllers)
 
 ---
 
-# 📦 Project Structure
+## 📦 Project Structure
 
+```text
 .
-├── backend/
-│   ├── Dockerfile.dev
-│   ├── Dockerfile.prod
-├── web-app/
-├── docker-compose.yml
-├── docker-compose.prod.yml
-└── .devcontainer/
+├── backend-api/          # Rails 8 REST API backend
+│   ├── app/              # Models, Controllers, Services, Blueprints
+│   ├── config/           # Routes, CORS, database, environments
+│   ├── Dockerfile.dev    # Development Dockerfile
+│   ├── Dockerfile.prod   # Multi-stage Production Dockerfile
+│   └── test/             # Backend unit and integration tests
+├── web-app/              # React + Vite frontend storefront
+│   ├── src/              # Components, Pages, Context, Services
+│   ├── Dockerfile.dev    # Development container
+│   └── Dockerfile.prod   # Production container (Nginx static build)
+├── mobile_app/           # React Native / Expo mobile app
+├── docker-compose.yml     # Local development compose stack
+├── docker-compose.prod.yml# Production compose stack
+├── nginx.server.conf     # Reverse proxy & SSL termination config
+└── Makefile              # Convenient CLI developer shortcuts
+```
 
 ---
 
-# 🧑‍💻 Local Development (Dev Containers)
+## 🧑‍💻 Local Development Setup
 
-Development uses:
-- Dockerfile.dev
-- docker-compose.yml
-- VS Code Dev Containers
+### Prerequisites
 
-## Prerequisites
+- [Docker Desktop](https://www.docker.com/) (running)
+- Git
 
-- Docker installed
-- VS Code installed
-- Dev Containers extension
+### 1. Start the Development Stack
 
-## Start Development
+You can use the Makefile shortcut:
 
-Option 1 (Recommended - VS Code Dev Container):
-1. Open project in VS Code
-2. Click “Reopen in Container”
+```bash
+make dev-containers
+```
 
-Option 2 (Docker CLI):
+Or run Docker Compose directly:
 
+```bash
 docker compose up --build
+```
 
-## First-Time Database Setup
+### 2. First-Time Database Setup
 
-docker compose exec backend rails db:create
-docker compose exec backend rails db:migrate
-docker compose exec backend rails db:seed
+Once the containers are running:
 
-## Access (Development)
+```bash
+docker compose exec backend rails db:prepare db:seed
+```
 
-Frontend: http://localhost:5173  
-Backend: http://localhost:3000  
-Database: localhost:5433  
+This will:
+- Create the development and test databases (`ecommerce_development`, `ecommerce_test`)
+- Run all migrations
+- Seed default categories, products with variants, default admin (`admin@cartyshop.store` / `password123`), and customer accounts
 
-Stop:
+### 3. Accessing the Application
 
+| Service | URL | Notes |
+|---------|-----|-------|
+| **Frontend Storefront** | [http://localhost:5173](http://localhost:5173) | Vite Hot Module Replacement (HMR) enabled |
+| **Backend API** | [http://localhost:3000](http://localhost:3000) | Rails API server |
+| **API Health Check** | [http://localhost:3000/up](http://localhost:3000/up) | Returns HTTP 200 when alive |
+| **Swagger API Docs** | [http://localhost:3000/api-docs](http://localhost:3000/api-docs) | Interactive Swagger UI (dev/test) |
+| **PostgreSQL Database** | `localhost:5434` | User: `postgres`, Password: `password` |
+
+### 4. Running Tests
+
+Run the full automated test suite inside the backend container:
+
+```bash
+docker compose exec backend rails test
+```
+
+### 5. Stopping the Containers
+
+```bash
+make stop-containers
+# or
 docker compose down
+```
 
 ---
 
-# 🏭 Production Setup (Prod Containers)
+## 🏭 Production Setup
 
-Production uses:
-- Dockerfile.prod
-- docker-compose.prod.yml
-- Rails in production mode
-- Optimized images (no dev tools, no hot reload)
+Production uses `docker-compose.prod.yml` with multi-stage image builds, precompiled frontend assets served via Nginx, and hardened Rails production settings.
 
-## Required Environment Variables (Backend)
+### Required Production Environment Variables
 
-RAILS_ENV=production  
-SECRET_KEY_BASE=<generated_secret>  
-DATABASE_URL=<production_database_url>  
+Configure these in your production environment or `.env.production`:
 
-Generate secret:
+```bash
+RAILS_ENV=production
+SECRET_KEY_BASE=<generated-secret>
+DATABASE_URL=postgresql://user:password@db:5432/ecommerce_production
+APP_HOST=cartyshop.store
+ALLOWED_ORIGINS=https://cartyshop.store
+```
 
+Generate a secure secret key:
+```bash
 docker compose exec backend rails secret
+```
 
-## Frontend Production Environment
-
-VITE_API_URL=https://your-domain.com/api/v1
-
-## Build Production Images
-
-docker compose -f docker-compose.prod.yml build
-
-## Start Production Containers
-
-docker compose -f docker-compose.prod.yml up -d
-
-## Run Migrations After Deployment
-
-docker compose -f docker-compose.prod.yml exec backend rails db:migrate
-
----
-
-# 📊 Logs
-
-Development:
-
-docker compose logs -f
-
-Production:
-
-docker compose -f docker-compose.prod.yml logs -f
-
----
-
-# 🚀 Deployment Notes
-
-- Always use docker-compose.prod.yml for production
-- Do NOT run development containers in production
-- Run database migrations after every deployment
-- Ensure environment variables are configured before startup
-- Use HTTPS in production
+Build and run in production mode:
+```bash
+make prod-containers
+# or
+docker compose -f docker-compose.prod.yml up --build -d
+```

@@ -1,6 +1,6 @@
 import type { CartItem, CartResponse } from './cartService';
 
-const GUEST_CART_KEY = 'looks-mens-guest-cart';
+const GUEST_CART_KEY = 'carty-guest-cart';
 
 export interface GuestCartItem extends CartItem {
   product_variant_id: number;
