@@ -16,6 +16,7 @@ class User < ApplicationRecord
   
 
   validates :role, inclusion: { in: roles.keys }
+  validates :password, length: { minimum: 8 }, if: -> { new_record? || !password.nil? }
   validates :email_address, uniqueness: { message: "is already in use" }
   validates :phone_number, uniqueness: { message: "is already in use" }, allow_blank: true
   validates :name, uniqueness: { message: "is already in use" }, allow_blank: true
