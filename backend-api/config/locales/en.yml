@@ -30,13 +30,74 @@ en:
         status: 201
       unauthorized:
         message: "Unauthorized"
-        status: :unauthorized\d categories;
+        status: :unauthorized
+      forbidden:
+        message: "Forbidden"
+        status: :forbidden
       conflict:
         message: "Conflict"
         status: :conflict
       updated:
-        message: Resource updated successfully
+        message: "Resource updated successfully"
         status: 200
       deleted:
-        message: Resource deleted successfully
+        message: "Resource deleted successfully"
         status: 200
+    payments:
+      order_created:
+        message: "Payment order created successfully"
+        status: :created
+      order_reused:
+        message: "Existing payment order reused"
+        status: :ok
+      verified:
+        message: "Payment verified successfully"
+        status: :ok
+      requires_review:
+        message: "Payment received after inventory release; requires review"
+        status: :ok
+      already_paid:
+        message: "Order has already been paid"
+        status: :unprocessable_entity
+      order_cancelled:
+        message: "Order has been cancelled"
+        status: :unprocessable_entity
+      order_expired:
+        message: "Order has expired and inventory has been released"
+        status: :unprocessable_entity
+      invalid_amount:
+        message: "Order total must be greater than zero"
+        status: :unprocessable_entity
+      missing_params:
+        message: "Missing verification parameters"
+        status: :bad_request
+      invalid_signature:
+        message: "Payment signature verification failed"
+        status: :unprocessable_entity
+      not_found:
+        message: "Payment record not found"
+        status: :not_found
+      gateway_error:
+        message: "Payment gateway error"
+        status: :service_unavailable
+      concurrency_conflict:
+        message: "Concurrent payment conflict"
+        status: :conflict
+      mismatched_order:
+        message: "Payment does not belong to the specified order"
+        status: :unprocessable_entity
+      amount_mismatch:
+        message: "Payment amount mismatch"
+        status: :unprocessable_entity
+      currency_mismatch:
+        message: "Payment currency mismatch"
+        status: :unprocessable_entity
+      refunded:
+        message: "Payment refunded successfully"
+        status: :ok
+      cannot_refund:
+        message: "Only completed payments can be refunded"
+        status: :unprocessable_entity
+      refund_failed:
+        message: "Refund processing failed"
+        status: :unprocessable_entity

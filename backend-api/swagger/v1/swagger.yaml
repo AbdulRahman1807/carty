@@ -383,7 +383,7 @@ components:
         email_address:
           type: string
           format: email
-          example: guest-orders+looks-mens@example.local
+          example: guest-orders+carty@example.local
         phone_number:
           type: string
           nullable: true

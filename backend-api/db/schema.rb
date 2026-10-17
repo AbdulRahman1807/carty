@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_03_24_170209) do
+ActiveRecord::Schema[8.0].define(version: 2026_10_18_001000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -76,6 +76,25 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_24_170209) do
     t.index ["parent_id"], name: "index_categories_on_parent_id"
   end
 
+  create_table "notification_deliveries", force: :cascade do |t|
+    t.string "notification_type", null: false
+    t.string "record_type", null: false
+    t.bigint "record_id", null: false
+    t.string "recipient", null: false
+    t.string "status", default: "pending", null: false
+    t.jsonb "metadata", default: {}
+    t.datetime "delivered_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "attempts_count", default: 0, null: false
+    t.datetime "last_attempted_at"
+    t.text "last_error"
+    t.index ["notification_type", "record_type", "record_id"], name: "index_notification_deliveries_unique", unique: true
+    t.index ["recipient"], name: "index_notification_deliveries_on_recipient"
+    t.index ["record_type", "record_id"], name: "index_notification_deliveries_on_record_type_and_record_id"
+    t.index ["status", "last_attempted_at"], name: "index_notification_deliveries_status_and_attempted"
+  end
+
   create_table "order_items", force: :cascade do |t|
     t.bigint "order_id", null: false
     t.bigint "product_id", null: false
@@ -104,6 +123,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_24_170209) do
     t.text "billing_address"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "expires_at"
+    t.boolean "inventory_released", default: false, null: false
     t.index ["order_number"], name: "index_orders_on_order_number", unique: true
   end
 
@@ -113,6 +134,19 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_24_170209) do
     t.boolean "is_active"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+  end
+
+  create_table "payment_events", force: :cascade do |t|
+    t.string "event_id", null: false
+    t.string "event_type", null: false
+    t.bigint "payment_id"
+    t.string "status", default: "processed"
+    t.jsonb "payload"
+    t.text "error_message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id"], name: "index_payment_events_on_event_id", unique: true
+    t.index ["payment_id"], name: "index_payment_events_on_payment_id"
   end
 
   create_table "payments", force: :cascade do |t|
@@ -125,7 +159,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_24_170209) do
     t.jsonb "gateway_response"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "gateway_payment_id"
+    t.index ["gateway_payment_id"], name: "index_payments_on_gateway_payment_id"
     t.index ["order_id"], name: "index_payments_on_order_id"
+    t.index ["order_id"], name: "index_unique_pending_payment_per_order", unique: true, where: "((status)::text = 'pending'::text)"
     t.index ["payment_reference"], name: "index_payments_on_payment_reference", unique: true
   end
 
@@ -163,6 +200,26 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_24_170209) do
     t.string "image_url"
     t.index ["category_id"], name: "index_products_on_category_id"
     t.index ["org_id"], name: "index_products_on_org_id"
+  end
+
+  create_table "refund_operations", force: :cascade do |t|
+    t.bigint "payment_id", null: false
+    t.bigint "requested_by_id"
+    t.string "gateway_refund_id"
+    t.decimal "amount", precision: 12, scale: 2, null: false
+    t.string "currency", default: "INR"
+    t.string "status", default: "requested", null: false
+    t.string "idempotency_key", null: false
+    t.string "reason"
+    t.jsonb "gateway_response"
+    t.text "last_error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["gateway_refund_id"], name: "index_refund_operations_on_gateway_refund_id"
+    t.index ["idempotency_key"], name: "index_refund_operations_on_idempotency_key", unique: true
+    t.index ["payment_id"], name: "index_refund_operations_on_payment_id"
+    t.index ["requested_by_id"], name: "index_refund_operations_on_requested_by_id"
+    t.index ["status"], name: "index_refund_operations_on_status"
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -214,11 +271,14 @@ ActiveRecord::Schema[8.0].define(version: 2026_03_24_170209) do
   add_foreign_key "order_items", "products"
   add_foreign_key "orders", "organizations", column: "org_id"
   add_foreign_key "orders", "users"
+  add_foreign_key "payment_events", "payments"
   add_foreign_key "payments", "orders"
   add_foreign_key "product_attributes", "products"
   add_foreign_key "product_variants", "products"
   add_foreign_key "products", "categories"
   add_foreign_key "products", "organizations", column: "org_id"
+  add_foreign_key "refund_operations", "payments"
+  add_foreign_key "refund_operations", "users", column: "requested_by_id"
   add_foreign_key "sessions", "users"
   add_foreign_key "user_sessions", "users"
   add_foreign_key "users", "organizations", column: "org_id"

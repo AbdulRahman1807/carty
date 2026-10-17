@@ -9,6 +9,8 @@ class OrderItem < ApplicationRecord
 
   before_validation :copy_product_name
   before_save :calculate_total
+  after_save :update_order_totals
+  after_destroy :update_order_totals
 
   private
 
@@ -18,5 +20,9 @@ class OrderItem < ApplicationRecord
 
   def copy_product_name
     self.product_name ||= product.name if product
+  end
+
+  def update_order_totals
+    order.send(:recalculate_totals) if order
   end
 end
