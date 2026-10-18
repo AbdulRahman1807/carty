@@ -28,6 +28,9 @@ Rails.application.configure do
   # Active Storage service
   config.active_storage.service = :local
 
+  # Active Job adapter (Durable database-backed processing via Solid Queue)
+  config.active_job.queue_adapter = :solid_queue
+
   # Logging
   config.log_tags = [:request_id]
   config.logger = ActiveSupport::TaggedLogging.logger(STDOUT)

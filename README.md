@@ -103,24 +103,62 @@ Production uses `docker-compose.prod.yml` with multi-stage image builds, precomp
 
 ### Required Production Environment Variables
 
-Configure these in your production environment or `.env.production`:
+Configure these in your production host environment or `.env` file before booting the stack:
 
 ```bash
+# Core Rails & Database
 RAILS_ENV=production
-SECRET_KEY_BASE=<generated-secret>
-DATABASE_URL=postgresql://user:password@db:5432/ecommerce_production
+SECRET_KEY_BASE=<64+ character random hex secret>
+DATABASE_USER=postgres
+DATABASE_PASSWORD=<strong-production-db-password>
+DATABASE_URL=postgresql://postgres:<strong-production-db-password>@db:5432/ecommerce_production
 APP_HOST=cartyshop.store
-ALLOWED_ORIGINS=https://cartyshop.store
+ALLOWED_ORIGINS=https://cartyshop.store,https://www.cartyshop.store
+
+# Authentication & Session Security (Minimum 32 bytes / 256 bits)
+JWT_SECRET_KEY=<32+ byte secure random secret>
+
+# Payments (Razorpay Live or Test Gateway)
+RAZORPAY_KEY_ID=rzp_live_<key_id>
+RAZORPAY_KEY_SECRET=<razorpay_key_secret>
+RAZORPAY_WEBHOOK_SECRET=<razorpay_webhook_secret>
+
+# Database Backup Encryption (AES-256-GCM 32-byte hex key)
+BACKUP_ENCRYPTION_KEY=<64 hex characters (32 bytes)>
+
+# Outbound Email Delivery (Optional: Resend or SMTP; falls back to :log if unset)
+RESEND_API_KEY=<resend-api-key>
+# Or SMTP:
+# SMTP_ADDRESS=smtp.resend.com
+# SMTP_PORT=587
+# SMTP_USERNAME=resend
+# SMTP_PASSWORD=<smtp-password>
 ```
 
-Generate a secure secret key:
+Generate secure keys:
 ```bash
+# Generate SECRET_KEY_BASE
 docker compose exec backend rails secret
+
+# Generate JWT_SECRET_KEY (or openssl rand -hex 32)
+openssl rand -hex 32
+
+# Generate BACKUP_ENCRYPTION_KEY
+openssl rand -hex 32
 ```
 
-Build and run in production mode:
+### Production Deployment & Migration Steps
+
+1. **SSL Certificates**: Place valid Let's Encrypt certificates at `/etc/letsencrypt/live/cartyshop.store/fullchain.pem` and `privkey.pem` on the host.
+2. **Build and start containers**:
 ```bash
-make prod-containers
-# or
 docker compose -f docker-compose.prod.yml up --build -d
+```
+3. **Run database migrations**:
+```bash
+docker compose -f docker-compose.prod.yml exec backend bin/rails db:migrate
+```
+4. **Verify application health**:
+```bash
+curl -f https://cartyshop.store/api/v1/health
 ```

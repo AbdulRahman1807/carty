@@ -5,8 +5,13 @@ services:
       - postgres_data_prod:/var/lib/postgresql/data
     environment:
       POSTGRES_USER: ${DATABASE_USER:-postgres}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-password}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?DATABASE_PASSWORD must be set in production}
       POSTGRES_DB: ecommerce_production
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER:-postgres} -d ecommerce_production"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - ecommerce_network_prod
     restart: always
@@ -17,11 +22,30 @@ services:
       dockerfile: Dockerfile.prod
     environment:
       RAILS_ENV: production
-      DATABASE_URL: postgresql://${DATABASE_USER:-postgres}:${DATABASE_PASSWORD:-password}@db:5432/ecommerce_production
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${DATABASE_USER:-postgres}:${DATABASE_PASSWORD:?DATABASE_PASSWORD must be set in production}@db:5432/ecommerce_production}
       RAILS_MASTER_KEY: ${RAILS_MASTER_KEY}
       SECRET_KEY_BASE: ${SECRET_KEY_BASE}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://cartyshop.store,https://www.cartyshop.store}
+      APP_HOST: ${APP_HOST:-cartyshop.store}
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SMTP_ADDRESS: ${SMTP_ADDRESS:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SOLID_QUEUE_IN_PUMA: ${SOLID_QUEUE_IN_PUMA:-true}
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
     volumes:
       - rails_storage_prod:/rails/storage
     expose:
@@ -35,7 +59,8 @@ services:
       context: ./web-app
       dockerfile: Dockerfile.prod
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks:
       - ecommerce_network_prod
     ports:

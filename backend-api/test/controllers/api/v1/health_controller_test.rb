@@ -20,6 +20,19 @@ class Api::V1::HealthControllerTest < ActionDispatch::IntegrationTest
     assert_equal "up", services["cache"]["status"]
   end
 
+  test "GET /api/v1/health reports solid_queue job subsystem status and metrics" do
+    get api_v1_health_url, as: :json
+
+    assert_response :ok
+    json = JSON.parse(response.body)
+    jobs_service = json["services"]["jobs"]
+
+    assert_equal "up", jobs_service["status"]
+    assert_equal "solid_queue", jobs_service["queue_adapter"]
+    assert jobs_service.key?("pending_jobs")
+    assert jobs_service.key?("failed_jobs")
+  end
+
   test "GET /api/v1/health returns 503 when database is unavailable" do
     ActiveRecord::Base.connection.stub(:execute, ->(*) { raise PG::ConnectionBad, "Server closed the connection unexpectedly" }) do
       get api_v1_health_url, as: :json
