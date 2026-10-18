@@ -7,7 +7,21 @@ class Product < ApplicationRecord
   has_many :product_attributes, class_name: 'ProductAttribute', dependent: :destroy
   has_many :cart_items, dependent: :destroy
   has_many :order_items, dependent: :destroy
+  has_many :reviews, dependent: :destroy
   has_many_attached :images
+
+  def recalculate_rating_aggregates!
+    with_lock do
+      approved_reviews = reviews.approved
+      count = approved_reviews.count
+      avg = count.positive? ? approved_reviews.average(:rating).to_d.round(2, BigDecimal::ROUND_HALF_UP).to_f : 0.0
+
+      update_columns(
+        reviews_count: count,
+        average_rating: avg
+      )
+    end
+  end
 
   accepts_nested_attributes_for :variants, allow_destroy: true,reject_if: :all_blank
   accepts_nested_attributes_for :product_attributes, allow_destroy: true,reject_if: :all_blank

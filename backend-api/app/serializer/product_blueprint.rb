@@ -6,6 +6,8 @@ class ProductBlueprint < Blueprinter::Base
          :description,
          :status,
          :category_id,
+         :reviews_count,
+         :average_rating,
          :created_at,
          :updated_at
 

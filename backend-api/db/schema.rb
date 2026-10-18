@@ -10,9 +10,10 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_10_18_140000) do
+ActiveRecord::Schema[8.0].define(version: 2026_10_19_050000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+  enable_extension "pg_trgm"
 
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
@@ -40,6 +41,28 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_18_140000) do
     t.bigint "blob_id", null: false
     t.string "variation_digest", null: false
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  create_table "addresses", force: :cascade do |t|
+    t.bigint "org_id", null: false
+    t.bigint "user_id", null: false
+    t.string "full_name", null: false
+    t.string "phone_number", null: false
+    t.string "address_line_1", null: false
+    t.string "address_line_2"
+    t.string "city", null: false
+    t.string "state", null: false
+    t.string "postal_code", null: false
+    t.string "country", default: "IN", null: false
+    t.boolean "is_default", default: false, null: false
+    t.string "address_type", default: "shipping", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["org_id", "user_id"], name: "index_addresses_on_org_id_and_user_id"
+    t.index ["org_id"], name: "index_addresses_on_org_id"
+    t.index ["user_id", "address_type"], name: "index_unique_default_address_per_user_and_type", unique: true, where: "(is_default = true)"
+    t.index ["user_id", "is_default"], name: "index_addresses_on_user_id_and_is_default"
+    t.index ["user_id"], name: "index_addresses_on_user_id"
   end
 
   create_table "cart_items", force: :cascade do |t|
@@ -74,6 +97,42 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_18_140000) do
     t.datetime "updated_at", null: false
     t.index ["org_id"], name: "index_categories_on_org_id"
     t.index ["parent_id"], name: "index_categories_on_parent_id"
+  end
+
+  create_table "coupon_redemptions", force: :cascade do |t|
+    t.bigint "coupon_id", null: false
+    t.bigint "order_id", null: false
+    t.bigint "user_id", null: false
+    t.decimal "discount_amount", precision: 12, scale: 2, null: false
+    t.string "status", default: "reserved", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coupon_id", "status"], name: "index_coupon_redemptions_on_coupon_id_and_status"
+    t.index ["coupon_id", "user_id", "status"], name: "index_coupon_redemptions_on_coupon_id_and_user_id_and_status"
+    t.index ["order_id"], name: "index_coupon_redemptions_on_order_id", unique: true
+  end
+
+  create_table "coupons", force: :cascade do |t|
+    t.bigint "org_id", null: false
+    t.string "code", null: false
+    t.string "description"
+    t.string "discount_type", null: false
+    t.decimal "discount_value", precision: 10, scale: 2, null: false
+    t.decimal "min_subtotal", precision: 12, scale: 2, default: "0.0", null: false
+    t.decimal "max_discount", precision: 12, scale: 2
+    t.datetime "starts_at"
+    t.datetime "expires_at"
+    t.integer "max_redemptions"
+    t.integer "max_redemptions_per_user", default: 1, null: false
+    t.integer "redemptions_count", default: 0, null: false
+    t.boolean "is_active", default: true, null: false
+    t.bigint "category_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["category_id"], name: "index_coupons_on_category_id"
+    t.index ["is_active", "starts_at", "expires_at"], name: "index_coupons_on_is_active_and_starts_at_and_expires_at"
+    t.index ["org_id", "code"], name: "index_coupons_on_org_id_and_code", unique: true
+    t.index ["org_id"], name: "index_coupons_on_org_id"
   end
 
   create_table "notification_deliveries", force: :cascade do |t|
@@ -125,6 +184,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_18_140000) do
     t.datetime "updated_at", null: false
     t.datetime "expires_at"
     t.boolean "inventory_released", default: false, null: false
+    t.decimal "discount", precision: 12, scale: 2, default: "0.0", null: false
+    t.jsonb "pricing_details", default: {}, null: false
+    t.bigint "coupon_id"
+    t.string "coupon_code"
+    t.index ["coupon_id"], name: "index_orders_on_coupon_id"
     t.index ["order_number"], name: "index_orders_on_order_number", unique: true
   end
 
@@ -185,6 +249,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_18_140000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "name", null: false
+    t.index ["is_active", "price"], name: "index_product_variants_on_is_active_and_price"
+    t.index ["is_active", "stock"], name: "index_product_variants_on_is_active_and_stock"
     t.index ["product_id"], name: "index_product_variants_on_product_id"
     t.index ["sku"], name: "index_product_variants_on_sku", unique: true
   end
@@ -198,8 +264,13 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_18_140000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "image_url"
+    t.integer "reviews_count", default: 0, null: false
+    t.decimal "average_rating", precision: 3, scale: 2, default: "0.0", null: false
     t.index ["category_id"], name: "index_products_on_category_id"
+    t.index ["name"], name: "index_products_on_name_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["org_id"], name: "index_products_on_org_id"
+    t.index ["status", "created_at"], name: "index_products_on_status_and_created_at"
+    t.index ["status"], name: "index_products_on_status"
   end
 
   create_table "refund_operations", force: :cascade do |t|
@@ -220,6 +291,29 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_18_140000) do
     t.index ["payment_id"], name: "index_refund_operations_on_payment_id"
     t.index ["requested_by_id"], name: "index_refund_operations_on_requested_by_id"
     t.index ["status"], name: "index_refund_operations_on_status"
+  end
+
+  create_table "reviews", force: :cascade do |t|
+    t.bigint "org_id", null: false
+    t.bigint "product_id", null: false
+    t.bigint "user_id", null: false
+    t.integer "rating", null: false
+    t.string "title"
+    t.text "body", null: false
+    t.string "status", default: "pending", null: false
+    t.boolean "is_verified_purchase", default: false, null: false
+    t.datetime "moderated_at"
+    t.bigint "moderated_by_id"
+    t.text "moderation_note"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["moderated_by_id"], name: "index_reviews_on_moderated_by_id"
+    t.index ["org_id", "status"], name: "index_reviews_on_org_id_and_status"
+    t.index ["product_id", "status"], name: "index_reviews_on_product_id_and_status"
+    t.index ["product_id", "user_id"], name: "index_reviews_on_product_id_and_user_id", unique: true
+    t.index ["user_id"], name: "index_reviews_on_user_id"
+    t.check_constraint "rating >= 1 AND rating <= 5", name: "check_reviews_rating_range"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'approved'::character varying::text, 'rejected'::character varying::text])", name: "check_reviews_status_inclusion"
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -374,13 +468,22 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_18_140000) do
     t.string "role"
     t.string "name"
     t.string "phone_number"
+    t.datetime "email_verified_at"
+    t.string "email_verification_token_digest"
+    t.datetime "email_verification_sent_at"
+    t.datetime "password_changed_at"
+    t.datetime "deleted_at"
+    t.index ["deleted_at"], name: "index_users_on_deleted_at"
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
+    t.index ["email_verification_token_digest"], name: "index_users_on_email_verification_token_digest"
     t.index ["org_id"], name: "index_users_on_org_id"
     t.index ["phone_number"], name: "index_users_on_phone_number", unique: true
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "addresses", "organizations", column: "org_id"
+  add_foreign_key "addresses", "users"
   add_foreign_key "cart_items", "carts"
   add_foreign_key "cart_items", "product_variants"
   add_foreign_key "cart_items", "products"

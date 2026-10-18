@@ -1,0 +1,253 @@
+# frozen_string_literal: true
+
+class ProductSearchQuery
+  DEFAULT_PER_PAGE = 10
+  MAX_PER_PAGE = 100
+  DEFAULT_AUTOCOMPLETE_LIMIT = 8
+  MAX_AUTOCOMPLETE_LIMIT = 20
+
+  attr_reader :relation, :params, :current_user, :current_org
+
+  def initialize(relation = Product.all, params = {}, current_user: nil, current_org: nil)
+    @relation = relation
+    @params = params.is_a?(ActionController::Parameters) ? params.to_unsafe_h : (params || {}).to_h.with_indifferent_access
+    @current_user = current_user
+    @current_org = current_org
+  end
+
+  def call
+    scope = relation
+
+    scope = apply_org_scope(scope)
+    scope = apply_status_filter(scope)
+    scope = apply_search_filter(scope)
+    scope = apply_category_filter(scope)
+    scope = apply_price_filter(scope)
+    scope = apply_attribute_filter(scope, "size")
+    scope = apply_attribute_filter(scope, "color")
+    scope = apply_stock_filter(scope)
+    scope = apply_sorting(scope)
+    scope = apply_eager_loading(scope)
+
+    scope
+  end
+
+  def page
+    p = params[:page].to_i
+    p > 0 ? p : 1
+  end
+
+  def per_page
+    pp = params[:per_page].to_i
+    if pp <= 0
+      DEFAULT_PER_PAGE
+    else
+      [pp, MAX_PER_PAGE].min
+    end
+  end
+
+  def self.autocomplete(term, current_org: nil, limit: DEFAULT_AUTOCOMPLETE_LIMIT)
+    return [] if term.blank? || term.to_s.strip.length < 2
+
+    cleaned_term = term.to_s.strip
+    sanitized = ActiveRecord::Base.sanitize_sql_like(cleaned_term)
+    effective_limit = [[limit.to_i, 1].max, MAX_AUTOCOMPLETE_LIMIT].min
+
+    scope = Product.where(status: "active")
+                   .includes(:category, :variants, images_attachments: :blob)
+
+    scope = scope.where(org_id: current_org.id) if current_org.present?
+
+    exact_pattern = sanitized
+    prefix_pattern = "#{sanitized}%"
+    substring_pattern = "%#{sanitized}%"
+
+    scope.where("products.name ILIKE :sub OR products.description ILIKE :sub", sub: substring_pattern)
+         .order(
+           Arel.sql(
+             ActiveRecord::Base.sanitize_sql_array([
+               "CASE " \
+               "WHEN LOWER(products.name) = LOWER(?) THEN 1 " \
+               "WHEN LOWER(products.name) ILIKE LOWER(?) THEN 2 " \
+               "ELSE 3 END, products.name ASC, products.id ASC",
+               exact_pattern,
+               prefix_pattern
+             ])
+           )
+         )
+         .limit(effective_limit)
+  end
+
+  private
+
+  def apply_org_scope(scope)
+    if current_org.present?
+      scope.where(org_id: current_org.id)
+    elsif params[:org_id].present?
+      org_id = params[:org_id].to_i
+      org_id > 0 ? scope.where(org_id: org_id) : scope
+    else
+      scope
+    end
+  end
+
+  def apply_status_filter(scope)
+    status_param = params[:status].to_s.strip.downcase
+
+    if status_param.present?
+      case status_param
+      when "all"
+        scope
+      when "active", "inactive", "archived"
+        scope.where(status: status_param)
+      else
+        # Unknown status: default to active for safety
+        scope.where(status: "active")
+      end
+    elsif current_user.nil?
+      # Public storefront defaults to active products only
+      scope.where(status: "active")
+    else
+      scope
+    end
+  end
+
+  def apply_search_filter(scope)
+    query_str = (params[:search] || params[:q]).to_s.strip
+    return scope if query_str.blank?
+
+    sanitized = ActiveRecord::Base.sanitize_sql_like(query_str)
+    term = "%#{sanitized}%"
+    scope.where("products.name ILIKE :term OR products.description ILIKE :term", term: term)
+  end
+
+  def apply_category_filter(scope)
+    raw_cat = params[:category_id] || params[:category_ids]
+    return scope if raw_cat.blank?
+
+    category_ids = parse_ids(raw_cat)
+    return scope if category_ids.empty?
+
+    # Include descendants/subcategories for predictable browsing
+    child_ids = Category.where(parent_id: category_ids).pluck(:id)
+    all_category_ids = (category_ids + child_ids).uniq
+
+    scope.where(category_id: all_category_ids)
+  end
+
+  def apply_price_filter(scope)
+    min_price = parse_decimal(params[:min_price])
+    max_price = parse_decimal(params[:max_price])
+
+    return scope if min_price.nil? && max_price.nil?
+
+    # Prices reside on ProductVariant in the Carty schema
+    variant_scope = ProductVariant.where(is_active: true)
+    variant_scope = variant_scope.where("product_variants.price >= ?", min_price) if min_price.present?
+    variant_scope = variant_scope.where("product_variants.price <= ?", max_price) if max_price.present?
+
+    scope.where(id: variant_scope.select(:product_id))
+  end
+
+  def apply_attribute_filter(scope, attribute_key)
+    raw_values = params[attribute_key.to_sym] || params[attribute_key.to_s]
+    return scope if raw_values.blank?
+
+    values = parse_string_list(raw_values)
+    return scope if values.empty?
+
+    # 1. Match via ProductAttribute table
+    attr_subquery = ProductAttribute.where(
+      "LOWER(product_attributes.key) = :key AND LOWER(product_attributes.value) IN (:vals)",
+      key: attribute_key.downcase,
+      vals: values
+    ).select(:product_id)
+
+    # 2. Match via ProductVariant name using whole-word boundary (\m...\M)
+    regex_clauses = values.map { "product_variants.name ~* ?" }.join(" OR ")
+    regex_args = values.map { |v| "\\m#{Regexp.escape(v)}\\M" }
+
+    variant_subquery = ProductVariant.where(is_active: true)
+                                     .where(regex_clauses, *regex_args)
+                                     .select(:product_id)
+
+    scope.where("products.id IN (#{attr_subquery.to_sql}) OR products.id IN (#{variant_subquery.to_sql})")
+  end
+
+  def apply_stock_filter(scope)
+    raw_stock = params[:in_stock]
+    return scope if raw_stock.nil? || raw_stock.to_s.strip.empty?
+
+    normalized = raw_stock.to_s.strip.downcase
+    in_stock_variant_ids = ProductVariant.where(is_active: true).where("product_variants.stock > 0").select(:product_id)
+
+    if %w[true 1 yes].include?(normalized)
+      scope.where(id: in_stock_variant_ids)
+    elsif %w[false 0 no].include?(normalized)
+      scope.where.not(id: in_stock_variant_ids)
+    else
+      scope
+    end
+  end
+
+  def apply_sorting(scope)
+    sort_option = (params[:sort] || params[:order]).to_s.strip.downcase
+
+    case sort_option
+    when "price_asc", "price_low_to_high"
+      aggregate_subquery = ProductVariant.where(is_active: true)
+                                         .group(:product_id)
+                                         .select("product_variants.product_id, MIN(product_variants.price) AS sort_price")
+      scope.joins("LEFT JOIN (#{aggregate_subquery.to_sql}) AS vp ON vp.product_id = products.id")
+           .order(Arel.sql("vp.sort_price ASC NULLS LAST, products.id ASC"))
+
+    when "price_desc", "price_high_to_low"
+      aggregate_subquery = ProductVariant.where(is_active: true)
+                                         .group(:product_id)
+                                         .select("product_variants.product_id, MAX(product_variants.price) AS sort_price")
+      scope.joins("LEFT JOIN (#{aggregate_subquery.to_sql}) AS vp ON vp.product_id = products.id")
+           .order(Arel.sql("vp.sort_price DESC NULLS LAST, products.id DESC"))
+
+    when "oldest", "created_at_asc"
+      scope.order(Arel.sql("products.created_at ASC, products.id ASC"))
+
+    when "name_asc"
+      scope.order(Arel.sql("products.name ASC, products.id ASC"))
+
+    when "name_desc"
+      scope.order(Arel.sql("products.name DESC, products.id DESC"))
+
+    else
+      # Default: newest with deterministic tie-breaker
+      # Note: 'rating' and 'popularity' are safely handled by falling back to newest
+      # because Carty does not yet have a reviews table or view/analytics counter.
+      scope.order(Arel.sql("products.created_at DESC, products.id DESC"))
+    end
+  end
+
+  def apply_eager_loading(scope)
+    scope.includes(:category, :variants, :product_attributes, images_attachments: :blob)
+  end
+
+  def parse_ids(value)
+    items = value.is_a?(Array) ? value : value.to_s.split(",")
+    items.map { |item| item.to_s.strip.to_i }.reject { |id| id <= 0 }
+  end
+
+  def parse_decimal(value)
+    return nil if value.blank?
+
+    str = value.to_s.strip
+    return nil unless str.match?(/\A\d+(\.\d+)?\z/)
+
+    dec = BigDecimal(str)
+    dec >= 0 ? dec : nil
+  rescue ArgumentError, TypeError
+    nil
+  end
+
+  def parse_string_list(value)
+    items = value.is_a?(Array) ? value : value.to_s.split(",")
+    items.map { |item| item.to_s.strip.downcase }.reject(&:blank?)
+  end
+end

@@ -64,4 +64,18 @@ class CustomerMailer < ApplicationMailer
       subject: "Refund Processed: Order ##{order.order_number} - Carty"
     )
   end
+
+  # 5. Email verification token delivery
+  def email_verification(user, raw_token)
+    @user = user
+    @token = raw_token
+    @customer_name = user.name.presence || "Customer"
+    @store_name = user.organization&.name || "Carty"
+    @verification_url = "https://carty.local/verify-email?token=#{raw_token}"
+
+    mail(
+      to: user.email_address,
+      subject: "Verify your email address - #{@store_name}"
+    )
+  end
 end

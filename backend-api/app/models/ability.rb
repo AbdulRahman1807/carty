@@ -2,12 +2,14 @@ class Ability
   include CanCan::Ability
 
   def initialize(user)
+    alias_action :autocomplete, to: :read
     can :read, [Category, Product]
+    can :read, Review, status: "approved"
 
     return unless user
 
     if user.admin?
-      can :manage, [Category, Product, Order], org_id: user.org_id
+      can :manage, [Category, Product, Order, Review, Address], org_id: user.org_id
       can :manage, Payment
       can :manage, User
 
@@ -18,8 +20,11 @@ class Ability
       can :read, ProductVariant
       can :read, User, id: user.id
       can :update, User, id: user.id
+      can :manage, Address, user_id: user.id, org_id: user.org_id
       can :create, Order
       can [:read, :update, :cancel], Order, user_id: user.id
+      can :create, Review
+      can [:read, :update, :destroy], Review, user_id: user.id
     end
   end
 end

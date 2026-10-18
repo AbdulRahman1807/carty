@@ -5,9 +5,9 @@ module Api
       include Authorization
       include ResponseRenderingConcern
 
-      allow_unauthenticated_access only: [:create]
+      allow_unauthenticated_access only: [:create, :preview]
       load_and_authorize_resource
-      skip_load_and_authorize_resource only: [:create]
+      skip_load_and_authorize_resource only: [:create, :preview]
 
       def index
         orders = Order.accessible_by(current_ability)
@@ -32,6 +32,47 @@ module Api
         render_success(OrderBlueprint.render_as_json(@order))
       end
 
+      def preview
+        items = params[:items]
+        if items.blank?
+          return render_error("common.validation_error", "Items required", :bad_request)
+        end
+
+        shipping_addr = nil
+        addr_id = params[:address_id].presence || params.dig(:order, :address_id).presence
+        if addr_id.present? && current_user
+          saved_addr = current_user.addresses.find_by(id: addr_id)
+          shipping_addr = saved_addr&.to_order_snapshot
+        end
+
+        shipping_addr ||= if params[:shipping_address].present?
+          params[:shipping_address].respond_to?(:to_unsafe_h) ? params[:shipping_address].to_unsafe_h : params[:shipping_address]
+        elsif params.dig(:order, :shipping_address).present?
+          params[:order][:shipping_address].respond_to?(:to_unsafe_h) ? params[:order][:shipping_address].to_unsafe_h : params[:order][:shipping_address]
+        else
+          {}
+        end
+
+        coupon_code = params[:coupon_code].presence || params.dig(:order, :coupon_code).presence
+
+        first_item = Array(items).first
+        product = Product.find_by(id: first_item&.[](:product_id) || first_item&.[]("product_id"))
+        org = product&.organization || current_user&.organization
+
+        begin
+          quote = PricingService.quote(
+            items: items,
+            shipping_address: shipping_addr,
+            coupon_code: coupon_code,
+            user: current_user,
+            organization: org
+          )
+          render_success(quote)
+        rescue PricingService::PricingError => e
+          render_error("common.operation_failed", e.message, :unprocessable_entity)
+        end
+      end
+
       def create
         @order = Order.new(order_params)
         assign_order_owner!
@@ -41,12 +82,26 @@ module Api
           return handle_response(@order)
         end
 
-        if current_user.blank? && guest_shipping_address.blank?
-          @order.errors.add(:base, "Shipping address is required for guest checkout")
+        shipping_addr = nil
+        addr_id = params[:address_id].presence || params.dig(:order, :address_id).presence
+        if addr_id.present? && current_user
+          saved_addr = current_user.addresses.find_by(id: addr_id)
+          shipping_addr = saved_addr&.to_order_snapshot
+        end
+        shipping_addr ||= guest_shipping_address
+        if shipping_addr.blank? || shipping_addr["address"].blank? || shipping_addr["zip_code"].blank?
+          @order.errors.add(:base, "Delivery address with street address and zip code is required to place an order")
           return handle_response(@order)
         end
 
-        @order.shipping_address = serialize_address(guest_shipping_address || {})
+        # Serviceability check for physical delivery
+        svc = ShippingCalculator.serviceability(shipping_addr)
+        unless svc[:serviceable]
+          @order.errors.add(:base, svc[:error_message] || "Delivery is not available to this address")
+          return handle_response(@order)
+        end
+
+        @order.shipping_address = serialize_address(shipping_addr || {})
 
         ActiveRecord::Base.transaction do
           items = params[:items]
@@ -56,8 +111,10 @@ module Api
             raise ActiveRecord::Rollback
           end
 
+          items_payload = []
+
           items.each do |item|
-            product = Product.find_by(id: item[:product_id])
+            product = Product.find_by(id: item[:product_id] || item["product_id"])
             unless product
               @order.errors.add(:base, "Product not found")
               raise ActiveRecord::Rollback
@@ -68,13 +125,13 @@ module Api
               raise ActiveRecord::Rollback
             end
 
-            variant = product.variants.find_by(id: item[:product_variant_id])
+            variant = product.variants.find_by(id: item[:product_variant_id] || item["product_variant_id"])
             unless variant
               @order.errors.add(:base, "Variant not found")
               raise ActiveRecord::Rollback
             end
 
-            qty = item[:quantity].to_i
+            qty = (item[:quantity] || item["quantity"]).to_i
 
             if qty < 1
               @order.errors.add(:base, "Invalid quantity")
@@ -90,22 +147,82 @@ module Api
 
             variant.update!(stock: variant.stock - qty)
 
+            line_total = (variant.price.to_d * qty).round(2, BigDecimal::ROUND_HALF_UP)
+
             @order.order_items.build(
               product_id: product.id,
               product_variant_id: variant.id,
               product_name: product.name,
               price: variant.price,
-              quantity: qty
+              quantity: qty,
+              total: line_total
             )
+
+            items_payload << {
+              product_id: product.id,
+              product_variant_id: variant.id,
+              product_name: product.name,
+              quantity: qty
+            }
           end
+
+          # Coupon Validation & Locking under transaction
+          coupon_code = params[:coupon_code].presence || order_params[:coupon_code].presence
+          coupon = nil
+          if coupon_code.present?
+            coupon = Coupon.where(org_id: @order.org_id).find_by(code: coupon_code.to_s.strip.upcase)
+            unless coupon
+              @order.errors.add(:base, "Coupon not found")
+              raise ActiveRecord::Rollback
+            end
+
+            coupon.lock!
+          end
+
+          # Centralized Authoritative Server-side Pricing
+          begin
+            pricing = PricingService.calculate(
+              items: items_payload,
+              shipping_address: shipping_addr,
+              coupon: coupon,
+              user: @order.user,
+              organization: @order.organization
+            )
+          rescue PricingService::PricingError => e
+            @order.errors.add(:base, e.message)
+            raise ActiveRecord::Rollback
+          end
+
+          unless pricing[:serviceable]
+            @order.errors.add(:base, pricing[:error_message] || "Shipping serviceability check failed")
+            raise ActiveRecord::Rollback
+          end
+
+          @order.coupon = coupon
+          @order.coupon_code = coupon&.code
+          @order.subtotal = pricing[:subtotal]
+          @order.discount = pricing[:discount]
+          @order.shipping_fee = pricing[:shipping_fee]
+          @order.tax = pricing[:tax]
+          @order.total = pricing[:total]
+          @order.pricing_details = pricing[:pricing_details]
 
           unless @order.save
             raise ActiveRecord::Rollback
           end
+
+          if coupon.present? && pricing[:discount] > 0
+            @order.create_coupon_redemption!(
+              coupon: coupon,
+              user: @order.user,
+              discount_amount: pricing[:discount],
+              status: "reserved"
+            )
+          end
         end
 
         if @order.persisted?
-          #Clear user's cart after successful order
+          # Clear user's cart after successful order
           current_user&.cart&.cart_items&.destroy_all
 
           render_success(
@@ -160,8 +277,8 @@ end
       def order_params
         if params[:order].present?
           params.require(:order).permit(
-            :shipping_fee,
-            :tax,
+            :coupon_code,
+            :address_id,
             shipping_address: %i[full_name email phone address city state zip_code]
           )
         else
@@ -253,7 +370,15 @@ end
 
       def guest_shipping_address
         shipping_address = order_params[:shipping_address]
-        shipping_address.respond_to?(:to_h) ? shipping_address.to_h : {}
+        if shipping_address.respond_to?(:to_unsafe_h)
+          shipping_address.to_unsafe_h.stringify_keys
+        elsif shipping_address.respond_to?(:to_h)
+          shipping_address.to_h.stringify_keys
+        elsif shipping_address.is_a?(Hash)
+          shipping_address.stringify_keys
+        else
+          {}
+        end
       end
 
       def serialize_address(address)

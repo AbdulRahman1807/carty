@@ -25,6 +25,11 @@ module Api
 
         @user = User.find_by(id: decoded[:user_id])
         return render_unauthorized("User not found") unless @user
+        return render_unauthorized("Account has been deleted") if @user.deleted?
+
+        if @user.password_changed_at.present? && decoded[:auth_time].to_i < @user.password_changed_at.to_i
+          return render_unauthorized("Session revoked due to password change, please log in again")
+        end
 
         auth_time = decoded[:auth_time]
         if JsonWebToken.session_expired?(auth_time)
@@ -47,6 +52,11 @@ module Api
 
         if @user.nil?
           handle_response(success: false, error: "User not found", status: :not_found)
+          return false
+        end
+
+        if @user.deleted?
+          handle_response(success: false, error: "Account has been deleted", status: :unauthorized)
           return false
         end
 

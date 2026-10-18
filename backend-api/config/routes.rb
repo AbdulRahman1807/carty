@@ -13,6 +13,25 @@ Rails.application.routes.draw do
       post   "refresh", to: "sessions#refresh"
       delete "logout",  to: "sessions#destroy"
       get    "me",      to: "users#me"
+      delete "me",      to: "accounts#destroy"
+
+      # Account Management
+      resource :account, only: [:show, :destroy] do
+        patch :password, action: :change_password
+        put   :password, action: :change_password
+      end
+
+      # Address Book
+      resources :addresses do
+        member do
+          patch :set_default
+        end
+      end
+
+      # Email Verification
+      post "email_verification/verify", to: "email_verifications#verify"
+      post "email_verification/resend", to: "email_verifications#resend"
+      get  "email_verification/status", to: "email_verifications#status"
 
       resource :session, only: [:create, :destroy]
       resources :passwords, param: :token
@@ -36,7 +55,13 @@ Rails.application.routes.draw do
         member do
           patch :cancel
         end
+        collection do
+          post :preview
+        end
       end
+
+      # Coupons
+      post "coupons/validate", to: "coupons#validate"
 
       # Payments
       post "payments/create_order", to: "payments#create_order"
@@ -48,7 +73,22 @@ Rails.application.routes.draw do
       resources :categories
 
       resources :products do
+        collection do
+          get :autocomplete
+        end
         resources :variants, controller: "product_variants"
+        resources :reviews, only: [:index, :create, :update, :destroy] do
+          collection do
+            get :my_review
+          end
+        end
+      end
+
+      # Reviews Admin
+      resources :reviews, only: [:index] do
+        member do
+          patch :moderate
+        end
       end
 
       resources :users

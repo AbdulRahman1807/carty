@@ -4,15 +4,21 @@ module Api
       include Authorization
       include Crudable
 
-      allow_unauthenticated_access only: [:index, :show]
-      load_and_authorize_resource
+      allow_unauthenticated_access only: [:index, :show, :autocomplete]
+      load_and_authorize_resource except: [:autocomplete]
 
       def index
-        products = scoped_collection
-                     .paginate(
-                       page: params[:page] || 1,
-                       per_page: params[:per_page] || 10
-                     )
+        query = ProductSearchQuery.new(
+          model_class.all,
+          params,
+          current_user: current_user,
+          current_org: current_org
+        )
+
+        products = query.call.paginate(
+          page: query.page,
+          per_page: query.per_page
+        )
 
         render_success(
           {
@@ -26,6 +32,41 @@ module Api
           },
           success_response_key
         )
+      end
+
+      def autocomplete
+        authorize! :read, Product
+
+        suggestions = ProductSearchQuery.autocomplete(
+          params[:q] || params[:search],
+          current_org: current_org,
+          limit: params[:limit] || ProductSearchQuery::DEFAULT_AUTOCOMPLETE_LIMIT
+        )
+
+        serialized = suggestions.map do |product|
+          active_variants = product.variants.select(&:is_active)
+          prices = active_variants.map(&:price).compact
+          min_price = prices.min
+          max_price = prices.max
+
+          thumbnail_url = if product.images.attached?
+                            Rails.application.routes.url_helpers.rails_blob_url(product.images.first)
+                          else
+                            product.image_url
+                          end
+
+          {
+            id: product.id,
+            name: product.name,
+            category_id: product.category_id,
+            category_name: product.category&.name,
+            min_price: min_price&.to_f,
+            max_price: max_price&.to_f,
+            image_url: thumbnail_url
+          }
+        end
+
+        render_success(serialized, success_response_key)
       end
 
       def create
@@ -152,17 +193,8 @@ module Api
       end
 
       def scoped_collection
-        scope = model_class
-                  .includes(:variants, :category)
-                  .order(created_at: :desc)
-
+        scope = model_class.all
         scope = scope.where(org_id: current_org.id) if current_user
-
-        if params[:search].present?
-          term = "%#{params[:search]}%"
-          scope = scope.where("products.name ILIKE ?", term)
-        end
-
         scope
       end
     end

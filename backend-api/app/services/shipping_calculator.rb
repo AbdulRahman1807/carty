@@ -1,0 +1,224 @@
+# app/services/shipping_calculator.rb
+# frozen_string_literal: true
+
+class ShippingCalculator
+  DEFAULT_FLAT_RATE = BigDecimal("50.00")
+  DEFAULT_FREE_SHIPPING_THRESHOLD = BigDecimal("999.00")
+  DEFAULT_REMOTE_SURCHARGE = BigDecimal("100.00")
+  DEFAULT_REMOTE_ZONES = [
+    "Andaman and Nicobar Islands",
+    "Ladakh",
+    "Lakshadweep"
+  ].freeze
+  DEFAULT_UNSERVICEABLE_PINCODES = %w[000000 999999].freeze
+
+  CalculationResult = Struct.new(
+    :shipping_fee,
+    :free_shipping,
+    :rule_applied,
+    :serviceable,
+    :error_message,
+    :details,
+    keyword_init: true
+  )
+
+  class << self
+    def flat_rate
+      @flat_rate || Rails.application.config.x.shipping&.dig(:flat_rate) || DEFAULT_FLAT_RATE
+    end
+
+    def flat_rate=(val)
+      @flat_rate = val ? BigDecimal(val.to_s) : nil
+    end
+
+    def free_shipping_threshold
+      @free_shipping_threshold || Rails.application.config.x.shipping&.dig(:free_shipping_threshold) || DEFAULT_FREE_SHIPPING_THRESHOLD
+    end
+
+    def free_shipping_threshold=(val)
+      @free_shipping_threshold = val ? BigDecimal(val.to_s) : nil
+    end
+
+    def remote_surcharge
+      @remote_surcharge || Rails.application.config.x.shipping&.dig(:remote_surcharge) || DEFAULT_REMOTE_SURCHARGE
+    end
+
+    def remote_surcharge=(val)
+      @remote_surcharge = val ? BigDecimal(val.to_s) : nil
+    end
+
+    def remote_zones
+      @remote_zones || Rails.application.config.x.shipping&.dig(:remote_zones) || DEFAULT_REMOTE_ZONES
+    end
+
+    def remote_zones=(val)
+      @remote_zones = val
+    end
+
+    def unserviceable_pincodes
+      @unserviceable_pincodes || Rails.application.config.x.shipping&.dig(:unserviceable_pincodes) || DEFAULT_UNSERVICEABLE_PINCODES
+    end
+
+    def unserviceable_pincodes=(val)
+      @unserviceable_pincodes = val
+    end
+
+    def reset_configuration!
+      @flat_rate = nil
+      @free_shipping_threshold = nil
+      @remote_surcharge = nil
+      @remote_zones = nil
+      @unserviceable_pincodes = nil
+    end
+
+    # Validates serviceability for a given address
+    # Address can be a Hash, ActionController::Parameters, JSON string, or nil.
+    def serviceability(address)
+      addr = normalize_address(address)
+      return { serviceable: true, error_message: nil } if addr.blank?
+
+      pincode = extract_pincode(addr)
+      if pincode.blank?
+        return {
+          serviceable: false,
+          error_message: "Postal code is required for delivery"
+        }
+      end
+
+      # Validate 6-digit Indian postal code format
+      unless pincode.match?(/\A[1-9]\d{5}\z/)
+        return {
+          serviceable: false,
+          error_message: "Invalid 6-digit postal code format: #{pincode}"
+        }
+      end
+
+      # Check blacklist/unserviceable areas
+      if unserviceable_pincodes.include?(pincode)
+        return {
+          serviceable: false,
+          error_message: "Delivery is currently unserviceable for pincode #{pincode}"
+        }
+      end
+
+      { serviceable: true, error_message: nil }
+    end
+
+    # Authoritative calculation of shipping fee based on subtotal and address
+    def calculate(subtotal:, address: nil)
+      subtotal_bd = BigDecimal(subtotal.to_s).round(2, BigDecimal::ROUND_HALF_UP)
+      addr = normalize_address(address)
+
+      # 1. Serviceability check
+      svc = serviceability(addr)
+      unless svc[:serviceable]
+        return CalculationResult.new(
+          shipping_fee: BigDecimal("0.00"),
+          free_shipping: false,
+          rule_applied: "unserviceable_location",
+          serviceable: false,
+          error_message: svc[:error_message],
+          details: { reason: svc[:error_message] }
+        )
+      end
+
+      # 2. If no address or empty address provided, default fee is 0.00
+      if addr.blank? || !has_location_data?(addr)
+        return CalculationResult.new(
+          shipping_fee: BigDecimal("0.00"),
+          free_shipping: false,
+          rule_applied: "no_address_provided",
+          serviceable: true,
+          error_message: nil,
+          details: { note: "Shipping calculated when delivery address is provided" }
+        )
+      end
+
+      # 3. Check for Free Shipping Threshold
+      threshold = free_shipping_threshold
+      if threshold.present? && threshold > 0 && subtotal_bd >= threshold
+        return CalculationResult.new(
+          shipping_fee: BigDecimal("0.00"),
+          free_shipping: true,
+          rule_applied: "free_shipping_threshold",
+          serviceable: true,
+          error_message: nil,
+          details: {
+            threshold: threshold.to_f,
+            subtotal: subtotal_bd.to_f
+          }
+        )
+      end
+
+      # 4. Regional rules (e.g. Remote zones like Andaman & Nicobar, Ladakh, Lakshadweep)
+      state = addr["state"].to_s.strip
+      if remote_zone?(state)
+        total_fee = (flat_rate + remote_surcharge).round(2, BigDecimal::ROUND_HALF_UP)
+        return CalculationResult.new(
+          shipping_fee: total_fee,
+          free_shipping: false,
+          rule_applied: "regional_remote_zone",
+          serviceable: true,
+          error_message: nil,
+          details: {
+            zone: state,
+            base_rate: flat_rate.to_f,
+            surcharge: remote_surcharge.to_f
+          }
+        )
+      end
+
+      # 5. Standard flat rate
+      CalculationResult.new(
+        shipping_fee: flat_rate.round(2, BigDecimal::ROUND_HALF_UP),
+        free_shipping: false,
+        rule_applied: "standard_flat_rate",
+        serviceable: true,
+        error_message: nil,
+        details: {
+          rate: flat_rate.to_f,
+          free_shipping_threshold: threshold&.to_f
+        }
+      )
+    end
+
+    private
+
+    def normalize_address(address)
+      return {} if address.blank?
+
+      if address.is_a?(String)
+        begin
+          parsed = JSON.parse(address)
+          return parsed.is_a?(Hash) ? parsed.stringify_keys : {}
+        rescue JSON::ParserError
+          return {}
+        end
+      end
+
+      if address.respond_to?(:to_unsafe_h)
+        address.to_unsafe_h.stringify_keys
+      elsif address.respond_to?(:to_h)
+        address.to_h.stringify_keys
+      else
+        {}
+      end
+    end
+
+    def extract_pincode(addr)
+      code = addr["zip_code"] || addr["zip"] || addr["pincode"] || addr["postal_code"]
+      code.to_s.strip
+    end
+
+    def has_location_data?(addr)
+      addr["zip_code"].present? || addr["pincode"].present? ||
+        addr["state"].present? || addr["city"].present? || addr["address"].present?
+    end
+
+    def remote_zone?(state)
+      return false if state.blank?
+
+      remote_zones.any? { |rz| rz.casecmp?(state) }
+    end
+  end
+end

@@ -1,0 +1,65 @@
+# app/models/review.rb
+# frozen_string_literal: true
+
+class Review < ApplicationRecord
+  STATUSES = %w[pending approved rejected].freeze
+
+  belongs_to :organization, foreign_key: :org_id
+  belongs_to :product
+  belongs_to :user
+  belongs_to :moderated_by, class_name: "User", optional: true
+
+  before_validation :assign_org_id, on: :create
+
+  validates :rating, presence: true,
+                     numericality: { only_integer: true, greater_than_or_equal_to: 1, less_than_or_equal_to: 5 }
+  validates :status, presence: true, inclusion: { in: STATUSES }
+  validates :body, presence: true, length: { maximum: 5000 }
+  validates :title, length: { maximum: 255 }, allow_blank: true
+  validates :user_id, uniqueness: { scope: :product_id, message: "has already reviewed this product" }
+  validates :org_id, presence: true
+
+  scope :approved, -> { where(status: "approved") }
+  scope :pending, -> { where(status: "pending") }
+  scope :rejected, -> { where(status: "rejected") }
+  scope :recent, -> { order(created_at: :desc) }
+
+  after_commit :recalculate_product_rating, on: [:create, :update, :destroy]
+
+  def approved?
+    status == "approved"
+  end
+
+  def pending?
+    status == "pending"
+  end
+
+  def rejected?
+    status == "rejected"
+  end
+
+  def moderate!(new_status, admin, note = nil)
+    unless STATUSES.include?(new_status.to_s)
+      errors.add(:status, "is not a valid moderation status")
+      return false
+    end
+
+    update(
+      status: new_status.to_s,
+      moderated_at: Time.current,
+      moderated_by: admin,
+      moderation_note: note
+    )
+  end
+
+  private
+
+  def assign_org_id
+    self.org_id ||= product&.org_id
+  end
+
+  def recalculate_product_rating
+    target_product = product || Product.find_by(id: product_id)
+    target_product&.recalculate_rating_aggregates!
+  end
+end

@@ -43,6 +43,9 @@ en:
       deleted:
         message: "Resource deleted successfully"
         status: 200
+      rate_limit:
+        message: "Too many requests. Please try again later."
+        status: :too_many_requests
     payments:
       order_created:
         message: "Payment order created successfully"
@@ -100,4 +103,36 @@ en:
         status: :unprocessable_entity
       refund_failed:
         message: "Refund processing failed"
+        status: :unprocessable_entity
+    coupons:
+      valid:
+        message: "Coupon is valid"
+        status: :ok
+      invalid:
+        message: "Coupon is invalid"
+        status: :unprocessable_entity
+      not_found:
+        message: "Coupon not found"
+        status: :not_found
+      limit_reached:
+        message: "Coupon redemption limit has been reached"
+        status: :unprocessable_entity
+    reviews:
+      created:
+        message: "Review submitted successfully and is pending moderation"
+        status: :created
+      updated:
+        message: "Review updated successfully and is pending moderation"
+        status: :ok
+      deleted:
+        message: "Review deleted successfully"
+        status: :ok
+      moderated:
+        message: "Review moderation status updated successfully"
+        status: :ok
+      already_reviewed:
+        message: "You have already reviewed this product"
+        status: :unprocessable_entity
+      invalid_status:
+        message: "Invalid moderation status"
         status: :unprocessable_entity

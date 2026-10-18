@@ -1,0 +1,12 @@
+Hello <%= @customer_name %>,
+
+Thank you for creating an account with <%= @store_name %>. Please use the following link to verify your email address:
+
+<%= @verification_url %>
+
+Verification token: <%= @token %>
+
+This link will expire in 24 hours. If you did not create an account with <%= @store_name %>, please ignore this email.
+
+Best regards,
+The <%= @store_name %> Team

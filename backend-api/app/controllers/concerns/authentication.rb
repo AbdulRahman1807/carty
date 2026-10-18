@@ -36,13 +36,18 @@ module Authentication
   def current_user
     Current.user ||= begin
       if (token = bearer_token) && (payload = JsonWebToken.decode(token))
-        User.find_by(id: payload[:user_id])
+        user = User.find_by(id: payload[:user_id])
+        return nil if user&.deleted?
+        if user&.password_changed_at.present? && payload[:auth_time].to_i < user.password_changed_at.to_i
+          return nil
+        end
+        user
       end
     end
   end
 
   def current_org
-    Current.user.organization
+    Current.user&.organization
   end
 
   # ---- Errors ----

@@ -9,6 +9,8 @@ module Api
         user.organization = Organization.find_by(slug: "lookz-men") || Organization.find_by(slug: "carty") || Organization.first
 
         if user.save
+          raw_token = user.generate_email_verification_token!
+          CustomerMailer.email_verification(user, raw_token).deliver_later
           token = JsonWebToken.encode(user_id: user.id, auth_time: Time.current.to_i)
           render json: {
             success: true,

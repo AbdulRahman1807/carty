@@ -201,6 +201,7 @@ module Api
                 status: "confirmed",
                 payment_status: "paid"
               )
+              order.confirm_coupon_redemption!
               payment.mark_completed!(params.to_unsafe_h)
 
               CustomerNotificationJob.perform_later("order_confirmation", "Order", order.id) if defined?(CustomerNotificationJob)
@@ -327,6 +328,7 @@ module Api
                     status: "confirmed",
                     payment_status: "paid"
                   )
+                  order.confirm_coupon_redemption!
                   payment.mark_completed!(payload)
                   payment_event.update!(status: "completed")
                   CustomerNotificationJob.perform_later("order_confirmation", "Order", order.id) if defined?(CustomerNotificationJob)

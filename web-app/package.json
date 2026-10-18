@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
-    "test": "npx tsx --test tests/errorBoundaryAndNotFound.test.mjs"
+    "test": "npx tsx --test tests/*.test.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.11.0",

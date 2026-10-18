@@ -15,7 +15,7 @@ class OrderItem < ApplicationRecord
   private
 
   def calculate_total
-    self.total = price.to_f * quantity.to_i
+    self.total = (price.to_d * quantity.to_i).round(2, BigDecimal::ROUND_HALF_UP)
   end
 
   def copy_product_name
