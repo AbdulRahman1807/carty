@@ -26,9 +26,14 @@ module Api
         @user = User.find_by(id: decoded[:user_id])
         return render_unauthorized("User not found") unless @user
 
+        auth_time = decoded[:auth_time]
+        if JsonWebToken.session_expired?(auth_time)
+          return render_unauthorized("Session expired, please log in again")
+        end
+
         @hospital_id = decoded[:hospital_id] if decoded[:role] == "doctor"
 
-        generate_token_response
+        generate_token_response(auth_time: auth_time.to_i)
       end
 
       private
@@ -57,15 +62,18 @@ module Api
         handle_response(success: false, error: message, status: :unauthorized)
       end
 
-      def token_payload
-        {
+      def token_payload(auth_time: Time.current.to_i)
+        payload = {
           user_id: @user.id,
-          exp: 1.month.from_now.to_i
+          auth_time: auth_time.to_i,
+          exp: 24.hours.from_now.to_i,
         }
+        payload[:hospital_id] = @hospital_id if @hospital_id.present?
+        payload
       end
 
-      def generate_token_response
-        token = JsonWebToken.encode(token_payload)
+      def generate_token_response(auth_time: Time.current.to_i)
+        token = JsonWebToken.encode(token_payload(auth_time: auth_time))
         handle_response(success: true, data: { token: token })
       end
     end

@@ -8,10 +8,11 @@ Rails.application.routes.draw do
   namespace :api do
     namespace :v1 do
       # Auth
-      post   "signup", to: "registrations#create"
-      post   "login",  to: "sessions#create"
-      delete "logout", to: "sessions#destroy"
-      get    "me",     to: "users#me"
+      post   "signup",  to: "registrations#create"
+      post   "login",   to: "sessions#create"
+      post   "refresh", to: "sessions#refresh"
+      delete "logout",  to: "sessions#destroy"
+      get    "me",      to: "users#me"
 
       resource :session, only: [:create, :destroy]
       resources :passwords, param: :token

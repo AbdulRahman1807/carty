@@ -59,13 +59,9 @@ module Api
       # Strong params
       # --------------------
       def resource_params
-        params.require(:user).permit(
-          :name,
-          :email_address,
-          :phone_number,
-          :password,
-          :role
-        )
+        permitted = [:name, :email_address, :phone_number, :password]
+        permitted << :role if current_user&.admin?
+        params.require(:user).permit(*permitted)
       end
 
       # --------------------
@@ -95,7 +91,7 @@ module Api
       def users_response(users)
         {
           data: UserBlueprint.render_as_json(users),
-          meta: pagination_meta(users)
+          meta: pagination_meta(users),
         }
       end
 
@@ -104,7 +100,7 @@ module Api
           current_page: collection.current_page,
           per_page: collection.per_page,
           total_pages: collection.total_pages,
-          total_count: collection.total_entries
+          total_count: collection.total_entries,
         }
       end
     end

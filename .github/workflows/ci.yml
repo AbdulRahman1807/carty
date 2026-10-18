@@ -98,3 +98,29 @@ jobs:
         run: |
           ruby -c backend-api/script/backup_crypto.rb
           bash -n backend-api/script/db_backup_restore.sh
+
+  security-audit:
+    name: Security Quality Gates (Brakeman & RuboCop)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3.1'
+          bundler-cache: true
+          working-directory: backend-api
+
+      - name: Run Brakeman Security Scanner
+        run: |
+          cd backend-api
+          bundle exec brakeman -q --ensure-ignore-notes
+
+      - name: Run RuboCop Security Audit
+        run: |
+          cd backend-api
+          bundle exec rubocop --only Security
+
