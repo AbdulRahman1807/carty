@@ -10,14 +10,38 @@ module Api
       skip_load_and_authorize_resource only: [:create, :preview]
 
       def index
-        orders = Order.accessible_by(current_ability)
-                      .includes(:user, order_items: :product)
-                      .order(created_at: :desc)
+        scope = Order.accessible_by(current_ability).includes(:user, order_items: :product)
+
+        # Filters
+        scope = scope.where(status: params[:status]) if params[:status].present?
+        scope = scope.where(payment_status: params[:payment_status]) if params[:payment_status].present?
+
+        if params[:search].present?
+          term = "%#{params[:search].to_s.strip}%"
+          scope = scope.left_joins(:user).where(
+            "orders.order_number ILIKE :term OR orders.tracking_number ILIKE :term OR orders.carrier_name ILIKE :term OR users.name ILIKE :term OR users.email_address ILIKE :term",
+            term: term
+          )
+        end
+
+        if params[:from_date].present?
+          from_time = Time.zone.parse(params[:from_date]) rescue nil
+          scope = scope.where("orders.created_at >= ?", from_time) if from_time
+        end
+
+        if params[:to_date].present?
+          to_time = Time.zone.parse(params[:to_date]) rescue nil
+          scope = scope.where("orders.created_at <= ?", to_time.end_of_day) if to_time
+        end
+
+        orders = scope.order(created_at: :desc)
                       .paginate(page: params[:page] || 1, per_page: params[:per_page] || 10)
+
+        view_mode = current_user&.admin? ? :admin : :default
 
         render_success(
           {
-            data: OrderBlueprint.render_as_json(orders),
+            data: OrderBlueprint.render_as_json(orders, view: view_mode),
             meta: {
               current_page: orders.current_page,
               per_page: orders.per_page,
@@ -29,7 +53,8 @@ module Api
       end
 
       def show
-        render_success(OrderBlueprint.render_as_json(@order))
+        view_mode = current_user&.admin? ? :admin : :default
+        render_success(OrderBlueprint.render_as_json(@order, view: view_mode))
       end
 
       def preview
@@ -237,41 +262,182 @@ module Api
       end
 
       def update
-  new_status = update_params[:status]
+        unless current_user&.admin? && @order.org_id == current_user.org_id
+          return render_error("common.forbidden", "Only administrators can update order fulfillment status", :forbidden)
+        end
 
-  if new_status.present? && !valid_status_transition?(@order.status, new_status)
-    return render_error(
-      "common.operation_failed",
-      "Invalid order status transition",
-      :unprocessable_entity
-    )
-  end
+        new_status = update_params[:status]
+        if new_status.blank?
+          return render_error("common.validation_error", "Status parameter is required", :bad_request)
+        end
 
-  if @order.update(update_params)
-    render_success(OrderBlueprint.render_as_json(@order), "common.updated")
-  else
-    handle_response(@order)
-  end
-end
-  def cancel
-    order = Order.accessible_by(current_ability).find(params[:id])
+        unless @order.valid_status_transition?(new_status)
+          return render_error(
+            "common.operation_failed",
+            "Invalid order status transition from '#{@order.status}' to '#{new_status}'",
+            :unprocessable_entity
+          )
+        end
 
-    unless order.status == "pending"
-      return render_error(
-        "common.operation_failed",
-        "Order cannot be cancelled unless it is pending",
-        :unprocessable_entity
-      )
-    end
+        begin
+          case new_status
+          when "processing"
+            OrderFulfillmentService.mark_processing!(@order, actor: current_user, notes: params[:notes])
+          when "shipped"
+            carrier_name = params[:carrier_name].presence || @order.carrier_name
+            tracking_number = params[:tracking_number].presence || @order.tracking_number
+            tracking_url = params[:tracking_url].presence || @order.tracking_url
+            OrderFulfillmentService.ship!(
+              @order,
+              carrier_name: carrier_name,
+              tracking_number: tracking_number,
+              tracking_url: tracking_url,
+              actor: current_user,
+              notes: params[:notes]
+            )
+          when "delivered"
+            OrderFulfillmentService.deliver!(@order, actor: current_user, notes: params[:notes])
+          when "cancelled"
+            OrderCancellationService.cancel!(@order, actor: current_user, reason: params[:notes])
+          else
+            @order.with_lock do
+              from = @order.status
+              @order.update!(status: new_status)
+              @order.record_fulfillment_event!(
+                event_type: "status_change",
+                from_status: from,
+                to_status: new_status,
+                actor: current_user,
+                notes: params[:notes]
+              )
+            end
+          end
 
-    order.release_inventory!
-    order.update!(status: "cancelled")
+          render_success(OrderBlueprint.render_as_json(@order.reload, view: :admin), "common.updated")
+        rescue OrderFulfillmentService::FulfillmentError, OrderCancellationService::CancellationError => e
+          render_error("common.operation_failed", e.message, e.status_code)
+        end
+      end
 
-    render_success(
-      OrderBlueprint.render_as_json(order),
-      "order_cancelled"
-    )
-  end
+      # POST/PATCH /api/v1/orders/:id/processing
+      def processing
+        unless current_user&.admin? && @order.org_id == current_user.org_id
+          return render_error("common.forbidden", "Admin access required", :forbidden)
+        end
+
+        begin
+          OrderFulfillmentService.mark_processing!(@order, actor: current_user, notes: params[:notes])
+          render_success(OrderBlueprint.render_as_json(@order.reload, view: :admin), "common.updated")
+        rescue OrderFulfillmentService::FulfillmentError => e
+          render_error("common.operation_failed", e.message, e.status_code)
+        end
+      end
+
+      # POST/PATCH /api/v1/orders/:id/ship
+      def ship
+        unless current_user&.admin? && @order.org_id == current_user.org_id
+          return render_error("common.forbidden", "Admin access required", :forbidden)
+        end
+
+        carrier_name = params[:carrier_name].presence || params.dig(:order, :carrier_name)
+        tracking_number = params[:tracking_number].presence || params.dig(:order, :tracking_number)
+        tracking_url = params[:tracking_url].presence || params.dig(:order, :tracking_url)
+        notes = params[:notes].presence || params.dig(:order, :notes)
+
+        begin
+          OrderFulfillmentService.ship!(
+            @order,
+            carrier_name: carrier_name,
+            tracking_number: tracking_number,
+            tracking_url: tracking_url,
+            actor: current_user,
+            notes: notes
+          )
+          render_success(OrderBlueprint.render_as_json(@order.reload, view: :admin), "order_shipped")
+        rescue OrderFulfillmentService::FulfillmentError => e
+          render_error("common.operation_failed", e.message, e.status_code)
+        end
+      end
+
+      # POST/PATCH /api/v1/orders/:id/deliver
+      def deliver
+        unless current_user&.admin? && @order.org_id == current_user.org_id
+          return render_error("common.forbidden", "Admin access required", :forbidden)
+        end
+
+        begin
+          OrderFulfillmentService.deliver!(@order, actor: current_user, notes: params[:notes])
+          render_success(OrderBlueprint.render_as_json(@order.reload, view: :admin), "order_delivered")
+        rescue OrderFulfillmentService::FulfillmentError => e
+          render_error("common.operation_failed", e.message, e.status_code)
+        end
+      end
+
+      # GET /api/v1/orders/:id/timeline
+      def timeline
+        unless (current_user&.admin? && @order.org_id == current_user.org_id) || @order.user_id == current_user&.id
+          return render_error("common.forbidden", "Not authorized to view timeline for this order", :forbidden)
+        end
+
+        events = @order.order_fulfillment_events.chronological
+        view_mode = current_user.admin? ? :admin : :customer
+
+        render_success(OrderFulfillmentEventBlueprint.render_as_json(events, view: view_mode))
+      end
+
+      # GET /api/v1/orders/:id/fulfillment_events
+      def fulfillment_events
+        unless current_user&.admin? && @order.org_id == current_user.org_id
+          return render_error("common.forbidden", "Admin access required", :forbidden)
+        end
+
+        events = @order.order_fulfillment_events.chronological
+        render_success(OrderFulfillmentEventBlueprint.render_as_json(events, view: :admin))
+      end
+
+      # POST /api/v1/orders/:id/return_request
+      def return_request
+        unless @order.user_id == current_user&.id
+          return render_error("common.forbidden", "Not authorized to request return for this order", :forbidden)
+        end
+
+        reason = params[:reason].presence || params.dig(:order_return, :reason)
+        items_payload = params[:items].presence || params.dig(:order_return, :items)
+        notes = params[:notes].presence || params.dig(:order_return, :notes)
+
+        begin
+          ret = OrderReturnService.request_return!(
+            order: @order,
+            user: current_user,
+            reason: reason,
+            items_payload: items_payload,
+            notes: notes
+          )
+          render_success(OrderReturnBlueprint.render_as_json(ret, view: :customer), "return_requested", nil, :created)
+        rescue OrderReturnService::ReturnError => e
+          render_error("common.operation_failed", e.message, e.status_code)
+        end
+      end
+
+      # PATCH /api/v1/orders/:id/cancel
+      def cancel
+        unless (current_user&.admin? && @order.org_id == current_user.org_id) || @order.user_id == current_user&.id
+          return render_error("common.forbidden", "Not authorized to cancel this order", :forbidden)
+        end
+
+        reason = params[:reason].presence || params.dig(:order, :reason)
+
+        begin
+          OrderCancellationService.cancel!(@order, actor: current_user, reason: reason)
+          render_success(
+            OrderBlueprint.render_as_json(@order.reload),
+            "order_cancelled"
+          )
+        rescue OrderCancellationService::CancellationError => e
+          render_error("common.operation_failed", e.message, e.status_code)
+        end
+      end
+
       private
 
       def order_params
@@ -287,19 +453,12 @@ end
       end
 
       def update_params
-        params.require(:order).permit(:status, :payment_status)
+        params.require(:order).permit(:status)
       end
-      def valid_status_transition?(current_status, new_status)
-  allowed_transitions = {
-    "pending" => ["confirmed", "cancelled"],
-    "confirmed" => ["shipped", "cancelled"],
-    "shipped" => ["delivered"],
-    "delivered" => [],
-    "cancelled" => []
-  }
 
-  allowed_transitions[current_status]&.include?(new_status)
-end
+      def valid_status_transition?(current_status, new_status)
+        @order ? @order.valid_status_transition?(new_status) : Order::ALLOWED_TRANSITIONS[current_status]&.include?(new_status)
+      end
       def build_items
         items = params[:items]
 

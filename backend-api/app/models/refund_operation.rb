@@ -45,6 +45,9 @@ class RefundOperation < ApplicationRecord
   end
 
   def mark_failed!(error_message, gateway_data = {})
+    # State machine rule: An already processed refund must never be reversed by a delayed failure event
+    return false if processed?
+
     sanitized_error = error_message.to_s.gsub(/rzp_[a-zA-Z0-9_]+/, "[FILTERED]")
     update!(
       status: "failed",

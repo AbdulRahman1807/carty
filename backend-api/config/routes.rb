@@ -54,9 +54,24 @@ Rails.application.routes.draw do
       resources :orders, only: [:index, :show, :create, :update] do
         member do
           patch :cancel
+          patch :processing
+          patch :ship
+          patch :deliver
+          get   :timeline
+          get   :fulfillment_events
+          post  :return_request
         end
         collection do
           post :preview
+        end
+      end
+
+      # Order Returns
+      resources :order_returns, only: [:index, :show, :create] do
+        member do
+          patch :approve
+          patch :reject
+          patch :receive
         end
       end
 

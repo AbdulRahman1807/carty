@@ -3,6 +3,24 @@ en:
     order_cancelled:
       message: "Order cancelled successfully"
       status: :ok
+    order_shipped:
+      message: "Order marked as shipped successfully"
+      status: :ok
+    order_delivered:
+      message: "Order marked as delivered successfully"
+      status: :ok
+    return_requested:
+      message: "Return request submitted successfully"
+      status: :created
+    return_approved:
+      message: "Return request approved successfully"
+      status: :ok
+    return_rejected:
+      message: "Return request rejected"
+      status: :ok
+    return_completed:
+      message: "Return completed and refund coordinated successfully"
+      status: :ok
     common:
       created:
         message: "Created successfully"

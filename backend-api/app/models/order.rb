@@ -5,22 +5,91 @@ class Order < ApplicationRecord
   has_many :order_items, dependent: :destroy
   has_many :payments, dependent: :destroy
   has_one :coupon_redemption, dependent: :destroy
+  has_many :order_fulfillment_events, dependent: :destroy
+  has_many :order_returns, dependent: :destroy
 
   EXPIRES_AFTER = 30.minutes
-  STATUSES = %w[pending confirmed shipped delivered cancelled payment_requires_review].freeze
-  PAYMENT_STATUSES = %w[unpaid paid refunded].freeze
+  STATUSES = %w[
+    pending
+    confirmed
+    processing
+    shipped
+    delivered
+    cancelled
+    return_requested
+    return_approved
+    return_rejected
+    returned
+    payment_requires_review
+  ].freeze
+
+  PAYMENT_STATUSES = %w[unpaid paid refunded partially_refunded].freeze
+
+  ALLOWED_TRANSITIONS = {
+    "pending" => %w[confirmed cancelled payment_requires_review],
+    "confirmed" => %w[processing shipped cancelled payment_requires_review],
+    "processing" => %w[shipped cancelled],
+    "shipped" => %w[delivered],
+    "delivered" => %w[return_requested],
+    "return_requested" => %w[return_approved return_rejected],
+    "return_approved" => %w[returned cancelled],
+    "return_rejected" => %w[delivered],
+    "returned" => [],
+    "cancelled" => [],
+    "payment_requires_review" => %w[confirmed processing cancelled]
+  }.freeze
 
   validates :order_number, presence: true, uniqueness: true
   validates :status, inclusion: { in: STATUSES }
   validates :payment_status, inclusion: { in: PAYMENT_STATUSES }
   validates :total, numericality: { greater_than_or_equal_to: 0 }
   validates :discount, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
+  validates :tracking_url, format: { with: URI::DEFAULT_PARSER.make_regexp(%w[http https]), message: "must be a valid URL" }, allow_blank: true
 
   scope :requires_review, -> { where(status: "payment_requires_review") }
+  scope :processing, -> { where(status: "processing") }
+  scope :shipped, -> { where(status: "shipped") }
+  scope :delivered, -> { where(status: "delivered") }
+  scope :cancelled, -> { where(status: "cancelled") }
+  scope :returns, -> { where(status: %w[return_requested return_approved return_rejected returned]) }
 
   before_validation :set_defaults, on: :create
   before_validation :generate_order_number, on: :create
+  after_create :record_initial_event
   after_save :recalculate_totals
+
+  def valid_status_transition?(new_status)
+    return true if status == new_status # Idempotent no-op
+    ALLOWED_TRANSITIONS[status]&.include?(new_status)
+  end
+
+  def can_cancel?
+    status.in?(%w[pending confirmed processing payment_requires_review])
+  end
+
+  def can_return?
+    return false unless status == "delivered"
+    delivery_time = delivered_at || updated_at
+    delivery_time >= OrderReturn::RETURN_WINDOW.ago
+  end
+
+  def return_window_expired?
+    return true unless status == "delivered"
+    delivery_time = delivered_at || updated_at
+    delivery_time < OrderReturn::RETURN_WINDOW.ago
+  end
+
+  def record_fulfillment_event!(event_type:, to_status:, from_status: nil, actor: nil, notes: nil, metadata: {})
+    order_fulfillment_events.create!(
+      org_id: org_id,
+      user: actor,
+      event_type: event_type,
+      from_status: from_status || status,
+      to_status: to_status,
+      notes: notes,
+      metadata: metadata || {}
+    )
+  end
 
   def payment_requires_review?
     status == "payment_requires_review"
@@ -121,5 +190,17 @@ class Order < ApplicationRecord
 
   def generate_order_number
     self.order_number ||= "ORD-#{Time.current.to_i}-#{SecureRandom.hex(3).upcase}"
+  end
+
+  def record_initial_event
+    record_fulfillment_event!(
+      event_type: "status_change",
+      from_status: nil,
+      to_status: status,
+      actor: user,
+      metadata: { "order_number" => order_number, "total" => total.to_s }
+    )
+  rescue StandardError => e
+    Rails.logger.warn("Failed to record initial fulfillment event: #{e.message}")
   end
 end

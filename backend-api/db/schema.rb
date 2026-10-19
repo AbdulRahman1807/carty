@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_10_19_050000) do
+ActiveRecord::Schema[8.0].define(version: 2026_10_19_060000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -154,6 +154,24 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_19_050000) do
     t.index ["status", "last_attempted_at"], name: "index_notification_deliveries_status_and_attempted"
   end
 
+  create_table "order_fulfillment_events", force: :cascade do |t|
+    t.bigint "order_id", null: false
+    t.bigint "org_id", null: false
+    t.bigint "user_id"
+    t.string "event_type", null: false
+    t.string "from_status"
+    t.string "to_status", null: false
+    t.text "notes"
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["order_id", "created_at"], name: "index_order_fulfillment_events_on_order_id_and_created_at"
+    t.index ["order_id"], name: "index_order_fulfillment_events_on_order_id"
+    t.index ["org_id", "event_type"], name: "index_order_fulfillment_events_on_org_id_and_event_type"
+    t.index ["org_id"], name: "index_order_fulfillment_events_on_org_id"
+    t.index ["user_id"], name: "index_order_fulfillment_events_on_user_id"
+  end
+
   create_table "order_items", force: :cascade do |t|
     t.bigint "order_id", null: false
     t.bigint "product_id", null: false
@@ -165,6 +183,43 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_19_050000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["order_id", "product_id"], name: "index_order_items_on_order_id_and_product_id"
+  end
+
+  create_table "order_return_items", force: :cascade do |t|
+    t.bigint "order_return_id", null: false
+    t.bigint "order_item_id", null: false
+    t.integer "quantity", default: 1, null: false
+    t.string "reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["order_item_id"], name: "index_order_return_items_on_order_item_id"
+    t.index ["order_return_id", "order_item_id"], name: "index_return_items_unique_per_return", unique: true
+    t.index ["order_return_id"], name: "index_order_return_items_on_order_return_id"
+  end
+
+  create_table "order_returns", force: :cascade do |t|
+    t.bigint "order_id", null: false
+    t.bigint "org_id", null: false
+    t.bigint "user_id", null: false
+    t.string "status", default: "requested", null: false
+    t.string "reason", null: false
+    t.text "admin_notes"
+    t.decimal "refund_amount", precision: 12, scale: 2, default: "0.0", null: false
+    t.datetime "requested_at", null: false
+    t.datetime "actioned_at"
+    t.bigint "actioned_by_id"
+    t.datetime "received_at"
+    t.bigint "received_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actioned_by_id"], name: "index_order_returns_on_actioned_by_id"
+    t.index ["order_id", "status"], name: "index_order_returns_on_order_id_and_status"
+    t.index ["order_id"], name: "index_order_returns_on_order_id"
+    t.index ["org_id", "status"], name: "index_order_returns_on_org_id_and_status"
+    t.index ["org_id"], name: "index_order_returns_on_org_id"
+    t.index ["received_by_id"], name: "index_order_returns_on_received_by_id"
+    t.index ["user_id", "status"], name: "index_order_returns_on_user_id_and_status"
+    t.index ["user_id"], name: "index_order_returns_on_user_id"
   end
 
   create_table "orders", force: :cascade do |t|
@@ -188,8 +243,18 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_19_050000) do
     t.jsonb "pricing_details", default: {}, null: false
     t.bigint "coupon_id"
     t.string "coupon_code"
+    t.string "carrier_name"
+    t.string "tracking_number"
+    t.string "tracking_url"
+    t.datetime "shipped_at"
+    t.datetime "delivered_at"
+    t.datetime "cancelled_at"
+    t.string "cancellation_reason"
     t.index ["coupon_id"], name: "index_orders_on_coupon_id"
     t.index ["order_number"], name: "index_orders_on_order_number", unique: true
+    t.index ["org_id", "status"], name: "index_orders_on_org_id_and_status"
+    t.index ["tracking_number"], name: "index_orders_on_tracking_number"
+    t.index ["user_id", "status"], name: "index_orders_on_user_id_and_status"
   end
 
   create_table "organizations", force: :cascade do |t|
@@ -490,9 +555,19 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_19_050000) do
   add_foreign_key "carts", "organizations", column: "org_id"
   add_foreign_key "carts", "users"
   add_foreign_key "categories", "organizations", column: "org_id"
+  add_foreign_key "order_fulfillment_events", "orders"
+  add_foreign_key "order_fulfillment_events", "organizations", column: "org_id"
+  add_foreign_key "order_fulfillment_events", "users"
   add_foreign_key "order_items", "orders"
   add_foreign_key "order_items", "product_variants"
   add_foreign_key "order_items", "products"
+  add_foreign_key "order_return_items", "order_items"
+  add_foreign_key "order_return_items", "order_returns"
+  add_foreign_key "order_returns", "orders"
+  add_foreign_key "order_returns", "organizations", column: "org_id"
+  add_foreign_key "order_returns", "users"
+  add_foreign_key "order_returns", "users", column: "actioned_by_id"
+  add_foreign_key "order_returns", "users", column: "received_by_id"
   add_foreign_key "orders", "organizations", column: "org_id"
   add_foreign_key "orders", "users"
   add_foreign_key "payment_events", "payments"

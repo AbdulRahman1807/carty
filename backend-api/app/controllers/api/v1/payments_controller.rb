@@ -239,15 +239,18 @@ module Api
         event_id = payload["event_id"] || payload["id"] || request.headers["X-Razorpay-Event-Id"] || "evt_#{SecureRandom.hex(12)}"
 
         payment_entity = payload.dig("payload", "payment", "entity") || {}
+        refund_entity = payload.dig("payload", "refund", "entity") || {}
         gateway_order_id = payment_entity["order_id"]
-        gateway_payment_id = payment_entity["id"]
+        gateway_payment_id = payment_entity["id"] || refund_entity["payment_id"]
 
-        if gateway_order_id.blank?
-          # Gateway ping or event not associated with an order
+        if gateway_order_id.blank? && gateway_payment_id.blank?
+          # Gateway ping or event not associated with an order or payment
           return render json: { status: "ignored" }, status: :ok
         end
 
-        payment = Payment.find_by(payment_reference: gateway_order_id)
+        payment = nil
+        payment = Payment.find_by(payment_reference: gateway_order_id) if gateway_order_id.present?
+        payment ||= Payment.find_by(gateway_payment_id: gateway_payment_id) if gateway_payment_id.present?
         unless payment
           return render json: { status: "order_not_found" }, status: :ok
         end
@@ -335,8 +338,8 @@ module Api
                 end
 
               when "payment.failed"
-                # Delayed failure event: If payment already completed, PRESERVE completed state!
-                if payment.completed?
+                # Delayed failure event: If payment already completed or refunded, PRESERVE completed state!
+                if payment.completed? || payment.refunded? || payment.partially_refunded?
                   payment_event.update!(status: "preserved_completed_state")
                   return render json: { status: "preserved_completed_state" }, status: :ok
                 end
@@ -345,6 +348,38 @@ module Api
                 payment.mark_failed!(payment_entity["error_description"], payload)
                 payment_event.update!(status: "failed")
                 CustomerNotificationJob.perform_later("payment_failed", "Payment", payment.id) if defined?(CustomerNotificationJob)
+
+              when "refund.processed"
+                refund_entity = payload.dig("payload", "refund", "entity") || {}
+                gateway_refund_id = refund_entity["id"]
+                refund_amount_paise = refund_entity["amount"].to_i
+                refund_amount = (refund_amount_paise.to_d / 100).round(2)
+
+                refund_op = payment.refund_operations.find_by(gateway_refund_id: gateway_refund_id) ||
+                            payment.refund_operations.where(amount: refund_amount, status: %w[requested submitted reconciliation_needed]).first
+
+                refund_op&.mark_processed!(gateway_refund_id, payload)
+
+                total_refunded = payment.refund_operations.processed.sum(:amount)
+                new_status = total_refunded >= payment.amount ? "refunded" : "partially_refunded"
+                payment.update!(status: new_status)
+                order.update!(payment_status: new_status)
+                payment_event.update!(status: "completed")
+
+              when "refund.failed"
+                refund_entity = payload.dig("payload", "refund", "entity") || {}
+                gateway_refund_id = refund_entity["id"]
+                err_desc = refund_entity["error_description"] || "Gateway refund failed"
+
+                refund_op = payment.refund_operations.find_by(gateway_refund_id: gateway_refund_id) ||
+                            payment.refund_operations.where(status: %w[requested submitted reconciliation_needed]).first
+
+                if refund_op&.processed?
+                  payment_event.update!(status: "preserved_processed_state")
+                else
+                  refund_op&.mark_failed!(err_desc, payload)
+                  payment_event.update!(status: "failed")
+                end
               end
             end
           end
@@ -371,89 +406,40 @@ module Api
         order = payment.order
         return render_error("common.forbidden", "Not authorized for this store", :forbidden) unless order.org_id == current_user.org_id
 
-        # Strict lock ordering: Order first, then Payment
-        order.with_lock do
-          payment.with_lock do
-            unless payment.completed? || payment.status == "refunded"
-              return render_error("payments.cannot_refund", "Only completed payments can be refunded", :unprocessable_entity)
-            end
+        amount_paise = params[:amount_paise].presence
+        amount = if amount_paise.present?
+          (amount_paise.to_d / 100).round(2)
+        elsif params[:amount].present?
+          params[:amount].to_d.round(2)
+        else
+          payment.amount
+        end
 
-            idempotency_key = params[:idempotency_key].presence || "rfnd_key_#{payment.id}_#{params[:amount_paise] || payment.amount}"
-            existing_op = payment.refund_operations.find_by(idempotency_key: idempotency_key)
+        idempotency_key = params[:idempotency_key].presence || "rfnd_key_#{payment.id}_#{amount_paise || (amount * 100).round}"
 
-            if existing_op&.processed?
-              # Idempotent response: return previously processed refund
-              return render_success(
-                {
-                  payment_id: payment.id,
-                  order_id: order.id,
-                  order_status: order.status,
-                  payment_status: payment.status,
-                  refund_id: existing_op.gateway_refund_id,
-                  idempotency_key: idempotency_key,
-                  is_reused: true
-                },
-                "payments.refunded"
-              )
-            elsif existing_op&.reconciliation_needed?
-              return render_error("payments.refund_failed", "Refund is currently pending gateway reconciliation. Do not submit duplicate refund.", :conflict)
-            end
+        result = RefundService.process_refund(
+          payment: payment,
+          amount: amount,
+          reason: params[:reason],
+          actor: current_user,
+          idempotency_key: idempotency_key
+        )
 
-            amount_paise = params[:amount_paise].presence || (payment.amount.to_d * 100).round.to_i
-            refund_amount = (amount_paise.to_d / 100).round(2)
-
-            refund_op = existing_op || payment.refund_operations.create!(
-              amount: refund_amount,
-              currency: payment.currency,
-              status: "requested",
+        if result[:success]
+          render_success(
+            {
+              payment_id: payment.id,
+              order_id: order.id,
+              order_status: order.status,
+              payment_status: payment.reload.status,
+              refund_id: result[:refund_operation].gateway_refund_id,
               idempotency_key: idempotency_key,
-              requested_by: current_user,
-              reason: params[:reason]
-            )
-
-            refund_op.mark_submitted!
-
-            begin
-              refund_resp = RazorpayService.refund_payment(
-                payment_id: payment.gateway_payment_id || payment.payment_reference,
-                amount_paise: amount_paise,
-                notes: { "refund_reason" => params[:reason] || "Admin initiated refund", "idempotency_key" => idempotency_key }
-              )
-
-              refund_op.mark_processed!(refund_resp.id, refund_resp.to_h)
-
-              payment.update!(
-                status: "refunded",
-                gateway_response: payment.gateway_response.to_h.merge("refund" => refund_resp.to_h)
-              )
-
-              # Update payment_status without modifying order.status (order retains shipped/review/cancelled status)
-              order.update!(payment_status: "refunded")
-
-              CustomerNotificationJob.perform_later("refund_processed", "RefundOperation", refund_op.id) if defined?(CustomerNotificationJob)
-
-              render_success(
-                {
-                  payment_id: payment.id,
-                  order_id: order.id,
-                  order_status: order.status,
-                  payment_status: payment.status,
-                  refund_id: refund_resp.id,
-                  idempotency_key: idempotency_key,
-                  is_reused: false
-                },
-                "payments.refunded"
-              )
-            rescue RazorpayService::PaymentError => e
-              refund_op.mark_failed!(e.message)
-              render_error("payments.refund_failed", e.message, :unprocessable_entity)
-            rescue StandardError => e
-              # Network timeout or gateway uncertainty: flag for reconciliation rather than blindly retrying
-              refund_op.mark_reconciliation_needed!(e.message)
-              Rails.logger.error("[PaymentsController#refund] Gateway timeout or uncertainty: #{e.message}")
-              render_error("payments.refund_failed", "Refund request timed out. Status is marked for reconciliation; do not retry blindly.", :service_unavailable)
-            end
-          end
+              is_reused: result[:is_reused]
+            },
+            "payments.refunded"
+          )
+        else
+          render_error("payments.refund_failed", result[:error], result[:status_code])
         end
       end
 

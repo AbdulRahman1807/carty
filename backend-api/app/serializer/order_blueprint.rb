@@ -1,7 +1,13 @@
+# app/serializer/order_blueprint.rb
+# frozen_string_literal: true
+
 class OrderBlueprint < Blueprinter::Base
   identifier :id
 
-  fields :order_number, :status, :payment_status, :subtotal, :discount, :tax, :shipping_fee, :total, :coupon_id, :coupon_code, :pricing_details, :created_at
+  fields :order_number, :status, :payment_status, :subtotal, :discount, :tax, :shipping_fee, :total,
+         :coupon_id, :coupon_code, :pricing_details, :carrier_name, :tracking_number, :tracking_url,
+         :shipped_at, :delivered_at, :cancelled_at, :cancellation_reason, :created_at
+
   field :shipping_address do |order|
     begin
       JSON.parse(order.shipping_address || "{}")
@@ -12,4 +18,9 @@ class OrderBlueprint < Blueprinter::Base
 
   association :user, blueprint: UserBlueprint
   association :order_items, blueprint: OrderItemBlueprint
+
+  view :admin do
+    association :order_fulfillment_events, blueprint: OrderFulfillmentEventBlueprint, view: :admin
+    association :order_returns, blueprint: OrderReturnBlueprint, view: :admin
+  end
 end

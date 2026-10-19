@@ -1,0 +1,318 @@
+# app/services/order_return_service.rb
+# frozen_string_literal: true
+
+class OrderReturnService
+  class ReturnError < StandardError
+    attr_reader :status_code
+
+    def initialize(message, status_code = :unprocessable_entity)
+      super(message)
+      @status_code = status_code
+    end
+  end
+
+  # Customer submits a return request for eligible delivered order and items
+  def self.request_return!(order:, user:, reason:, items_payload: nil, notes: nil)
+    raise ReturnError.new("Return reason is required", :unprocessable_entity) if reason.blank?
+
+    order.with_lock do
+      unless order.user_id == user.id
+        raise ReturnError.new("Not authorized to request return for this order", :forbidden)
+      end
+
+      unless order.status == "delivered"
+        raise ReturnError.new(
+          "Only delivered orders are eligible for return (current status: '#{order.status}')",
+          :unprocessable_entity
+        )
+      end
+
+      delivery_time = order.delivered_at || order.updated_at
+      if delivery_time < OrderReturn::RETURN_WINDOW.ago
+        days = OrderReturn::RETURN_WINDOW.in_days.to_i
+        raise ReturnError.new(
+          "Return window has expired (#{days} days from delivery)",
+          :unprocessable_entity
+        )
+      end
+
+      # Determine and validate return items
+      items_to_process = []
+      if items_payload.blank?
+        # Full order return request
+        order.order_items.each do |item|
+          active_qty = active_return_quantity_for(item)
+          available_qty = item.quantity - active_qty
+          if available_qty > 0
+            items_to_process << { order_item: item, quantity: available_qty, reason: reason }
+          end
+        end
+
+        if items_to_process.blank?
+          raise ReturnError.new("All items in this order already have active or completed return requests", :unprocessable_entity)
+        end
+      else
+        Array(items_payload).each do |raw_item|
+          item_id = raw_item[:order_item_id] || raw_item["order_item_id"]
+          qty = (raw_item[:quantity] || raw_item["quantity"]).to_i
+          item_reason = raw_item[:reason].presence || raw_item["reason"].presence || reason
+
+          order_item = order.order_items.find_by(id: item_id)
+          unless order_item
+            raise ReturnError.new("Item ##{item_id} does not belong to this order", :unprocessable_entity)
+          end
+
+          if qty < 1
+            raise ReturnError.new("Quantity for '#{order_item.product_name}' must be at least 1", :unprocessable_entity)
+          end
+
+          active_qty = active_return_quantity_for(order_item)
+          available_qty = order_item.quantity - active_qty
+
+          if available_qty <= 0
+            raise ReturnError.new("Item '#{order_item.product_name}' already has an active or completed return request", :unprocessable_entity)
+          end
+
+          if qty > available_qty
+            raise ReturnError.new(
+              "Cannot return #{qty} units of '#{order_item.product_name}'. Only #{available_qty} units available for return.",
+              :unprocessable_entity
+            )
+          end
+
+          items_to_process << { order_item: order_item, quantity: qty, reason: item_reason }
+        end
+      end
+
+      # Calculate estimated refund amount (proportional to order total, or full total if all items returned)
+      raw_items_total = items_to_process.sum { |it| it[:order_item].price * it[:quantity] }
+      total_items_in_order = order.order_items.sum(:quantity)
+      total_returned_qty = items_to_process.sum { |it| it[:quantity] }
+
+      estimated_refund = if total_returned_qty >= total_items_in_order
+        order.total
+      else
+        [raw_items_total.round(2, BigDecimal::ROUND_HALF_UP), order.total].min
+      end
+
+      order_return = order.order_returns.create!(
+        org_id: order.org_id,
+        user: user,
+        status: "requested",
+        reason: reason,
+        admin_notes: notes,
+        refund_amount: estimated_refund,
+        requested_at: Time.current
+      )
+
+      items_to_process.each do |it|
+        order_return.order_return_items.create!(
+          order_item: it[:order_item],
+          quantity: it[:quantity],
+          reason: it[:reason]
+        )
+      end
+
+      order.update!(status: "return_requested")
+
+      order.record_fulfillment_event!(
+        event_type: "return_requested",
+        from_status: "delivered",
+        to_status: "return_requested",
+        actor: user,
+        notes: reason,
+        metadata: {
+          "return_id" => order_return.id,
+          "refund_amount" => estimated_refund.to_s,
+          "items_count" => items_to_process.size
+        }
+      )
+
+      order_return
+    end
+  end
+
+  # Admin approves a customer's return request.
+  # Critical Invariant: DOES NOT assume goods are received. DOES NOT restore inventory or issue refund!
+  def self.approve!(order_return:, admin:, notes: nil)
+    authorize_admin!(order_return, admin)
+
+    order = order_return.order
+    order.with_lock do
+      order_return.with_lock do
+        if order_return.status == "approved"
+          return order_return # Idempotent no-op
+        end
+
+        unless order_return.status == "requested"
+          raise ReturnError.new("Cannot approve return in status '#{order_return.status}'", :unprocessable_entity)
+        end
+
+        order_return.update!(
+          status: "approved",
+          actioned_at: Time.current,
+          actioned_by: admin,
+          admin_notes: notes.presence || order_return.admin_notes
+        )
+
+        order.update!(status: "return_approved")
+
+        order.record_fulfillment_event!(
+          event_type: "return_approved",
+          from_status: "return_requested",
+          to_status: "return_approved",
+          actor: admin,
+          notes: notes,
+          metadata: {
+            "return_id" => order_return.id,
+            "approved_at" => order_return.actioned_at.iso8601
+          }
+        )
+
+        order_return
+      end
+    end
+  end
+
+  # Admin rejects a customer's return request.
+  def self.reject!(order_return:, admin:, reason: nil)
+    authorize_admin!(order_return, admin)
+
+    order = order_return.order
+    order.with_lock do
+      order_return.with_lock do
+        if order_return.status == "rejected"
+          return order_return # Idempotent no-op
+        end
+
+        unless order_return.status == "requested"
+          raise ReturnError.new("Cannot reject return in status '#{order_return.status}'", :unprocessable_entity)
+        end
+
+        order_return.update!(
+          status: "rejected",
+          actioned_at: Time.current,
+          actioned_by: admin,
+          admin_notes: reason.presence || order_return.admin_notes
+        )
+
+        # Return order back to delivered status
+        order.update!(status: "delivered")
+
+        order.record_fulfillment_event!(
+          event_type: "return_rejected",
+          from_status: "return_requested",
+          to_status: "delivered",
+          actor: admin,
+          notes: reason,
+          metadata: {
+            "return_id" => order_return.id,
+            "rejection_reason" => reason
+          }
+        )
+
+        order_return
+      end
+    end
+  end
+
+  # Admin physically receives returned goods at warehouse, restocks inventory, and coordinates refund
+  def self.receive_and_complete!(order_return:, admin:, restock: true, refund_amount: nil, notes: nil)
+    authorize_admin!(order_return, admin)
+
+    order = order_return.order
+    order.with_lock do
+      order_return.with_lock do
+        if order_return.status == "completed"
+          return { order_return: order_return, already_completed: true }
+        end
+
+        unless order_return.status == "approved"
+          raise ReturnError.new(
+            "Return must be approved before receiving items (current status: '#{order_return.status}')",
+            :unprocessable_entity
+          )
+        end
+
+        # Restock inventory if appropriate
+        if restock
+          order_return.order_return_items.includes(order_item: :product_variant).each do |ret_item|
+            variant = ret_item.order_item&.product_variant
+            next unless variant
+
+            variant.with_lock do
+              variant.update!(stock: variant.stock + ret_item.quantity)
+            end
+          end
+        end
+
+        # Coordinate refund through existing Payment & refund_operations
+        final_refund = refund_amount.present? ? BigDecimal(refund_amount.to_s).round(2, BigDecimal::ROUND_HALF_UP) : order_return.refund_amount
+        refund_result = nil
+
+        completed_payment = order.payments.where(status: %w[completed partially_refunded]).last
+        if completed_payment && final_refund > 0
+          refund_result = RefundService.process_refund(
+            payment: completed_payment,
+            amount: final_refund,
+            reason: "Return refund for return ##{order_return.id}: #{notes.presence || order_return.reason}",
+            actor: admin,
+            idempotency_key: "return_rfnd_#{order_return.id}_#{completed_payment.id}"
+          )
+        end
+
+        order_return.update!(
+          status: "completed",
+          received_at: Time.current,
+          received_by: admin,
+          refund_amount: final_refund,
+          admin_notes: notes.presence || order_return.admin_notes
+        )
+
+        # Check if entire order is returned or partial
+        total_items_in_order = order.order_items.sum(:quantity)
+        total_returned_items = OrderReturnItem.joins(:order_return)
+                                              .where(order_returns: { order_id: order.id, status: "completed" })
+                                              .sum(:quantity)
+
+        new_order_status = total_returned_items >= total_items_in_order ? "returned" : "delivered"
+        order.update!(status: new_order_status)
+
+        order.record_fulfillment_event!(
+          event_type: "returned",
+          from_status: "return_approved",
+          to_status: new_order_status,
+          actor: admin,
+          notes: notes,
+          metadata: {
+            "return_id" => order_return.id,
+            "restocked" => restock,
+            "refund_amount" => final_refund.to_s,
+            "order_status" => new_order_status
+          }
+        )
+
+        {
+          order_return: order_return,
+          already_completed: false,
+          refund_result: refund_result
+        }
+      end
+    end
+  end
+
+  private
+
+  def self.active_return_quantity_for(order_item)
+    OrderReturnItem.joins(:order_return)
+                   .where(order_item_id: order_item.id)
+                   .where(order_returns: { status: %w[requested approved received completed] })
+                   .sum(:quantity)
+  end
+
+  def self.authorize_admin!(order_return, admin)
+    unless admin&.admin? && order_return.org_id == admin.org_id
+      raise ReturnError.new("Admin access required for this store", :forbidden)
+    end
+  end
+end
