@@ -15,7 +15,7 @@ module Api
           return render_error("common.validation_error", "Verification token is required", :unprocessable_entity)
         end
 
-        result = User.verify_email_with_token(token)
+        result = User.verify_email_with_token(token, Current.store&.id)
         if result[:success]
           render_success(
             {
@@ -34,8 +34,9 @@ module Api
       # POST /api/v1/email_verification/resend
       def resend
         email = params[:email].to_s.strip.downcase
+        scope = User.active
         user = if email.present?
-                 User.find_by(email_address: email)
+                 scope.find_by(email_address: email)
                else
                  current_user
                end

@@ -75,14 +75,26 @@ class RefundService
         refund_op.mark_submitted!
 
         begin
-          refund_resp = RazorpayService.refund_payment(
-            payment_id: payment.gateway_payment_id || payment.payment_reference,
-            amount_paise: amount_paise,
-            notes: {
-              "refund_reason" => reason || "Refund initiated",
-              "idempotency_key" => key
-            }
-          )
+          gateway = RazorpayGateway.for_store(order.organization) || RazorpayGateway.for_standalone
+          refund_resp = if gateway
+            gateway.refund_payment(
+              payment_id: payment.gateway_payment_id || payment.payment_reference,
+              amount_paise: amount_paise,
+              notes: {
+                "refund_reason" => reason || "Refund initiated",
+                "idempotency_key" => key
+              }
+            )
+          else
+            RazorpayService.refund_payment(
+              payment_id: payment.gateway_payment_id || payment.payment_reference,
+              amount_paise: amount_paise,
+              notes: {
+                "refund_reason" => reason || "Refund initiated",
+                "idempotency_key" => key
+              }
+            )
+          end
 
           refund_op.mark_processed!(refund_resp.id, refund_resp.to_h)
 

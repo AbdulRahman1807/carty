@@ -6,13 +6,14 @@ class ProductSearchQuery
   DEFAULT_AUTOCOMPLETE_LIMIT = 8
   MAX_AUTOCOMPLETE_LIMIT = 20
 
-  attr_reader :relation, :params, :current_user, :current_org
+  attr_reader :relation, :params, :current_user, :current_store
+  alias_method :current_org, :current_store
 
-  def initialize(relation = Product.all, params = {}, current_user: nil, current_org: nil)
+  def initialize(relation = Product.all, params = {}, current_user: nil, current_store: nil, current_org: nil)
     @relation = relation
     @params = params.is_a?(ActionController::Parameters) ? params.to_unsafe_h : (params || {}).to_h.with_indifferent_access
     @current_user = current_user
-    @current_org = current_org
+    @current_store = current_store || current_org || Current.store
   end
 
   def call
@@ -46,17 +47,18 @@ class ProductSearchQuery
     end
   end
 
-  def self.autocomplete(term, current_org: nil, limit: DEFAULT_AUTOCOMPLETE_LIMIT)
+  def self.autocomplete(term, current_store: nil, current_org: nil, limit: DEFAULT_AUTOCOMPLETE_LIMIT)
     return [] if term.blank? || term.to_s.strip.length < 2
+
+    store = current_store || current_org || Current.store
+    return [] unless store.present?
 
     cleaned_term = term.to_s.strip
     sanitized = ActiveRecord::Base.sanitize_sql_like(cleaned_term)
     effective_limit = [[limit.to_i, 1].max, MAX_AUTOCOMPLETE_LIMIT].min
 
-    scope = Product.where(status: "active")
+    scope = Product.where(status: "active", org_id: store.id)
                    .includes(:category, :variants, images_attachments: :blob)
-
-    scope = scope.where(org_id: current_org.id) if current_org.present?
 
     exact_pattern = sanitized
     prefix_pattern = "#{sanitized}%"
@@ -81,13 +83,11 @@ class ProductSearchQuery
   private
 
   def apply_org_scope(scope)
-    if current_org.present?
-      scope.where(org_id: current_org.id)
-    elsif params[:org_id].present?
-      org_id = params[:org_id].to_i
-      org_id > 0 ? scope.where(org_id: org_id) : scope
+    store = current_store || Current.store
+    if store.present?
+      scope.where(org_id: store.id)
     else
-      scope
+      scope.none
     end
   end
 

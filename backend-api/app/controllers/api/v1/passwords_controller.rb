@@ -4,7 +4,9 @@ module Api
       allow_unauthenticated_access
 
       def create
-        if user = User.find_by(email_address: params[:email])
+        email = params[:email].to_s.strip.downcase
+        scope = User.active
+        if (user = scope.find_by(email_address: email))
           PasswordsMailer.reset(user).deliver_later
         end
         # Always return success to prevent email enumeration
@@ -14,11 +16,12 @@ module Api
       def update
         user = User.find_by_token_for(:password_reset, params[:token])
 
-        if user.nil?
+        if user.nil? || user.deleted?
           return handle_response(success: false, error: "Invalid or expired reset token", status: :unprocessable_entity)
         end
 
         if user.update(params.permit(:password, :password_confirmation))
+          user.update_column(:password_changed_at, Time.current)
           handle_response(success: true, message: "Password has been reset successfully.")
         else
           handle_response(success: false, error: user.errors.full_messages.join(", "), status: :unprocessable_entity)

@@ -52,10 +52,10 @@ module Api
       # Query scope
       # --------------------
       def scoped_collection
-        scope = model_class.all
-        return scope unless current_user
+        target_org = current_store || Current.store
+        return model_class.none unless target_org.present?
 
-        scope.where(org_id: current_org.id)
+        model_class.where(org_id: target_org.id)
       end
 
       # --------------------

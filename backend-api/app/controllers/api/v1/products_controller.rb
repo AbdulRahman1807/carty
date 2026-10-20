@@ -6,13 +6,14 @@ module Api
 
       allow_unauthenticated_access only: [:index, :show, :autocomplete]
       load_and_authorize_resource except: [:autocomplete]
+      before_action :verify_storefront_access_state!, only: [:index, :show, :autocomplete]
 
       def index
-        query = ProductSearchQuery.new(
+        query = ::ProductSearchQuery.new(
           model_class.all,
           params,
           current_user: current_user,
-          current_org: current_org
+          current_store: current_store
         )
 
         products = query.call.paginate(
@@ -37,10 +38,10 @@ module Api
       def autocomplete
         authorize! :read, Product
 
-        suggestions = ProductSearchQuery.autocomplete(
+        suggestions = ::ProductSearchQuery.autocomplete(
           params[:q] || params[:search],
-          current_org: current_org,
-          limit: params[:limit] || ProductSearchQuery::DEFAULT_AUTOCOMPLETE_LIMIT
+          current_store: current_store,
+          limit: params[:limit] || ::ProductSearchQuery::DEFAULT_AUTOCOMPLETE_LIMIT
         )
 
         serialized = suggestions.map do |product|
@@ -71,7 +72,7 @@ module Api
 
       def create
         product = model_class.new(resource_params.except(:images))
-        product.org_id = current_org.id if product.respond_to?(:org_id)
+        product.org_id = current_store.id if product.respond_to?(:org_id)
 
         if product.save
           if resource_params[:images].present?
@@ -167,6 +168,19 @@ module Api
 
       private
 
+      def verify_storefront_access_state!
+        org = current_store
+        return unless org&.draft?
+
+        is_store_admin = current_user.present? && current_user.admin? && current_user.org_id == org.id
+        unless is_store_admin
+          render json: {
+            success: false,
+            error: "Store is currently in draft mode and not open to the public"
+          }, status: :forbidden
+        end
+      end
+
       def model_class
         Product
       end
@@ -193,9 +207,10 @@ module Api
       end
 
       def scoped_collection
-        scope = model_class.all
-        scope = scope.where(org_id: current_org.id) if current_user
-        scope
+        target_org = current_store || Current.store
+        return model_class.none unless target_org.present?
+
+        model_class.where(org_id: target_org.id)
       end
     end
   end

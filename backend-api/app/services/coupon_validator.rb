@@ -23,7 +23,7 @@ class CouponValidator
       coupon = find_coupon(coupon, organization) if coupon.is_a?(String)
       return invalid_result(:not_found, "Coupon not found") unless coupon
 
-      # 0. Multi-tenant isolation check
+      # 0. Store scope check
       if organization.present? && coupon.org_id != organization.id
         return invalid_result(:not_found, "Coupon not found", coupon)
       end

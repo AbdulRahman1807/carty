@@ -80,9 +80,34 @@ module Api
 
         coupon_code = params[:coupon_code].presence || params.dig(:order, :coupon_code).presence
 
-        first_item = Array(items).first
-        product = Product.find_by(id: first_item&.[](:product_id) || first_item&.[]("product_id"))
-        org = product&.organization || current_user&.organization
+        org = Current.store || current_user&.organization
+        unless org
+          return render_error("common.bad_request", "Store context required for preview", :bad_request)
+        end
+
+        is_store_admin = current_user.present? && current_user.admin? && current_user.org_id == org.id
+        if org.draft? && !is_store_admin
+          return render_error("common.forbidden", "This store is currently in draft mode and not accepting orders", :forbidden)
+        end
+
+        # Store catalog item validation: Every item must belong to this store's catalog
+        items_list = items.is_a?(Array) ? items : [items]
+        items_list.each do |item|
+          p_id = item[:product_id] || item["product_id"]
+          pv_id = item[:product_variant_id] || item["product_variant_id"]
+
+          product = Product.where(org_id: org.id).find_by(id: p_id)
+          unless product
+            return render_error("common.not_found", "Product not found in this store", :not_found)
+          end
+
+          if pv_id.present?
+            variant = product.variants.find_by(id: pv_id)
+            unless variant
+              return render_error("common.not_found", "Product variant not found in this store", :not_found)
+            end
+          end
+        end
 
         begin
           quote = PricingService.quote(
@@ -104,6 +129,17 @@ module Api
 
         unless @order.user && @order.organization
           @order.errors.add(:base, "Unable to determine order owner")
+          return handle_response(@order)
+        end
+
+        if @order.organization.draft?
+          @order.errors.add(:base, "This store is currently in draft mode and not accepting orders")
+          return handle_response(@order)
+        end
+
+        gateway = RazorpayGateway.for_store(@order.organization)
+        if Rails.env.production? && !gateway&.configured?
+          @order.errors.add(:base, "Payment gateway is not configured for this store")
           return handle_response(@order)
         end
 
@@ -497,7 +533,7 @@ module Api
         owner = current_user || guest_checkout_user
         return unless owner
 
-        @order.organization = owner.organization
+        @order.organization = Current.store || owner.organization
         @order.user = owner
       end
 
@@ -509,7 +545,7 @@ module Api
 
         guest_email = "guest-orders+#{organization.slug}@example.local"
 
-        @guest_checkout_user = User.find_or_create_by!(email_address: guest_email) do |user|
+        @guest_checkout_user = User.find_or_create_by!(email_address: guest_email, org_id: organization.id) do |user|
           generated_password = SecureRandom.hex(16)
           user.password = generated_password
           user.password_confirmation = generated_password
@@ -520,11 +556,7 @@ module Api
       end
 
       def guest_checkout_organization
-        @guest_checkout_organization ||= begin
-          first_item = Array(params[:items]).first
-          product = Product.find_by(id: first_item&.[](:product_id) || first_item&.[]("product_id"))
-          product&.organization
-        end
+        @guest_checkout_organization ||= (Current.store || current_user&.organization)
       end
 
       def guest_shipping_address

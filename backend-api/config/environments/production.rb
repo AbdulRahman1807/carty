@@ -28,6 +28,29 @@ Rails.application.configure do
   # Active Storage service
   config.active_storage.service = :local
 
+  # Cache Store Configuration
+  if ENV["REDIS_URL"].present?
+    config.cache_store = :redis_cache_store, {
+      url: ENV["REDIS_URL"],
+      connect_timeout: 5,
+      read_timeout: 1,
+      write_timeout: 1,
+      reconnect_attempts: 1,
+      error_handler: ->(method:, returning:, exception:) {
+        Rails.logger.warn("[Cache Error] Redis #{method} failed: #{exception.message}")
+      }
+    }
+  else
+    config.cache_store = :file_store, Rails.root.join("tmp/cache")
+  end
+
+  # Trusted Proxies Configuration for ActionDispatch::RemoteIp
+  if ENV["TRUSTED_PROXIES"].present?
+    require "ipaddr"
+    custom_proxies = ENV["TRUSTED_PROXIES"].split(",").map(&:strip).map { |cidr| IPAddr.new(cidr) }
+    config.action_dispatch.trusted_proxies = ActionDispatch::RemoteIp::TRUSTED_PROXIES + custom_proxies
+  end
+
   # Active Job adapter (Durable database-backed processing via Solid Queue)
   config.active_job.queue_adapter = :solid_queue
 

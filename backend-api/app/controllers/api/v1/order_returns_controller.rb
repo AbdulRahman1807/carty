@@ -67,7 +67,7 @@ module Api
       # POST /api/v1/order_returns
       def create
         order_id = params[:order_id].presence || params.dig(:order_return, :order_id)
-        order = Order.find_by(id: order_id)
+        order = Order.where(org_id: current_user.org_id).find_by(id: order_id)
         return render_error("common.not_found", "Order not found", :not_found) unless order
 
         unless order.user_id == current_user.id
@@ -139,7 +139,9 @@ module Api
       private
 
       def set_order_return
-        @order_return = OrderReturn.find_by(id: params[:id])
+        target_org_id = current_user&.org_id || Current.store&.id || Organization.current_store&.id
+        scope = target_org_id ? OrderReturn.where(org_id: target_org_id) : OrderReturn.all
+        @order_return = scope.find_by(id: params[:id])
         unless @order_return
           render_error("common.not_found", "Order return not found", :not_found)
         end

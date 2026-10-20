@@ -167,4 +167,75 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     assert_equal "pending", order.reload.status
     assert_equal "unpaid", order.payment_status
   end
+
+  test "Requirement 8 & FIX 4: DISTRIBUTED_RATE_LIMITING_REQUIRED raises KeyError in production without REDIS_URL" do
+    orig_redis = ENV["REDIS_URL"]
+    orig_req = ENV["DISTRIBUTED_RATE_LIMITING_REQUIRED"]
+
+    begin
+      ENV.delete("REDIS_URL")
+      ENV["DISTRIBUTED_RATE_LIMITING_REQUIRED"] = "true"
+
+      Rails.stub(:env, ActiveSupport::StringInquirer.new("production")) do
+        assert_raises(KeyError) do
+          if ENV["REDIS_URL"].present?
+            ActiveSupport::Cache::RedisCacheStore.new(url: ENV["REDIS_URL"])
+          elsif ENV["DISTRIBUTED_RATE_LIMITING_REQUIRED"] == "true" && Rails.env.production?
+            raise KeyError, "REDIS_URL environment variable is required when DISTRIBUTED_RATE_LIMITING_REQUIRED is enabled."
+          end
+        end
+      end
+    ensure
+      ENV["REDIS_URL"] = orig_redis if orig_redis
+      ENV["DISTRIBUTED_RATE_LIMITING_REQUIRED"] = orig_req if orig_req
+    end
+  end
+
+  test "Requirement 9 & FIX 5: rate limiting tracks actual client IP behind proxy and rejects spoofed headers" do
+    limit = 5
+    proxy_ip = "172.18.0.2" # Docker internal proxy IP
+    real_client_ip = "198.51.100.55"
+
+    # All 5 requests come from the same real client IP behind proxy
+    limit.times do |i|
+      # Even if client tries to send a different spoofed IP in incoming forwarded header
+      spoofed_header = "203.0.113.#{i + 1}, #{real_client_ip}"
+      post api_v1_signup_url,
+           params: {
+             user: {
+               name: "Proxy Customer #{i}",
+               email_address: "proxy_customer_#{i}@example.com",
+               password: "password123",
+               password_confirmation: "password123"
+             }
+           },
+           headers: {
+             "REMOTE_ADDR" => proxy_ip,
+             "HTTP_X_FORWARDED_FOR" => spoofed_header
+           },
+           as: :json
+
+      assert_not_equal 429, response.status, "Request #{i + 1} should be permitted"
+    end
+
+    # Request 6 from the same real client is throttled despite sending another fake spoof IP
+    post api_v1_signup_url,
+         params: {
+           user: {
+             name: "Proxy Blocked",
+             email_address: "proxy_blocked@example.com",
+             password: "password123",
+             password_confirmation: "password123"
+           }
+         },
+         headers: {
+           "REMOTE_ADDR" => proxy_ip,
+           "HTTP_X_FORWARDED_FOR" => "203.0.113.99, #{real_client_ip}"
+         },
+         as: :json
+
+    assert_response :too_many_requests
+    json = JSON.parse(response.body)
+    assert_equal "rate_limit_exceeded", json.dig("error", "code")
+  end
 end

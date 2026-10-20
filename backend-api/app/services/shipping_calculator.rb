@@ -105,7 +105,7 @@ class ShippingCalculator
     end
 
     # Authoritative calculation of shipping fee based on subtotal and address
-    def calculate(subtotal:, address: nil)
+    def calculate(subtotal:, address: nil, organization: nil)
       subtotal_bd = BigDecimal(subtotal.to_s).round(2, BigDecimal::ROUND_HALF_UP)
       addr = normalize_address(address)
 
@@ -134,9 +134,29 @@ class ShippingCalculator
         )
       end
 
+      store = organization || (defined?(Current) ? Current.store : nil)
+      store_biz = store&.business_settings.is_a?(Hash) ? store.business_settings : {}
+
+      effective_flat_rate = if store_biz["shipping_flat_rate"].present?
+        BigDecimal(store_biz["shipping_flat_rate"].to_s)
+      else
+        flat_rate
+      end
+
+      effective_threshold = if store_biz["free_shipping_threshold"].present?
+        BigDecimal(store_biz["free_shipping_threshold"].to_s)
+      else
+        free_shipping_threshold
+      end
+
+      effective_surcharge = if store_biz["remote_surcharge"].present?
+        BigDecimal(store_biz["remote_surcharge"].to_s)
+      else
+        remote_surcharge
+      end
+
       # 3. Check for Free Shipping Threshold
-      threshold = free_shipping_threshold
-      if threshold.present? && threshold > 0 && subtotal_bd >= threshold
+      if effective_threshold.present? && effective_threshold > 0 && subtotal_bd >= effective_threshold
         return CalculationResult.new(
           shipping_fee: BigDecimal("0.00"),
           free_shipping: true,
@@ -144,7 +164,7 @@ class ShippingCalculator
           serviceable: true,
           error_message: nil,
           details: {
-            threshold: threshold.to_f,
+            threshold: effective_threshold.to_f,
             subtotal: subtotal_bd.to_f
           }
         )
@@ -153,7 +173,7 @@ class ShippingCalculator
       # 4. Regional rules (e.g. Remote zones like Andaman & Nicobar, Ladakh, Lakshadweep)
       state = addr["state"].to_s.strip
       if remote_zone?(state)
-        total_fee = (flat_rate + remote_surcharge).round(2, BigDecimal::ROUND_HALF_UP)
+        total_fee = (effective_flat_rate + effective_surcharge).round(2, BigDecimal::ROUND_HALF_UP)
         return CalculationResult.new(
           shipping_fee: total_fee,
           free_shipping: false,
@@ -162,22 +182,22 @@ class ShippingCalculator
           error_message: nil,
           details: {
             zone: state,
-            base_rate: flat_rate.to_f,
-            surcharge: remote_surcharge.to_f
+            base_rate: effective_flat_rate.to_f,
+            surcharge: effective_surcharge.to_f
           }
         )
       end
 
       # 5. Standard flat rate
       CalculationResult.new(
-        shipping_fee: flat_rate.round(2, BigDecimal::ROUND_HALF_UP),
+        shipping_fee: effective_flat_rate.round(2, BigDecimal::ROUND_HALF_UP),
         free_shipping: false,
         rule_applied: "standard_flat_rate",
         serviceable: true,
         error_message: nil,
         details: {
-          rate: flat_rate.to_f,
-          free_shipping_threshold: threshold&.to_f
+          rate: effective_flat_rate.to_f,
+          free_shipping_threshold: effective_threshold&.to_f
         }
       )
     end

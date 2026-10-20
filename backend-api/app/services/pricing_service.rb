@@ -103,19 +103,23 @@ class PricingService
       # ensuring customers are only taxed on the actual discounted merchandise value.
       taxable_amount_bd = [subtotal_bd - discount_bd, BigDecimal("0.00")].max
 
+      store = organization || (defined?(Current) ? Current.store : nil)
+
       # 4. Shipping Calculation
       # Note: Shipping thresholds (e.g. Free Shipping threshold) are evaluated
       # against the gross merchandise subtotal (subtotal_bd) before coupons,
       # representing the qualifying cart value.
       shipping_result = ShippingCalculator.calculate(
         subtotal: subtotal_bd,
-        address: shipping_address
+        address: shipping_address,
+        organization: store
       )
 
       # 5. Tax Calculation
       tax_result = TaxCalculator.calculate(
         taxable_amount: taxable_amount_bd,
-        address: shipping_address
+        address: shipping_address,
+        organization: store
       )
 
       # 6. Final Authoritative Total

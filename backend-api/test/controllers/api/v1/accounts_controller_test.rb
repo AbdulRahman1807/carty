@@ -223,7 +223,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
 
     # Login attempts with original email fail
     post "/api/v1/login", params: { email: "account_holder@example.com", password: "password123" }, as: :json
-    assert_response :not_found
+    assert_response :unauthorized
 
     # Repeated deletion attempt fails
     delete "/api/v1/account",

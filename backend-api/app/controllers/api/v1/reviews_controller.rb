@@ -83,7 +83,7 @@ module Api
           return render_error("common.forbidden", "Guest checkout accounts cannot submit reviews", :forbidden)
         end
 
-        # Multi-tenant sanity: product must belong to user's organization
+        # Store scope check: product must belong to user's organization
         unless current_user.admin? || current_user.org_id == @product.org_id
           return render_error("common.forbidden", "Cross-store review creation not allowed", :forbidden)
         end
@@ -176,6 +176,11 @@ module Api
       def set_product
         @product = Product.find_by(id: params[:product_id])
         return render_error("common.not_found", "Product not found", :not_found) unless @product
+
+        target_org = Current.store || current_user&.organization
+        if target_org && @product.org_id != target_org.id
+          return render_error("common.forbidden", "Cross-store review creation not allowed", :forbidden)
+        end
       end
 
       def find_review

@@ -13,6 +13,8 @@ class OrderFulfillmentService
 
   # Transitions order from confirmed to processing
   def self.mark_processing!(order, actor:, notes: nil)
+    authorize_admin_actor!(order, actor)
+
     order.with_lock do
       if order.status == "processing"
         return order # Idempotent no-op
@@ -43,6 +45,7 @@ class OrderFulfillmentService
 
   # Records carrier/tracking information and marks order as shipped
   def self.ship!(order, carrier_name:, tracking_number:, tracking_url: nil, actor:, notes: nil)
+    authorize_admin_actor!(order, actor)
     validate_tracking_data!(carrier_name, tracking_number, tracking_url)
 
     order.with_lock do
@@ -93,6 +96,8 @@ class OrderFulfillmentService
 
   # Marks a shipped order as delivered
   def self.deliver!(order, actor:, notes: nil)
+    authorize_admin_actor!(order, actor)
+
     order.with_lock do
       if order.status == "delivered"
         return order # Idempotent no-op
@@ -127,6 +132,14 @@ class OrderFulfillmentService
   end
 
   private
+
+  def self.authorize_admin_actor!(order, actor)
+    return if actor == :system
+
+    unless actor.is_a?(User) && actor.admin? && actor.org_id == order.org_id
+      raise FulfillmentError.new("Actor is not authorized to fulfill orders for this store", :forbidden)
+    end
+  end
 
   def self.validate_tracking_data!(carrier_name, tracking_number, tracking_url)
     carrier = carrier_name.to_s.strip

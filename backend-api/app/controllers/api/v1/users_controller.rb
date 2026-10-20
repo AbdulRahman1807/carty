@@ -71,7 +71,7 @@ module Api
         scope = model_class.all
         return scope unless current_user
 
-        scope.where(org_id: current_org.id)
+        scope.where(org_id: current_store.id)
       end
 
       # --------------------

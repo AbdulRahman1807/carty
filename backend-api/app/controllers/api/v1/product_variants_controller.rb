@@ -44,7 +44,10 @@ module Api
       private
 
       def set_product
-        @product = Product.accessible_by(current_ability).find(params[:product_id])
+        target_org = current_store || Current.store
+        scope = Product.accessible_by(current_ability)
+        scope = scope.where(org_id: target_org.id) if target_org.present?
+        @product = scope.find(params[:product_id])
       end
 
       def set_variant

@@ -49,17 +49,29 @@ class TaxCalculator
     # Calculates tax deterministically and reproducibly.
     # Tax is computed on the net taxable amount (e.g. subtotal - discount).
     # Double application is prevented by applying tax strictly once at the order level.
-    def calculate(taxable_amount:, rate: nil, address: nil)
+    def calculate(taxable_amount:, rate: nil, address: nil, organization: nil)
       taxable_bd = [BigDecimal(taxable_amount.to_s), BigDecimal("0.00")].max
-      effective_rate = rate.present? ? BigDecimal(rate.to_s) : default_rate
+      store = organization || (defined?(Current) ? Current.store : nil)
+      store_biz = store&.business_settings.is_a?(Hash) ? store.business_settings : {}
+      store_rate = store_biz["tax_rate"]
+      store_name = store_biz["tax_name"]
+
+      effective_rate = if rate.present?
+        BigDecimal(rate.to_s)
+      elsif store_rate.present?
+        BigDecimal(store_rate.to_s)
+      else
+        default_rate
+      end
 
       tax_amount = (taxable_bd * effective_rate).round(2, rounding_mode)
+      effective_name = store_name.presence || "#{tax_name_prefix(effective_rate)} (#{(effective_rate * 100).to_i}%)"
 
       TaxResult.new(
         tax_amount: tax_amount,
         taxable_amount: taxable_bd,
         rate: effective_rate,
-        tax_name: "#{tax_name_prefix(effective_rate)} (#{(effective_rate * 100).to_i}%)",
+        tax_name: effective_name,
         details: {
           rate: effective_rate.to_f,
           taxable_amount: taxable_bd.to_f,

@@ -11,7 +11,7 @@ class CustomerMailer < ApplicationMailer
 
     mail(
       to: order.customer_email,
-      subject: "Order Confirmed: ##{order.order_number} - Carty"
+      subject: "Order Confirmed: ##{order.order_number} - #{@store_name}"
     )
   end
 
@@ -20,7 +20,7 @@ class CustomerMailer < ApplicationMailer
     @order = order
     @payment = payment
     @customer_name = order.customer_name
-    @store_name = order.organization&.name || "Carty"
+    @store_name = order.organization&.name || ENV.fetch("STORE_NAME", "Carty")
     @error_message = payment&.gateway_response&.dig("error", "description") ||
                      payment&.gateway_response&.dig("description") ||
                      "Payment authorization could not be completed"
@@ -33,7 +33,7 @@ class CustomerMailer < ApplicationMailer
 
     mail(
       to: order.customer_email,
-      subject: "Payment Action Needed: Order ##{order.order_number} - Carty"
+      subject: "Payment Action Needed: Order ##{order.order_number} - #{@store_name}"
     )
   end
 
@@ -42,12 +42,12 @@ class CustomerMailer < ApplicationMailer
     @order = order
     @payment = payment
     @customer_name = order.customer_name
-    @store_name = order.organization&.name || "Carty"
+    @store_name = order.organization&.name || ENV.fetch("STORE_NAME", "Carty")
     @gateway_ref = payment&.gateway_payment_id || payment&.payment_reference
 
     mail(
       to: order.customer_email,
-      subject: "Payment Received - Under Review: Order ##{order.order_number} - Carty"
+      subject: "Payment Received - Under Review: Order ##{order.order_number} - #{@store_name}"
     )
   end
 
@@ -57,11 +57,11 @@ class CustomerMailer < ApplicationMailer
     @payment = payment
     @refund_operation = refund_operation
     @customer_name = order.customer_name
-    @store_name = order.organization&.name || "Carty"
+    @store_name = order.organization&.name || ENV.fetch("STORE_NAME", "Carty")
 
     mail(
       to: order.customer_email,
-      subject: "Refund Processed: Order ##{order.order_number} - Carty"
+      subject: "Refund Processed: Order ##{order.order_number} - #{@store_name}"
     )
   end
 
@@ -70,8 +70,9 @@ class CustomerMailer < ApplicationMailer
     @user = user
     @token = raw_token
     @customer_name = user.name.presence || "Customer"
-    @store_name = user.organization&.name || "Carty"
-    @verification_url = "https://carty.local/verify-email?token=#{raw_token}"
+    @store_name = user.organization&.name || ENV.fetch("STORE_NAME", "Carty")
+    client_url = ENV["FRONTEND_URL"].presence || (Rails.env.production? ? "#{ENV.fetch('APP_PROTOCOL', 'https')}://#{ENV.fetch('APP_HOST', 'cartyshop.store')}" : "http://localhost:5173")
+    @verification_url = "#{client_url}/verify-email/#{raw_token}"
 
     mail(
       to: user.email_address,

@@ -15,6 +15,11 @@ module Api
         return render_error("common.not_found", "Order not found", :not_found) unless order
         return unless authorize_order_access!(order)
 
+        gateway = RazorpayGateway.for_store(order.organization)
+        unless gateway&.configured?
+          return render_error("payments.merchant_gateway_not_configured", "Payment gateway is not configured for this store", :unprocessable_entity)
+        end
+
         order.with_lock do
           # 1. State validations
           if order.payment_status == "paid"
@@ -42,7 +47,7 @@ module Api
                 razorpay_order_id: existing_payment.payment_reference,
                 amount: (order.total.to_d * 100).round.to_i,
                 currency: existing_payment.currency || "INR",
-                key_id: RazorpayService.key_id,
+                key_id: gateway.key_id,
                 order_id: order.id,
                 order_number: order.order_number,
                 is_reused: true
@@ -53,7 +58,7 @@ module Api
 
           # 3. Create new Razorpay gateway order
           amount_paise = (order.total.to_d * 100).round.to_i
-          gateway_order = RazorpayService.create_order(
+          gateway_order = gateway.create_order(
             amount_paise: amount_paise,
             currency: "INR",
             receipt: order.order_number
@@ -73,7 +78,7 @@ module Api
               razorpay_order_id: payment.payment_reference,
               amount: amount_paise,
               currency: payment.currency,
-              key_id: RazorpayService.key_id,
+              key_id: gateway.key_id,
               order_id: order.id,
               order_number: order.order_number,
               is_reused: false
@@ -92,7 +97,7 @@ module Api
               razorpay_order_id: existing_payment.payment_reference,
               amount: (order.total.to_d * 100).round.to_i,
               currency: existing_payment.currency || "INR",
-              key_id: RazorpayService.key_id,
+              key_id: gateway&.key_id || RazorpayService.key_id,
               order_id: order.id,
               order_number: order.order_number,
               is_reused: true
@@ -102,7 +107,7 @@ module Api
         else
           render_error("payments.concurrency_conflict", "Concurrent payment attempt conflict. Please retry.", :conflict)
         end
-      rescue RazorpayService::PaymentError => e
+      rescue RazorpayGateway::GatewayError, RazorpayService::PaymentError => e
         render_error("payments.gateway_error", e.message, :service_unavailable)
       end
 
@@ -125,6 +130,11 @@ module Api
         order = payment.order
         return unless authorize_order_access!(order)
 
+        gateway = RazorpayGateway.for_store(order.organization)
+        unless gateway
+          return render_error("payments.gateway_not_configured", "Payment gateway is not configured for this store", :unprocessable_entity)
+        end
+
         # Ensure payment belongs to the specified order if order identifier was supplied
         if params[:order_id].present? && payment.order_id.to_s != params[:order_id].to_s
           return render_error("payments.mismatched_order", "Payment does not belong to the specified order", :unprocessable_entity)
@@ -134,7 +144,7 @@ module Api
         end
 
         # Validate checkout signature using key_secret
-        signature_valid = RazorpayService.verify_payment_signature(
+        signature_valid = gateway.verify_payment_signature(
           razorpay_order_id: razorpay_order_id,
           razorpay_payment_id: razorpay_payment_id,
           razorpay_signature: razorpay_signature
@@ -230,7 +240,15 @@ module Api
         raw_body = request.raw_post
         signature = request.headers["X-Razorpay-Signature"]
 
-        if signature.blank? || !RazorpayService.verify_webhook_signature(raw_body: raw_body, signature: signature)
+        if signature.blank?
+          return render json: { error: "Invalid webhook signature" }, status: :unauthorized
+        end
+
+        target_slug = params[:store_slug].presence || params[:tenant_slug].presence
+        target_store = target_slug ? Organization.find_by(slug: target_slug) : nil
+        store = target_store || Organization.current_store
+        gateway = RazorpayGateway.for_store(store) || RazorpayGateway.for_standalone
+        unless gateway&.verify_webhook_signature(raw_body: raw_body, signature: signature)
           return render json: { error: "Invalid webhook signature" }, status: :unauthorized
         end
 
@@ -253,6 +271,10 @@ module Api
         payment ||= Payment.find_by(gateway_payment_id: gateway_payment_id) if gateway_payment_id.present?
         unless payment
           return render json: { status: "order_not_found" }, status: :ok
+        end
+
+        if target_slug.present? && target_store.present? && payment.order.org_id != target_store.id
+          return render json: { error: "Cross-store webhook event rejected: Order belongs to store #{payment.order.org_id}, not #{target_store.id}" }, status: :forbidden
         end
 
         # ATOMIC WEBHOOK PROCESSING: Everything occurs inside a single database transaction.
@@ -446,14 +468,23 @@ module Api
       private
 
       def find_order
+        target_org = current_user&.organization || Current.store || Organization.current_store
+        scope = target_org ? Order.where(org_id: target_org.id) : Order.all
+
         if params[:order_id].present?
-          Order.find_by(id: params[:order_id])
+          scope.find_by(id: params[:order_id])
         elsif params[:order_number].present?
-          Order.find_by(order_number: params[:order_number])
+          scope.find_by(order_number: params[:order_number])
         end
       end
 
       def authorize_order_access!(order)
+        target_org = current_user&.organization || Current.store || Organization.current_store
+        if target_org.present? && order.org_id != target_org.id
+          render_error("common.forbidden", "Not authorized to access this order", :forbidden)
+          return false
+        end
+
         if current_user.present?
           return true if current_user.admin? && order.org_id == current_user.org_id
           return true if order.user_id == current_user.id

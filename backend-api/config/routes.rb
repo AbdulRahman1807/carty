@@ -82,7 +82,11 @@ Rails.application.routes.draw do
       post "payments/create_order", to: "payments#create_order"
       post "payments/verify", to: "payments#verify"
       post "payments/webhook", to: "payments#webhook"
+      post "payments/webhook/:store_slug", to: "payments#webhook"
+      # Legacy webhook route compatibility
+      post "payments/webhook/:tenant_slug", to: "payments#webhook"
       post "payments/refund", to: "payments#refund"
+      resource :payment_config, only: [:show, :create, :destroy]
 
       # Catalog
       resources :categories
@@ -107,6 +111,14 @@ Rails.application.routes.draw do
       end
 
       resources :users
+
+      # Storefront Configuration
+      get   "storefront/config", to: "storefronts#show"
+      get   "admin/storefront/config", to: "storefronts#admin_show"
+      patch "admin/storefront/config", to: "storefronts#update"
+      put   "admin/storefront/config", to: "storefronts#update"
+      post  "admin/storefront/publish", to: "storefronts#publish"
+      post  "admin/storefront/unpublish", to: "storefronts#unpublish"
 
       get "dashboard", to: "dashboard#index"
       get "health",    to: "health#show"

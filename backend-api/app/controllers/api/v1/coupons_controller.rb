@@ -23,8 +23,11 @@ module Api
         end
 
         first_item = Array(items).first
-        product = Product.find_by(id: first_item&.[](:product_id) || first_item&.[]("product_id"))
-        organization = product&.organization || current_user&.organization
+        organization = Current.store || current_user&.organization
+        unless organization
+          product = Product.find_by(id: first_item&.[](:product_id) || first_item&.[]("product_id"))
+          organization = product&.organization
+        end
 
         unless organization
           return render_error("common.not_found", "Store organization not found", :not_found)
@@ -34,7 +37,7 @@ module Api
         begin
           Array(items).each do |item|
             variant_id = item[:product_variant_id] || item["product_variant_id"]
-            variant = ProductVariant.find_by(id: variant_id)
+            variant = ProductVariant.joins(:product).where(products: { org_id: organization.id }).find_by(id: variant_id)
             raise PricingService::PricingError, "Variant not found for variant ID: #{variant_id}" unless variant
 
             qty = (item[:quantity] || item["quantity"]).to_i

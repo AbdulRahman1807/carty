@@ -11,7 +11,7 @@ module Api
       def add_item
         cart = find_or_create_cart
 
-        product = Product.find_by(id: params[:product_id])
+        product = Product.where(org_id: cart.org_id).find_by(id: params[:product_id])
         return render_error("common.not_found", "Product not found", :not_found) unless product
 
         variant_id = params[:product_variant_id]

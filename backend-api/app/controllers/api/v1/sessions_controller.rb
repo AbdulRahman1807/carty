@@ -36,6 +36,11 @@ module Api
           return render_unauthorized("Session expired, please log in again")
         end
 
+        # Invalidate if role has changed
+        if decoded[:role].present? && decoded[:role].to_s != @user.role.to_s
+          return render_unauthorized("Session revoked due to privilege change, please log in again")
+        end
+
         @hospital_id = decoded[:hospital_id] if decoded[:role] == "doctor"
 
         generate_token_response(auth_time: auth_time.to_i)
@@ -46,12 +51,14 @@ module Api
       def authenticate_user
         identifier = params[:identifier] || params[:email_address] || params[:email] || params[:phone]
         normalized_phone = identifier.to_s.gsub(/\D/, "")
+        normalized_email = identifier.to_s.strip.downcase
 
-        @user = User.find_by(email_address: identifier.to_s.strip.downcase)
-        @user ||= User.find_by(phone_number: normalized_phone) if normalized_phone.present?
+        scope = User.active
+        @user = scope.find_by(email_address: normalized_email)
+        @user ||= scope.find_by(phone_number: normalized_phone) if normalized_phone.present?
 
         if @user.nil?
-          handle_response(success: false, error: "User not found", status: :not_found)
+          handle_response(success: false, error: "Invalid email or password", status: :unauthorized)
           return false
         end
 
@@ -75,6 +82,10 @@ module Api
       def token_payload(auth_time: Time.current.to_i)
         payload = {
           user_id: @user.id,
+          org_id: @user.org_id,
+          role: @user.role,
+          name: @user.name,
+          email: @user.email_address,
           auth_time: auth_time.to_i,
           exp: 24.hours.from_now.to_i,
         }
@@ -84,7 +95,17 @@ module Api
 
       def generate_token_response(auth_time: Time.current.to_i)
         token = JsonWebToken.encode(token_payload(auth_time: auth_time))
-        handle_response(success: true, data: { token: token })
+        handle_response(success: true, data: {
+          token: token,
+          user: {
+            id: @user.id,
+            email: @user.email_address,
+            name: @user.name,
+            phone_number: @user.phone_number,
+            role: @user.role,
+            email_verified: @user.email_verified?
+          }
+        })
       end
     end
   end

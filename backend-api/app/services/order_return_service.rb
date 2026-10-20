@@ -28,8 +28,9 @@ class OrderReturnService
       end
 
       delivery_time = order.delivered_at || order.updated_at
-      if delivery_time < OrderReturn::RETURN_WINDOW.ago
-        days = OrderReturn::RETURN_WINDOW.in_days.to_i
+      window = order.return_window
+      if delivery_time < window.ago
+        days = window.in_days.to_i
         raise ReturnError.new(
           "Return window has expired (#{days} days from delivery)",
           :unprocessable_entity

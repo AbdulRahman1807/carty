@@ -14,6 +14,8 @@ class OrderCancellationService
   # Authoritatively cancels an order, releases inventory and coupon reservations,
   # and coordinates refund workflow for paid orders.
   def self.cancel!(order, actor:, reason: nil)
+    authorize_actor!(order, actor)
+
     order.with_lock do
       # 1. Idempotency check: Already cancelled
       if order.status == "cancelled"
@@ -89,6 +91,23 @@ class OrderCancellationService
         already_cancelled: false,
         refund_result: refund_result
       }
+    end
+  end
+
+  private
+
+  def self.authorize_actor!(order, actor)
+    return if actor == :system
+
+    unless actor.is_a?(User)
+      raise CancellationError.new("Actor is not authorized to cancel this order", :forbidden)
+    end
+
+    is_store_admin = actor.admin? && actor.org_id == order.org_id
+    is_order_owner = actor.id == order.user_id && actor.org_id == order.org_id
+
+    unless is_store_admin || is_order_owner
+      raise CancellationError.new("Actor is not authorized to cancel this order", :forbidden)
     end
   end
 end

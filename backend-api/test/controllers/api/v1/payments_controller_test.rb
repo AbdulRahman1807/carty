@@ -780,7 +780,9 @@ module Api
         idempotency_key = "rfnd_timeout_test_key"
 
         # Simulate timeout on gateway call
-        RazorpayService.stub(:refund_payment, ->(*) { raise Timeout::Error, "Execution expired" }) do
+        timeout_gateway = Object.new
+        def timeout_gateway.refund_payment(*); raise Timeout::Error, "Execution expired"; end
+        RazorpayGateway.stub(:for_store, timeout_gateway) do
           post api_v1_payments_refund_url, params: {
             payment_id: payment.id,
             idempotency_key: idempotency_key
