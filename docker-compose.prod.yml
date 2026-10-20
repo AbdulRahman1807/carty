@@ -22,6 +22,8 @@ services:
       dockerfile: Dockerfile.prod
     environment:
       RAILS_ENV: production
+      # Store slug: default store identifier for single-store client deployment
+      STORE_SLUG: ${STORE_SLUG:-carty}
       DATABASE_URL: ${DATABASE_URL:-postgresql://${DATABASE_USER:-postgres}:${DATABASE_PASSWORD:?DATABASE_PASSWORD must be set in production}@db:5432/ecommerce_production}
       RAILS_MASTER_KEY: ${RAILS_MASTER_KEY}
       SECRET_KEY_BASE: ${SECRET_KEY_BASE}
@@ -32,12 +34,18 @@ services:
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://cartyshop.store,https://www.cartyshop.store}
       APP_HOST: ${APP_HOST:-cartyshop.store}
       BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY}
+      ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY: ${ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY}
+      ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY: ${ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY}
+      ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT: ${ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       SMTP_ADDRESS: ${SMTP_ADDRESS:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SOLID_QUEUE_IN_PUMA: ${SOLID_QUEUE_IN_PUMA:-true}
+      REDIS_URL: ${REDIS_URL:-}
+      DISTRIBUTED_RATE_LIMITING_REQUIRED: ${DISTRIBUTED_RATE_LIMITING_REQUIRED:-false}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     depends_on:
       db:
         condition: service_healthy

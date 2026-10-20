@@ -1,14 +1,28 @@
-# 🛒 Carty — Modern Full-Stack E-Commerce
+# 🛒 Carty — Reusable, Client-Customizable Ecommerce Product
 
-A full-stack, production-ready e-commerce platform built with Rails 8, React (Vite), and PostgreSQL, fully containerized with Docker.
+Carty is a polished, production-ready, reusable single-store ecommerce platform built with Rails 8, React 18, and PostgreSQL, containerized with Docker.
+
+Designed as an agency-grade foundation, Carty allows you to build, customize, and deploy separate, branded ecommerce stores for multiple clients from a single, maintainable codebase.
+
+---
+
+## 🏛️ Architecture & Business Model
+
+- **One Store per Deployment:** Each client receives an independent deployment with its own database, credentials, domain, and operational boundary. There is no multi-tenant runtime routing, shared customer accounts, or cross-tenant data leak risks.
+- **Configuration-Driven Customization:** Brand identity, logos, color palettes, typography, shipping rates, tax rules, and payment keys are managed via database configuration and environment variables without altering core application code.
+- **Shared, Reusable Codebase:** A single, clean repository receives bug fixes, performance optimizations, and security updates that can be easily pulled and deployed across all client instances.
+
+---
 
 ## 🚀 Tech Stack
 
-- **Backend API**: Ruby on Rails 8.0 (API mode), Puma, Solid Queue, Solid Cache, CanCanCan, JWT
-- **Frontend Web**: React 18, Vite, TypeScript, Tailwind CSS, TanStack Query, React Router
-- **Database**: PostgreSQL 15 (with pgvector support roadmap)
-- **Containerization**: Docker & Docker Compose (dedicated development and production configurations)
-- **Testing**: Minitest (models, validations, API controllers)
+- **Backend API**: Ruby on Rails 8.0 (API mode), Puma, Solid Queue, CanCanCan, JWT
+- **Frontend Storefront**: React 18, Vite, TypeScript, Tailwind CSS, TanStack Query, React Router
+- **Database**: PostgreSQL 15
+- **Payment Processing**: Razorpay (stateless client supporting store credentials & webhook verification)
+- **File Storage**: Active Storage (local disk or S3-compatible cloud storage)
+- **Containerization**: Docker & Docker Compose (dev and prod configurations)
+- **Testing**: Minitest (models, controllers, integration) & Node.js test runner
 
 ---
 
@@ -16,21 +30,22 @@ A full-stack, production-ready e-commerce platform built with Rails 8, React (Vi
 
 ```text
 .
-├── backend-api/          # Rails 8 REST API backend
-│   ├── app/              # Models, Controllers, Services, Blueprints
-│   ├── config/           # Routes, CORS, database, environments
-│   ├── Dockerfile.dev    # Development Dockerfile
-│   ├── Dockerfile.prod   # Multi-stage Production Dockerfile
-│   └── test/             # Backend unit and integration tests
-├── web-app/              # React + Vite frontend storefront
-│   ├── src/              # Components, Pages, Context, Services
-│   ├── Dockerfile.dev    # Development container
-│   └── Dockerfile.prod   # Production container (Nginx static build)
-├── mobile_app/           # React Native / Expo mobile app
-├── docker-compose.yml     # Local development compose stack
-├── docker-compose.prod.yml# Production compose stack
-├── nginx.server.conf     # Reverse proxy & SSL termination config
-└── Makefile              # Convenient CLI developer shortcuts
+├── backend-api/                # Rails 8 REST API backend
+│   ├── app/                    # Models, Controllers, Services, Blueprints
+│   ├── config/                 # Routes, CORS, database, environments
+│   ├── lib/tasks/store.rake    # Store setup & admin bootstrap tasks
+│   ├── Dockerfile.dev          # Development Dockerfile
+│   ├── Dockerfile.prod         # Multi-stage Production Dockerfile
+│   └── test/                   # Backend unit and integration tests
+├── web-app/                    # React + Vite frontend storefront
+│   ├── src/                    # Components, Pages, Context, Services
+│   ├── Dockerfile.dev          # Development container
+│   └── Dockerfile.prod         # Production container (Nginx static build)
+├── docker-compose.yml           # Local development compose stack
+├── docker-compose.prod.yml      # Production compose stack
+├── nginx.server.conf           # Reverse proxy & SSL termination config
+├── CLIENT_PROVISIONING_GUIDE.md# End-to-end client onboarding guide
+└── Makefile                    # Convenient developer shortcuts
 ```
 
 ---
@@ -44,121 +59,87 @@ A full-stack, production-ready e-commerce platform built with Rails 8, React (Vi
 
 ### 1. Start the Development Stack
 
-You can use the Makefile shortcut:
-
 ```bash
-make dev-containers
+docker compose up --build -d
 ```
 
-Or run Docker Compose directly:
-
-```bash
-docker compose up --build
-```
-
-### 2. First-Time Database Setup
+### 2. First-Time Database Setup & Admin Bootstrap
 
 Once the containers are running:
 
 ```bash
-docker compose exec backend rails db:prepare db:seed
+docker compose exec backend bin/rails db:prepare db:seed
 ```
 
-This will:
-- Create the development and test databases (`ecommerce_development`, `ecommerce_test`)
-- Run all migrations
-- Seed default categories, products with variants, default admin (`admin@cartyshop.store` / `password123`), and customer accounts
+Bootstrap your store administrator:
+
+```bash
+docker compose exec -e ADMIN_EMAIL="admin@cartyshop.store" \
+  -e ADMIN_PASSWORD="AdminPassword123!" \
+  -e ADMIN_NAME="Store Administrator" \
+  backend bin/rails store:bootstrap_admin
+```
 
 ### 3. Accessing the Application
 
 | Service | URL | Notes |
 |---------|-----|-------|
-| **Frontend Storefront** | [http://localhost:5173](http://localhost:5173) | Vite Hot Module Replacement (HMR) enabled |
+| **Frontend Storefront** | [http://localhost:5173](http://localhost:5173) | Vite HMR enabled |
 | **Backend API** | [http://localhost:3000](http://localhost:3000) | Rails API server |
 | **API Health Check** | [http://localhost:3000/up](http://localhost:3000/up) | Returns HTTP 200 when alive |
 | **Swagger API Docs** | [http://localhost:3000/api-docs](http://localhost:3000/api-docs) | Interactive Swagger UI (dev/test) |
 | **PostgreSQL Database** | `localhost:5434` | User: `postgres`, Password: `password` |
 
-### 4. Running Tests
+---
 
-Run the full automated test suite inside the backend container:
+## 🧪 Running Automated Tests
 
+### Backend Rails Tests
+Run the comprehensive test suite (controllers, models, services, integration):
 ```bash
-docker compose exec backend rails test
+docker compose exec backend bin/rails test test/controllers test/models test/services test/unit test/integration/single_store_architecture_test.rb
 ```
 
-### 5. Stopping the Containers
-
+### Frontend Tests
+Run all storefront and theme token unit tests:
 ```bash
-make stop-containers
-# or
-docker compose down
+docker compose exec frontend npm test
+```
+
+### Frontend Production Build & Typecheck
+Verify compilation and TypeScript correctness:
+```bash
+docker compose exec frontend npm run build
+docker compose exec frontend npx tsc --noEmit
 ```
 
 ---
 
-## 🏭 Production Setup
+## ⚙️ Store Configuration & Theming
 
-Production uses `docker-compose.prod.yml` with multi-stage image builds, precompiled frontend assets served via Nginx, and hardened Rails production settings.
+### Configurable Without Code Changes
+- **Store Identity**: Store name, tagline, description, logo, and favicon.
+- **Theme & Colors**: Primary, secondary, accent, and neutral colors mapped dynamically to CSS variables.
+- **Typography**: Selectable font families and heading fonts (Inter, Outfit, Playfair, etc.).
+- **Merchandising Layout**: Number of product grid columns, banner style, toggleable home sections.
+- **Business Policies**: Free shipping threshold, flat shipping rate, tax rate (e.g. GST), return window days.
+- **Payment Keys**: Razorpay Key ID, Key Secret, and Webhook Secret via `.env` or Admin Dashboard.
 
-### Required Production Environment Variables
+### Customizations Requiring Code Extensions
+- Custom third-party ERP / warehouse management synchronizations.
+- Bespoke 3D canvas / WebGL interactive product visualizers.
+- Custom payment gateway adapters beyond Razorpay.
 
-Configure these in your production host environment or `.env` file before booting the stack:
+---
 
-```bash
-# Core Rails & Database
-RAILS_ENV=production
-SECRET_KEY_BASE=<64+ character random hex secret>
-DATABASE_USER=postgres
-DATABASE_PASSWORD=<strong-production-db-password>
-DATABASE_URL=postgresql://postgres:<strong-production-db-password>@db:5432/ecommerce_production
-APP_HOST=cartyshop.store
-ALLOWED_ORIGINS=https://cartyshop.store,https://www.cartyshop.store
+## 🚀 Client Provisioning Workflow
 
-# Authentication & Session Security (Minimum 32 bytes / 256 bits)
-JWT_SECRET_KEY=<32+ byte secure random secret>
+For the complete 12-step guide to deploying an independent, branded instance for a new client, see [CLIENT_PROVISIONING_GUIDE.md](CLIENT_PROVISIONING_GUIDE.md).
 
-# Payments (Razorpay Live or Test Gateway)
-RAZORPAY_KEY_ID=rzp_live_<key_id>
-RAZORPAY_KEY_SECRET=<razorpay_key_secret>
-RAZORPAY_WEBHOOK_SECRET=<razorpay_webhook_secret>
-
-# Database Backup Encryption (AES-256-GCM 32-byte hex key)
-BACKUP_ENCRYPTION_KEY=<64 hex characters (32 bytes)>
-
-# Outbound Email Delivery (Optional: Resend or SMTP; falls back to :log if unset)
-RESEND_API_KEY=<resend-api-key>
-# Or SMTP:
-# SMTP_ADDRESS=smtp.resend.com
-# SMTP_PORT=587
-# SMTP_USERNAME=resend
-# SMTP_PASSWORD=<smtp-password>
-```
-
-Generate secure keys:
-```bash
-# Generate SECRET_KEY_BASE
-docker compose exec backend rails secret
-
-# Generate JWT_SECRET_KEY (or openssl rand -hex 32)
-openssl rand -hex 32
-
-# Generate BACKUP_ENCRYPTION_KEY
-openssl rand -hex 32
-```
-
-### Production Deployment & Migration Steps
-
-1. **SSL Certificates**: Place valid Let's Encrypt certificates at `/etc/letsencrypt/live/cartyshop.store/fullchain.pem` and `privkey.pem` on the host.
-2. **Build and start containers**:
-```bash
-docker compose -f docker-compose.prod.yml up --build -d
-```
-3. **Run database migrations**:
-```bash
-docker compose -f docker-compose.prod.yml exec backend bin/rails db:migrate
-```
-4. **Verify application health**:
-```bash
-curl -f https://cartyshop.store/api/v1/health
-```
+Quick summary:
+1. Clone the approved release tag on the client host.
+2. Configure client-specific `.env` with unique secrets, domain, and Razorpay credentials.
+3. Boot `docker-compose.prod.yml` and run `bin/rails db:migrate`.
+4. Run `bin/rails store:bootstrap_admin` to create the client's store administrator.
+5. Log in to the Admin Dashboard to customize colors, upload the logo, and create the product catalog.
+6. Connect the client's custom domain and provision SSL certificates.
