@@ -4,11 +4,27 @@ class CartItem < ApplicationRecord
   belongs_to :product_variant
 
   validates :quantity, numericality: { greater_than: 0 }
+  validate :product_matches_cart_organization
+  validate :variant_matches_product
 
   before_validation :set_price
   before_save :calculate_total
 
   private
+
+  def product_matches_cart_organization
+    return unless cart && product
+    if cart.org_id != product.org_id
+      errors.add(:product, "must belong to the cart's store")
+    end
+  end
+
+  def variant_matches_product
+    return unless product && product_variant
+    if product_variant.product_id != product.id
+      errors.add(:product_variant, "must belong to the selected product")
+    end
+  end
 
   def set_price
     # Ensure we use the variant's price.

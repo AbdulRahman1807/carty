@@ -5,7 +5,7 @@ class User < ApplicationRecord
   end
   has_many :addresses, dependent: :destroy
   has_many :sessions, dependent: :destroy
-  has_many :orders, dependent: :destroy
+  has_many :orders, dependent: :restrict_with_error
   has_many :coupon_redemptions, dependent: :destroy
   has_many :reviews, dependent: :destroy
   has_one :cart, dependent: :destroy
@@ -21,9 +21,8 @@ class User < ApplicationRecord
 
   validates :role, inclusion: { in: roles.keys }
   validates :password, length: { minimum: 8 }, if: -> { new_record? || !password.nil? }
-  validates :email_address, uniqueness: { message: "is already in use" }
-  validates :phone_number, uniqueness: { message: "is already in use" }, allow_blank: true
-  validates :name, uniqueness: { message: "is already in use" }, allow_blank: true
+  validates :email_address, uniqueness: { scope: :org_id, conditions: -> { where(deleted_at: nil) }, message: "is already in use" }
+  validates :phone_number, uniqueness: { scope: :org_id, conditions: -> { where(deleted_at: nil) }, message: "is already in use" }, allow_blank: true
 
   belongs_to :organization, foreign_key: :org_id
   normalizes :email_address, with: ->(e) { e.strip.downcase }
@@ -57,13 +56,17 @@ class User < ApplicationRecord
     email_verification_sent_at < 2.minutes.ago
   end
 
-  def self.verify_email_with_token(raw_token)
+  def self.verify_email_with_token(raw_token, expected_org_id = nil)
     return { success: false, error: "Token is required" } if raw_token.blank?
 
     digest = Digest::SHA256.hexdigest(raw_token.to_s.strip)
     transaction do
       user = where(email_verification_token_digest: digest).lock("FOR UPDATE").first
       return { success: false, error: "Invalid verification token" } unless user
+
+      if expected_org_id.present? && user.org_id != expected_org_id
+        return { success: false, error: "Invalid verification token" }
+      end
 
       if user.email_verification_sent_at.present? && user.email_verification_sent_at < 24.hours.ago
         return { success: false, error: "Verification token has expired" }

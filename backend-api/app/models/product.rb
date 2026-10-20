@@ -35,8 +35,16 @@ class Product < ApplicationRecord
   before_save :purge_images_if_requested
 
   validate :must_have_at_least_one_variant
+  validate :category_belongs_to_same_organization
 
   private
+
+  def category_belongs_to_same_organization
+    return unless category && org_id
+    if category.org_id != org_id
+      errors.add(:category, "must belong to the same organization")
+    end
+  end
 
   def purge_images_if_requested
     if ActiveModel::Type::Boolean.new.cast(remove_image)
@@ -50,5 +58,4 @@ class Product < ApplicationRecord
       errors.add(:base, "Product must have at least one variant")
     end
   end
-
 end

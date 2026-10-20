@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_10_19_060000) do
+ActiveRecord::Schema[8.0].define(version: 2026_10_19_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -133,6 +133,24 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_19_060000) do
     t.index ["is_active", "starts_at", "expires_at"], name: "index_coupons_on_is_active_and_starts_at_and_expires_at"
     t.index ["org_id", "code"], name: "index_coupons_on_org_id_and_code", unique: true
     t.index ["org_id"], name: "index_coupons_on_org_id"
+  end
+
+  create_table "merchant_payment_configs", force: :cascade do |t|
+    t.bigint "org_id", null: false
+    t.string "provider", default: "razorpay", null: false
+    t.string "key_id", null: false
+    t.text "key_secret", null: false
+    t.text "webhook_secret", null: false
+    t.boolean "is_active", default: true, null: false
+    t.string "environment", default: "production", null: false
+    t.integer "version", default: 1, null: false
+    t.datetime "archived_at"
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["org_id", "provider", "version"], name: "index_merchant_payment_configs_version_unique", unique: true
+    t.index ["org_id", "provider"], name: "index_merchant_payment_configs_active_unique", unique: true, where: "(is_active = true)"
+    t.index ["org_id"], name: "index_merchant_payment_configs_on_org_id"
   end
 
   create_table "notification_deliveries", force: :cascade do |t|
@@ -263,6 +281,13 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_19_060000) do
     t.boolean "is_active"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "storefront_config", default: {}, null: false
+    t.jsonb "business_settings", default: {}, null: false
+    t.string "status", default: "published", null: false
+    t.index ["business_settings"], name: "index_organizations_on_business_settings", using: :gin
+    t.index ["slug"], name: "index_organizations_on_slug", unique: true
+    t.index ["status"], name: "index_organizations_on_status"
+    t.index ["storefront_config"], name: "index_organizations_on_storefront_config", using: :gin
   end
 
   create_table "payment_events", force: :cascade do |t|
@@ -539,10 +564,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_19_060000) do
     t.datetime "password_changed_at"
     t.datetime "deleted_at"
     t.index ["deleted_at"], name: "index_users_on_deleted_at"
-    t.index ["email_address"], name: "index_users_on_email_address", unique: true
     t.index ["email_verification_token_digest"], name: "index_users_on_email_verification_token_digest"
+    t.index ["org_id", "email_address"], name: "index_users_on_org_id_and_email_address", unique: true, where: "(deleted_at IS NULL)"
+    t.index ["org_id", "phone_number"], name: "index_users_on_org_id_and_phone_number", unique: true, where: "((deleted_at IS NULL) AND (phone_number IS NOT NULL) AND ((phone_number)::text <> ''::text))"
     t.index ["org_id"], name: "index_users_on_org_id"
-    t.index ["phone_number"], name: "index_users_on_phone_number", unique: true
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
@@ -555,6 +580,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_19_060000) do
   add_foreign_key "carts", "organizations", column: "org_id"
   add_foreign_key "carts", "users"
   add_foreign_key "categories", "organizations", column: "org_id"
+  add_foreign_key "merchant_payment_configs", "organizations", column: "org_id", on_delete: :cascade
   add_foreign_key "order_fulfillment_events", "orders"
   add_foreign_key "order_fulfillment_events", "organizations", column: "org_id"
   add_foreign_key "order_fulfillment_events", "users"

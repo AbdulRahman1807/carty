@@ -1,0 +1,395 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
+  setup do
+    @store = Organization.current_store
+    @admin = User.create!(
+      name: "Store Admin",
+      email_address: "admin@store.test",
+      password: "Password123!",
+      password_confirmation: "Password123!",
+      role: :admin,
+      organization: @store,
+      email_verified_at: Time.current
+    )
+    @customer = User.create!(
+      name: "Store Customer",
+      email_address: "customer@store.test",
+      password: "Password123!",
+      password_confirmation: "Password123!",
+      role: :customer,
+      organization: @store,
+      email_verified_at: Time.current
+    )
+
+    @category = Category.create!(name: "Test Apparel", organization: @store, is_active: true)
+    @product = Product.new(
+      name: "Heritage Hoodie",
+      description: "Warm cotton hoodie",
+      organization: @store,
+      category: @category,
+      status: "active"
+    )
+    @variant = @product.variants.build(
+      sku: "HOODIE-M",
+      name: "Medium Navy",
+      price: BigDecimal("49.99"),
+      stock: 25
+    )
+    @product.save!
+  end
+
+  def token_headers_for(user)
+    token = JsonWebToken.encode(user_id: user.id, org_id: user.org_id, role: user.role)
+    { "Authorization" => "Bearer #{token}", "Content-Type" => "application/json" }
+  end
+
+  # =========================================================================
+  # 1. AUTHENTICATION & AUTHORIZATION
+  # =========================================================================
+
+  test "customer registration and login work without tenant headers or slugs" do
+    new_email = "new_customer_#{SecureRandom.hex(4)}@store.test"
+
+    # Register
+    post "/api/v1/signup",
+         params: {
+           user: {
+             email_address: new_email,
+             password: "Password123!",
+             password_confirmation: "Password123!",
+             name: "Jane Shopper"
+           }
+         }.to_json,
+         headers: { "Content-Type" => "application/json" }
+
+    assert_response :created
+    json = JSON.parse(response.body)
+    assert json["token"].present?
+    assert_equal new_email, json["user"]["email"]
+    assert_equal "customer", json["user"]["role"]
+
+    # Login without tenant header
+    post "/api/v1/login",
+         params: { email_address: new_email, password: "Password123!" }.to_json,
+         headers: { "Content-Type" => "application/json" }
+
+    assert_response :ok
+    login_json = JSON.parse(response.body)
+    assert login_json["token"].present?
+    assert_equal new_email, login_json["user"]["email"]
+  end
+
+  test "administrator login and authorization succeed without tenant headers" do
+    post "/api/v1/login",
+         params: { email_address: @admin.email_address, password: "Password123!" }.to_json,
+         headers: { "Content-Type" => "application/json" }
+
+    assert_response :ok
+    json = JSON.parse(response.body)
+    assert_equal "admin", json["user"]["role"]
+
+    # Access admin endpoint
+    get "/api/v1/admin/storefront/config", headers: token_headers_for(@admin)
+    assert_response :ok
+  end
+
+  test "invalid credentials and expired sessions are rejected" do
+    # Invalid password
+    post "/api/v1/login",
+         params: { email_address: @customer.email_address, password: "WrongPassword!" }.to_json,
+         headers: { "Content-Type" => "application/json" }
+    assert_response :unauthorized
+
+    # Expired token
+    expired_token = JsonWebToken.encode({ user_id: @customer.id, org_id: @store.id, role: "customer" }, 1.hour.ago)
+    get "/api/v1/me", headers: { "Authorization" => "Bearer #{expired_token}" }
+    assert_response :unauthorized
+  end
+
+  test "customer access to administrative endpoints is strictly rejected" do
+    # Customer attempts to view admin storefront configuration
+    get "/api/v1/admin/storefront/config", headers: token_headers_for(@customer)
+    assert_response :forbidden
+
+    # Customer attempts to update storefront configuration
+    patch "/api/v1/admin/storefront/config",
+          params: { storefront_config: { store_name: "Hacked Store" } }.to_json,
+          headers: token_headers_for(@customer)
+    assert_response :forbidden
+  end
+
+  # =========================================================================
+  # 2. CATALOG & ADMINISTRATION
+  # =========================================================================
+
+  test "product listing, search, filtering, and detail work cleanly" do
+    # Public catalog index
+    get "/api/v1/products"
+    assert_response :ok
+    json = JSON.parse(response.body)
+    items = json.dig("data", "data") || json["data"]
+    assert items.any? { |p| p["name"] == "Heritage Hoodie" }
+
+    # Product detail
+    get "/api/v1/products/#{@product.id}"
+    assert_response :ok
+    product_json = JSON.parse(response.body)["data"]
+    assert_equal "Heritage Hoodie", product_json["name"]
+    assert_equal 1, product_json["variants"].length
+
+    # Autocomplete search
+    get "/api/v1/products/autocomplete?q=Heritage"
+    assert_response :ok
+    auto_json = JSON.parse(response.body)["data"]
+    assert auto_json.any? { |p| p["name"] == "Heritage Hoodie" }
+  end
+
+  test "admin can create and update products" do
+    # Create product
+    product_params = {
+      product: {
+        name: "Vintage Denim Jacket",
+        description: "Classic blue denim",
+        category_id: @category.id,
+        status: "active",
+        variants_attributes: [
+          { sku: "DENIM-L", name: "Large Blue", price: 89.99, stock: 15 }
+        ]
+      }
+    }
+
+    post "/api/v1/products", params: product_params.to_json, headers: token_headers_for(@admin)
+    assert_response :created
+    created_id = JSON.parse(response.body)["data"]["id"]
+
+    # Update product
+    patch "/api/v1/products/#{created_id}",
+          params: { product: { name: "Vintage Denim Jacket - Distressed" } }.to_json,
+          headers: token_headers_for(@admin)
+    assert_response :ok
+    assert_equal "Vintage Denim Jacket - Distressed", JSON.parse(response.body)["data"]["name"]
+  end
+
+  test "store configuration and theme settings are configurable and readable" do
+    # Public storefront config
+    get "/api/v1/storefront/config"
+    assert_response :ok
+    config = JSON.parse(response.body)["data"]["storefront_config"]
+    assert config["store_name"].present?
+
+    # Admin updates theme and colors without touching application code
+    update_params = {
+      storefront_config: {
+        store_name: "Artisan Leather Co.",
+        tagline: "Handcrafted Luxury Goods",
+        theme: "minimal",
+        colors: {
+          primary: "#1A365D",
+          secondary: "#2B6CB0",
+          accent: "#D69E2E"
+        }
+      }
+    }
+
+    patch "/api/v1/admin/storefront/config", params: update_params.to_json, headers: token_headers_for(@admin)
+    assert_response :ok
+    updated = JSON.parse(response.body)["data"]["storefront_config"]
+    assert_equal "Artisan Leather Co.", updated["store_name"]
+    assert_equal "Handcrafted Luxury Goods", updated["tagline"]
+    assert_equal "#1a365d", updated.dig("colors", "primary")
+  end
+
+  # =========================================================================
+  # 3. CHECKOUT, PAYMENTS & WEBHOOKS
+  # =========================================================================
+
+  test "checkout, order snapshots, and razorpay payment initialization work" do
+    # 1. Add item to cart
+    post "/api/v1/cart/add",
+         params: { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }.to_json,
+         headers: token_headers_for(@customer)
+    assert_response :ok
+
+    # 2. Create order from checkout
+    order = @customer.orders.create!(
+      organization: @store,
+      status: "pending",
+      payment_status: "unpaid",
+      subtotal: @variant.price * 2,
+      tax: BigDecimal("0.00"),
+      shipping_fee: BigDecimal("0.00"),
+      total: @variant.price * 2,
+      payment_method: "razorpay"
+    )
+    item = order.order_items.create!(
+      product: @product,
+      product_variant: @variant,
+      quantity: 2,
+      price: @variant.price,
+      total: @variant.price * 2,
+      product_name: @product.name
+    )
+
+    # Order item snapshot preserved
+    assert_equal "Heritage Hoodie", item.product_name
+    assert_equal @variant.price, item.price
+
+    # 3. Create payment order
+    post "/api/v1/payments/create_order",
+         params: { order_id: order.id }.to_json,
+         headers: token_headers_for(@customer)
+
+    assert_response :created
+    pay_json = JSON.parse(response.body)["data"]
+    assert pay_json["razorpay_order_id"].present?
+    assert_equal (order.total * 100).to_i, pay_json["amount"]
+  end
+
+  test "webhook signature verification enforces authenticity and duplicate events are idempotent" do
+    order = @customer.orders.create!(
+      organization: @store,
+      status: "pending",
+      payment_status: "unpaid",
+      subtotal: BigDecimal("100.00"),
+      tax: BigDecimal("0.00"),
+      shipping_fee: BigDecimal("0.00"),
+      total: BigDecimal("100.00"),
+      payment_method: "razorpay"
+    )
+    payment = order.payments.create!(
+      provider: "razorpay",
+      payment_reference: "order_wh_single_test_1",
+      amount: BigDecimal("100.00"),
+      currency: "INR",
+      status: "pending"
+    )
+
+    wh_secret = ENV["RAZORPAY_WEBHOOK_SECRET"] || "test_webhook_secret"
+    payload = {
+      "event" => "payment.captured",
+      "event_id" => "evt_single_store_#{SecureRandom.hex(6)}",
+      "payload" => {
+        "payment" => {
+          "entity" => {
+            "id" => "pay_single_store_1",
+            "order_id" => "order_wh_single_test_1",
+            "amount" => 10000,
+            "currency" => "INR",
+            "status" => "captured"
+          }
+        }
+      }
+    }.to_json
+
+    # 1. Invalid signature is rejected with 401
+    post "/api/v1/payments/webhook",
+         params: payload,
+         headers: { "X-Razorpay-Signature" => "forged_signature_xyz", "Content-Type" => "application/json" }
+    assert_response :unauthorized
+
+    # 2. Valid signature succeeds and confirms order
+    valid_sig = OpenSSL::HMAC.hexdigest("SHA256", wh_secret, payload)
+    post "/api/v1/payments/webhook",
+         params: payload,
+         headers: { "X-Razorpay-Signature" => valid_sig, "Content-Type" => "application/json" }
+    assert_response :ok
+    assert_equal "confirmed", order.reload.status
+    assert_equal "paid", order.payment_status
+
+    # 3. Duplicate webhook with same event_id is idempotent
+    post "/api/v1/payments/webhook",
+         params: payload,
+         headers: { "X-Razorpay-Signature" => valid_sig, "Content-Type" => "application/json" }
+    assert_response :ok
+    assert_equal "already_processed", JSON.parse(response.body)["status"]
+  end
+
+  # =========================================================================
+  # 4. ORDER LIFECYCLE
+  # =========================================================================
+
+  test "complete order lifecycle: customer view, admin transitions, returns" do
+    order = @customer.orders.create!(
+      organization: @store,
+      status: "confirmed",
+      payment_status: "paid",
+      subtotal: BigDecimal("49.99"),
+      tax: BigDecimal("0.00"),
+      shipping_fee: BigDecimal("0.00"),
+      total: BigDecimal("49.99"),
+      payment_method: "razorpay"
+    )
+    order_item = order.order_items.create!(
+      product: @product,
+      product_variant: @variant,
+      quantity: 1,
+      price: BigDecimal("49.99"),
+      total: BigDecimal("49.99"),
+      product_name: @product.name
+    )
+
+    # 1. Customer order history
+    get "/api/v1/orders", headers: token_headers_for(@customer)
+    assert_response :ok
+    orders_list = JSON.parse(response.body)["data"]["data"]
+    assert orders_list.any? { |o| o["id"] == order.id }
+
+    # 2. Admin advances to processing
+    patch "/api/v1/orders/#{order.id}/processing", headers: token_headers_for(@admin)
+    assert_response :ok
+    assert_equal "processing", order.reload.status
+
+    # 3. Admin ships order
+    patch "/api/v1/orders/#{order.id}/ship",
+          params: { carrier_name: "BlueDart", tracking_number: "BD12345678" }.to_json,
+          headers: token_headers_for(@admin)
+    assert_response :ok
+    assert_equal "shipped", order.reload.status
+
+    # 4. Admin marks delivered
+    patch "/api/v1/orders/#{order.id}/deliver", headers: token_headers_for(@admin)
+    assert_response :ok
+    assert_equal "delivered", order.reload.status
+
+    # 5. Customer creates return request
+    post "/api/v1/order_returns",
+         params: {
+           order_id: order.id,
+           reason: "defective",
+           comments: "Zipper is stuck",
+           items: [{ order_item_id: order_item.id, quantity: 1, condition: "unopened" }]
+         }.to_json,
+         headers: token_headers_for(@customer)
+    assert_response :created
+    return_id = JSON.parse(response.body)["data"]["id"]
+
+    # 6. Admin approves return request
+    patch "/api/v1/order_returns/#{return_id}/approve", headers: token_headers_for(@admin)
+    assert_response :ok
+    assert_equal "approved", OrderReturn.find(return_id).status
+  end
+
+  # =========================================================================
+  # 5. CONFIGURATION & DEPLOYMENT SAFETY
+  # =========================================================================
+
+  test "removed merchant onboarding route returns 404 Not Found" do
+    post "/api/v1/merchants/signup",
+         params: { store_name: "Illegal SaaS Store" }.to_json,
+         headers: { "Content-Type" => "application/json" }
+
+    # Removed route produces routing error / 404
+    assert_response :not_found
+  end
+
+  test "deployment resolves current store dynamically from environment" do
+    store = Organization.current_store
+    assert store.present?
+    assert_equal "carty", store.slug
+    assert_equal "Carty", store.name
+    assert store.published?
+  end
+end

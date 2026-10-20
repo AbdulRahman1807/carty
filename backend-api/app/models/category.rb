@@ -10,13 +10,20 @@ class Category < ApplicationRecord
   before_save :purge_image_if_requested
   
   validates :name, presence: true
+  validate :parent_belongs_to_same_organization
 
   private
+
+  def parent_belongs_to_same_organization
+    return unless parent && org_id
+    if parent.org_id != org_id
+      errors.add(:parent, "must belong to the same organization")
+    end
+  end
 
   def purge_image_if_requested
     if ActiveModel::Type::Boolean.new.cast(remove_image)
       image.purge if image.attached?
     end
   end
-
 end

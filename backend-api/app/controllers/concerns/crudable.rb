@@ -26,7 +26,7 @@ module Crudable
   # POST /resources
   def create
     record = model_class.new(resource_params)
-    record.org_id = current_org.id if record.respond_to?(:org_id)
+    record.org_id = current_store.id if record.respond_to?(:org_id)
 
     if record.save
       render_success(
@@ -68,7 +68,7 @@ end
   # 🔒 Org-safe scoping
   def scoped_collection
     scope = model_class.all
-    scope = scope.where(org_id: current_org.id) if model_class.column_names.include?("org_id")
+    scope = scope.where(org_id: current_store.id) if model_class.column_names.include?("org_id")
     scope
   end
 

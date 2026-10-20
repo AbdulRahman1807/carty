@@ -67,27 +67,36 @@ class Order < ApplicationRecord
     status.in?(%w[pending confirmed processing payment_requires_review])
   end
 
+  def return_window
+    days = organization&.effective_business_settings&.dig("return_window_days") || OrderReturn::RETURN_WINDOW.in_days.to_i
+    days.to_i.days
+  end
+
   def can_return?
     return false unless status == "delivered"
     delivery_time = delivered_at || updated_at
-    delivery_time >= OrderReturn::RETURN_WINDOW.ago
+    delivery_time >= return_window.ago
   end
 
   def return_window_expired?
     return true unless status == "delivered"
     delivery_time = delivered_at || updated_at
-    delivery_time < OrderReturn::RETURN_WINDOW.ago
+    delivery_time < return_window.ago
   end
 
   def record_fulfillment_event!(event_type:, to_status:, from_status: nil, actor: nil, notes: nil, metadata: {})
+    user_record = actor.is_a?(User) ? actor : nil
+    event_metadata = (metadata || {}).dup
+    event_metadata["actor_type"] = "system" if actor == :system
+
     order_fulfillment_events.create!(
       org_id: org_id,
-      user: actor,
+      user: user_record,
       event_type: event_type,
       from_status: from_status || status,
       to_status: to_status,
       notes: notes,
-      metadata: metadata || {}
+      metadata: event_metadata
     )
   end
 

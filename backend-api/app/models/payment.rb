@@ -3,6 +3,8 @@ class Payment < ApplicationRecord
   has_many :payment_events, dependent: :nullify
   has_many :refund_operations, dependent: :destroy
 
+  delegate :org_id, :organization, to: :order, allow_nil: true
+
   STATUSES = %w[pending completed failed refunded partially_refunded].freeze
   PROVIDERS = %w[razorpay cod].freeze
 
