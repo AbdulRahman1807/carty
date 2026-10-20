@@ -6,17 +6,18 @@ import {
 } from 'lucide-react';
 import { ROUTES } from '../config/routes.constants';
 import { HOME } from '../config/ui.config';
+import { useStorefront } from '../contexts/StorefrontContext';
 import CategoriesSection from './Home/CategorySession';
 import FeaturedProductsSection from './Home/FeaturedProductsSession';
 
 /* ─────────────────────────────────────────
-   Feature strip data
+   Feature strip data helper
 ───────────────────────────────────────── */
-const features = [
+const getFeatures = (freeThreshold: number) => [
   {
     icon: Truck,
     title: 'Free Shipping',
-    description: 'On orders over ₹999',
+    description: `On orders over ₹${freeThreshold}`,
     color: 'bg-indigo-50 text-indigo-500',
   },
   {
@@ -43,8 +44,14 @@ const features = [
    Component
 ───────────────────────────────────────── */
 export default function Home() {
+  const { config: storefront } = useStorefront();
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+
+  const freeThreshold = storefront?.policies?.free_shipping_threshold || 999;
+  const features = getFeatures(freeThreshold);
+  const heroTitle = storefront?.store_name ? `Welcome to ${storefront.store_name}` : HOME.hero.title;
+  const heroTagline = storefront?.tagline || HOME.hero.tagline;
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,14 +95,11 @@ export default function Home() {
 
             {/* Heading */}
             <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight leading-[1.1] mb-6">
-              {HOME.hero.title}
-              <span className="block text-indigo-300 mt-1">
-                {/* subtitle slot — rendered from config */}
-              </span>
+              {heroTitle}
             </h1>
 
             <p className="text-lg text-slate-400 mb-10 leading-relaxed max-w-lg">
-              {HOME.hero.tagline}
+              {heroTagline}
             </p>
 
             {/* CTAs */}
@@ -154,96 +158,100 @@ export default function Home() {
       </section>
 
       {/* ══════════════════════════════════════
-          CATEGORIES + FEATURED (unchanged logic)
+          CATEGORIES
       ══════════════════════════════════════ */}
-      <CategoriesSection />
+      {storefront?.layout?.show_categories !== false && <CategoriesSection />}
 
       {/* ══════════════════════════════════════
           PROMOTIONAL BANNER
       ══════════════════════════════════════ */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-neutral-900 via-primary-950 to-neutral-900">
-        {/* Blobs */}
-        <div className="absolute top-0 right-0 w-80 h-80 bg-primary-600/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-accent-500/15 rounded-full blur-2xl pointer-events-none" />
+      {storefront?.layout?.show_promotions !== false && (
+        <section className="relative overflow-hidden bg-gradient-to-br from-neutral-900 via-primary-950 to-neutral-900">
+          {/* Blobs */}
+          <div className="absolute top-0 right-0 w-80 h-80 bg-primary-600/20 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute bottom-0 left-0 w-64 h-64 bg-accent-500/15 rounded-full blur-2xl pointer-events-none" />
 
-        <div className="relative max-w-[1400px] mx-auto px-4 lg:px-8 py-16 md:py-20">
-          <div className="max-w-xl mx-auto text-center">
-            <span className="inline-block px-3 py-1 bg-indigo-500/20 border border-indigo-500/30 rounded-full text-indigo-300 text-xs font-bold uppercase tracking-wider mb-5">
-              Limited Time
-            </span>
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white tracking-tight leading-tight mb-4">
-              {HOME.sections.promotion.title}
-            </h2>
-            <p className="text-slate-400 text-lg mb-8">
-              {HOME.sections.promotion.subtitle}
-            </p>
-            <Link to={ROUTES.PRODUCTS}>
-              <button className="inline-flex items-center gap-2 px-8 py-4 bg-indigo-500 hover:bg-indigo-400 text-white text-sm font-bold rounded-xl transition-all shadow-lg shadow-indigo-900/40 hover:-translate-y-0.5">
-                {HOME.sections.promotion.primaryCTA}
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </Link>
+          <div className="relative max-w-[1400px] mx-auto px-4 lg:px-8 py-16 md:py-20">
+            <div className="max-w-xl mx-auto text-center">
+              <span className="inline-block px-3 py-1 bg-indigo-500/20 border border-indigo-500/30 rounded-full text-indigo-300 text-xs font-bold uppercase tracking-wider mb-5">
+                Limited Time
+              </span>
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white tracking-tight leading-tight mb-4">
+                {HOME.sections.promotion.title}
+              </h2>
+              <p className="text-slate-400 text-lg mb-8">
+                {HOME.sections.promotion.subtitle}
+              </p>
+              <Link to={ROUTES.PRODUCTS}>
+                <button className="inline-flex items-center gap-2 px-8 py-4 bg-indigo-500 hover:bg-indigo-400 text-white text-sm font-bold rounded-xl transition-all shadow-lg shadow-indigo-900/40 hover:-translate-y-0.5">
+                  {HOME.sections.promotion.primaryCTA}
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </Link>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* ══════════════════════════════════════
           FEATURED PRODUCTS
       ══════════════════════════════════════ */}
-      <FeaturedProductsSection />
+      {storefront?.layout?.show_featured_products !== false && <FeaturedProductsSection />}
 
       {/* ══════════════════════════════════════
           NEWSLETTER
       ══════════════════════════════════════ */}
-      <section className="bg-white border-t border-gray-100">
-        <div className="max-w-[1400px] mx-auto px-4 lg:px-8 py-12 md:py-16">
-          <div className="max-w-2xl mx-auto text-center">
-            {/* Icon */}
-            <div className="w-14 h-14 rounded-2xl bg-indigo-50 flex items-center justify-center mx-auto mb-6">
-              <Mail className="w-6 h-6 text-indigo-500" />
-            </div>
-
-            <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight mb-2">
-              {HOME.sections.newsletter.title}
-            </h2>
-            <p className="text-gray-400 mb-8">
-              {HOME.sections.newsletter.subtitle}
-            </p>
-
-            {subscribed ? (
-              <div className="inline-flex items-center gap-2.5 px-6 py-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-700 font-semibold text-sm">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                You're subscribed! We'll be in touch.
+      {storefront?.layout?.show_newsletter !== false && (
+        <section className="bg-white border-t border-gray-100">
+          <div className="max-w-[1400px] mx-auto px-4 lg:px-8 py-12 md:py-16">
+            <div className="max-w-2xl mx-auto text-center">
+              {/* Icon */}
+              <div className="w-14 h-14 rounded-2xl bg-indigo-50 flex items-center justify-center mx-auto mb-6">
+                <Mail className="w-6 h-6 text-indigo-500" />
               </div>
-            ) : (
-              <form
-                onSubmit={handleSubscribe}
-                className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto"
-              >
-                <input
-                  type="email"
-                  required
-                  placeholder={HOME.sections.newsletter.description ?? 'Enter your email…'}
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  className="flex-1 h-11 px-4 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 placeholder:text-gray-300 transition-colors"
-                />
-                <button
-                  type="submit"
-                  className="h-11 px-6 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl transition-colors shadow-sm shadow-indigo-200 flex-shrink-0"
-                >
-                  {HOME.sections.newsletter.primaryCTA}
-                </button>
-              </form>
-            )}
 
-            {/* Trust note */}
-            <p className="mt-4 text-xs text-gray-400">
-              No spam, ever. Unsubscribe at any time.
-            </p>
+              <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight mb-2">
+                {HOME.sections.newsletter.title}
+              </h2>
+              <p className="text-gray-400 mb-8">
+                {HOME.sections.newsletter.subtitle}
+              </p>
+
+              {subscribed ? (
+                <div className="inline-flex items-center gap-2.5 px-6 py-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-700 font-semibold text-sm">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  You're subscribed! We'll be in touch.
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleSubscribe}
+                  className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto"
+                >
+                  <input
+                    type="email"
+                    required
+                    placeholder={HOME.sections.newsletter.description ?? 'Enter your email…'}
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    className="flex-1 h-11 px-4 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 placeholder:text-gray-300 transition-colors"
+                  />
+                  <button
+                    type="submit"
+                    className="h-11 px-6 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl transition-colors shadow-sm shadow-indigo-200 flex-shrink-0"
+                  >
+                    {HOME.sections.newsletter.primaryCTA}
+                  </button>
+                </form>
+              )}
+
+              {/* Trust note */}
+              <p className="mt-4 text-xs text-gray-400">
+                No spam, ever. Unsubscribe at any time.
+              </p>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
     </div>
   );

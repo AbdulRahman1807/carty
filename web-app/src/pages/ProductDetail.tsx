@@ -8,6 +8,7 @@ import { productService } from '../services/productService';
 import { Product, ProductVariant } from '../types/product';
 import { useCart } from '../contexts/CartContext';
 import { useAuth } from '../contexts/AuthContext';
+import { useStorefront } from '../contexts/StorefrontContext';
 import { toast } from 'react-toastify';
 import { ProductDetailSkeleton } from '../components/ui/Skeleton';
 import { getWishlist, toggleWishlistItem } from '../utils/wishlist';
@@ -18,6 +19,9 @@ export default function ProductDetail() {
   const navigate = useNavigate();
   const { addToCart, isLoading: isCartLoading } = useCart();
   const { isAuthenticated } = useAuth();
+  const { config: storefront } = useStorefront();
+  const freeShippingThreshold = storefront?.policies?.free_shipping_threshold ?? 999;
+  const returnWindowDays = storefront?.policies?.return_window_days ?? 14;
 
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
@@ -345,9 +349,9 @@ export default function ProductDetail() {
             {/* Trust badges */}
             <div className="grid grid-cols-3 gap-3 border-t border-gray-100 pt-6">
               {[
-                { icon: Truck, label: 'Free Delivery', sub: 'On orders over ₹999', color: 'text-indigo-500 bg-indigo-50' },
+                { icon: Truck, label: 'Free Delivery', sub: `On orders over ₹${freeShippingThreshold}`, color: 'text-indigo-500 bg-indigo-50' },
                 { icon: Shield, label: 'Secure Payment', sub: '100% protected', color: 'text-emerald-500 bg-emerald-50' },
-                { icon: RotateCcw, label: 'Easy Returns', sub: '7-day policy', color: 'text-amber-500 bg-amber-50' },
+                { icon: RotateCcw, label: 'Easy Returns', sub: `${returnWindowDays}-day policy`, color: 'text-amber-500 bg-amber-50' },
               ].map((b, i) => (
                 <div key={i} className="flex flex-col items-center text-center gap-1.5">
                   <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${b.color}`}>

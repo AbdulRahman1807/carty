@@ -146,12 +146,14 @@ export default function Login() {
           </form>
 
           {/* Footer */}
-          <p className="mt-8 text-center text-sm text-gray-500">
-            {auth.login.noAccount}{' '}
-            <Link to={ROUTES.REGISTER} className="font-bold text-indigo-600 hover:text-indigo-700">
-              {auth.login.createAccount}
-            </Link>
-          </p>
+          <div className="mt-8 text-center text-sm space-y-2">
+            <p className="text-gray-500">
+              {auth.login.noAccount}{' '}
+              <Link to={ROUTES.REGISTER} className="font-bold text-indigo-600 hover:text-indigo-700">
+                {auth.login.createAccount}
+              </Link>
+            </p>
+          </div>
         </div>
       </div>
 

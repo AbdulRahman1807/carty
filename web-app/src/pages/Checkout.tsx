@@ -3,6 +3,7 @@ import { useCart } from '../contexts/CartContext';
 import { Link, useNavigate } from 'react-router-dom';
 import { orderService } from '../services/orderService';
 import { useAuth } from '../contexts/AuthContext';
+import { useStorefront } from '../contexts/StorefrontContext';
 import { toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import {
@@ -68,11 +69,16 @@ export default function Checkout() {
 
   const { items, subtotal, clearCart } = useCart();
   const { isAuthenticated, user } = useAuth();
+  const { config: storefront, organization } = useStorefront();
   const navigate = useNavigate();
 
-  const shipping = subtotal > 999 ? 0 : 50;
-  const tax = subtotal * 0.18;
-  const total = subtotal + shipping + tax;
+  const freeShippingThreshold = storefront?.policies?.free_shipping_threshold ?? 999;
+  const shippingFlatRate = storefront?.policies?.shipping_flat_rate ?? 50;
+  const taxRate = storefront?.policies?.tax_rate ?? 0.18;
+
+  const shipping = subtotal >= freeShippingThreshold ? 0 : shippingFlatRate;
+  const tax = Number((subtotal * taxRate).toFixed(2));
+  const total = Number((subtotal + shipping + tax).toFixed(2));
   const stateOptions = Object.keys(INDIA_STATE_CITY_OPTIONS);
   const cityOptions = shippingInfo.state ? INDIA_STATE_CITY_OPTIONS[shippingInfo.state] ?? [] : [];
 
@@ -238,7 +244,7 @@ export default function Checkout() {
           key: paymentData.key_id,
           amount: paymentData.amount,
           currency: paymentData.currency,
-          name: 'Carty',
+          name: storefront?.store_name || organization?.name || 'Store',
           description: `Order #${paymentData.order_number}`,
           order_id: paymentData.razorpay_order_id,
           prefill: {
@@ -247,7 +253,7 @@ export default function Checkout() {
             contact: shippingInfo.phone,
           },
           theme: {
-            color: '#4f46e5',
+            color: storefront?.colors?.primary || '#4f46e5',
           },
           handler: async (response: any) => {
             try {

@@ -133,8 +133,9 @@ export const authService = {
                 email: userData.email_address,
                 phone: userData.phone_number,
                 role: userData.role || 'customer',
-                emailVerified: true,
+                emailVerified: Boolean(userData.email_verified ?? userData.email_verified_at),
                 createdAt: userData.created_at || new Date().toISOString(),
+                orgId: userData.org_id,
             };
 
             localStorage.setItem('shophub_current_user', JSON.stringify(user));
@@ -163,6 +164,51 @@ export const authService = {
             password,
             password_confirmation: password
         });
+    },
+
+    verifyEmailToken: async (token: string, tenantSlug?: string): Promise<{ success: boolean; message?: string }> => {
+        try {
+            const headers = tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : undefined;
+            const response = await service<any>({
+                url: '/email_verification/verify',
+                method: 'post',
+                data: { token },
+                headers
+            });
+            if (response.success) {
+                return { success: true, message: response.message || 'Email verified successfully' };
+            }
+            return {
+                success: false,
+                message: response.error?.message || response.error || response.message || 'Invalid or expired token',
+            };
+        } catch (error: any) {
+            return {
+                success: false,
+                message: error.response?.data?.error || error.message || 'Verification failed',
+            };
+        }
+    },
+
+    resendVerificationEmail: async (email?: string, tenantSlug?: string): Promise<{ success: boolean; message?: string }> => {
+        try {
+            const headers = tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : undefined;
+            const response = await service<any>({
+                url: '/email_verification/resend',
+                method: 'post',
+                data: { email },
+                headers
+            });
+            return {
+                success: response.success,
+                message: response.message || (response.data as any)?.message,
+            };
+        } catch (error: any) {
+            return {
+                success: false,
+                message: error.response?.data?.error || error.message || 'Failed to resend verification email',
+            };
+        }
     },
 
     isAdmin: (user: User | null): boolean => {

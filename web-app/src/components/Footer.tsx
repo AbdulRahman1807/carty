@@ -1,10 +1,18 @@
 import { Link } from 'react-router-dom';
 import { Package, Mail, Phone, MapPin, Facebook, Twitter, Instagram, Linkedin } from 'lucide-react';
 import { ROUTES } from '../config/routes.constants';
-import { FOOTER,CONTACT,SOCIAL,BRAND} from '../config/ui.config';
+import { FOOTER, CONTACT, SOCIAL, BRAND } from '../config/ui.config';
+import { useStorefront } from '../contexts/StorefrontContext';
 
 export default function Footer() {
+  const { config: storefront } = useStorefront();
   const currentYear = new Date().getFullYear();
+
+  const brandName = storefront?.store_name || BRAND.name;
+  const description = storefront?.description || FOOTER.description;
+  const contact = storefront?.contact || CONTACT;
+  const social = storefront?.social_links || SOCIAL;
+  const copyrightText = storefront?.footer?.copyright_text || `© ${currentYear} ${brandName}. All rights reserved.`;
 
   return (
     <footer className="bg-neutral-900 text-neutral-300">
@@ -16,26 +24,34 @@ export default function Footer() {
               <div className="w-10 h-10 bg-gradient-to-br from-primary-600 to-accent-600 rounded-lg flex items-center justify-center">
                 <Package className="w-6 h-6 text-white" />
               </div>
-              <span className="text-2xl font-bold text-white">{BRAND.name}</span>
+              <span className="text-2xl font-bold text-white">{brandName}</span>
             </Link>
             <p className="text-sm text-neutral-400 mb-4">
-              {FOOTER.description}
+              {description}
             </p>
 
             {/* Social Media */}
             <div className="flex gap-3">
-              <a href={SOCIAL.facebook} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors">
-                <Facebook className="w-5 h-5" />
-              </a>
-              <a href={SOCIAL.twitter} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors">
-                <Twitter className="w-5 h-5" />
-              </a>
-              <a href={SOCIAL.instagram} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors">
-                <Instagram className="w-5 h-5" />
-              </a>
-              <a href={SOCIAL.linkedin} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors">
-                <Linkedin className="w-5 h-5" />
-              </a>
+              {(social.facebook || SOCIAL.facebook) && (
+                <a href={social.facebook || SOCIAL.facebook} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
+                  <Facebook className="w-5 h-5" />
+                </a>
+              )}
+              {(social.twitter || SOCIAL.twitter) && (
+                <a href={social.twitter || SOCIAL.twitter} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
+                  <Twitter className="w-5 h-5" />
+                </a>
+              )}
+              {(social.instagram || SOCIAL.instagram) && (
+                <a href={social.instagram || SOCIAL.instagram} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
+                  <Instagram className="w-5 h-5" />
+                </a>
+              )}
+              {(social.linkedin || SOCIAL.linkedin) && (
+                <a href={social.linkedin || SOCIAL.linkedin} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
+                  <Linkedin className="w-5 h-5" />
+                </a>
+              )}
             </div>
           </div>
 
@@ -99,15 +115,15 @@ export default function Footer() {
             <ul className="space-y-3 text-sm">
               <li className="flex items-start gap-2">
                 <Mail className="w-5 h-5 text-primary-400 flex-shrink-0 mt-0.5" />
-                <span>{CONTACT.email}</span>
+                <span>{contact.email || CONTACT.email}</span>
               </li>
               <li className="flex items-start gap-2">
                 <Phone className="w-5 h-5 text-primary-400 flex-shrink-0 mt-0.5" />
-                <span>{CONTACT.phone}</span>
+                <span>{contact.phone || CONTACT.phone}</span>
               </li>
               <li className="flex items-start gap-2">
                 <MapPin className="w-5 h-5 text-primary-400 flex-shrink-0 mt-0.5" />
-                <span>{CONTACT.address}</span>
+                <span>{contact.address || CONTACT.address}</span>
               </li>
             </ul>
           </div>
@@ -116,7 +132,7 @@ export default function Footer() {
         {/* Bottom Bar */}
         <div className="border-t border-neutral-800 mt-8 pt-8">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-neutral-400">
-            <p>&copy; {currentYear} {BRAND.name}. All rights reserved.</p>
+            <p>{copyrightText}</p>
             <div className="flex gap-6">
               <Link to="#" className="hover:text-primary-400 transition-colors">
                 {FOOTER.legal.privacyPolicy}

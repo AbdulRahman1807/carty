@@ -5,6 +5,7 @@ import axios, {
     InternalAxiosRequestConfig,
 } from 'axios';
 import { TokenManager } from '../services/TokenManager';
+import { getPreviewStoreSlugFromLocation } from '../utils/storeResolution';
 import { toast } from 'react-toastify';
 
 // --------------------
@@ -41,7 +42,7 @@ const formatError = (error: any): string => {
 // --------------------
 export const API_BASE_URL = import.meta?.env?.VITE_API_URL || '/api/v1';
 
-const apiClient = axios.create({
+export const apiClient = axios.create({
     baseURL: API_BASE_URL,
     timeout: 30000,
     headers: {
@@ -54,6 +55,12 @@ const apiClient = axios.create({
 // --------------------
 apiClient.interceptors.request.use(
     async (config: InternalAxiosRequestConfig) => {
+        const previewSlug = getPreviewStoreSlugFromLocation();
+        if (previewSlug) {
+            config.headers['X-Preview-Store-Slug'] = previewSlug;
+            config.headers['X-Preview-Tenant-Slug'] = previewSlug;
+        }
+
         const isAuthEndpoint =
             config.url?.includes('/login') ||
             config.url?.includes('/signup') ||

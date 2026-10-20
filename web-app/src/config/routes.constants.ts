@@ -21,11 +21,12 @@ export const ROUTES = {
     // Admin Routes
     ADMIN: '/admin',
     ADMIN_DASHBOARD: '/admin/dashboard',
+    ADMIN_STOREFRONT: '/admin/storefront',
+    ADMIN_PAYMENTS: '/admin/payments',
     ADMIN_CATEGORY: '/admin/category',
     ADMIN_PRODUCTS: '/admin/products',
     ADMIN_ORDERS: '/admin/orders',
     ADMIN_USERS: '/admin/users',
-    
 } as const;
 
 // Helper function to generate product detail route
@@ -37,6 +38,16 @@ export const ADMIN_NAV_ITEMS = [
         label: 'Dashboard',
         path: ROUTES.ADMIN_DASHBOARD,
         icon: 'LayoutDashboard',
+    },
+    {
+        label: 'Storefront',
+        path: ROUTES.ADMIN_STOREFRONT,
+        icon: 'Store',
+    },
+    {
+        label: 'Payments',
+        path: ROUTES.ADMIN_PAYMENTS,
+        icon: 'CreditCard',
     },
     {
         label: 'Categories',
@@ -58,5 +69,4 @@ export const ADMIN_NAV_ITEMS = [
         path: ROUTES.ADMIN_USERS,
         icon: 'Users',
     },
-    
 ] as const;

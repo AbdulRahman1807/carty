@@ -157,6 +157,7 @@ export default function Products() {
   const categoryParam = query.get("categories") ?? "";
   const selectedCategories = categoryParam ? categoryParam.split(",") : [];
   const searchParam = query.get("search") ?? "";
+  const previewStoreSlugParam = query.get("preview_store_slug") ?? query.get("preview_tenant_slug") ?? "";
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -166,7 +167,8 @@ export default function Products() {
 
         const res = await productService.getProducts({
           search,
-          per_page: 100
+          per_page: 100,
+          ...(previewStoreSlugParam ? { preview_store_slug: previewStoreSlugParam, preview_tenant_slug: previewStoreSlugParam } : {})
         });
         setProducts(res?.data?.data ?? []);
         setTotalCount(res?.data?.meta?.total_count ?? 0);

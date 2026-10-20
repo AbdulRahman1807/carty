@@ -107,7 +107,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
             <p className="text-neutral-400 text-sm mb-6 leading-relaxed">
               We encountered an unexpected problem rendering this page. You can try refreshing
-              the page or returning to the Carty home store.
+              the page or returning to the home store.
             </p>
 
             {/* Diagnostic information visible strictly in development */}

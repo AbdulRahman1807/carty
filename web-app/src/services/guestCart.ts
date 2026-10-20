@@ -1,6 +1,7 @@
 import type { CartItem, CartResponse } from './cartService';
+import { getStoreSlugFromLocation } from '../utils/storeResolution';
 
-const GUEST_CART_KEY = 'carty-guest-cart';
+const GUEST_CART_PREFIX = 'carty-guest-cart:';
 
 export interface GuestCartItem extends CartItem {
   product_variant_id: number;
@@ -14,6 +15,14 @@ interface AddGuestCartItemInput {
   variantName?: string;
   price?: number;
   image?: string;
+}
+
+export function resolveGuestCartKey(storeSlug?: string | null): string | null {
+  const slug = storeSlug !== undefined ? storeSlug : getStoreSlugFromLocation();
+  if (!slug || !slug.trim()) {
+    return null;
+  }
+  return `${GUEST_CART_PREFIX}${slug.trim().toLowerCase()}`;
 }
 
 function normalizeNumber(value: string | number | undefined, fallback = 0) {
@@ -32,13 +41,19 @@ function normalizeCart(items: GuestCartItem[]): CartResponse {
   };
 }
 
-function readItems(): GuestCartItem[] {
+function readItems(tenantSlug?: string | null): GuestCartItem[] {
   if (typeof window === 'undefined') {
     return [];
   }
 
+  const key = resolveGuestCartKey(tenantSlug);
+  if (!key) {
+    // Missing tenant: fail closed, do not associate with old unscoped or arbitrary storage
+    return [];
+  }
+
   try {
-    const raw = window.localStorage.getItem(GUEST_CART_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) {
       return [];
     }
@@ -65,23 +80,34 @@ function readItems(): GuestCartItem[] {
   }
 }
 
-function writeItems(items: GuestCartItem[]) {
+function writeItems(items: GuestCartItem[], tenantSlug?: string | null) {
   if (typeof window === 'undefined') {
     return;
   }
 
-  window.localStorage.setItem(GUEST_CART_KEY, JSON.stringify(items));
+  const key = resolveGuestCartKey(tenantSlug);
+  if (!key) {
+    // Missing tenant: do not persist to unscoped or arbitrary storage
+    return;
+  }
+
+  window.localStorage.setItem(key, JSON.stringify(items));
 }
 
 export const guestCart = {
-  getCart(): CartResponse {
-    return normalizeCart(readItems());
+  getCart(tenantSlug?: string | null): CartResponse {
+    return normalizeCart(readItems(tenantSlug));
   },
 
-  addItem(input: AddGuestCartItemInput): CartResponse {
+  addItem(input: AddGuestCartItemInput, tenantSlug?: string | null): CartResponse {
+    const key = resolveGuestCartKey(tenantSlug);
+    if (!key) {
+      return normalizeCart([]);
+    }
+
     const productId = normalizeNumber(input.productId);
     const productVariantId = normalizeNumber(input.productVariantId);
-    const items = readItems();
+    const items = readItems(tenantSlug);
 
     const existingItem = items.find(
       (item) =>
@@ -106,12 +132,17 @@ export const guestCart = {
       });
     }
 
-    writeItems(items);
+    writeItems(items, tenantSlug);
     return normalizeCart(items);
   },
 
-  updateItem(itemId: number, quantity: number): CartResponse {
-    const items = readItems().map((item, index) => {
+  updateItem(itemId: number, quantity: number, tenantSlug?: string | null): CartResponse {
+    const key = resolveGuestCartKey(tenantSlug);
+    if (!key) {
+      return normalizeCart([]);
+    }
+
+    const items = readItems(tenantSlug).map((item, index) => {
       if (index + 1 !== itemId) {
         return item;
       }
@@ -123,21 +154,32 @@ export const guestCart = {
       };
     });
 
-    writeItems(items);
+    writeItems(items, tenantSlug);
     return normalizeCart(items);
   },
 
-  removeItem(itemId: number): CartResponse {
-    const items = readItems().filter((_, index) => index + 1 !== itemId);
-    writeItems(items);
+  removeItem(itemId: number, tenantSlug?: string | null): CartResponse {
+    const key = resolveGuestCartKey(tenantSlug);
+    if (!key) {
+      return normalizeCart([]);
+    }
+
+    const items = readItems(tenantSlug).filter((_, index) => index + 1 !== itemId);
+    writeItems(items, tenantSlug);
     return normalizeCart(items);
   },
 
-  clear() {
+  clear(tenantSlug?: string | null) {
     if (typeof window === 'undefined') {
       return;
     }
 
-    window.localStorage.removeItem(GUEST_CART_KEY);
+    const key = resolveGuestCartKey(tenantSlug);
+    if (!key) {
+      return;
+    }
+
+    window.localStorage.removeItem(key);
   },
 };
+

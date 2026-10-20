@@ -3,23 +3,29 @@ import { Trash2, Plus, Minus, ShoppingBag, ArrowRight, Tag, Check } from 'lucide
 import { Link } from 'react-router-dom';
 import { ROUTES } from '../config/routes.constants';
 import { useCart } from '../contexts/CartContext';
+import { useStorefront } from '../contexts/StorefrontContext';
 import { toast } from 'react-toastify';
 import { CartItemSkeleton } from '../components/ui/Skeleton';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 
 export default function Cart() {
   const { items, subtotal, isLoading, updateQuantity, removeFromCart } = useCart();
+  const { config: storefront } = useStorefront();
 
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [itemToRemove, setItemToRemove] = useState<{ id: number, name: string } | null>(null);
 
-  const shipping = subtotal > 999 ? 0 : 50;
+  const freeShippingThreshold = storefront?.policies?.free_shipping_threshold ?? 999;
+  const shippingFlatRate = storefront?.policies?.shipping_flat_rate ?? 50;
+  const shipping = subtotal >= freeShippingThreshold ? 0 : shippingFlatRate;
   const total = subtotal + shipping;
 
-  const freeShippingLeft = 1000 - subtotal;
-  const freeShippingProgress = Math.min((subtotal / 1000) * 100, 100);
+  const freeShippingLeft = Math.max(0, freeShippingThreshold - subtotal);
+  const freeShippingProgress = freeShippingThreshold > 0
+    ? Math.min((subtotal / freeShippingThreshold) * 100, 100)
+    : 100;
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });

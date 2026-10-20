@@ -3,10 +3,12 @@ import { Link, useParams } from 'react-router-dom';
 import { CheckCircle2, XCircle, Package, ArrowRight } from 'lucide-react';
 import { ROUTES } from '../../config/routes.constants';
 import { BRAND } from '../../config/ui.config';
+import { useStorefront } from '../../contexts/StorefrontContext';
 import Button from '../../components/ui/Button';
 import { authService } from '../../api/authService';
 
 export default function EmailVerification() {
+    const { config: storefront } = useStorefront();
     const { token } = useParams();
     const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
     const [message, setMessage] = useState('');
@@ -25,7 +27,7 @@ export default function EmailVerification() {
                     setStatus('success');
                 } else {
                     setStatus('error');
-                    setMessage(response.message);
+                    setMessage(response.message || '');
                 }
             } catch (error) {
                 setStatus('error');
@@ -45,7 +47,7 @@ export default function EmailVerification() {
                         <div className="w-10 h-10 bg-gradient-to-br from-primary-600 to-accent-600 rounded-lg flex items-center justify-center">
                             <Package className="w-6 h-6 text-white" />
                         </div>
-                        <span className="text-2xl font-bold gradient-text">{BRAND.name}</span>
+                        <span className="text-2xl font-bold gradient-text">{storefront?.store_name || BRAND.name}</span>
                     </Link>
                 </div>
 
@@ -66,12 +68,19 @@ export default function EmailVerification() {
                             <p className="text-neutral-600 mb-8">
                                 Your email address has been successfully verified. You can now access all features.
                             </p>
-                            <Link to={ROUTES.HOME}>
-                                <Button fullWidth>
-                                    Continue Shopping
-                                    <ArrowRight className="w-4 h-4 ml-2" />
-                                </Button>
-                            </Link>
+                            <div className="flex flex-col gap-3">
+                                <Link to={ROUTES.LOGIN}>
+                                    <Button fullWidth>
+                                        Sign In to Store
+                                        <ArrowRight className="w-4 h-4 ml-2" />
+                                    </Button>
+                                </Link>
+                                <Link to={ROUTES.HOME}>
+                                    <Button variant="outline" fullWidth>
+                                        Continue Shopping
+                                    </Button>
+                                </Link>
+                            </div>
                         </div>
                     )}
 

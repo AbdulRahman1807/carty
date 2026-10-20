@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Mail, ArrowLeft, Package } from 'lucide-react';
 import { ROUTES } from '../../config/routes.constants';
 import { BRAND } from '../../config/ui.config';
+import { useStorefront } from '../../contexts/StorefrontContext';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import { toast } from 'react-toastify';
@@ -10,6 +11,7 @@ import { validateEmail } from '../../utils/validators';
 import authService from '../../api/authService';
 
 export default function ForgotPassword() {
+    const { config: storefront } = useStorefront();
     const [email, setEmail] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [isSubmitted, setIsSubmitted] = useState(false);
@@ -78,7 +80,7 @@ export default function ForgotPassword() {
                         <div className="w-10 h-10 bg-gradient-to-br from-primary-600 to-accent-600 rounded-lg flex items-center justify-center">
                             <Package className="w-6 h-6 text-white" />
                         </div>
-                        <span className="text-2xl font-bold gradient-text">{BRAND.name}</span>
+                        <span className="text-2xl font-bold gradient-text">{storefront?.store_name || BRAND.name}</span>
                     </Link>
                 </div>
 

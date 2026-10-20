@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { cartService, CartResponse, CartItem } from '../services/cartService';
 import { guestCart } from '../services/guestCart';
 import { useAuth } from './AuthContext';
+import { useStorefront } from './StorefrontContext';
 
 interface AddToCartOptions {
     productName?: string;
@@ -28,56 +29,47 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
     const { isAuthenticated } = useAuth();
+    const { tenantSlug } = useStorefront();
     const [cart, setCart] = useState<CartResponse | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const clearCart = () => {
+    const clearCart = useCallback(() => {
         setCart(null);
         if (!isAuthenticated) {
-            guestCart.clear();
+            guestCart.clear(tenantSlug);
         }
-    };
-
-    useEffect(() => {
-        if (!isAuthenticated) {
-            setCart(guestCart.getCart());
-        }
-    }, [isAuthenticated]);
+    }, [isAuthenticated, tenantSlug]);
 
     const refreshCart = useCallback(async () => {
         if (!isAuthenticated) {
-            setCart(guestCart.getCart());
+            setCart(guestCart.getCart(tenantSlug));
             return;
         }
 
         try {
-            // Don't set global loading state for background refreshes to avoid UI flickering
-            // but if we had a separate 'isRefreshing' state checking it would be good.
-            // For initial load we might want it.
             const response = await cartService.getCart();
             if (response.success && response.data) {
                 setCart(response.data);
                 setError(null);
             } else {
-                // If 404 (no cart yet) or other issues, maybe just clear
                 console.error('Failed to get cart:', response.message);
             }
         } catch (err) {
             console.error('Failed to fetch cart:', err);
-            // Don't hard error, just leave cart as is or empty
         }
-    }, [isAuthenticated]);
+    }, [isAuthenticated, tenantSlug]);
 
-    // Initial fetch
+    // Initial fetch and tenant changes
     useEffect(() => {
         if (isAuthenticated) {
             setIsLoading(true);
             refreshCart().finally(() => setIsLoading(false));
         } else {
-            setCart(guestCart.getCart());
+            setCart(guestCart.getCart(tenantSlug));
         }
-    }, [isAuthenticated, refreshCart]);
+    }, [isAuthenticated, tenantSlug, refreshCart]);
+
 
     const addToCart = async (
         productId: string | number,
@@ -100,7 +92,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 variantName: options?.variantName,
                 price: options?.price,
                 image: options?.image,
-            });
+            }, tenantSlug);
             setCart(response);
             setError(null);
             return;
@@ -133,7 +125,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         if (quantity < 1) return;
 
         if (!isAuthenticated) {
-            const response = guestCart.updateItem(itemId, quantity);
+            const response = guestCart.updateItem(itemId, quantity, tenantSlug);
             setCart(response);
             setError(null);
             return;
@@ -163,11 +155,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     const removeFromCart = async (itemId: number) => {
         if (!isAuthenticated) {
-            const response = guestCart.removeItem(itemId);
+            const response = guestCart.removeItem(itemId, tenantSlug);
             setCart(response);
             setError(null);
             return;
         }
+
 
         setIsLoading(true);
         try {

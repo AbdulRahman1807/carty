@@ -7,8 +7,10 @@ import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
 import { NAVBAR, BRAND } from '../config/ui.config';
 import { addWishlistListener, getWishlistCount } from '../utils/wishlist';
+import { useStorefront } from '../contexts/StorefrontContext';
 
 export default function Navbar() {
+  const { config: storefront } = useStorefront();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const { itemCount: cartCount, clearCart } = useCart();
@@ -18,10 +20,12 @@ export default function Navbar() {
   const [searchQuery, setSearchQuery] = useState("");
   const [wishlistCount, setWishlistCount] = useState(0);
 
-  const navLinks = [
-    { label: NAVBAR.nav.home, path: ROUTES.HOME },
-    { label: NAVBAR.nav.products, path: ROUTES.PRODUCTS },
-  ];
+  const navLinks = storefront?.navigation && storefront.navigation.length > 0
+    ? storefront.navigation
+    : [
+        { label: NAVBAR.nav.home, path: ROUTES.HOME },
+        { label: NAVBAR.nav.products, path: ROUTES.PRODUCTS },
+      ];
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -70,7 +74,7 @@ export default function Navbar() {
               <div className="w-10 h-10 bg-gradient-to-br from-primary-600 to-accent-600 rounded-lg flex items-center justify-center">
                 <Package className="w-6 h-6 text-white" />
               </div>
-              <span className="text-2xl font-bold gradient-text hidden sm:block">{BRAND.name}</span>
+              <span className="text-2xl font-bold gradient-text hidden sm:block">{storefront?.store_name || BRAND.name}</span>
             </Link>
 
             {/* Desktop Navigation */}

@@ -203,12 +203,14 @@ export default function Register() {
           </form>
 
           {/* Footer */}
-          <p className="mt-8 text-center text-sm text-gray-500">
-            {auth.register.haveAccount}{' '}
-            <Link to={ROUTES.LOGIN} className="font-bold text-indigo-600 hover:text-indigo-700">
-              {auth.register.signIn}
-            </Link>
-          </p>
+          <div className="mt-8 text-center text-sm">
+            <p className="text-gray-500">
+              {auth.register.haveAccount}{' '}
+              <Link to={ROUTES.LOGIN} className="font-bold text-indigo-600 hover:text-indigo-700">
+                {auth.register.signIn}
+              </Link>
+            </p>
+          </div>
         </div>
       </div>
 

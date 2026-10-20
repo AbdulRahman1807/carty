@@ -87,12 +87,43 @@
     --radius-2xl: 1.5rem;  /* 24px */
     --radius-full: 9999px;
 
+    /* Dynamic Storefront Brand Design Tokens */
+    --brand-primary: #7c3aed;
+    --brand-accent: #ec4899;
+    --brand-secondary: #14b8a6;
+    --brand-neutral: #171717;
+    --brand-font: 'Inter', sans-serif;
+    --brand-heading-font: 'Outfit', sans-serif;
+
     /* Transitions & Motion */
     --duration-fast: 150ms;
     --duration-normal: 250ms;
     --duration-slow: 350ms;
     --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
   }
+
+  /* Storefront Theme Variants */
+  [data-theme="modern"] {
+    --theme-radius: 0.75rem;
+  }
+  [data-theme="classic"] {
+    --theme-radius: 0.25rem;
+  }
+  [data-theme="minimal"] {
+    --theme-radius: 0px;
+  }
+  [data-theme="vibrant"] {
+    --theme-radius: 1.25rem;
+  }
+
+  /* Storefront Brand Utilities */
+  .bg-brand-primary { background-color: var(--brand-primary); }
+  .text-brand-primary { color: var(--brand-primary); }
+  .border-brand-primary { border-color: var(--brand-primary); }
+  .bg-brand-accent { background-color: var(--brand-accent); }
+  .text-brand-accent { color: var(--brand-accent); }
+  .font-brand { font-family: var(--brand-font); }
+  .font-brand-heading { font-family: var(--brand-heading-font); }
   
   *, *::before, *::after {
     box-sizing: border-box;

@@ -14,6 +14,7 @@ export interface User {
   role: 'admin' | 'manager' | 'user' | 'customer';
   emailVerified: boolean;
   createdAt: string;
+  orgId?: number;
 }
 
 export interface AuthResponse {
