@@ -63,4 +63,31 @@ class OperatingModeSafetyTest < ActiveSupport::TestCase
       assert_nil RazorpayGateway.for_standalone
     end
   end
+
+  test "configured? allows placeholder credentials in non-production environments" do
+    gateway = RazorpayGateway.new(
+      key_id: "rzp_test_placeholder_key",
+      key_secret: "test_placeholder_secret",
+      webhook_secret: "test_webhook_secret"
+    )
+
+    assert gateway.configured?, "Gateway should be configured with placeholder credentials in test environment"
+  end
+
+  test "configured? rejects placeholder credentials in production environment" do
+    gateway = RazorpayGateway.new(
+      key_id: "rzp_test_placeholder_key",
+      key_secret: "test_placeholder_secret",
+      webhook_secret: "test_webhook_secret"
+    )
+
+    Rails.stub(:env, ActiveSupport::StringInquirer.new("production")) do
+      refute gateway.configured?, "Gateway must not be considered configured with placeholder credentials in production"
+    end
+  end
+
+  test "configured? requires both key_id and key_secret" do
+    assert_not RazorpayGateway.new(key_id: "", key_secret: "sec", webhook_secret: "wh").configured?
+    assert_not RazorpayGateway.new(key_id: "key", key_secret: "", webhook_secret: "wh").configured?
+  end
 end

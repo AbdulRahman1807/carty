@@ -74,7 +74,11 @@ class RazorpayGateway
   end
 
   def configured?
-    key_id.present? && key_secret.present? && !key_id.to_s.include?("placeholder")
+    if Rails.env.production?
+      key_id.present? && key_secret.present? && !key_id.to_s.include?("placeholder")
+    else
+      key_id.present? && key_secret.present?
+    end
   end
 
   def test_mode?
