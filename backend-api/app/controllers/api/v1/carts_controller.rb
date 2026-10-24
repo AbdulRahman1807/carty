@@ -25,23 +25,33 @@ module Api
         qty = params[:quantity].to_i
         return render_error("common.validation_error", "Quantity must be >= 1", :unprocessable_entity) if qty < 1
 
-        item = cart.cart_items.find_or_initialize_by(
-          product_id: product.id,
-          product_variant_id: variant.id
-        )
+        retries = 0
+        begin
+          cart.with_lock do
+            cart.cart_items.reset if retries > 0
+            item = cart.cart_items.find_or_initialize_by(
+              product_id: product.id,
+              product_variant_id: variant.id
+            )
 
-        new_quantity = (item.persisted? ? item.quantity : 0) + qty
+            new_quantity = (item.persisted? ? item.quantity : 0) + qty
 
-        if new_quantity > variant.stock
-          return render_error(
-            "common.operation_failed",
-            "Only #{variant.stock} items available",
-            :unprocessable_entity
-          )
+            if new_quantity > variant.stock
+              return render_error(
+                "common.operation_failed",
+                "Only #{variant.stock} items available",
+                :unprocessable_entity
+              )
+            end
+
+            item.quantity = new_quantity
+            item.save!
+          end
+        rescue ActiveRecord::RecordNotUnique
+          retries += 1
+          retry if retries <= 1
+          raise
         end
-
-        item.quantity = new_quantity
-        item.save!
 
         render_success(cart_json(cart.reload))
       end

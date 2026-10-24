@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_10_23_180000) do
+ActiveRecord::Schema[8.0].define(version: 2026_10_24_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -75,8 +75,12 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_23_180000) do
     t.decimal "total", precision: 12, scale: 2, default: "0.0"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index ["cart_id", "product_variant_id"], name: "index_cart_items_on_cart_id_and_product_variant_id", unique: true
     t.index ["cart_id"], name: "index_cart_items_on_cart_id"
     t.index ["product_id"], name: "index_cart_items_on_product_id"
+    t.check_constraint "price >= 0::numeric", name: "check_cart_items_price_non_negative"
+    t.check_constraint "quantity > 0", name: "check_cart_items_quantity_positive"
+    t.check_constraint "total >= 0::numeric", name: "check_cart_items_total_non_negative"
   end
 
   create_table "carts", force: :cascade do |t|
@@ -202,6 +206,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_23_180000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["order_id", "product_id"], name: "index_order_items_on_order_id_and_product_id"
+    t.check_constraint "price >= 0::numeric", name: "check_order_items_price_non_negative"
+    t.check_constraint "quantity > 0", name: "check_order_items_quantity_positive"
+    t.check_constraint "total >= 0::numeric", name: "check_order_items_total_non_negative"
   end
 
   create_table "order_return_items", force: :cascade do |t|
@@ -276,6 +283,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_23_180000) do
     t.index ["org_id", "status"], name: "index_orders_on_org_id_and_status"
     t.index ["tracking_number"], name: "index_orders_on_tracking_number"
     t.index ["user_id", "status"], name: "index_orders_on_user_id_and_status"
+    t.check_constraint "discount >= 0::numeric", name: "check_orders_discount_non_negative"
+    t.check_constraint "shipping_fee >= 0::numeric", name: "check_orders_shipping_fee_non_negative"
+    t.check_constraint "subtotal >= 0::numeric", name: "check_orders_subtotal_non_negative"
+    t.check_constraint "tax >= 0::numeric", name: "check_orders_tax_non_negative"
+    t.check_constraint "total >= 0::numeric", name: "check_orders_total_non_negative"
   end
 
   create_table "organizations", force: :cascade do |t|
@@ -321,6 +333,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_23_180000) do
     t.index ["order_id"], name: "index_payments_on_order_id"
     t.index ["order_id"], name: "index_unique_pending_payment_per_order", unique: true, where: "((status)::text = 'pending'::text)"
     t.index ["payment_reference"], name: "index_payments_on_payment_reference", unique: true
+    t.check_constraint "amount > 0::numeric", name: "check_payments_amount_positive"
   end
 
   create_table "product_attributes", force: :cascade do |t|
@@ -346,6 +359,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_23_180000) do
     t.index ["is_active", "stock"], name: "index_product_variants_on_is_active_and_stock"
     t.index ["product_id"], name: "index_product_variants_on_product_id"
     t.index ["sku"], name: "index_product_variants_on_sku", unique: true
+    t.check_constraint "price >= 0::numeric", name: "check_product_variants_price_non_negative"
+    t.check_constraint "stock >= 0", name: "check_product_variants_stock_non_negative"
   end
 
   create_table "products", force: :cascade do |t|

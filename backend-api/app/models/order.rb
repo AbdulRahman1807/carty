@@ -48,6 +48,9 @@ class Order < ApplicationRecord
   validates :status, inclusion: { in: STATUSES }
   validates :payment_status, inclusion: { in: PAYMENT_STATUSES }
   validates :total, numericality: { greater_than_or_equal_to: 0 }
+  validates :subtotal, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
+  validates :tax, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
+  validates :shipping_fee, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   validates :discount, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   validates :tracking_url, format: { with: URI::DEFAULT_PARSER.make_regexp(%w[http https]), message: "must be a valid URL" }, allow_blank: true
   validate :prevent_financial_mutation_when_locked, on: :update

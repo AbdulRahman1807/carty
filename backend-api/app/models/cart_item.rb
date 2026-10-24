@@ -4,6 +4,7 @@ class CartItem < ApplicationRecord
   belongs_to :product_variant
 
   validates :quantity, numericality: { greater_than: 0 }
+  validates :product_variant_id, uniqueness: { scope: :cart_id, message: "item already in cart" }
   validate :product_matches_cart_organization
   validate :variant_matches_product
 
@@ -34,6 +35,6 @@ class CartItem < ApplicationRecord
   end
 
   def calculate_total
-    self.total = price.to_f * quantity.to_i
+    self.total = (price.to_d * quantity.to_i).round(2, BigDecimal::ROUND_HALF_UP)
   end
 end

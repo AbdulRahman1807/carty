@@ -3,6 +3,7 @@ class ExpireUnpaidOrdersJob < ApplicationJob
   queue_as :default
 
   DEFAULT_BATCH_SIZE = 100
+  MAX_BATCH_SIZE = 1000
 
   # Scheduled worker to expire abandoned unpaid orders and release inventory
   def perform(batch_size = DEFAULT_BATCH_SIZE)
@@ -10,15 +11,26 @@ class ExpireUnpaidOrdersJob < ApplicationJob
     expired_count = 0
     errors_count = 0
 
+    # Defensively normalize batch_size to a bounded positive integer [1..MAX_BATCH_SIZE]
+    parsed_batch = batch_size.to_s.to_i
+    effective_batch_size = if parsed_batch > 0
+                             [parsed_batch, MAX_BATCH_SIZE].min
+                           else
+                             DEFAULT_BATCH_SIZE
+                           end
+
     # Bounded query: Find pending, unpaid orders whose expires_at timestamp has passed
     # and whose inventory has not yet been released.
+    # Order strictly by expires_at ASC so the oldest expired orders are reclaimed first.
+    # Use .each instead of .find_each so that the ORDER BY and LIMIT are strictly enforced
+    # without ActiveRecord ignoring the custom order or raising batch warnings.
     candidates = Order.where(status: "pending", payment_status: "unpaid")
                       .where("expires_at < ?", Time.current)
                       .where(inventory_released: false)
                       .order(:expires_at)
-                      .limit(batch_size)
+                      .limit(effective_batch_size)
 
-    candidates.find_each do |order|
+    candidates.each do |order|
       processed_count += 1
       begin
         # Lock candidate order using the strict global lock hierarchy (Order first)

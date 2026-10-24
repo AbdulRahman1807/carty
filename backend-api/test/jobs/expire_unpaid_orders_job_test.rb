@@ -161,4 +161,74 @@ class ExpireUnpaidOrdersJobTest < ActiveJob::TestCase
       assert_equal stock_before + 2, @variant.reload.stock
     end
   end
+
+  test "Case 8: batch_size limit strictly bounds processing scope (JOB-01)" do
+    # Create 4 expired orders with staggered expiration times
+    orders = 4.times.map do |i|
+      create_order_with_variant(1, (20 - i * 2).minutes.ago)
+    end
+
+    # Request batch_size of exactly 2
+    result = ExpireUnpaidOrdersJob.perform_now(2)
+
+    assert_equal 2, result[:processed], "Must process exactly batch_size candidates"
+    assert_equal 2, result[:expired], "Must expire exactly batch_size candidates"
+    assert_equal 0, result[:errors]
+
+    # Verify that exactly 2 were cancelled and 2 remain pending
+    cancelled_count = orders.count { |o| o.reload.status == "cancelled" }
+    pending_count = orders.count { |o| o.reload.status == "pending" }
+    assert_equal 2, cancelled_count
+    assert_equal 2, pending_count
+  end
+
+  test "Case 9: candidates are deterministically ordered by expires_at ASC (JOB-01)" do
+    # Create 3 expired orders with distinct expiration timestamps:
+    # order_oldest (1 hour ago), order_middle (30 mins ago), order_newest (5 mins ago)
+    order_oldest = create_order_with_variant(1, 60.minutes.ago)
+    order_middle = create_order_with_variant(1, 30.minutes.ago)
+    order_newest = create_order_with_variant(1, 5.minutes.ago)
+
+    # Process single candidate (batch_size: 1)
+    result = ExpireUnpaidOrdersJob.perform_now(1)
+    assert_equal 1, result[:expired]
+
+    # The oldest expired order MUST have been processed first
+    assert_equal "cancelled", order_oldest.reload.status, "Oldest expired order must be prioritized"
+    assert_equal "pending", order_middle.reload.status
+    assert_equal "pending", order_newest.reload.status
+
+    # Process next candidate (batch_size: 1)
+    result2 = ExpireUnpaidOrdersJob.perform_now(1)
+    assert_equal 1, result2[:expired]
+    assert_equal "cancelled", order_middle.reload.status, "Second oldest expired order must be prioritized"
+    assert_equal "pending", order_newest.reload.status
+  end
+
+  test "Case 10: non-numeric or negative batch_size falls back safely to default without warnings (JOB-01)" do
+    create_order_with_variant(1, 10.minutes.ago)
+
+    # Negative batch size falls back safely
+    result_neg = ExpireUnpaidOrdersJob.perform_now(-5)
+    assert_equal 1, result_neg[:expired]
+    assert_equal 0, result_neg[:errors]
+
+    # Nil batch size falls back safely
+    create_order_with_variant(1, 10.minutes.ago)
+    result_nil = ExpireUnpaidOrdersJob.perform_now(nil)
+    assert_equal 1, result_nil[:expired]
+    assert_equal 0, result_nil[:errors]
+
+    # String numeric batch size parses correctly
+    create_order_with_variant(1, 10.minutes.ago)
+    result_str = ExpireUnpaidOrdersJob.perform_now("1")
+    assert_equal 1, result_str[:expired]
+    assert_equal 0, result_str[:errors]
+
+    # Enormous batch size is safely capped to MAX_BATCH_SIZE (1000)
+    create_order_with_variant(1, 10.minutes.ago)
+    result_max = ExpireUnpaidOrdersJob.perform_now(999_999)
+    assert_equal 1, result_max[:expired]
+    assert_equal 0, result_max[:errors]
+  end
 end
