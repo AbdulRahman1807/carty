@@ -20,7 +20,9 @@ class OrderBlueprint < Blueprinter::Base
     end
   end
 
-  association :user, blueprint: UserBlueprint
+  association :user, blueprint: UserBlueprint, if: ->(_field_name, order, options) {
+    options[:view] == :admin || !order.guest?
+  }
   association :order_items, blueprint: OrderItemBlueprint
 
   view :admin do

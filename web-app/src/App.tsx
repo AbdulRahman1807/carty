@@ -6,6 +6,7 @@ import Products from './pages/Products';
 import ProductDetail from './pages/ProductDetail';
 import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
+import OrderConfirmation from './pages/OrderConfirmation';
 import Login from './pages/Auth/Login';
 import Register from './pages/Auth/Register';
 import ForgotPassword from './pages/Auth/ForgotPassword';
@@ -76,8 +77,9 @@ function App() {
                   <Route path={ROUTES.RESET_PASSWORD} element={<MainLayout><ResetPassword /></MainLayout>} />
                   <Route path={ROUTES.VERIFY_EMAIL} element={<MainLayout><EmailVerification /></MainLayout>} />
 
-                  {/* Protected Customer Routes */}
+                  {/* Customer Checkout & Confirmation Routes */}
                   <Route path={ROUTES.CHECKOUT} element={<MainLayout><Checkout /></MainLayout>} />
+                  <Route path={ROUTES.ORDER_CONFIRMATION} element={<MainLayout><OrderConfirmation /></MainLayout>} />
                   <Route path={ROUTES.PROFILE} element={
                     <ProtectedRoute>
                       <MainLayout><Profile /></MainLayout>

@@ -10,7 +10,7 @@ import {
   Truck, MapPin, User, Mail, Phone, Home,
   CheckCircle2, ArrowRight, ArrowLeft, Sparkles
 } from 'lucide-react';
-import { ROUTES } from '../config/routes.constants';
+import { ROUTES, getOrderConfirmationRoute } from '../config/routes.constants';
 import Input from '../components/ui/Input';
 import PaymentAPI, { loadRazorpayScript } from '../api/payment';
 
@@ -68,7 +68,7 @@ export default function Checkout() {
   ];
 
   const { items, subtotal, clearCart } = useCart();
-  const { isAuthenticated, user } = useAuth();
+  const { user } = useAuth();
   const { config: storefront, organization } = useStorefront();
   const navigate = useNavigate();
 
@@ -224,10 +224,35 @@ export default function Checkout() {
 
       if (res.success && createdOrder?.id) {
         const guestToken = (createdOrder as any).guest_token;
+        const targetOrderNumber = createdOrder.order_number || String(createdOrder.id);
+
+        // Store guest token in tab-scoped sessionStorage for page refresh resilience
+        if (guestToken && typeof window !== 'undefined') {
+          try {
+            sessionStorage.setItem(`guest_order_token_${targetOrderNumber}`, guestToken);
+          } catch {
+            // Ignore storage restrictions
+          }
+        }
+
+        // Helper to transition to confirmation page cleanly
+        const goToConfirmation = (stateExtras: Record<string, any> = {}) => {
+          clearCart();
+          navigate(getOrderConfirmationRoute(targetOrderNumber), {
+            state: {
+              orderId: createdOrder.id,
+              orderNumber: targetOrderNumber,
+              guestToken,
+              ...stateExtras,
+            },
+          });
+        };
+
         // Step 1: Initiate Razorpay payment order
         const paymentRes = await PaymentAPI.createOrder(createdOrder.id, guestToken);
         if (!paymentRes.success || !paymentRes.data) {
-          toast.error('Failed to initialize payment gateway. Please try again.');
+          toast.warning('Order created, but payment gateway could not be initialized. You can complete payment on your receipt.');
+          goToConfirmation({ paymentInitializationFailed: true });
           return;
         }
 
@@ -236,7 +261,8 @@ export default function Checkout() {
         // Step 2: Load Razorpay checkout script
         const isLoaded = await loadRazorpayScript();
         if (!isLoaded || !(window as any).Razorpay) {
-          toast.error('Unable to load Razorpay gateway. Please check your connection.');
+          toast.warning('Order created, but payment gateway script could not load. You can complete payment on your receipt.');
+          goToConfirmation({ gatewayScriptLoadFailed: true });
           return;
         }
 
@@ -245,7 +271,7 @@ export default function Checkout() {
           key: paymentData.key_id,
           amount: paymentData.amount,
           currency: paymentData.currency,
-          name: storefront?.store_name || organization?.name || 'Store',
+          name: storefront?.store_name || organization?.name || 'Carty Store',
           description: `Order #${paymentData.order_number}`,
           order_id: paymentData.razorpay_order_id,
           prefill: {
@@ -268,22 +294,20 @@ export default function Checkout() {
 
               if (verifyRes.success) {
                 toast.success('🎉 Payment verified and order confirmed!');
-                clearCart();
-                navigate(isAuthenticated ? ROUTES.ORDERS : ROUTES.HOME);
+                goToConfirmation({ paymentSuccess: true });
               } else {
                 toast.warning('Payment requires review. Please check your order status.');
-                clearCart();
-                navigate(isAuthenticated ? ROUTES.ORDERS : ROUTES.HOME);
+                goToConfirmation({ paymentReview: true });
               }
             } catch (verifyErr: any) {
-              toast.error('Payment verification failed. Please check your orders.');
-              navigate(isAuthenticated ? ROUTES.ORDERS : ROUTES.HOME);
+              toast.error('Payment verification encountered an issue. Please verify status on your receipt.');
+              goToConfirmation({ paymentVerifyError: true });
             }
           },
           modal: {
             ondismiss: () => {
-              toast.info('Payment was cancelled or dismissed. You can complete it from your orders.');
-              navigate(isAuthenticated ? ROUTES.ORDERS : ROUTES.HOME);
+              toast.info('Payment window was dismissed. You can complete payment on your receipt.');
+              goToConfirmation({ paymentDismissed: true });
             },
           },
         });

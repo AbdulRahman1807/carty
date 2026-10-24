@@ -1,0 +1,125 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+describe('UX-01 — Order Confirmation & Guest Checkout Receipt Architecture', () => {
+  it('routes.constants.ts exports ORDER_CONFIRMATION route and getOrderConfirmationRoute helper', async () => {
+    const { ROUTES, getOrderConfirmationRoute } = await import('../src/config/routes.constants.ts');
+
+    assert.equal(ROUTES.ORDER_CONFIRMATION, '/order-confirmation/:orderNumber');
+    assert.equal(typeof getOrderConfirmationRoute, 'function');
+    assert.equal(getOrderConfirmationRoute('ORD-1234-ABCD'), '/order-confirmation/ORD-1234-ABCD');
+    assert.equal(getOrderConfirmationRoute('ORD 1234#5'), '/order-confirmation/ORD%201234%235');
+  });
+
+  it('OrderConfirmation.tsx exports a valid component function', async () => {
+    const orderConfirmationModule = await import('../src/pages/OrderConfirmation.tsx');
+    assert.equal(
+      typeof orderConfirmationModule.default,
+      'function',
+      'OrderConfirmation must export a default React component function'
+    );
+  });
+
+  it('App.tsx registers ORDER_CONFIRMATION route inside MainLayout', () => {
+    const appTsxContent = fs.readFileSync(path.resolve('src/App.tsx'), 'utf-8');
+
+    assert.match(
+      appTsxContent,
+      /<Route\s+path=\{ROUTES\.ORDER_CONFIRMATION\}\s+element=\{<MainLayout><OrderConfirmation\s*\/>/
+    );
+  });
+
+  it('Checkout.tsx transitions to getOrderConfirmationRoute across successful, review, failed, and dismissed states', () => {
+    const checkoutContent = fs.readFileSync(path.resolve('src/pages/Checkout.tsx'), 'utf-8');
+
+    // Guest checkout must NOT blindly navigate guests to HOME
+    assert.doesNotMatch(
+      checkoutContent,
+      /navigate\(isAuthenticated\s*\?\s*ROUTES\.ORDERS\s*:\s*ROUTES\.HOME\)/,
+      'Checkout must not redirect guest orders to HOME without confirmation'
+    );
+
+    // Verifies transition to dedicated confirmation route
+    assert.match(checkoutContent, /getOrderConfirmationRoute\(targetOrderNumber\)/);
+    assert.match(checkoutContent, /goToConfirmation\(\{ paymentSuccess: true \}\)/);
+    assert.match(checkoutContent, /goToConfirmation\(\{ paymentReview: true \}\)/);
+    assert.match(checkoutContent, /goToConfirmation\(\{ paymentDismissed: true \}\)/);
+  });
+
+  it('Checkout.tsx and OrderConfirmation.tsx enforce security invariants for guest tokens', () => {
+    const checkoutContent = fs.readFileSync(path.resolve('src/pages/Checkout.tsx'), 'utf-8');
+    const confirmationContent = fs.readFileSync(path.resolve('src/pages/OrderConfirmation.tsx'), 'utf-8');
+
+    // Never store guest order bearer tokens in persistent browser storage (localStorage)
+    assert.doesNotMatch(
+      checkoutContent,
+      /localStorage\.setItem\([^)]*guest_order_token/i,
+      'Must NOT persist guest order tokens in persistent localStorage'
+    );
+    assert.doesNotMatch(
+      confirmationContent,
+      /localStorage\.setItem\([^)]*guest_order_token/i,
+      'Must NOT persist guest order tokens in persistent localStorage'
+    );
+
+    // Uses ephemeral tab-scoped sessionStorage or router location state
+    assert.match(checkoutContent, /sessionStorage\.setItem\(`guest_order_token_\$\{targetOrderNumber\}`,\s*guestToken\)/);
+    assert.match(confirmationContent, /sessionStorage\.getItem\(`guest_order_token_\$\{orderNumber\}`\)/);
+
+    // Never appends raw guest tokens to URL query strings
+    assert.doesNotMatch(
+      checkoutContent,
+      /\?guest_token=/i,
+      'Guest token must not be placed in URL query strings'
+    );
+    assert.doesNotMatch(
+      confirmationContent,
+      /\?guest_token=/i,
+      'Guest token must not be placed in URL query strings'
+    );
+  });
+
+  it('orderService.getOrder sends X-Guest-Order-Token in request headers', () => {
+    const orderServiceContent = fs.readFileSync(path.resolve('src/services/orderService.ts'), 'utf-8');
+
+    assert.match(
+      orderServiceContent,
+      /headers\['X-Guest-Order-Token'\]\s*=\s*guestToken/,
+      'orderService.getOrder must transmit guestToken in X-Guest-Order-Token header'
+    );
+  });
+
+  it('OrderConfirmation.tsx includes complete itemization, financial breakdown, tracking, and recovery actions', () => {
+    const confirmationContent = fs.readFileSync(path.resolve('src/pages/OrderConfirmation.tsx'), 'utf-8');
+
+    // Header and status badges
+    assert.match(confirmationContent, /getStatusBadge/);
+    assert.match(confirmationContent, /getPaymentStatusBadge/);
+    assert.match(confirmationContent, /copyOrderNumber/);
+
+    // Itemized products and financial summary
+    assert.match(confirmationContent, /order\.order_items/);
+    assert.match(confirmationContent, /item\.product_name/);
+    assert.match(confirmationContent, /order\.subtotal/);
+    assert.match(confirmationContent, /order\.discount/);
+    assert.match(confirmationContent, /order\.tax/);
+    assert.match(confirmationContent, /order\.shipping_fee/);
+    assert.match(confirmationContent, /order\.total/);
+
+    // Shipping address privacy and display
+    assert.match(confirmationContent, /order\.shipping_address/);
+    assert.match(confirmationContent, /order\.shipping_address\.full_name/);
+    assert.match(confirmationContent, /order\.shipping_address\.address/);
+
+    // Payment retry and refresh actions
+    assert.match(confirmationContent, /handleCompletePayment/);
+    assert.match(confirmationContent, /PaymentAPI\.createOrder/);
+    assert.match(confirmationContent, /Check for Updates/);
+
+    // Clear next actions
+    assert.match(confirmationContent, /Continue Shopping/);
+    assert.match(confirmationContent, /Print Receipt/);
+  });
+});

@@ -1,7 +1,18 @@
 require "test_helper"
 
 class Api::V1::HealthControllerTest < ActionDispatch::IntegrationTest
-  test "GET /api/v1/health returns 200 with service health statuses and no sensitive disclosure" do
+  setup do
+    @admin = users(:admin)
+    @customer = users(:customer)
+    @admin_headers = auth_headers_for(@admin)
+    @customer_headers = auth_headers_for(@customer)
+  end
+
+  # ===========================================================================
+  # SEC-03: Public Health Endpoint Information Concealment
+  # ===========================================================================
+
+  test "GET /api/v1/health returns 200 with minimal status and omits sensitive diagnostic disclosures" do
     get api_v1_health_url, as: :json
 
     assert_response :ok
@@ -9,29 +20,124 @@ class Api::V1::HealthControllerTest < ActionDispatch::IntegrationTest
 
     assert_equal "healthy", json["status"]
     assert_not_nil json["response_time_ms"]
-    assert_nil json["environment"], "Should not disclose environment to unauthenticated visitors"
+    assert_nil json["environment"], "Must not disclose Rails environment"
+    assert_nil json["diagnostics"], "Must not include privileged diagnostics in public response"
 
     services = json["services"]
     assert_equal "up", services["application"]["status"]
-    assert_nil services["application"]["pid"], "Should not disclose Process PID"
+    assert_nil services["application"]["pid"], "Must not disclose process PID"
     assert_equal "up", services["database"]["status"]
     assert_not_nil services["database"]["latency_ms"]
-    assert_equal "up", services["jobs"]["status"]
     assert_equal "up", services["cache"]["status"]
+    assert_nil services["cache"]["store"], "Must not disclose internal cache class name"
+    assert_equal "up", services["mailer"]["status"]
+    assert_nil services["mailer"]["delivery_method"], "Must not disclose internal mailer delivery method"
+
+    # Job subsystem: only operational status must be disclosed
+    jobs_service = services["jobs"]
+    assert_equal "up", jobs_service["status"]
+    assert_nil jobs_service["pending_jobs"], "SEC-03: Public response must NOT disclose pending_jobs"
+    assert_nil jobs_service["failed_jobs"], "SEC-03: Public response must NOT disclose failed_jobs"
+    assert_nil jobs_service["queue_adapter"], "SEC-03: Public response must NOT disclose queue_adapter"
   end
 
-  test "GET /api/v1/health reports solid_queue job subsystem status and metrics" do
-    get api_v1_health_url, as: :json
+  # ===========================================================================
+  # SEC-03: Privileged Operational Diagnostics Authorization Boundaries
+  # ===========================================================================
+
+  test "GET /api/v1/health?diagnostics=true rejects unauthenticated requests with 401" do
+    get api_v1_health_url(diagnostics: true), as: :json
+
+    assert_response :unauthorized
+    json = JSON.parse(response.body)
+    assert_equal "unauthorized", json["status"]
+    assert_equal "Authentication required for operational diagnostics", json["error"]
+    assert_nil json["diagnostics"]
+  end
+
+  test "GET /api/v1/health?diagnostics=true rejects non-admin customer with 403" do
+    get api_v1_health_url(diagnostics: true), headers: @customer_headers, as: :json
+
+    assert_response :forbidden
+    json = JSON.parse(response.body)
+    assert_equal "forbidden", json["status"]
+    assert_equal "Admin access required for operational diagnostics", json["error"]
+    assert_nil json["diagnostics"]
+  end
+
+  test "GET /api/v1/health?diagnostics=true grants detailed diagnostics to authorized admin" do
+    get api_v1_health_url(diagnostics: true), headers: @admin_headers, as: :json
 
     assert_response :ok
     json = JSON.parse(response.body)
-    jobs_service = json["services"]["jobs"]
+    assert_equal "healthy", json["status"]
+    assert json.key?("diagnostics"), "Authorized admin must receive diagnostics payload"
 
-    assert_equal "up", jobs_service["status"]
-    assert_equal "solid_queue", jobs_service["queue_adapter"]
-    assert jobs_service.key?("pending_jobs")
-    assert jobs_service.key?("failed_jobs")
+    diagnostics = json["diagnostics"]
+    assert diagnostics.key?("jobs")
+    assert diagnostics["jobs"].key?("queue_adapter")
+    assert diagnostics.key?("cache")
+    assert diagnostics["cache"].key?("store")
   end
+
+  # ===========================================================================
+  # Liveness vs Readiness Probe Semantics
+  # ===========================================================================
+
+  test "GET /api/v1/health?probe=liveness succeeds with 200 even when database is unavailable" do
+    ActiveRecord::Base.connection.stub(:execute, ->(*) { raise PG::ConnectionBad, "Server closed the connection unexpectedly" }) do
+      get api_v1_health_url(probe: "liveness"), as: :json
+
+      assert_response :ok
+      json = JSON.parse(response.body)
+      assert_equal "healthy", json["status"]
+      assert_equal "liveness", json["probe"]
+      assert_equal "up", json.dig("services", "application", "status")
+      assert_nil json.dig("services", "database"), "Liveness probe must not probe external dependencies"
+    end
+  end
+
+  test "GET /api/v1/health?probe=readiness marks jobs as down and returns 503 when solid_queue is configured but tables missing" do
+    ActiveJob::Base.stub(:queue_adapter_name, "solid_queue") do
+      ActiveRecord::Base.connection.stub(:table_exists?, ->(table) { table.to_s == "solid_queue_failed_executions" ? false : true }) do
+        get api_v1_health_url(probe: "readiness"), as: :json
+
+        assert_response :service_unavailable
+        json = JSON.parse(response.body)
+        assert_equal "degraded", json["status"]
+        assert_equal "readiness", json["probe"]
+        assert_equal "down", json.dig("services", "jobs", "status")
+        assert_includes json.dig("services", "jobs", "error"), "SolidQueue tables missing or unavailable"
+      end
+
+      # Production environment sanitization
+      Rails.stub(:env, ActiveSupport::StringInquirer.new("production")) do
+        ActiveRecord::Base.connection.stub(:table_exists?, ->(table) { table.to_s == "solid_queue_failed_executions" ? false : true }) do
+          get api_v1_health_url(probe: "readiness"), as: :json
+
+          assert_response :service_unavailable
+          json = JSON.parse(response.body)
+          assert_equal "Job queue unavailable", json.dig("services", "jobs", "error")
+        end
+      end
+    end
+  end
+
+  test "GET /api/v1/health marks cache degraded and returns 503 when cache write fails" do
+    Rails.cache.stub(:write, ->(*) { raise StandardError, "Redis connection refused" }) do
+      get api_v1_health_url, as: :json
+
+      assert_response :service_unavailable
+      json = JSON.parse(response.body)
+      assert_equal "degraded", json["status"]
+      assert_equal "degraded", json.dig("services", "cache", "status")
+      assert_not_nil json.dig("services", "cache", "error")
+    end
+  end
+
+  # ===========================================================================
+  # Failure & Error Sanitization
+  # ===========================================================================
 
   test "GET /api/v1/health returns 503 when database is unavailable" do
     ActiveRecord::Base.connection.stub(:execute, ->(*) { raise PG::ConnectionBad, "Server closed the connection unexpectedly" }) do
@@ -61,4 +167,3 @@ class Api::V1::HealthControllerTest < ActionDispatch::IntegrationTest
     end
   end
 end
-

@@ -16,6 +16,7 @@ export const ROUTES = {
     FORGOT_PASSWORD: '/forgot-password',
     RESET_PASSWORD: '/reset-password/:token',
     VERIFY_EMAIL: '/verify-email/:token',
+    ORDER_CONFIRMATION: '/order-confirmation/:orderNumber',
     PROFILE: '/profile',
 
     // Legal & Consumer Policy Routes
@@ -38,6 +39,9 @@ export const ROUTES = {
 
 // Helper function to generate product detail route
 export const getProductRoute = (id: string) => `/product/${id}`;
+
+// Helper function to generate order confirmation route
+export const getOrderConfirmationRoute = (orderNumber: string) => `/order-confirmation/${encodeURIComponent(orderNumber)}`;
 
 // Admin navigation items
 export const ADMIN_NAV_ITEMS = [

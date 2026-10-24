@@ -289,9 +289,6 @@ module Api
           # Clear user's cart after successful order
           current_user&.cart&.cart_items&.destroy_all
 
-          token_to_expose = @order.raw_guest_token
-          response.headers["X-Guest-Order-Token"] = token_to_expose if token_to_expose.present?
-
           rendered_order = OrderBlueprint.render_as_json(@order)
           @order.raw_guest_token = nil
 

@@ -487,7 +487,7 @@ module Api
       # PHASE 1: GUEST-ORDER AUTHORIZATION AND ACCESS SECURITY REGRESSION TESTS
       # =========================================================================
 
-      test "guest checkout creation generates and returns guest_token in body and header, persists only digest" do
+      test "guest checkout creation generates and returns guest_token in body only, persists only digest" do
         post api_v1_orders_url, params: {
           order: {
             shipping_address: {
@@ -513,7 +513,7 @@ module Api
 
         assert_not_nil guest_token, "guest_token must be present in creation response body"
         assert_equal 64, guest_token.length, "guest_token should be a 64-char hex string"
-        assert_equal guest_token, response.headers["X-Guest-Order-Token"], "guest_token must be exposed in header"
+        assert_nil response.headers["X-Guest-Order-Token"], "guest_token must not be redundantly exposed in response header"
 
         order = Order.find(order_id)
         assert order.guest?, "order must identify as guest"
@@ -847,6 +847,113 @@ module Api
             as: :json
         assert_response :ok
         assert_equal other_order.id, JSON.parse(response.body)["data"]["id"]
+      end
+
+      # =========================================================================
+      # UX-01: GUEST ORDER CONFIRMATION & RECEIPT SECURITY INVARIANTS
+      # =========================================================================
+
+      test "UX-01: guest checkout creates order, returns guest token in body only, and enables receipt retrieval" do
+        post api_v1_orders_url, params: {
+          order: { shipping_address: @valid_address },
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }]
+        }, as: :json
+
+        assert_response :created
+        body = JSON.parse(response.body)
+        order_data = body["data"]
+
+        raw_token = order_data["guest_token"]
+        assert raw_token.present?, "Guest checkout must provide guest_token in initial creation response"
+        assert_nil response.headers["X-Guest-Order-Token"], "Must not leak raw token into HTTP response headers"
+
+        order_number = order_data["order_number"]
+        assert order_number.present?
+        assert_equal "pending", order_data["status"]
+        assert_equal "unpaid", order_data["payment_status"]
+
+        # Guest receipt lookup by order_number with header token
+        get api_v1_order_url(order_number), headers: { "X-Guest-Order-Token" => raw_token }, as: :json
+        assert_response :ok
+
+        receipt = JSON.parse(response.body)["data"]
+        assert_equal order_number, receipt["order_number"]
+        assert_equal 2, receipt["order_items"].first["quantity"]
+        assert_nil receipt["user"], "UX-01: Internal pseudo-user must be omitted from guest receipt"
+        assert_nil receipt["guest_token"], "Guest token must not be echoed back on subsequent GET lookups"
+
+        # Lookup by numeric ID also succeeds with header token
+        get api_v1_order_url(order_data["id"]), headers: { "X-Guest-Order-Token" => raw_token }, as: :json
+        assert_response :ok
+      end
+
+      test "UX-01: guest order lookup without token or with invalid token returns 401" do
+        post api_v1_orders_url, params: {
+          order: { shipping_address: @valid_address },
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+        }, as: :json
+        assert_response :created
+        order_number = JSON.parse(response.body)["data"]["order_number"]
+
+        # Missing token
+        get api_v1_order_url(order_number), as: :json
+        assert_response :unauthorized
+        assert_equal "Valid guest order authorization token is required", JSON.parse(response.body)["error"]
+
+        # Invalid/forged token
+        get api_v1_order_url(order_number), headers: { "X-Guest-Order-Token" => "invalid_token_123" }, as: :json
+        assert_response :unauthorized
+      end
+
+      test "UX-01: guest order lookup ignores query string token and rejects request to prevent referrer leakage" do
+        post api_v1_orders_url, params: {
+          order: { shipping_address: @valid_address },
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+        }, as: :json
+        assert_response :created
+        order_data = JSON.parse(response.body)["data"]
+        order_number = order_data["order_number"]
+        raw_token = order_data["guest_token"]
+
+        # GET request with token in query string params[:guest_token] must NOT authorize
+        get api_v1_order_url(order_number, guest_token: raw_token), as: :json
+        assert_response :unauthorized, "Query-string tokens must be rejected on GET lookups"
+      end
+
+      test "UX-01: authenticated customer can retrieve their own order receipt with user details" do
+        post api_v1_orders_url, params: {
+          order: { shipping_address: @valid_address },
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+        }, headers: @headers, as: :json
+        assert_response :created
+        order_number = JSON.parse(response.body)["data"]["order_number"]
+
+        get api_v1_order_url(order_number), headers: @headers, as: :json
+        assert_response :ok
+        receipt = JSON.parse(response.body)["data"]
+        assert_equal order_number, receipt["order_number"]
+        assert receipt["user"].present?, "Authenticated user receipt includes user profile"
+        assert_equal @user.email_address, receipt["user"]["email_address"]
+      end
+
+      test "UX-01: authenticated customer cannot access another customer order by order_number" do
+        other_customer = User.create!(
+          email_address: "cust_other_#{SecureRandom.hex(4)}@example.com",
+          password: "password123",
+          role: :customer,
+          name: "Other Cust",
+          organization: @org
+        )
+        other_order = Order.create!(
+          user: other_customer,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+
+        get api_v1_order_url(other_order.order_number), headers: @headers, as: :json
+        assert_response :forbidden
       end
     end
   end
