@@ -19,6 +19,28 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     FileUtils.rm_rf(@tmpdir)
   end
 
+  def active_test_db_config
+    current_db = ActiveRecord::Base.connection.current_database
+    conn_config = ActiveRecord::Base.connection_db_config.configuration_hash
+
+    host = conn_config[:host] || ENV["DB_HOST"] || "localhost"
+    port = (conn_config[:port] || ENV["DB_PORT"] || "5432").to_s
+    user = conn_config[:username] || ENV["POSTGRES_USER"] || "postgres"
+    pass = (conn_config[:password] || ENV["POSTGRES_PASSWORD"] || "password").to_s
+
+    if current_db.match?(/\A(ecommerce_development|ecommerce_production|production)\z/i)
+      raise "CRITICAL TEST ISOLATION ERROR: Active test connection '#{current_db}' is not an authorized test database"
+    end
+
+    {
+      host: host,
+      port: port,
+      user: user,
+      password: pass,
+      database: current_db
+    }
+  end
+
   # --- Backup Crypto Unit Tests ---
 
   test "backup_crypto encrypts and decrypts with AES-256-GCM successfully" do
@@ -257,25 +279,21 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
   # --- Point-in-Time Consistency Strategy Tests ---
 
   test "PostgreSQL snapshot lifetime: pg_dump strictly rejects snapshot if exporting transaction commits before import" do
-    db_host = ENV.fetch("DB_HOST", "db")
-    db_port = ENV.fetch("DB_PORT", "5432")
-    db_user = ENV.fetch("POSTGRES_USER", "postgres")
-    db_pass = ENV.fetch("POSTGRES_PASSWORD", "password")
-    db_name = ENV.fetch("POSTGRES_DB", "ecommerce_development")
+    db = active_test_db_config
 
-    out, _err, status = Open3.capture3(
-      { "PGPASSWORD" => db_pass },
-      "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name, "-t", "-A",
+    out, err, status = Open3.capture3(
+      { "PGPASSWORD" => db[:password] },
+      "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database], "-t", "-A",
       "-c", "BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ; SELECT pg_export_snapshot(); COMMIT;"
     )
-    assert status.success?
+    assert status.success?, "Failed to export snapshot from #{db[:database]}: #{err}"
     snapshot_id = out.lines.map(&:strip).find { |l| l =~ /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{8}-[0-9]+/ }
-    assert snapshot_id.present?, "Expected valid snapshot ID string"
+    assert snapshot_id.present?, "Expected valid snapshot ID string, got: #{out}"
 
     # Attempt to use the snapshot after its exporting transaction has committed
     _dump_out, dump_err, dump_status = Open3.capture3(
-      { "PGPASSWORD" => db_pass },
-      "pg_dump", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name,
+      { "PGPASSWORD" => db[:password] },
+      "pg_dump", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database],
       "--snapshot=#{snapshot_id}", "--schema-only", "-f", "/dev/null"
     )
     refute dump_status.success?, "pg_dump must fail when given an expired/committed snapshot"
@@ -284,44 +302,42 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
   end
 
   test "PostgreSQL snapshot lifetime: pg_dump succeeds when exporting transaction is kept alive" do
-    db_host = ENV.fetch("DB_HOST", "db")
-    db_port = ENV.fetch("DB_PORT", "5432")
-    db_user = ENV.fetch("POSTGRES_USER", "postgres")
-    db_pass = ENV.fetch("POSTGRES_PASSWORD", "password")
-    db_name = ENV.fetch("POSTGRES_DB", "ecommerce_development")
-
+    db = active_test_db_config
     dump_output = File.join(@tmpdir, "alive_snapshot.sql")
 
-    Open3.popen2(
-      { "PGPASSWORD" => db_pass },
-      "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name, "-t", "-A"
-    ) do |sin, sout, wait_thr|
-      sin.puts "BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ;"
-      sin.puts "SELECT pg_export_snapshot();"
-      sin.flush
+    Open3.popen3(
+      { "PGPASSWORD" => db[:password] },
+      "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database], "-t", "-A"
+    ) do |sin, sout, serr, wait_thr|
+      begin
+        sin.puts "BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ;"
+        sin.puts "SELECT pg_export_snapshot();"
+        sin.flush
 
-      snap_id = ""
-      while (line = sout.gets)
-        trimmed = line.strip
-        if trimmed =~ /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{8}-[0-9]+/
-          snap_id = trimmed
-          break
+        snap_id = ""
+        while (line = sout.gets)
+          trimmed = line.strip
+          if trimmed =~ /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{8}-[0-9]+/
+            snap_id = trimmed
+            break
+          end
         end
+        err_msg = serr.read_nonblock(4096) rescue ""
+        assert snap_id.present?, "Snapshot ID should be returned from active transaction. Error: #{err_msg}"
+
+        # While the exporting transaction is still active, pg_dump should successfully import the snapshot
+        _out, err, status = Open3.capture3(
+          { "PGPASSWORD" => db[:password] },
+          "pg_dump", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database],
+          "--snapshot=#{snap_id}", "--schema-only", "-f", dump_output
+        )
+        assert status.success?, "pg_dump must succeed while exporter transaction is alive: #{err}"
+        assert File.exist?(dump_output)
+      ensure
+        sin.puts "COMMIT;" rescue nil
+        sin.close rescue nil
+        wait_thr.join(5)
       end
-      assert snap_id.present?, "Snapshot ID should be returned from active transaction"
-
-      # While the exporting transaction is still active, pg_dump should successfully import the snapshot
-      _out, err, status = Open3.capture3(
-        { "PGPASSWORD" => db_pass },
-        "pg_dump", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name,
-        "--snapshot=#{snap_id}", "--schema-only", "-f", dump_output
-      )
-      assert status.success?, "pg_dump must succeed while exporter transaction is alive: #{err}"
-      assert File.exist?(dump_output)
-
-      sin.puts "COMMIT;"
-      sin.close
-      wait_thr.join
     end
   end
 
@@ -346,18 +362,15 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
   end
 
   test "disposable database negative test: unconfirmed restore preserves sentinel records" do
-    db_host = ENV.fetch("DB_HOST", "db")
-    db_port = ENV.fetch("DB_PORT", "5432")
-    db_user = ENV.fetch("POSTGRES_USER", "postgres")
-    db_pass = ENV.fetch("POSTGRES_PASSWORD", "password")
+    db = active_test_db_config
     sentinel_db = "ecommerce_sentinel_negative_test_#{SecureRandom.hex(4)}"
 
     # 1. Provision disposable database with a sentinel record
-    Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", "postgres", "-c", "CREATE DATABASE #{sentinel_db};")
+    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "CREATE DATABASE #{sentinel_db};")
     begin
       Open3.capture3(
-        { "PGPASSWORD" => db_pass },
-        "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", sentinel_db,
+        { "PGPASSWORD" => db[:password] },
+        "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", sentinel_db,
         "-c", "CREATE TABLE sentinel_vault (id serial primary key, secret_token text); INSERT INTO sentinel_vault (secret_token) VALUES ('SENTINEL_IMMUTABLE_CANARY');"
       )
 
@@ -366,6 +379,11 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
       # Case A: Restore without CONFIRM_DESTRUCTIVE_RESTORE
       env_a = {
+        "DB_HOST" => db[:host],
+        "DB_PORT" => db[:port],
+        "POSTGRES_USER" => db[:user],
+        "POSTGRES_PASSWORD" => db[:password],
+        "PGPASSWORD" => db[:password],
         "BACKUP_ENCRYPTION_KEY" => SecureRandom.hex(32),
         "TARGET_DB" => sentinel_db,
         "CONFIRM_DESTRUCTIVE_RESTORE" => "no"
@@ -375,11 +393,16 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       assert_match(/already exists.*CONFIRM_DESTRUCTIVE_RESTORE=yes/m, err_a)
 
       # Verify sentinel record remains untouched
-      check_a, _e, _s = Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", sentinel_db, "-t", "-A", "-c", "SELECT secret_token FROM sentinel_vault;")
+      check_a, _e, _s = Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", sentinel_db, "-t", "-A", "-c", "SELECT secret_token FROM sentinel_vault;")
       assert_equal "SENTINEL_IMMUTABLE_CANARY", check_a.strip, "Sentinel record must not be touched"
 
       # Case B: Restore with ALLOW_PRODUCTION_OVERWRITE=yes but without CONFIRM_DESTRUCTIVE_RESTORE=yes
       env_b = {
+        "DB_HOST" => db[:host],
+        "DB_PORT" => db[:port],
+        "POSTGRES_USER" => db[:user],
+        "POSTGRES_PASSWORD" => db[:password],
+        "PGPASSWORD" => db[:password],
         "BACKUP_ENCRYPTION_KEY" => SecureRandom.hex(32),
         "TARGET_DB" => sentinel_db,
         "ALLOW_PRODUCTION_OVERWRITE" => "yes",
@@ -389,10 +412,10 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       refute status_b.success?, "ALLOW_PRODUCTION_OVERWRITE must not bypass existing database check"
       assert_match(/already exists.*CONFIRM_DESTRUCTIVE_RESTORE=yes/m, err_b)
 
-      check_b, _e, _s = Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", sentinel_db, "-t", "-A", "-c", "SELECT secret_token FROM sentinel_vault;")
+      check_b, _e, _s = Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", sentinel_db, "-t", "-A", "-c", "SELECT secret_token FROM sentinel_vault;")
       assert_equal "SENTINEL_IMMUTABLE_CANARY", check_b.strip, "Sentinel record must remain intact"
     ensure
-      Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{sentinel_db};")
+      Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{sentinel_db};")
     end
   end
 
@@ -494,25 +517,34 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     require "puma"
     require "net/http"
 
-    db_host = ENV.fetch("DB_HOST", "db")
-    db_port = ENV.fetch("DB_PORT", "5432")
-    db_user = ENV.fetch("POSTGRES_USER", "postgres")
-    db_pass = ENV.fetch("POSTGRES_PASSWORD", "password")
-    db_name = ENV.fetch("POSTGRES_DB", "ecommerce_development")
+    db = active_test_db_config
     table_name = "test_puma_shutdown_#{SecureRandom.hex(4)}"
     storage_file = File.join(@tmpdir, "puma_storage_file.bin")
 
-    # 1. Prepare disposable database table
-    Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name, "-c", "CREATE TABLE #{table_name} (id serial, val text);")
+    # 1. Prepare disposable database table in test database
+    out, err, status = Open3.capture3(
+      { "PGPASSWORD" => db[:password] },
+      "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database],
+      "-c", "CREATE TABLE #{table_name} (id serial, val text);"
+    )
+    assert status.success?, "Failed to create table in #{db[:database]}: #{err}"
 
     # Pick an ephemeral port
     server_socket = TCPServer.new("127.0.0.1", 0)
     port = server_socket.addr[1]
     server_socket.close
 
+    request_started = Thread::Queue.new
+    allow_finish = Thread::Queue.new
+
     app = ->(env) {
-      sleep 0.25 # Hold request in flight
-      Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name, "-c", "INSERT INTO #{table_name} (val) VALUES ('PUMA_HTTP_WRITE_SUCCESS');")
+      request_started.push(true)
+      allow_finish.pop # Wait until shutdown drain is initiated
+      Open3.capture3(
+        { "PGPASSWORD" => db[:password] },
+        "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database],
+        "-c", "INSERT INTO #{table_name} (val) VALUES ('PUMA_HTTP_WRITE_SUCCESS');"
+      )
       File.write(storage_file, "PUMA_STORAGE_WRITE_SUCCESS")
       [200, { "content-type" => "text/plain" }, ["OK"]]
     }
@@ -540,8 +572,13 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       client_res = Net::HTTP.get_response(URI("http://127.0.0.1:#{port}/"))
     end
 
-    # While client request is actively processing in Puma's thread pool, initiate graceful stop
-    sleep 0.1
+    # Confirm the request has arrived and entered its processing path before shutdown starts
+    Timeout.timeout(5) do
+      request_started.pop
+    end
+
+    # Initiate graceful stop while request is in flight
+    allow_finish.push(true)
     server.stop(true) # Synchronously drains thread pool
     client_thread.join(5)
 
@@ -549,31 +586,41 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     assert_not_nil client_res, "Client must receive response"
     assert_equal "200", client_res.code, "In-flight HTTP request must complete with HTTP 200"
 
-    out, _, status = Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name, "-t", "-A", "-c", "SELECT val FROM #{table_name};")
+    out, _, status = Open3.capture3(
+      { "PGPASSWORD" => db[:password] },
+      "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database],
+      "-t", "-A", "-c", "SELECT val FROM #{table_name};"
+    )
     assert status.success?
     assert_equal "PUMA_HTTP_WRITE_SUCCESS", out.strip, "Puma must allow in-flight request to commit DB write"
     assert File.exist?(storage_file), "Puma must allow in-flight request to complete storage file write"
     assert_equal "PUMA_STORAGE_WRITE_SUCCESS", File.read(storage_file)
   ensure
+    allow_finish&.push(true) rescue nil
     server&.halt(true) if server_thread&.alive?
-    Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name, "-c", "DROP TABLE IF EXISTS #{table_name};")
+    Open3.capture3(
+      { "PGPASSWORD" => db[:password] },
+      "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database],
+      "-c", "DROP TABLE IF EXISTS #{table_name};"
+    ) if db
   end
 
   test "Solid Queue lifecycle shutdown: in-flight job completes and commits DB and storage writes before worker terminates" do
     require "solid_queue"
 
-    db_host = ENV.fetch("DB_HOST", "db")
-    db_port = ENV.fetch("DB_PORT", "5432")
-    db_user = ENV.fetch("POSTGRES_USER", "postgres")
-    db_pass = ENV.fetch("POSTGRES_PASSWORD", "password")
-    db_name = ENV.fetch("POSTGRES_DB", "ecommerce_development")
+    db = active_test_db_config
     table_name = "test_sq_clean_#{SecureRandom.hex(4)}"
     storage_file = File.join(@tmpdir, "sq_storage_file.bin")
 
-    Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name, "-c", "CREATE TABLE #{table_name} (id serial, val text);")
+    out, err, status = Open3.capture3(
+      { "PGPASSWORD" => db[:password] },
+      "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database],
+      "-c", "CREATE TABLE #{table_name} (id serial, val text);"
+    )
+    assert status.success?, "Failed to create table in #{db[:database]}: #{err}"
 
     SolidQueue::Job.destroy_all
-    HeldDisposableCleanJob.perform_later(db_pass, db_host, db_port, db_user, db_name, table_name, storage_file)
+    HeldDisposableCleanJob.perform_later(db[:password], db[:host], db[:port], db[:user], db[:database], table_name, storage_file)
 
     worker = SolidQueue::Worker.new(queues: "*", threads: 1, polling_interval: 0.05)
     worker_thread = Thread.new { worker.start }
@@ -587,29 +634,38 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     worker_thread.join(5)
 
     refute worker_thread.alive?, "Worker thread must terminate after draining"
-    out, _, status = Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name, "-t", "-A", "-c", "SELECT val FROM #{table_name};")
+    out, _, status = Open3.capture3(
+      { "PGPASSWORD" => db[:password] },
+      "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database],
+      "-t", "-A", "-c", "SELECT val FROM #{table_name};"
+    )
     assert status.success?
     assert_equal "SOLID_QUEUE_JOB_SUCCESS", out.strip, "Solid Queue worker must drain and commit active job within grace period"
     assert File.exist?(storage_file)
     assert_equal "SOLID_QUEUE_STORAGE_SUCCESS", File.read(storage_file)
   ensure
-    Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name, "-c", "DROP TABLE IF EXISTS #{table_name};")
+    Open3.capture3(
+      { "PGPASSWORD" => db[:password] },
+      "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database],
+      "-c", "DROP TABLE IF EXISTS #{table_name};"
+    ) if db
   end
 
   test "Solid Queue lifecycle shutdown: in-flight job exceeding shutdown timeout is aborted rather than completed" do
     require "solid_queue"
 
-    db_host = ENV.fetch("DB_HOST", "db")
-    db_port = ENV.fetch("DB_PORT", "5432")
-    db_user = ENV.fetch("POSTGRES_USER", "postgres")
-    db_pass = ENV.fetch("POSTGRES_PASSWORD", "password")
-    db_name = ENV.fetch("POSTGRES_DB", "ecommerce_development")
+    db = active_test_db_config
     table_name = "test_sq_timeout_#{SecureRandom.hex(4)}"
 
-    Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name, "-c", "CREATE TABLE #{table_name} (id serial, val text);")
+    out, err, status = Open3.capture3(
+      { "PGPASSWORD" => db[:password] },
+      "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database],
+      "-c", "CREATE TABLE #{table_name} (id serial, val text);"
+    )
+    assert status.success?, "Failed to create table in #{db[:database]}: #{err}"
 
     SolidQueue::Job.destroy_all
-    HeldDisposableTimeoutJob.perform_later(db_pass, db_host, db_port, db_user, db_name, table_name)
+    HeldDisposableTimeoutJob.perform_later(db[:password], db[:host], db[:port], db[:user], db[:database], table_name)
 
     orig_timeout = SolidQueue.shutdown_timeout
     SolidQueue.shutdown_timeout = 0.15
@@ -625,24 +681,33 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     worker_thread.join(2)
 
     refute worker_thread.alive?, "Worker thread must terminate when shutdown timeout expires"
-    out, _, status = Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name, "-t", "-A", "-c", "SELECT count(*) FROM #{table_name};")
+    out, _, status = Open3.capture3(
+      { "PGPASSWORD" => db[:password] },
+      "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database],
+      "-t", "-A", "-c", "SELECT count(*) FROM #{table_name};"
+    )
     assert status.success?
     assert_equal "0", out.strip, "Jobs exceeding shutdown timeout must not be allowed to finish or commit"
   ensure
     SolidQueue.shutdown_timeout = orig_timeout if orig_timeout
-    Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name, "-c", "DROP TABLE IF EXISTS #{table_name};")
+    Open3.capture3(
+      { "PGPASSWORD" => db[:password] },
+      "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database],
+      "-c", "DROP TABLE IF EXISTS #{table_name};"
+    ) if db
   end
 
   test "forced shutdown divergence: PostgreSQL rollback aborts uncommitted DB record but leaves orphaned filesystem writes" do
-    db_host = ENV.fetch("DB_HOST", "db")
-    db_port = ENV.fetch("DB_PORT", "5432")
-    db_user = ENV.fetch("POSTGRES_USER", "postgres")
-    db_pass = ENV.fetch("POSTGRES_PASSWORD", "password")
-    db_name = ENV.fetch("POSTGRES_DB", "ecommerce_development")
+    db = active_test_db_config
     table_name = "test_divergence_#{SecureRandom.hex(4)}"
     orphaned_upload_file = File.join(@tmpdir, "in_flight_upload.bin")
 
-    Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name, "-c", "CREATE TABLE #{table_name} (id serial, val text);")
+    out, err, status = Open3.capture3(
+      { "PGPASSWORD" => db[:password] },
+      "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database],
+      "-c", "CREATE TABLE #{table_name} (id serial, val text);"
+    )
+    assert status.success?, "Failed to create table in #{db[:database]}: #{err}"
 
     begin
       # Launch child simulating in-flight file upload with database transaction
@@ -653,7 +718,10 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
         File.write(orphaned_upload_file, "PARTIAL_UPLOAD_DATA_BLOCKS")
 
         # 2. Simulates open uncommitted database transaction
-        Open3.popen2({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name) do |sin, sout, wait_thr|
+        Open3.popen2(
+          { "PGPASSWORD" => db[:password] },
+          "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database]
+        ) do |sin, sout, wait_thr|
           sin.puts "BEGIN;"
           sin.puts "INSERT INTO #{table_name} (val) VALUES ('UNCOMMITTED_ATTACHMENT_METADATA');"
           sin.flush
@@ -672,15 +740,29 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       Process.wait(pid)
 
       # 4. PostgreSQL automatically rolls back the uncommitted transaction
-      out, _err, status = Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name, "-t", "-A", "-c", "SELECT count(*) FROM #{table_name};")
-      assert status.success?
+      out = nil
+      status = nil
+      50.times do
+        out, _err, status = Open3.capture3(
+          { "PGPASSWORD" => db[:password] },
+          "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database],
+          "-t", "-A", "-c", "SELECT count(*) FROM #{table_name};"
+        )
+        break if status.success? && out.strip == "0"
+        sleep 0.05
+      end
+      assert status.success?, "psql failed query on #{db[:database]}"
       assert_equal "0", out.strip, "PostgreSQL automatically rolls back uncommitted transaction on forced termination"
 
       # 5. BUT the filesystem file remains on disk! PostgreSQL rollback cannot roll back filesystem writes
       assert File.exist?(orphaned_upload_file), "Filesystem writes remain on disk even when PostgreSQL rolls back"
       assert_equal "PARTIAL_UPLOAD_DATA_BLOCKS", File.read(orphaned_upload_file)
     ensure
-      Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", db_name, "-c", "DROP TABLE IF EXISTS #{table_name};")
+      Open3.capture3(
+        { "PGPASSWORD" => db[:password] },
+        "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", db[:database],
+        "-c", "DROP TABLE IF EXISTS #{table_name};"
+      ) if db
     end
   end
 
@@ -725,10 +807,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
   end
 
   test "disposable end-to-end backup and restore verifies sentinel record and storage checksum" do
-    db_host = ENV.fetch("DB_HOST", "db")
-    db_port = ENV.fetch("DB_PORT", "5432")
-    db_user = ENV.fetch("POSTGRES_USER", "postgres")
-    db_pass = ENV.fetch("POSTGRES_PASSWORD", "password")
+    db = active_test_db_config
 
     source_db = "ecommerce_src_e2e_#{SecureRandom.hex(4)}"
     target_db = "ecommerce_dst_e2e_#{SecureRandom.hex(4)}"
@@ -742,8 +821,8 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     FileUtils.mkdir_p(backup_vault)
 
     # 1. Provision source database with sentinel table and row
-    Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", "postgres", "-c", "CREATE DATABASE #{source_db};")
-    Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", source_db, "-c", "CREATE TABLE sentinel_proof (id serial primary key, token text); INSERT INTO sentinel_proof (token) VALUES ('CANARY_OPS06_VALIDATED');")
+    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "CREATE DATABASE #{source_db};")
+    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", source_db, "-c", "CREATE TABLE sentinel_proof (id serial primary key, token text); INSERT INTO sentinel_proof (token) VALUES ('CANARY_OPS06_VALIDATED');")
 
     # 2. Provision source storage file and record SHA-256
     sentinel_file = File.join(src_storage, "product_hero_blob.png")
@@ -753,12 +832,12 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     begin
       # 3. Execute backup against disposable source
       env_backup = {
-        "DB_HOST" => db_host,
-        "DB_PORT" => db_port,
-        "DB_USER" => db_user,
-        "DB_PASSWORD" => db_pass,
+        "DB_HOST" => db[:host],
+        "DB_PORT" => db[:port],
+        "DB_USER" => db[:user],
+        "DB_PASSWORD" => db[:password],
         "POSTGRES_DB" => source_db,
-        "DATABASE_URL" => "postgresql://#{db_user}:#{db_pass}@#{db_host}:#{db_port}/#{source_db}",
+        "DATABASE_URL" => "postgresql://#{db[:user]}:#{db[:password]}@#{db[:host]}:#{db[:port]}/#{source_db}",
         "STORAGE_DIR" => src_storage,
         "BACKUP_DIR" => backup_vault,
         "BACKUP_ENCRYPTION_KEY" => test_key,
@@ -775,15 +854,15 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       storage_enc_file = storage_archives.first
 
       # 4. Mutate source to prove restore restores the snapshot, not live state
-      Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", source_db, "-c", "UPDATE sentinel_proof SET token = 'MUTATED_AFTER_BACKUP';")
+      Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", source_db, "-c", "UPDATE sentinel_proof SET token = 'MUTATED_AFTER_BACKUP';")
       File.write(sentinel_file, "CORRUPTED_AFTER_BACKUP")
 
       # 5. Restore into target database and target storage directory
       env_restore = {
-        "DB_HOST" => db_host,
-        "DB_PORT" => db_port,
-        "DB_USER" => db_user,
-        "DB_PASSWORD" => db_pass,
+        "DB_HOST" => db[:host],
+        "DB_PORT" => db[:port],
+        "DB_USER" => db[:user],
+        "DB_PASSWORD" => db[:password],
         "DATABASE_URL" => "",
         "BACKUP_ENCRYPTION_KEY" => test_key,
         "TARGET_DB" => target_db,
@@ -794,7 +873,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       assert status_r.success?, "Restore failed: #{err_r}\n#{out_r}"
 
       # 6. Verify target database sentinel integrity
-      out_q, _, status_q = Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", target_db, "-t", "-A", "-c", "SELECT token FROM sentinel_proof;")
+      out_q, _, status_q = Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", target_db, "-t", "-A", "-c", "SELECT token FROM sentinel_proof;")
       assert status_q.success?
       assert_equal "CANARY_OPS06_VALIDATED", out_q.strip, "Restored database must contain original pre-mutation sentinel"
 
@@ -803,7 +882,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       assert File.exist?(restored_file), "Restored storage file must exist"
       assert_equal expected_checksum, Digest::SHA256.file(restored_file).hexdigest, "Restored file checksum must match original"
     ensure
-      Open3.capture3({ "PGPASSWORD" => db_pass }, "psql", "-h", db_host, "-p", db_port, "-U", db_user, "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{source_db}; DROP DATABASE IF EXISTS #{target_db};")
+      Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{source_db}; DROP DATABASE IF EXISTS #{target_db};")
     end
   end
 end

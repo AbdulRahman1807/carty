@@ -40,6 +40,8 @@ elif [ -n "${POSTGRES_DB:-}" ]; then
   DB_NAME="${POSTGRES_DB}"
 elif [ "${RAILS_ENV:-development}" = "production" ]; then
   DB_NAME="ecommerce_production"
+elif [ "${RAILS_ENV:-development}" = "test" ]; then
+  DB_NAME="ecommerce_test"
 else
   DB_NAME="ecommerce_development"
 fi
