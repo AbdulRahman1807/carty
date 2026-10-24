@@ -86,9 +86,13 @@ class Api::V1::Phase5AcceptanceAuditTest < ActionDispatch::IntegrationTest
     reloaded_order = Order.find(order.id)
     assert_equal @user.id, reloaded_order.user_id
 
-    # Verify order shipping snapshot retains fulfillment address
-    assert_includes reloaded_order.shipping_address, "742 Evergreen Terrace"
-    assert_includes reloaded_order.shipping_address, "Audit User"
+    # Verify order shipping snapshot anonymizes personal PII while preserving regional tax fields (DATA-01)
+    refute_includes reloaded_order.shipping_address, "742 Evergreen Terrace"
+    refute_includes reloaded_order.shipping_address, "Audit User"
+    assert_includes reloaded_order.shipping_address, "Deleted Customer"
+    assert_includes reloaded_order.shipping_address, "[REDACTED]"
+    assert_includes reloaded_order.shipping_address, "Mumbai"
+    assert_includes reloaded_order.shipping_address, "Maharashtra"
   end
 
   # =========================================================================

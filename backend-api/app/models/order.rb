@@ -73,6 +73,10 @@ class Order < ApplicationRecord
     status.in?(%w[pending confirmed processing payment_requires_review])
   end
 
+  def cancelled?
+    status == "cancelled"
+  end
+
   def return_window
     days = organization&.effective_business_settings&.dig("return_window_days") || OrderReturn::RETURN_WINDOW.in_days.to_i
     days.to_i.days
@@ -168,9 +172,68 @@ class Order < ApplicationRecord
   def customer_name
     if shipping_address.present?
       parsed = JSON.parse(shipping_address) rescue {}
-      return parsed["name"] if parsed["name"].present?
+      name = parsed["full_name"].presence || parsed["name"].presence
+      return name if name.present?
     end
     user&.name.presence || "Customer"
+  end
+
+  def self.anonymize_address_snapshot(raw_address)
+    return "{}" if raw_address.blank?
+
+    parsed = if raw_address.is_a?(Hash)
+      raw_address.with_indifferent_access
+    else
+      begin
+        JSON.parse(raw_address).with_indifferent_access
+      rescue StandardError
+        {}
+      end
+    end
+
+    if parsed.blank?
+      # Fallback for plain-text non-JSON addresses to prevent unparseable empty structures
+      return { "full_name" => "Deleted Customer", "address" => "[REDACTED]" }.to_json
+    end
+
+    anonymized = {
+      "full_name" => "Deleted Customer",
+      "address" => "[REDACTED]",
+      "city" => (parsed[:city] || parsed[:town]).presence,
+      "state" => (parsed[:state] || parsed[:province] || parsed[:region]).presence,
+      "zip_code" => (parsed[:zip_code] || parsed[:postal_code] || parsed[:pincode] || parsed[:pin]).presence,
+      "country" => (parsed[:country] || parsed[:country_code] || "IN").presence
+    }.compact
+
+    anonymized.to_json
+  end
+
+  def anonymize_customer_pii!
+    attrs_to_update = {}
+    if shipping_address.present?
+      attrs_to_update[:shipping_address] = self.class.anonymize_address_snapshot(shipping_address)
+    end
+    if billing_address.present?
+      attrs_to_update[:billing_address] = self.class.anonymize_address_snapshot(billing_address)
+    end
+    attrs_to_update[:guest_token_digest] = nil if guest_token_digest.present?
+    if cancelled? && cancellation_reason.present? && cancellation_reason != "Cancelled by customer"
+      attrs_to_update[:cancellation_reason] = "Cancelled by customer"
+    end
+
+    update_columns(attrs_to_update) if attrs_to_update.any?
+
+    payments.find_each do |payment|
+      payment.anonymize_customer_pii! if payment.respond_to?(:anonymize_customer_pii!)
+    end
+
+    NotificationDelivery.where(record_type: "Order", record_id: id).find_each do |nd|
+      nd.update_columns(recipient: "anonymized@deleted.local")
+    end
+
+    order_returns.find_each do |ret|
+      ret.update_columns(reason: "Return requested by customer", admin_notes: "[REDACTED]")
+    end
   end
 
   def self.destroying_order?(order_id)

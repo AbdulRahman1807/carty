@@ -72,7 +72,7 @@ export const FOOTER = {
     },
 
     legal: {
-        privacyPolicy: 'Privacy Polssicy',
+        privacyPolicy: 'Privacy Policy',
         termsOfService: 'Terms of Service',
         cookiePolicy: 'Cookie Policy',
     },

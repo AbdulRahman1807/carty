@@ -211,11 +211,25 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_nil Cart.find_by(id: cart.id)
     assert_equal 0, @user.addresses.count
 
-    # Financial order and payment records are FULLY PRESERVED
+    # Financial order and payment records are FULLY PRESERVED but customer PII is sanitized
     assert Order.exists?(order.id)
     assert Payment.exists?(payment.id)
     assert_equal order.id, payment.order_id
-    assert_includes order.reload.shipping_address, "123 Elm St"
+    assert_equal 100, order.total
+    assert_equal "paid", order.payment_status
+
+    # Direct PII is completely stripped from order snapshot
+    reloaded_order = order.reload
+    assert_not_includes reloaded_order.shipping_address, "123 Elm St"
+    assert_not_includes reloaded_order.shipping_address, "Alice Smith"
+    assert_not_includes reloaded_order.shipping_address, "9876543210"
+    assert_includes reloaded_order.shipping_address, "[REDACTED]"
+    assert_includes reloaded_order.shipping_address, "Deleted Customer"
+    assert_includes reloaded_order.shipping_address, "Mumbai"
+    assert_includes reloaded_order.shipping_address, "Maharashtra"
+    assert_includes reloaded_order.shipping_address, "400050"
+    assert_equal "Deleted Customer", reloaded_order.customer_name
+    assert_not_equal "account_holder@example.com", reloaded_order.customer_email
 
     # Sessions are REVOKED immediately
     get "/api/v1/me", headers: { "Authorization" => "Bearer #{valid_token}" }
@@ -225,12 +239,138 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     post "/api/v1/login", params: { email: "account_holder@example.com", password: "password123" }, as: :json
     assert_response :unauthorized
 
-    # Repeated deletion attempt fails
+    # Repeated deletion attempt with old token fails authentication
     delete "/api/v1/account",
       params: { password: "password123" },
       headers: { "Authorization" => "Bearer #{valid_token}" },
       as: :json
     assert_response :unauthorized
+  end
+
+  test "DELETE /api/v1/account does not touch other customers' order snapshots, payments, or addresses" do
+    # Create another customer
+    other_user = User.create!(
+      email_address: "bob_other@example.com",
+      password: "password123",
+      password_confirmation: "password123",
+      name: "Bob Jones",
+      phone_number: "9876543288",
+      role: "customer",
+      organization: @org
+    )
+    other_addr = Address.create!(
+      user: other_user, full_name: "Bob Jones", phone_number: "9876543288",
+      address_line_1: "789 Pine Rd", city: "Bengaluru", state: "Karnataka",
+      postal_code: "560001"
+    )
+    other_order = Order.create!(
+      user: other_user,
+      organization: @org,
+      order_number: "ORD-ACCT-OTHER-002",
+      status: "confirmed",
+      subtotal: 250,
+      total: 250,
+      payment_status: "paid",
+      shipping_address: other_addr.to_order_snapshot.to_json
+    )
+
+    # Set up user's own order
+    user_addr = Address.create!(
+      user: @user, full_name: "Alice Smith", phone_number: "9876543210",
+      address_line_1: "123 Elm St", city: "Mumbai", state: "Maharashtra",
+      postal_code: "400050"
+    )
+    user_order = Order.create!(
+      user: @user,
+      organization: @org,
+      order_number: "ORD-ACCT-USER-001",
+      status: "confirmed",
+      subtotal: 100,
+      total: 100,
+      payment_status: "paid",
+      shipping_address: user_addr.to_order_snapshot.to_json
+    )
+
+    # Delete @user
+    delete "/api/v1/account",
+      params: { password: "password123" },
+      headers: auth_headers_for(@user),
+      as: :json
+
+    assert_response :success
+
+    # Verify @user order snapshot is sanitized
+    user_order.reload
+    assert_not_includes user_order.shipping_address, "Alice Smith"
+    assert_not_includes user_order.shipping_address, "123 Elm St"
+
+    # Verify other_user records are 100% UNTOUCHED
+    other_user.reload
+    assert_not other_user.deleted?
+    assert_equal "Bob Jones", other_user.name
+    assert_equal "bob_other@example.com", other_user.email_address
+    assert_equal 1, other_user.addresses.count
+
+    other_order.reload
+    assert_includes other_order.shipping_address, "Bob Jones"
+    assert_includes other_order.shipping_address, "789 Pine Rd"
+    assert_includes other_order.shipping_address, "560001"
+    assert_equal "Bob Jones", other_order.customer_name
+    assert_equal "bob_other@example.com", other_order.customer_email
+  end
+
+  test "DELETE /api/v1/account scrubs payment metadata and notification deliveries" do
+    saved_addr = Address.create!(
+      user: @user, full_name: "Alice Smith", phone_number: "9876543210",
+      address_line_1: "123 Elm St", city: "Mumbai", state: "Maharashtra",
+      postal_code: "400050"
+    )
+    order = Order.create!(
+      user: @user,
+      organization: @org,
+      order_number: "ORD-NOTIF-001",
+      status: "confirmed",
+      subtotal: 100,
+      total: 100,
+      payment_status: "paid",
+      shipping_address: saved_addr.to_order_snapshot.to_json
+    )
+    payment = Payment.create!(
+      order: order,
+      amount: 100,
+      status: "completed",
+      payment_reference: "PAY-NOTIF-001",
+      gateway_response: {
+        "id" => "pay_12345",
+        "email" => "account_holder@example.com",
+        "contact" => "+919876543299",
+        "amount" => 10000,
+        "currency" => "INR"
+      }
+    )
+    delivery = NotificationDelivery.create!(
+      notification_type: "order_confirmation",
+      record_type: "Order",
+      record_id: order.id,
+      recipient: "account_holder@example.com",
+      status: "delivered"
+    )
+
+    delete "/api/v1/account",
+      params: { password: "password123" },
+      headers: auth_headers_for(@user),
+      as: :json
+
+    assert_response :success
+
+    payment.reload
+    assert_equal "[REDACTED]", payment.gateway_response["email"]
+    assert_equal "[REDACTED]", payment.gateway_response["contact"]
+    assert_equal 10000, payment.gateway_response["amount"]
+    assert_equal "INR", payment.gateway_response["currency"]
+
+    delivery.reload
+    assert_equal "anonymized@deleted.local", delivery.recipient
   end
 
   test "DELETE /api/v1/me alias route performs secure account deletion" do
@@ -241,5 +381,194 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert @user.reload.deleted?
+  end
+
+  test "DELETE /api/v1/account destroys user-authored reviews to ensure right to erasure" do
+    product = Product.create!(
+      name: "Review Test Product #{SecureRandom.hex(4)}",
+      status: "active",
+      organization: @org,
+      category: categories(:clothing),
+      variants_attributes: [{ name: "Standard", sku: "REV-TEST-#{SecureRandom.hex(4)}", price: 100, stock: 10 }]
+    )
+    review = Review.create!(
+      organization: @org,
+      product: product,
+      user: @user,
+      rating: 5,
+      title: "Great product",
+      body: "Loved using this product every single day."
+    )
+    assert Review.exists?(review.id)
+
+    delete "/api/v1/account",
+      params: { password: "password123" },
+      headers: auth_headers_for(@user),
+      as: :json
+
+    assert_response :success
+    assert_not Review.exists?(review.id)
+  end
+
+  test "delayed payment completion on order of deleted account does not reintroduce customer PII" do
+    order = Order.create!(
+      user: @user,
+      organization: @org,
+      order_number: "ORD-LATE-001",
+      status: "confirmed",
+      subtotal: 150,
+      total: 150,
+      payment_status: "unpaid"
+    )
+    payment = Payment.create!(
+      order: order,
+      amount: 150,
+      status: "pending",
+      payment_reference: "PAY-LATE-001"
+    )
+
+    # User deletes their account
+    delete "/api/v1/account",
+      params: { password: "password123" },
+      headers: auth_headers_for(@user),
+      as: :json
+
+    assert_response :success
+    assert @user.reload.deleted?
+
+    # Delayed gateway completion arrives with customer email, contact, and cardholder name
+    payment.mark_completed!({
+      "gateway_payment_id" => "pay_late_999",
+      "email" => "account_holder@example.com",
+      "contact" => "+919876543210",
+      "vpa" => "alicesmith@oksbi",
+      "card" => { "name" => "Alice Smith", "last4" => "4242", "network" => "Visa" },
+      "amount" => 15000,
+      "currency" => "INR"
+    })
+
+    payment.reload
+    assert_equal "completed", payment.status
+    assert_equal "pay_late_999", payment.gateway_payment_id
+    # Assert all PII fields are redacted
+    assert_equal "[REDACTED]", payment.gateway_response["email"]
+    assert_equal "[REDACTED]", payment.gateway_response["contact"]
+    assert_equal "[REDACTED]", payment.gateway_response["vpa"]
+    assert_equal "[REDACTED]", payment.gateway_response.dig("card", "name")
+    # Assert non-PII financial/card parameters remain intact
+    assert_equal "4242", payment.gateway_response.dig("card", "last4")
+    assert_equal "Visa", payment.gateway_response.dig("card", "network")
+    assert_equal 15000, payment.gateway_response["amount"]
+    assert_equal "INR", payment.gateway_response["currency"]
+  end
+
+  test "CustomerNotificationJob gracefully skips deleted user account" do
+    order = Order.create!(
+      user: @user,
+      organization: @org,
+      order_number: "ORD-NOTIF-SKIP-01",
+      status: "confirmed",
+      subtotal: 100,
+      total: 100,
+      payment_status: "paid"
+    )
+
+    delete "/api/v1/account",
+      params: { password: "password123" },
+      headers: auth_headers_for(@user),
+      as: :json
+
+    assert_response :success
+    assert @user.reload.deleted?
+
+    # Running CustomerNotificationJob for this order must not send mail and must not throw
+    assert_no_emails do
+      CustomerNotificationJob.perform_now("order_confirmation", "Order", order.id)
+    end
+  end
+
+  test "DELETE /api/v1/account sanitizes customer OrderReturn records" do
+    order = Order.create!(
+      user: @user,
+      organization: @org,
+      order_number: "ORD-RET-DEL-01",
+      status: "delivered",
+      subtotal: 100,
+      total: 100,
+      payment_status: "paid"
+    )
+
+    order_return = OrderReturn.create!(
+      order: order,
+      user: @user,
+      organization: @org,
+      status: "requested",
+      reason: "Item too small, my phone is 9876543210",
+      admin_notes: "Customer contacted via alice@example.com for return",
+      refund_amount: 100,
+      requested_at: Time.current
+    )
+
+    delete "/api/v1/account",
+      params: { password: "password123" },
+      headers: auth_headers_for(@user),
+      as: :json
+
+    assert_response :success
+    assert @user.reload.deleted?
+
+    order_return.reload
+    assert_equal "Return requested by customer", order_return.reason
+    assert_equal "[REDACTED]", order_return.admin_notes
+  end
+
+  test "delayed refund operation webhook payload is scrubbed if customer was deleted" do
+    order = Order.create!(
+      user: @user,
+      organization: @org,
+      order_number: "ORD-REF-DEL-01",
+      status: "delivered",
+      subtotal: 100,
+      total: 100,
+      payment_status: "paid"
+    )
+
+    payment = Payment.create!(
+      order: order,
+      amount: 100,
+      status: "completed",
+      payment_reference: "PAY-REF-DEL-01"
+    )
+
+    refund_op = RefundOperation.create!(
+      payment: payment,
+      amount: 100,
+      idempotency_key: "idem_ref_del_01",
+      status: "submitted"
+    )
+
+    delete "/api/v1/account",
+      params: { password: "password123" },
+      headers: auth_headers_for(@user),
+      as: :json
+
+    assert_response :success
+    assert @user.reload.deleted?
+
+    # Late refund webhook processes
+    refund_op.mark_processed!("rfnd_late_01", {
+      "id" => "rfnd_late_01",
+      "email" => "account_holder@example.com",
+      "contact" => "+919876543210",
+      "amount" => 10000,
+      "currency" => "INR"
+    })
+
+    refund_op.reload
+    assert_equal "processed", refund_op.status
+    assert_equal "[REDACTED]", refund_op.gateway_response["email"]
+    assert_equal "[REDACTED]", refund_op.gateway_response["contact"]
+    assert_equal 10000, refund_op.gateway_response["amount"]
+    assert_equal "INR", refund_op.gateway_response["currency"]
   end
 end

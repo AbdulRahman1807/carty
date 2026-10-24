@@ -571,13 +571,27 @@ export default function Checkout() {
                 </div>
               </div>
 
-              <div className="px-6 py-4">
+              <div className="px-6 py-4 space-y-3">
                 <div className="flex items-start gap-2.5 p-3 bg-emerald-50 border border-emerald-100 rounded-xl">
                   <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 flex-shrink-0" />
                   <div>
                     <p className="text-xs font-bold text-emerald-900">100% Secure Checkout</p>
-                    <p className="text-xs text-emerald-600">SSL encrypted payment processing</p>
+                    <p className="text-xs text-emerald-600">Encrypted payment via RBI-regulated Razorpay</p>
                   </div>
+                </div>
+
+                {/* Statutory Consumer Disclosures */}
+                <div className="p-3 bg-neutral-50 border border-neutral-200/80 rounded-xl text-[11px] text-neutral-600 leading-relaxed space-y-1.5">
+                  <p>
+                    By clicking <strong>Place Order</strong>, you agree to our{' '}
+                    <Link to={ROUTES.TERMS} target="_blank" className="text-indigo-600 underline font-medium">Terms</Link>,{' '}
+                    <Link to={ROUTES.PRIVACY} target="_blank" className="text-indigo-600 underline font-medium">Privacy Policy</Link>,{' '}
+                    <Link to={ROUTES.SHIPPING_POLICY} target="_blank" className="text-indigo-600 underline font-medium">Shipping Policy</Link>, and{' '}
+                    <Link to={ROUTES.REFUND_POLICY} target="_blank" className="text-indigo-600 underline font-medium">Return Policy</Link>.
+                  </p>
+                  <p className="text-neutral-500">
+                    Pre-dispatch cancellation available without fees. Delivered orders include a 14-day return window.
+                  </p>
                 </div>
               </div>
 

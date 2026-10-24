@@ -12,8 +12,13 @@ class CustomerNotificationJob < ApplicationJob
     return unless record
 
     recipient = determine_recipient(notification_type, record)
-    if recipient.blank?
-      Rails.logger.warn("[CustomerNotificationJob] No recipient found for #{notification_type} on #{record_type}##{record_id}")
+    if recipient.blank? || recipient.end_with?("@anonymized.local") || recipient == "anonymized@deleted.local"
+      Rails.logger.info("[CustomerNotificationJob] Skipped notification for deleted/anonymized recipient on #{record_type}##{record_id}")
+      return
+    end
+
+    if (record.respond_to?(:user) && record.user&.deleted?) || (record.respond_to?(:order) && record.order&.user&.deleted?)
+      Rails.logger.info("[CustomerNotificationJob] Skipped notification for deleted user account on #{record_type}##{record_id}")
       return
     end
 

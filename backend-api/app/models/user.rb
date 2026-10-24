@@ -107,18 +107,42 @@ class User < ApplicationRecord
   end
 
   def anonymize_and_delete!(current_password)
+    return true if deleted?
+
     unless authenticate(current_password)
       errors.add(:password, "is incorrect")
       return false
     end
 
+    original_email = email_address
+    original_phone = phone_number
+
     transaction do
+      # 1. Destroy transient user shopping data, address book entries, and user reviews
       cart&.destroy
       addresses.destroy_all
+      sessions.destroy_all
+      reviews.find_each(&:destroy)
 
+      # 2. Revoke active JWT user sessions and scrub identifying telemetry
       user_sessions = UserSession.where(user_id: id)
-      user_sessions.update_all(revoked_at: Time.current) if user_sessions.exists?
+      user_sessions.update_all(revoked_at: Time.current, ip_address: nil, user_agent: nil) if user_sessions.exists?
 
+      # 3. Anonymize personal identifiable information in historical order snapshots
+      #    and customer order returns while preserving financial and tax audit fields
+      orders.find_each(&:anonymize_customer_pii!)
+      OrderReturn.where(user_id: id).update_all(reason: "Return requested by customer", admin_notes: "[REDACTED]")
+
+      # 4. Scrub direct notification delivery records
+      NotificationDelivery.where(record_type: "User", record_id: id).update_all(recipient: "anonymized@deleted.local")
+      if original_email.present?
+        NotificationDelivery.where(recipient: original_email).update_all(recipient: "anonymized@deleted.local")
+      end
+      if original_phone.present?
+        NotificationDelivery.where(recipient: original_phone).update_all(recipient: "anonymized@deleted.local")
+      end
+
+      # 5. Anonymize user record while preserving referential integrity for orders
       random_suffix = SecureRandom.hex(6)
       self.email_address = "deleted-user-#{id}-#{random_suffix}@anonymized.local"
       self.name = "Deleted User"
@@ -128,9 +152,12 @@ class User < ApplicationRecord
       self.deleted_at = Time.current
       self.password_changed_at = Time.current
       self.email_verification_token_digest = nil
+      self.email_verified_at = nil
 
       save!(validate: false)
     end
+
+    Rails.logger.info("[UserAccount] Account #{id} successfully anonymized and deleted with order snapshots sanitized.")
     true
   end
 end

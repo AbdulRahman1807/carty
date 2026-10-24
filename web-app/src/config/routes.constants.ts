@@ -18,6 +18,13 @@ export const ROUTES = {
     VERIFY_EMAIL: '/verify-email/:token',
     PROFILE: '/profile',
 
+    // Legal & Consumer Policy Routes
+    TERMS: '/terms',
+    PRIVACY: '/privacy',
+    REFUND_POLICY: '/refund-policy',
+    SHIPPING_POLICY: '/shipping-policy',
+    CONTACT_US: '/contact',
+
     // Admin Routes
     ADMIN: '/admin',
     ADMIN_DASHBOARD: '/admin/dashboard',

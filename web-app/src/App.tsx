@@ -29,6 +29,11 @@ import AdminCategories from './pages/admin/AdminCategories';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import { StorefrontProvider } from './contexts/StorefrontContext';
 import NotFound from './pages/NotFound';
+import TermsOfService from './pages/legal/TermsOfService';
+import PrivacyPolicy from './pages/legal/PrivacyPolicy';
+import RefundPolicy from './pages/legal/RefundPolicy';
+import ShippingPolicy from './pages/legal/ShippingPolicy';
+import ContactUs from './pages/legal/ContactUs';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -55,6 +60,13 @@ function App() {
                   <Route path={ROUTES.PRODUCTS} element={<MainLayout><Products /></MainLayout>} />
                   <Route path={ROUTES.PRODUCT_DETAIL} element={<MainLayout><ProductDetail /></MainLayout>} />
                   <Route path={ROUTES.CART} element={<MainLayout><Cart /></MainLayout>} />
+
+                  {/* Legal & Consumer Policy Routes */}
+                  <Route path={ROUTES.TERMS} element={<MainLayout><TermsOfService /></MainLayout>} />
+                  <Route path={ROUTES.PRIVACY} element={<MainLayout><PrivacyPolicy /></MainLayout>} />
+                  <Route path={ROUTES.REFUND_POLICY} element={<MainLayout><RefundPolicy /></MainLayout>} />
+                  <Route path={ROUTES.SHIPPING_POLICY} element={<MainLayout><ShippingPolicy /></MainLayout>} />
+                  <Route path={ROUTES.CONTACT_US} element={<MainLayout><ContactUs /></MainLayout>} />
 
                   {/* Auth Routes */}
                   <Route path={ROUTES.LOGIN} element={<MainLayout><Login /></MainLayout>} />

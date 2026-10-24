@@ -46,10 +46,12 @@ class Payment < ApplicationRecord
 
   def mark_completed!(gateway_data = {})
     pay_id = gateway_data[:gateway_payment_id] || gateway_data["gateway_payment_id"] || gateway_data["id"] || gateway_payment_id
+    new_response = gateway_response.to_h.merge(gateway_data)
+    scrub_pii_hash!(new_response) if order&.user&.deleted?
     update!(
       status: "completed",
       gateway_payment_id: pay_id,
-      gateway_response: gateway_response.to_h.merge(gateway_data)
+      gateway_response: new_response
     )
   end
 
@@ -58,10 +60,53 @@ class Payment < ApplicationRecord
     return false if completed? || refunded? || partially_refunded?
 
     pay_id = gateway_data[:gateway_payment_id] || gateway_data["gateway_payment_id"] || gateway_data["id"] || gateway_payment_id
+    new_response = gateway_response.to_h.merge(gateway_data).merge("failure_reason" => reason)
+    scrub_pii_hash!(new_response) if order&.user&.deleted?
     update!(
       status: "failed",
       gateway_payment_id: pay_id,
-      gateway_response: gateway_response.to_h.merge(gateway_data).merge("failure_reason" => reason)
+      gateway_response: new_response
     )
+  end
+
+  def anonymize_customer_pii!
+    if gateway_response.is_a?(Hash) && gateway_response.present?
+      scrubbed = gateway_response.deep_dup
+      scrub_pii_hash!(scrubbed)
+      update_columns(gateway_response: scrubbed)
+    end
+
+    payment_events.find_each do |event|
+      if event.payload.is_a?(Hash) && event.payload.present?
+        event_scrubbed = event.payload.deep_dup
+        scrub_pii_hash!(event_scrubbed)
+        event.update_columns(payload: event_scrubbed)
+      end
+    end
+
+    refund_operations.find_each do |refund_op|
+      if refund_op.gateway_response.is_a?(Hash) && refund_op.gateway_response.present?
+        refund_scrubbed = refund_op.gateway_response.deep_dup
+        scrub_pii_hash!(refund_scrubbed)
+        refund_op.update_columns(gateway_response: refund_scrubbed)
+      end
+    end
+  end
+
+  def scrub_pii_hash!(hash)
+    pii_keys = %w[email contact phone customer_name customer_email customer_phone cardholder_name vpa notes billing_address shipping_address]
+    hash.each do |k, v|
+      key_str = k.to_s.downcase
+      if pii_keys.include?(key_str)
+        hash[k] = "[REDACTED]"
+      elsif key_str == "name" && (hash.key?("network") || hash.key?("last4") || hash.key?("card"))
+        # Specific redaction for cardholder name without touching generic names
+        hash[k] = "[REDACTED]"
+      elsif v.is_a?(Hash)
+        scrub_pii_hash!(v)
+      elsif v.is_a?(Array)
+        v.each { |item| scrub_pii_hash!(item) if item.is_a?(Hash) }
+      end
+    end
   end
 end

@@ -87,23 +87,23 @@ export default function Footer() {
             <h3 className="text-white text-lg font-semibold mb-4">{FOOTER.sections.customerService.title}</h3>
             <ul className="space-y-2 text-sm">
               <li>
-                <Link to="#" className="hover:text-primary-400 transition-colors">
+                <Link to={ROUTES.CONTACT_US} className="hover:text-primary-400 transition-colors">
                   {FOOTER.sections.customerService.contact}
                 </Link>
               </li>
               <li>
-                <Link to="#" className="hover:text-primary-400 transition-colors">
+                <Link to={ROUTES.SHIPPING_POLICY} className="hover:text-primary-400 transition-colors">
                   {FOOTER.sections.customerService.shipping}
                 </Link>
               </li>
               <li>
-                <Link to="#" className="hover:text-primary-400 transition-colors">
+                <Link to={ROUTES.REFUND_POLICY} className="hover:text-primary-400 transition-colors">
                   {FOOTER.sections.customerService.returns}
                 </Link>
               </li>
               <li>
-                <Link to="#" className="hover:text-primary-400 transition-colors">
-                  {FOOTER.sections.customerService.faq}
+                <Link to={ROUTES.CONTACT_US} className="hover:text-primary-400 transition-colors">
+                  Grievance Redressal
                 </Link>
               </li>
             </ul>
@@ -134,14 +134,14 @@ export default function Footer() {
           <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-neutral-400">
             <p>{copyrightText}</p>
             <div className="flex gap-6">
-              <Link to="#" className="hover:text-primary-400 transition-colors">
+              <Link to={ROUTES.PRIVACY} className="hover:text-primary-400 transition-colors">
                 {FOOTER.legal.privacyPolicy}
               </Link>
-              <Link to="#" className="hover:text-primary-400 transition-colors">
+              <Link to={ROUTES.TERMS} className="hover:text-primary-400 transition-colors">
                 {FOOTER.legal.termsOfService}
               </Link>
-              <Link to="#" className="hover:text-primary-400 transition-colors">
-                {FOOTER.legal.cookiePolicy}
+              <Link to={ROUTES.REFUND_POLICY} className="hover:text-primary-400 transition-colors">
+                Refund Policy
               </Link>
             </div>
           </div>

@@ -281,12 +281,15 @@ module Api
         ActiveRecord::Base.transaction do
           # 1. Claim event ID under unique constraint inside the transaction
           payment_event = nil
+          event_payload = payload.is_a?(Hash) ? payload.deep_dup : payload
+          payment.scrub_pii_hash!(event_payload) if payment.order&.user&.deleted? && event_payload.is_a?(Hash)
+
           begin
             payment_event = PaymentEvent.create!(
               event_id: event_id,
               event_type: event,
               payment: payment,
-              payload: payload,
+              payload: event_payload,
               status: "processing"
             )
           rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
@@ -312,9 +315,10 @@ module Api
 
                 if event_amount > 0 && event_amount != expected_paise
                   order.update!(status: "payment_requires_review")
+                  mismatch_resp = (event_payload.is_a?(Hash) ? event_payload : {}).merge("mismatch" => "Amount mismatch: expected #{expected_paise}, got #{event_amount}")
                   payment.update!(
                     gateway_payment_id: gateway_payment_id,
-                    gateway_response: payload.merge("mismatch" => "Amount mismatch: expected #{expected_paise}, got #{event_amount}")
+                    gateway_response: mismatch_resp
                   )
                   payment_event.update!(status: "amount_mismatch")
                   CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id }) if defined?(CustomerNotificationJob)
@@ -323,9 +327,10 @@ module Api
 
                 if event_currency.present? && event_currency != expected_currency
                   order.update!(status: "payment_requires_review")
+                  mismatch_resp = (event_payload.is_a?(Hash) ? event_payload : {}).merge("mismatch" => "Currency mismatch: expected #{expected_currency}, got #{event_currency}")
                   payment.update!(
                     gateway_payment_id: gateway_payment_id,
-                    gateway_response: payload.merge("mismatch" => "Currency mismatch: expected #{expected_currency}, got #{event_currency}")
+                    gateway_response: mismatch_resp
                   )
                   payment_event.update!(status: "currency_mismatch")
                   CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id }) if defined?(CustomerNotificationJob)
@@ -345,7 +350,7 @@ module Api
                     status: "payment_requires_review",
                     payment_status: "paid"
                   )
-                  payment.mark_completed!(payload)
+                  payment.mark_completed!(event_payload)
                   payment_event.update!(status: "requires_review")
                   CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id }) if defined?(CustomerNotificationJob)
                 else
@@ -354,7 +359,7 @@ module Api
                     payment_status: "paid"
                   )
                   order.confirm_coupon_redemption!
-                  payment.mark_completed!(payload)
+                  payment.mark_completed!(event_payload)
                   payment_event.update!(status: "completed")
                   CustomerNotificationJob.perform_later("order_confirmation", "Order", order.id) if defined?(CustomerNotificationJob)
                 end
@@ -367,7 +372,7 @@ module Api
                 end
 
                 # Pending payment: Record failure without releasing inventory (order remains eligible for retry)
-                payment.mark_failed!(payment_entity["error_description"], payload)
+                payment.mark_failed!(payment_entity["error_description"], event_payload)
                 payment_event.update!(status: "failed")
                 CustomerNotificationJob.perform_later("payment_failed", "Payment", payment.id) if defined?(CustomerNotificationJob)
 
@@ -380,7 +385,7 @@ module Api
                 refund_op = payment.refund_operations.find_by(gateway_refund_id: gateway_refund_id) ||
                             payment.refund_operations.where(amount: refund_amount, status: %w[requested submitted reconciliation_needed]).first
 
-                refund_op&.mark_processed!(gateway_refund_id, payload)
+                refund_op&.mark_processed!(gateway_refund_id, event_payload)
 
                 total_refunded = payment.refund_operations.processed.sum(:amount)
                 new_status = total_refunded >= payment.amount ? "refunded" : "partially_refunded"
@@ -399,7 +404,7 @@ module Api
                 if refund_op&.processed?
                   payment_event.update!(status: "preserved_processed_state")
                 else
-                  refund_op&.mark_failed!(err_desc, payload)
+                  refund_op&.mark_failed!(err_desc, event_payload)
                   payment_event.update!(status: "failed")
                 end
               end

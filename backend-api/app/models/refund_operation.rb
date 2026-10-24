@@ -37,10 +37,12 @@ class RefundOperation < ApplicationRecord
   end
 
   def mark_processed!(gateway_id, gateway_data = {})
+    data = gateway_data.is_a?(Hash) ? gateway_data.deep_dup : gateway_data
+    payment&.scrub_pii_hash!(data) if payment&.order&.user&.deleted? && data.is_a?(Hash)
     update!(
       status: "processed",
       gateway_refund_id: gateway_id,
-      gateway_response: gateway_data
+      gateway_response: data
     )
   end
 
@@ -48,11 +50,14 @@ class RefundOperation < ApplicationRecord
     # State machine rule: An already processed refund must never be reversed by a delayed failure event
     return false if processed?
 
+    data = gateway_data.is_a?(Hash) ? gateway_data.deep_dup : gateway_data
+    payment&.scrub_pii_hash!(data) if payment&.order&.user&.deleted? && data.is_a?(Hash)
+
     sanitized_error = error_message.to_s.gsub(/rzp_[a-zA-Z0-9_]+/, "[FILTERED]")
     update!(
       status: "failed",
       last_error: sanitized_error,
-      gateway_response: gateway_data
+      gateway_response: data
     )
   end
 
