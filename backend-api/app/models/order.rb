@@ -8,6 +8,11 @@ class Order < ApplicationRecord
   has_many :order_fulfillment_events, dependent: :destroy
   has_many :order_returns, dependent: :destroy
 
+  around_destroy :track_destroying_order, prepend: true
+  around_save :track_initial_order_creation, prepend: true
+
+  attr_accessor :raw_guest_token
+
   EXPIRES_AFTER = 30.minutes
   STATUSES = %w[
     pending
@@ -45,6 +50,7 @@ class Order < ApplicationRecord
   validates :total, numericality: { greater_than_or_equal_to: 0 }
   validates :discount, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   validates :tracking_url, format: { with: URI::DEFAULT_PARSER.make_regexp(%w[http https]), message: "must be a valid URL" }, allow_blank: true
+  validate :prevent_financial_mutation_when_locked, on: :update
 
   scope :requires_review, -> { where(status: "payment_requires_review") }
   scope :processing, -> { where(status: "processing") }
@@ -55,8 +61,8 @@ class Order < ApplicationRecord
 
   before_validation :set_defaults, on: :create
   before_validation :generate_order_number, on: :create
+  before_create :set_guest_token_if_needed
   after_create :record_initial_event
-  after_save :recalculate_totals
 
   def valid_status_transition?(new_status)
     return true if status == new_status # Idempotent no-op
@@ -167,7 +173,59 @@ class Order < ApplicationRecord
     user&.name.presence || "Customer"
   end
 
+  def self.destroying_order?(order_id)
+    Thread.current[:destroying_order_ids]&.include?(order_id)
+  end
+
+  def initial_order_creation?
+    @initial_order_creation == true
+  end
+
+  def checkout_terms_established?
+    return false unless persisted?
+
+    pd = parsed_pricing_details(pricing_details)
+    pd.present? && !pd.empty?
+  end
+
+  def checkout_terms_established_was?
+    return false unless persisted?
+
+    pd = parsed_pricing_details(pricing_details_was)
+    pd.present? && !pd.empty?
+  end
+
+  def financial_locked?
+    checkout_terms_established? || (
+      persisted? && (
+        payment_status.in?(%w[paid refunded partially_refunded]) ||
+        status.in?(%w[confirmed processing shipped delivered cancelled returned return_requested return_approved return_rejected payment_requires_review])
+      )
+    )
+  end
+
+  def financial_locked_was?
+    return false unless persisted?
+
+    checkout_terms_established_was? || (
+      payment_status_was.in?(%w[paid refunded partially_refunded]) ||
+      status_was.in?(%w[confirmed processing shipped delivered cancelled returned return_requested return_approved return_rejected payment_requires_review])
+    )
+  end
+
+  def parsed_pricing_details(val)
+    if val.is_a?(String)
+      JSON.parse(val) rescue {}
+    elsif val.is_a?(Hash)
+      val
+    else
+      {}
+    end
+  end
+
   def recalculate_totals
+    return false if financial_locked?
+
     pricing = PricingService.calculate_order(self)
     self.subtotal = pricing[:subtotal]
     self.discount = pricing[:discount]
@@ -186,7 +244,85 @@ class Order < ApplicationRecord
     )
   end
 
+  def guest?
+    guest_token_digest.present? || user&.guest?
+  end
+
+  def generate_guest_token
+    token = SecureRandom.hex(32)
+    self.raw_guest_token = token
+    self.guest_token_digest = Digest::SHA256.hexdigest(token)
+    token
+  end
+
+  def valid_guest_token?(token)
+    return false if guest_token_digest.blank? || token.blank?
+
+    computed = Digest::SHA256.hexdigest(token.to_s.strip)
+    ActiveSupport::SecurityUtils.secure_compare(guest_token_digest, computed)
+  end
+
   private
+
+  def track_destroying_order
+    (Thread.current[:destroying_order_ids] ||= Set.new) << id
+    yield
+  ensure
+    Thread.current[:destroying_order_ids]&.delete(id)
+  end
+
+  def track_initial_order_creation
+    was_new = new_record?
+    @initial_order_creation = true if was_new
+    yield
+  ensure
+    @initial_order_creation = false
+  end
+
+  def prevent_financial_mutation_when_locked
+    return unless financial_locked_was? || transitioning_to_locked_state?
+
+    financial_attrs = %w[subtotal discount shipping_fee tax total pricing_details coupon_id coupon_code]
+    decimal_attrs = %w[subtotal discount shipping_fee tax total]
+    integer_attrs = %w[coupon_id]
+
+    mutated = financial_attrs.select do |attr|
+      if attribute_changed?(attr)
+        old_val = attribute_was(attr)
+        new_val = public_send(attr)
+        if old_val.nil? && new_val.nil?
+          false
+        elsif decimal_attrs.include?(attr)
+          old_val.to_d != new_val.to_d
+        elsif integer_attrs.include?(attr)
+          old_val.to_i != new_val.to_i
+        elsif attr == "pricing_details"
+          old_h = old_val.is_a?(String) ? (JSON.parse(old_val) rescue old_val) : old_val
+          new_h = new_val.is_a?(String) ? (JSON.parse(new_val) rescue new_val) : new_val
+          old_h != new_h
+        else
+          old_val.to_s != new_val.to_s
+        end
+      else
+        false
+      end
+    end
+
+    if mutated.any?
+      errors.add(:base, "Financial terms are immutable for locked order (attempted to modify: #{mutated.join(', ')})")
+    end
+  end
+
+  def transitioning_to_locked_state?
+    (status_changed? && status.in?(%w[confirmed processing shipped delivered cancelled returned return_requested return_approved return_rejected payment_requires_review])) ||
+      (payment_status_changed? && payment_status.in?(%w[paid refunded partially_refunded]))
+  end
+
+  def set_guest_token_if_needed
+    if user&.guest? && guest_token_digest.blank?
+      generate_guest_token
+    end
+  end
 
   def set_defaults
     self.status ||= "pending"

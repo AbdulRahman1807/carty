@@ -15,6 +15,7 @@ export interface VerifyPaymentPayload {
     razorpay_order_id: string;
     razorpay_payment_id: string;
     razorpay_signature: string;
+    guest_token?: string;
 }
 
 export interface VerifyPaymentResponse {
@@ -44,10 +45,15 @@ const PaymentAPI = {
      * POST /api/v1/payments/create_order
      * Idempotently creates or reuses a Razorpay gateway order for a local order.
      */
-    createOrder(orderId: number) {
+    createOrder(orderId: number, guestToken?: string) {
+        const headers: Record<string, string> = {};
+        if (guestToken) {
+            headers["X-Guest-Order-Token"] = guestToken;
+        }
         return apiService.post<CreatePaymentOrderResponse>("/payments/create_order", {
             order_id: orderId,
-        });
+            guest_token: guestToken,
+        }, { headers });
     },
 
     /**
@@ -55,7 +61,11 @@ const PaymentAPI = {
      * Verifies the checkout HMAC signature and reconciles payment state with the order.
      */
     verify(payload: VerifyPaymentPayload) {
-        return apiService.post<VerifyPaymentResponse>("/payments/verify", payload);
+        const headers: Record<string, string> = {};
+        if (payload.guest_token) {
+            headers["X-Guest-Order-Token"] = payload.guest_token;
+        }
+        return apiService.post<VerifyPaymentResponse>("/payments/verify", payload, { headers });
     },
 };
 

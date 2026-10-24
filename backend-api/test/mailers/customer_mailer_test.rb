@@ -7,7 +7,7 @@ class CustomerMailerTest < ActionMailer::TestCase
     @product = products(:tshirt)
     @variant = product_variants(:tshirt_medium)
 
-    @order = Order.create!(
+    @order = Order.new(
       user: @user,
       organization: @org,
       status: "confirmed",
@@ -19,16 +19,20 @@ class CustomerMailerTest < ActionMailer::TestCase
         city: "Mumbai",
         state: "Maharashtra",
         postal_code: "400001"
-      }.to_json
+      }.to_json,
+      subtotal: @variant.price * 2,
+      total: @variant.price * 2
     )
 
-    @order.order_items.create!(
+    @order.order_items.build(
       product_id: @product.id,
       product_variant_id: @variant.id,
       product_name: @product.name,
       price: @variant.price,
-      quantity: 2
+      quantity: 2,
+      total: @variant.price * 2
     )
+    @order.save!
 
     @payment = Payment.create!(
       order: @order,

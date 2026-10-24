@@ -59,6 +59,7 @@ export interface StorefrontPolicies {
 }
 
 export interface StorefrontConfig {
+  ai_enabled?: boolean;
   store_name: string;
   tagline: string;
   description: string;

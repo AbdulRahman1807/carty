@@ -223,8 +223,9 @@ export default function Checkout() {
       const createdOrder = res.data;
 
       if (res.success && createdOrder?.id) {
+        const guestToken = (createdOrder as any).guest_token;
         // Step 1: Initiate Razorpay payment order
-        const paymentRes = await PaymentAPI.createOrder(createdOrder.id);
+        const paymentRes = await PaymentAPI.createOrder(createdOrder.id, guestToken);
         if (!paymentRes.success || !paymentRes.data) {
           toast.error('Failed to initialize payment gateway. Please try again.');
           return;
@@ -262,6 +263,7 @@ export default function Checkout() {
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_payment_id: response.razorpay_payment_id,
                 razorpay_signature: response.razorpay_signature,
+                guest_token: guestToken,
               });
 
               if (verifyRes.success) {

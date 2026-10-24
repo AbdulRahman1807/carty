@@ -23,6 +23,31 @@ class Product < ApplicationRecord
     end
   end
 
+  def to_embedding_document
+    ::Ai::ProductDocumentBuilder.build(self)
+  end
+
+  def calculate_embedding_source_hash
+    ::Ai::ProductDocumentBuilder.source_hash(self)
+  end
+
+  def never_embedded?
+    embedding.blank? && embedded_at.blank? && embedding_source_hash.blank?
+  end
+
+  def embedding_eligible?
+    ::Ai::ProductDocumentBuilder.eligible?(self)
+  end
+
+  def embedding_synced?(target_model = nil)
+    model_match = target_model.present? ? (embedding_model == target_model) : embedding_model.present?
+    embedding.present? && embedded_at.present? && embedding_source_hash.present? && model_match && embedding_source_hash == calculate_embedding_source_hash
+  end
+
+  def embedding_stale?(target_model = nil)
+    !embedding_synced?(target_model)
+  end
+
   accepts_nested_attributes_for :variants, allow_destroy: true,reject_if: :all_blank
   accepts_nested_attributes_for :product_attributes, allow_destroy: true,reject_if: :all_blank
 
@@ -33,11 +58,32 @@ class Product < ApplicationRecord
 
   attr_accessor :remove_image
   before_save :purge_images_if_requested
+  after_commit :enqueue_embedding_sync, on: [:create, :update]
 
   validate :must_have_at_least_one_variant
   validate :category_belongs_to_same_organization
 
   private
+
+  def enqueue_embedding_sync
+    return unless defined?(::Ai) && ::Ai.respond_to?(:enabled?) && ::Ai.enabled?
+
+    if previously_new_record?
+      return unless embedding_eligible?
+    else
+      return unless embedding_eligible? || saved_change_to_status?
+      return unless embedding_relevant_change?
+    end
+
+    GenerateProductEmbeddingJob.perform_later(id)
+  end
+
+  def embedding_relevant_change?
+    saved_change_to_name? ||
+      saved_change_to_description? ||
+      saved_change_to_category_id? ||
+      saved_change_to_status?
+  end
 
   def category_belongs_to_same_organization
     return unless category && org_id

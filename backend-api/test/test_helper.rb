@@ -1,4 +1,18 @@
 ENV["RAILS_ENV"] ||= "test"
+
+# In test environment, ensure clean AI defaults so ambient development .env does not pollute test workers
+if ENV["RAILS_ENV"] == "test"
+  ENV["AI_ENABLED"] ||= "true"
+  ENV["LLM_PROVIDER"] = "dev"
+  ENV["EMBEDDING_PROVIDER"] = "dev"
+  ENV.delete("LLM_MODEL")
+  ENV.delete("EMBEDDING_MODEL")
+  ENV.delete("LLM_API_KEY")
+  ENV.delete("EMBEDDING_API_KEY")
+  ENV.delete("GROQ_API_KEY")
+  ENV.delete("OPENAI_API_KEY")
+end
+
 require_relative "../config/environment"
 require "rails/test_help"
 require "minitest/mock"
@@ -10,6 +24,15 @@ module ActiveSupport
 
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     fixtures :all
+
+    teardown do
+      if defined?(::Ai)
+        ENV["AI_ENABLED"] ||= "true"
+        ENV["LLM_PROVIDER"] = "dev"
+        ENV["EMBEDDING_PROVIDER"] = "dev"
+        ::Ai.reset_configuration!
+      end
+    end
 
     # Add more helper methods to be used by all tests here...
     def auth_headers_for(user)

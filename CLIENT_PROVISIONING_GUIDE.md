@@ -68,6 +68,14 @@ RAZORPAY_WEBHOOK_SECRET=zzzzzzzzzzzzzzzzzzzz
 
 # Outbound Email (Resend or SMTP)
 RESEND_API_KEY=re_xxxxxxxxxxxxxx
+
+# Optional AI Shopping Assistant / RAG Services (defaults to false)
+AI_ENABLED=false
+# When AI_ENABLED=true, valid external AI credentials are required:
+# LLM_PROVIDER=openai
+# LLM_API_KEY=sk-live-xxxxxxxxxxxxxx
+# EMBEDDING_PROVIDER=openai
+# EMBEDDING_API_KEY=sk-live-xxxxxxxxxxxxxx
 ```
 
 ### Step 3: Launch Containers & Initialize Database
@@ -154,30 +162,180 @@ Verify all critical paths before opening the storefront to public traffic:
 
 ### Step 9: Domain, SSL, & Launch
 1. Point the client's DNS `A` or `CNAME` record to the deployment host IP.
-2. Obtain Let's Encrypt SSL certificates:
+2. Verify that the stack started in Step 3 is running (Nginx automatically starts in ACME HTTP-01 bootstrap mode on port 80 when certificate files do not exist yet).
+3. Obtain Let's Encrypt SSL certificates using webroot verification:
    ```bash
    certbot certonly --webroot -w /var/www/certbot -d store.clientdomain.com
    ```
-3. Reload Nginx to serve traffic over HTTPS:
+   *(If deploying on an apex domain with `ENABLE_WWW_ALIAS=true`, include both domain SANs: `-d clientdomain.com -d www.clientdomain.com`)*.
+4. Reload Nginx to activate production HTTPS mode:
    ```bash
-   docker compose -f docker-compose.prod.yml exec nginx nginx -s reload
+   docker compose -f docker-compose.prod.yml exec frontend nginx-reload
    ```
-4. In the Admin Dashboard, publish the storefront. The store is now live!
+   *(Alternatively: `docker compose -f docker-compose.prod.yml exec frontend nginx -s reload` or `docker compose -f docker-compose.prod.yml restart frontend`).*
+5. In the Admin Dashboard, publish the storefront. The store is now live!
 
 ---
 
 ## 3. Maintenance, Backups, & Upgrades
 
-### Automated Database Backups
-Schedule daily encrypted database backups via cron:
+### Automated Certificate Renewal
+Certbot checks certificates twice daily. Configure automated renewal with an Nginx reload deploy hook via host cron or systemd timer:
 ```bash
-0 2 * * * /path/to/carty/scripts/backup.sh >> /var/log/carty_backup.log 2>&1
+0 3 * * * certbot renew --quiet --deploy-hook "docker compose -f /path/to/docker-compose.prod.yml exec -T frontend nginx-reload"
 ```
 
-### Cryptographic Key Preservation & Disaster Recovery
-- **Database Backups Are Dependent on Keys:** Rails Active Record Encryption uses envelope encryption with AES-256-GCM. Backups of PostgreSQL tables (`merchant_payment_configs`, etc.) contain encrypted ciphertext. Without the exact matching keys (`ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`, `ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY`, `ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT`), a restored database backup cannot decrypt payment credentials.
-- **Key Vaulting:** Store the `.env` file or exported environment secrets in a dedicated encrypted team vault (e.g. 1Password, Bitwarden Secrets Manager, AWS Secrets Manager, or HashiCorp Vault).
-- **Key Rotation Protocol:** If keys must be rotated, you must configure a key rotation scheme in Rails using Active Record Encryption key providers before changing the active keys, rather than abruptly replacing the environment variables.
+### Automated Paired Backups & Offsite Transport (OPS-05)
+
+Schedule daily encrypted backups via cron:
+```bash
+0 2 * * * docker compose -f /path/to/docker-compose.prod.yml exec -T backend /rails/script/db_backup_restore.sh backup >> /var/log/carty_backup.log 2>&1
+```
+
+- **Backup Consistency Architecture & Guarantees (OPS-05):**
+  Merely assigning identical timestamp strings to independent files does not guarantee consistency. Carty coordinates database and Active Storage backups using a defensible snapshotting and quiescence strategy:
+  1. **PostgreSQL ACID Snapshot Lifetime Management:** A dedicated background `psql` session opens a `REPEATABLE READ` transaction and executes `pg_export_snapshot()`. PostgreSQL creates a server-side transaction snapshot that remains valid **only while the exporting session is active**. `pg_dump` imports this snapshot via `--snapshot=<id>`. Once `pg_dump` finishes dumping, the exporter commits and terminates. If the exporting session aborts or commits prematurely, PostgreSQL invalidates the snapshot and `pg_dump` strictly fails with `invalid snapshot identifier`.
+  2. **Active Storage Disk Service & Online Backup Guarantees:**
+     - In Rails Active Storage with `DiskService`, completed blobs are assigned unique 28-character secure tokens and are never modified in place (updates create new blobs with new keys; deletions unlink directory entries).
+     - **What Online Hardlinking Guarantees:** An instantaneous hardlink snapshot (`cp -al`) is taken while the database snapshot is exported. For all completed uploads whose metadata is recorded in the database snapshot, the hardlinked file is immutable and consistent. If an existing image is deleted or replaced in live storage (via `File.delete`) while the backup runs, the hardlink preserves the data blocks because POSIX unlinking only decrements the link count.
+     - **In-Flight Upload Risks (Online Limitation):** Hardlinks share disk inodes with live files. If an upload is actively streaming data blocks to disk during `cp -al`, subsequent in-flight writes modify the data blocks shared by the hardlink. Furthermore, database table locks do not freeze filesystem I/O in Puma threads or background workers.
+     - **Recursive-Copy Fallback is Non-Atomic:** If hardlinks cannot be created (e.g. across different mount boundaries), the script falls back to recursive copy (`cp -r`). **`cp -r` is non-atomic and does not provide point-in-time consistency**: files are copied sequentially, meaning files copied later in the directory tree reflect a later point in time than files copied earlier.
+  3. **Strict-Consistency Quiesced Backup Procedure (Supported by Existing Setup):**
+     There is no `MAINTENANCE_MODE` environment variable implemented in the application. To achieve mathematically strict, mutually consistent backups with zero in-flight writes or uploads (e.g., prior to major version upgrades, database migrations, or financial audits), use the following procedure supported by the existing Docker Compose setup:
+     - **Step A (Stop Ingress Traffic First):** Stop the Nginx ingress container:
+       ```bash
+       docker compose -f docker-compose.prod.yml stop frontend
+       ```
+       *Effect:* Closes external ports 80 and 443, preventing any new HTTP requests, uploads, or API traffic from reaching the backend.
+     - **Step B (Drain In-Flight Requests & Background Jobs):** Stop the backend application container with an explicit grace period:
+       ```bash
+       docker compose -f docker-compose.prod.yml stop -t 30 backend
+       ```
+       *Exact In-Container Shutdown Sequence (Puma & Solid Queue):*
+       1. **Puma Signal Handling:** Docker sends `SIGTERM` to PID 1 (Puma). Puma traps `SIGTERM` and enters `do_graceful_stop`.
+       2. **Solid Queue Draining Phase:**
+          - Puma immediately executes its `on_stopped` callbacks, invoking `stop_solid_queue` in `lib/puma/plugin/solid_queue.rb`.
+          - Puma sends `Process.kill(:INT, solid_queue_pid)` to the forked Solid Queue supervisor child process and synchronously blocks in `Process.wait(solid_queue_pid)`.
+          - The supervisor intercepts `:INT`, ceases polling, and sends `SIGTERM` to each of its forked worker processes and dispatchers (`term_forks`).
+          - Solid Queue workers stop claiming new jobs and wait up to `SolidQueue.shutdown_timeout` (defaults to 5 seconds) for their active thread pools to finish executing claimed jobs.
+          - *If workers finish within 5s:* Workers exit with code 0, the supervisor reaps them, and the supervisor exits with code 0.
+          - *If a job exceeds 5s:* The supervisor's wait timer expires (`shutdown_timeout_exceeded`). The supervisor immediately sends `SIGQUIT` (`quit_forks`), causing workers to abort immediately via `exit!`. The supervisor reaps the aborted workers, records their in-flight jobs as failed (`ProcessExitError`), and the supervisor exits with code 0.
+       3. **Puma HTTP Draining Phase:**
+          - Puma unblocks from `Process.wait(solid_queue_pid)`.
+          - Puma closes its TCP listening socket (`@binder.close`) to prevent any further HTTP connections from being accepted.
+          - Puma begins draining its thread pool (`@thread_pool.shutdown`), waiting for active request threads to finish serving and return responses.
+       4. **Docker Container Stop Timeout (30s):**
+          - The backend service configures `stop_grace_period: 30s` in Compose, matched by `stop -t 30`.
+          - If Puma's request threads complete within this 30-second window, Puma terminates normally and the container exits with code 0.
+          - *If requests exceed 30 seconds:* Docker forcibly sends `SIGKILL` to all processes in the container (exit code 137).
+     - **Step C (Verify Clean Quiescent Exit Before Backup):** Check the container exit status:
+       ```bash
+       docker compose -f docker-compose.prod.yml ps -a backend
+       ```
+       - **What `Exited (0)` Proves vs. What It Does NOT Prove:**
+         - `Exited (0)` proves that the container was not forcibly killed by Docker's 30-second timeout (`SIGKILL`).
+         - However, `Exited (0)` **does NOT alone guarantee that all background jobs finished cleanly**: because Solid Queue's supervisor reaps aborted worker child processes internally if they exceed the 5-second worker timeout, Puma still exits with code 0 even if a long-running job was aborted mid-flight by Solid Queue!
+         - *Verification Precondition:* To claim strict consistency, verify both that `backend` reports `Exited (0)` and that `docker compose -f docker-compose.prod.yml logs backend` contains no `shutdown_timeout_exceeded` or worker abort messages.
+       - **Active Storage Upload Failures & Filesystem/Database Divergence:**
+         - PostgreSQL transaction rollback protects uncommitted database records, **not filesystem writes**.
+         - If an upload is in flight during shutdown or forced termination:
+           - *Direct Uploads:* The database record (`active_storage_blobs`) is created and committed *prior* to file streaming. If the client upload is cut off, a committed database record exists pointing to a missing or incomplete file on disk.
+           - *Controller Uploads:* Files are written to storage while database metadata is inserted. If the container is terminated forcibly (`SIGKILL`), PostgreSQL rolls back the uncommitted metadata, but binary fragments already flushed to disk remain on the filesystem as unreferenced orphaned files.
+         - **Under forced termination (`SIGKILL` / exit 137), database and filesystem consistency CANNOT be promised.**
+       - **Conservative Operational Rule: If Not Clean, Do Not Claim Strict Consistency:**
+         - If the container exited with code 137 (killed by Docker) or if logs indicate background job timeouts, **do not proceed under a strict-consistency claim**.
+         - The safest supported recovery procedure is:
+           1. Immediately restart the stack: `docker compose -f docker-compose.prod.yml up -d`.
+           2. Allow Solid Queue to recover stalled executions and allow clients to retry failed requests.
+           3. Address the long-running workload (e.g. increase worker timeouts or drain queues during low-traffic windows).
+           4. Retry the maintenance quiescence procedure when traffic is low.
+     - **Step D (Execute Quiesced Backup):** If and only if shutdown verified cleanly, run the paired backup via a one-off container while `db` remains active:
+       ```bash
+       docker compose -f docker-compose.prod.yml run --rm backend /rails/script/db_backup_restore.sh backup
+       ```
+       *Effect:* Backs up the fully quiescent database and storage directory with zero concurrent write processes.
+     - **Step E (Resume Application Services):**
+       ```bash
+       docker compose -f docker-compose.prod.yml up -d
+       ```
+       *Effect:* Restarts `backend` and `frontend`, returning the storefront to service.
+     - **Step F (Recovery Steps if Backup Fails While Stopped):**
+       If the backup command fails partway through (e.g., storage I/O error or offsite transfer failure):
+       1. The automatic exit trap in `db_backup_restore.sh` immediately deletes all temporary `.staging_*` files and terminates exporter sessions.
+       2. **Do not leave production services down.** Immediately restore customer service:
+          ```bash
+          docker compose -f docker-compose.prod.yml up -d
+          ```
+       3. Inspect the failure logs (`/var/log/carty_backup.log` or container stdout) to diagnose the underlying error before re-attempting the maintenance procedure.
+  4. **Atomic Promotion & Failure Traps:** Archives are generated in temporary staging files (`.staging_*`). If either `pg_dump`, storage archiving, AEAD encryption, or offsite replication fails, an exit trap deletes all staging fragments and terminates the exporter session. Partial archives are never published or marked complete.
+- **Offsite Transport Contract & Audit Status (OPS-06):**
+  - **Status:** `DEFERRED — REMOTE_PROVIDER_NOT_SELECTED`.
+  - **Verified Capabilities:** Local paired backup generation, PostgreSQL snapshot lifetime management, AES-256-GCM authenticated encryption and decryption, failure trap cleanup, fail-closed transport hooks (`BACKUP_OFFSITE_REQUIRED=true`), and complete disposable database/Active Storage restoration with sentinel and SHA-256 checksum integrity verification have all passed 100% in local test suites.
+  - **Unverified Capabilities:** Real remote cloud upload, independent remote retrieval, and restoration from remotely retrieved artifacts remain unverified because no remote provider has been selected and no remote storage credentials or test buckets exist in this environment. Local directory copying and command exit codes must not be treated as proof of remote disaster recovery.
+  - **Prerequisites for Resuming OPS-06:**
+    1. Formal selection of an offsite backup provider (e.g., AWS S3, Cloudflare R2, Google Cloud Storage, or remote SFTP/NFS).
+    2. Provisioning of a dedicated disposable remote test destination or bucket prefix (never the production backup location).
+    3. Appropriately scoped, disposable test credentials limited strictly to the test prefix.
+    4. Installation of the necessary transport tooling in the container or execution host (e.g., `aws` CLI, `rclone`, or custom tooling).
+  - **Preserved OPS-06 Acceptance Criteria:** OPS-06 passes only when an actual remote upload succeeds, the artifacts can be retrieved independently from the remote provider, decryption and integrity checks succeed, and the retrieved backup set restores correctly into a disposable environment.
+  - **Configuration Parameters:**
+    - `BACKUP_OFFSITE_DESTINATION`: S3 bucket URI (`s3://...`) or mounted network directory (e.g. `/mnt/offsite_nfs/carty`).
+    - `BACKUP_OFFSITE_COMMAND`: Custom transport command template where `{FILE}` is replaced by the archive path (e.g. `aws s3 cp {FILE} s3://my-carty-backups/store/`, `rclone copy {FILE} remote:bucket`, or `scp {FILE} user@backup-host:/data/carty/`).
+    - `BACKUP_OFFSITE_REQUIRED=true`: Strictly enforces fail-closed behavior, ensuring cron jobs fail with an error if offsite replication is unconfigured or fails.
+- **Cryptographic Key Independence:**
+  - **NEVER store encryption keys in backup archives or upload them to offsite backup destinations.**
+  - The `BACKUP_ENCRYPTION_KEY` (and `ACTIVE_RECORD_ENCRYPTION_*` keys) must be vaulted independently in a secure credential manager (e.g. 1Password, Bitwarden Secrets Manager, AWS Secrets Manager, or HashiCorp Vault).
+  - Without the exact matching `BACKUP_ENCRYPTION_KEY`, encrypted archives cannot be decrypted.
+  - Without the matching `ACTIVE_RECORD_ENCRYPTION_*` keys, restored database records containing encrypted payment configuration cannot be decrypted.
+
+### Disaster Recovery: Full Host Loss Restore Procedure (Safe by Default)
+
+The restore script is **fail-safe by default**:
+- It requires an explicit `TARGET_DB` and refuses to default to the live database.
+- It validates database names against SQL injection (`^[a-zA-Z0-9_]+$`) and blocks system catalogs (`postgres`, `template0`, `template1`).
+- It verifies the actual PostgreSQL connection identity and credentials before executing any SQL statements.
+- It requires `ALLOW_PRODUCTION_OVERWRITE=yes` if `TARGET_DB` matches the live configured database.
+- It requires `CONFIRM_DESTRUCTIVE_RESTORE=yes` if `TARGET_DB` or non-empty target storage already exists. Confirmation flags cannot bypass a target mismatch.
+
+In the event of total server loss:
+1. **Provision Fresh Host:** Set up a clean server with Docker and clone the Carty repository.
+2. **Retrieve Vaulted Secrets:** Pull the original `.env` file containing `BACKUP_ENCRYPTION_KEY`, `ACTIVE_RECORD_ENCRYPTION_*`, and `DATABASE_PASSWORD` from your secure secrets vault.
+3. **Start PostgreSQL Container:**
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d db
+   ```
+4. **Download Paired Offsite Archives:** Retrieve matching database and storage archives from your offsite storage destination:
+   ```bash
+   aws s3 cp s3://my-carty-backups/store/carty_backup_YYYYMMDD_HHMMSS.sql.gz.enc /var/backups/
+   aws s3 cp s3://my-carty-backups/store/carty_storage_YYYYMMDD_HHMMSS.tar.gz.enc /var/backups/
+   ```
+5. **Execute Restore with Required Explicit Opt-Ins:**
+   ```bash
+   docker compose -f docker-compose.prod.yml run --rm \
+     -v /var/backups:/var/backups:ro \
+     -e TARGET_DB=ecommerce_production \
+     -e TARGET_STORAGE_DIR=/rails/storage \
+     -e ALLOW_PRODUCTION_OVERWRITE=yes \
+     -e CONFIRM_DESTRUCTIVE_RESTORE=yes \
+     backend /rails/script/db_backup_restore.sh restore /var/backups/carty_backup_YYYYMMDD_HHMMSS.sql.gz.enc /var/backups/carty_storage_YYYYMMDD_HHMMSS.tar.gz.enc
+   ```
+   *Safeguard Details:*
+   - `TARGET_DB`: Must be explicitly specified; the script will never default to the live database.
+   - `ALLOW_PRODUCTION_OVERWRITE=yes`: Required only if `TARGET_DB` matches the live database (`ecommerce_production`).
+   - `CONFIRM_DESTRUCTIVE_RESTORE=yes`: Required whenever the target database or non-empty target storage directory already exists.
+6. **Start Application Stack:**
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d
+   ```
+7. **Verify Storefront:** Confirm that product catalog images, customer orders, and payment configs load cleanly without decryption or missing-file errors.
+
+### Routine Restore Verification (Non-Destructive)
+
+Verify the integrity of the backup and recovery pipeline without modifying production data:
+```bash
+docker compose -f docker-compose.prod.yml exec -T backend /rails/script/db_backup_restore.sh verify
+```
+This automated suite tests paired backup creation, AES-256-GCM encryption, decryption into a temporary disposable database (`ecommerce_restore_verify`), Active Storage file extraction and SHA-256 checksum verification, tampering rejection, and offsite transport hooks.
 
 ### Applying Core Codebase Updates
 When bug fixes or new reusable features are merged into the core Carty repository:
@@ -197,6 +355,34 @@ When bug fixes or new reusable features are merged into the core Carty repositor
    ```
 4. Client-specific configuration and data remain completely untouched because all customizations reside in database tables and environment variables.
 
+### Database Connection Pool Sizing & Capacity Planning (OPS-04)
+
+- **PostgreSQL Connection Capacity:** The production database image (`pgvector/pgvector:pg15`) defaults to `max_connections = 100` with `superuser_reserved_connections = 3`, providing **97 connections** for application clients.
+- **Process Model & Concurrency:**
+  - **Puma Web Server:** Uses `RAILS_MAX_THREADS` threads (defaults to 5 in production Compose, 3 in development).
+  - **Solid Queue Background Workers:** In single-container production (`SOLID_QUEUE_IN_PUMA=true`), Puma forks a dedicated Solid Queue supervisor child process executing 3 worker threads, 1 dispatcher, and 1 polling/heartbeat loop.
+- **Active Record Pool Resolution:**
+  Each process (web and worker) maintains an independent Active Record connection pool configured in `config/database.yml`:
+  1. `DB_POOL`: Explicit override. Strictly validated; empty, whitespace-only, non-numeric, zero, or negative values abort startup with an `ArgumentError`.
+  2. `RAILS_DB_POOL`: Alternate explicit override, evaluated if `DB_POOL` is unset. Strictly validated with the same rules.
+  3. `max(RAILS_MAX_THREADS, 5)`: Default fallback when neither override is set. Provides a baseline floor of 5 connections tailored to the default Solid Queue topology.
+- **Environment-Variable Scope in Production:**
+  `DB_POOL` in `docker-compose.prod.yml` is injected at the backend service/container level. Because Puma (web) and Solid Queue (workers) run within that same container environment (`SOLID_QUEUE_IN_PUMA=true`), the `DB_POOL` override is **shared** across both processes. Setting `DB_POOL=8` allocates an 8-connection pool for Puma and an 8-connection pool for Solid Queue (up to 16 container connections). There is no independent per-process configuration in this single-container setup; if independent pool sizing is required, worker processes must be decoupled into separate container services.
+- **Pool Floor Scope & Background Worker Concurrency:**
+  - In `config/queue.yml`, Solid Queue configures 3 worker threads and 1 dispatcher. Active Record connections are checked out dynamically during active query/transaction execution and returned when idle. In peak concurrent bursts (all 3 worker threads actively querying while the dispatcher polls and supervisor writes liveness), up to 4–5 connections may be checked out simultaneously.
+  - The pool floor of 5 is a **configuration default tailored to the baseline topology**, NOT a universal guarantee against connection starvation.
+  - Any change to background topology—such as increasing `JOB_CONCURRENCY` (spawning multiple worker processes), increasing worker `threads` in `queue.yml`, or adding additional queue dispatchers—increases database connection demand and requires operators to recalculate pool demand and set `DB_POOL` accordingly.
+- **Illustrative Theoretical Connection Budget:**
+  $$\text{Total Connections} = (\text{Replicas} \times \text{Pool}_{\text{web}}) + (\text{Replicas} \times \text{Pool}_{\text{worker}}) + \text{Operational/Admin Reserve}$$
+  - **Single-Container Baseline ($R = 1$):** $(1 \times 5) + (1 \times 5) + 6 = 16 \text{ connections}$ ($81$ connections of headroom remaining, $16.5\%$ of non-superuser capacity utilized).
+  - **Illustrative Scaling Calculation:** Under the strict theoretical assumptions of:
+    1. Exactly 1 Puma process (`Pool_web = 5`) and 1 Solid Queue worker process (`Pool_worker = 5`) per backend container replica;
+    2. Zero additional application processes, consoles, or background jobs;
+    3. Exactly 6 connections actively utilized for operational tasks (migrations, backups);
+    4. Standard default PostgreSQL `max_connections = 100` (97 usable for non-superusers);
+    the arithmetic yields: $(R \times 10) + 6 \le 97 \implies R \le 9 \text{ theoretical replicas}$.
+  - **Important Operational Reality:** The calculation above is an illustrative theoretical budget under ideal assumptions, **not a tested, guaranteed, or recommended production capacity limit**. Real-world capacity depends directly on actual deployment topology, process counts, configured pool overrides, active database consoles, background task concurrency, and PostgreSQL hardware sizing. For multi-replica deployments or heavy background workloads, operators should deploy an external connection pooler (such as PgBouncer in transaction mode) or tune PostgreSQL `max_connections` and RAM appropriately.
+
 ---
 
 ## 4. Customization Boundaries
@@ -210,5 +396,6 @@ When bug fixes or new reusable features are merged into the core Carty repositor
 | Payment Gateway Keys | `.env` or Admin Payments UI | No |
 | Product Catalog & Categories | Admin Dashboard UI | No |
 | Coupons & Discounts | Admin Dashboard UI | No |
+| AI Shopping Assistant & RAG | Environment (`AI_ENABLED`, `LLM_API_KEY`) | No |
 | Custom 3rd-Party ERP Integration | Isolated Backend Service Extension | Yes |
 | Bespoke Interactive 3D Canvas / AR | Custom React Component Module | Yes |

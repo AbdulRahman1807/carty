@@ -469,7 +469,9 @@ module Api
 
       def find_order
         target_org = current_user&.organization || Current.store || Organization.current_store
-        scope = target_org ? Order.where(org_id: target_org.id) : Order.all
+        return nil unless target_org
+
+        scope = Order.where(org_id: target_org.id)
 
         if params[:order_id].present?
           scope.find_by(id: params[:order_id])
@@ -480,7 +482,7 @@ module Api
 
       def authorize_order_access!(order)
         target_org = current_user&.organization || Current.store || Organization.current_store
-        if target_org.present? && order.org_id != target_org.id
+        unless target_org && order.org_id == target_org.id
           render_error("common.forbidden", "Not authorized to access this order", :forbidden)
           return false
         end
@@ -492,14 +494,29 @@ module Api
           render_error("common.forbidden", "Not authorized to access this order", :forbidden)
           false
         else
-          # Allow unauthenticated access only if order was created via guest checkout
-          if order.user&.email_address&.start_with?("guest-orders+")
-            true
+          # Allow unauthenticated access only if order was created via guest checkout AND a valid guest token is presented
+          if order.guest?
+            token = extract_guest_token
+            if token.present? && order.valid_guest_token?(token)
+              true
+            else
+              render_error("common.unauthorized", "Valid guest order authorization token is required", :unauthorized)
+              false
+            end
           else
             render_error("common.unauthorized", "Authentication required for this order", :unauthorized)
             false
           end
         end
+      end
+
+      def extract_guest_token
+        token = request.headers["X-Guest-Order-Token"].presence
+        token = token.sub(/\ABearer\s+/i, "") if token.present?
+        if token.blank? && (request.post? || request.patch? || request.put?)
+          token = params[:guest_token].presence || params.dig(:order, :guest_token).presence
+        end
+        token&.strip
       end
     end
   end

@@ -91,6 +91,9 @@ Rails.application.routes.draw do
       # Catalog
       resources :categories
 
+      # AI Shopping Assistant
+      post "chat", to: "chat#create"
+
       resources :products do
         collection do
           get :autocomplete

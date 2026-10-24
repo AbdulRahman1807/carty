@@ -482,6 +482,372 @@ module Api
         assert_equal false, json.dig("data", "serviceable")
         assert_includes json.dig("data", "error_message"), "unserviceable"
       end
+
+      # =========================================================================
+      # PHASE 1: GUEST-ORDER AUTHORIZATION AND ACCESS SECURITY REGRESSION TESTS
+      # =========================================================================
+
+      test "guest checkout creation generates and returns guest_token in body and header, persists only digest" do
+        post api_v1_orders_url, params: {
+          order: {
+            shipping_address: {
+              full_name: "Guest Alice",
+              email: "alice.guest@example.com",
+              phone: "9876543210",
+              address: "100 Guest Road",
+              city: "Bengaluru",
+              state: "Karnataka",
+              zip_code: "560001"
+            }
+          },
+          items: [
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
+          ]
+        }, as: :json
+
+        assert_response :created
+        json = JSON.parse(response.body)
+        data = json["data"]
+        order_id = data["id"]
+        guest_token = data["guest_token"]
+
+        assert_not_nil guest_token, "guest_token must be present in creation response body"
+        assert_equal 64, guest_token.length, "guest_token should be a 64-char hex string"
+        assert_equal guest_token, response.headers["X-Guest-Order-Token"], "guest_token must be exposed in header"
+
+        order = Order.find(order_id)
+        assert order.guest?, "order must identify as guest"
+        assert_not_nil order.guest_token_digest, "digest must be persisted"
+        assert_not_equal guest_token, order.guest_token_digest, "digest must not equal plaintext token"
+        assert_equal Digest::SHA256.hexdigest(guest_token), order.guest_token_digest
+      end
+
+      test "unauthenticated caller without guest token cannot view guest order" do
+        post api_v1_orders_url, params: {
+          order: { shipping_address: @valid_address },
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+        }, as: :json
+        assert_response :created
+        order_id = JSON.parse(response.body)["data"]["id"]
+
+        # Call GET show with no authentication and no guest token
+        get api_v1_order_url(order_id), as: :json
+
+        assert_response :unauthorized
+        json = JSON.parse(response.body)
+        assert_equal "Valid guest order authorization token is required", json["error"]
+      end
+
+      test "unauthenticated caller with invalid or tampered guest token cannot view guest order" do
+        post api_v1_orders_url, params: {
+          order: { shipping_address: @valid_address },
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+        }, as: :json
+        assert_response :created
+        order_id = JSON.parse(response.body)["data"]["id"]
+
+        get api_v1_order_url(order_id), headers: { "X-Guest-Order-Token" => "wrong_tampered_token" }, as: :json
+
+        assert_response :unauthorized
+      end
+
+      test "knowing order_number alone does not grant access to sensitive order details" do
+        post api_v1_orders_url, params: {
+          order: { shipping_address: @valid_address },
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+        }, as: :json
+        assert_response :created
+        order_number = JSON.parse(response.body)["data"]["order_number"]
+
+        get api_v1_order_url(order_number), as: :json
+
+        assert_response :unauthorized
+      end
+
+      test "legitimate guest customer with valid token can view their own order details without leaking token in show response" do
+        post api_v1_orders_url, params: {
+          order: { shipping_address: @valid_address },
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+        }, as: :json
+        assert_response :created
+        creation_data = JSON.parse(response.body)["data"]
+        order_id = creation_data["id"]
+        valid_token = creation_data["guest_token"]
+
+        get api_v1_order_url(order_id), headers: { "X-Guest-Order-Token" => valid_token }, as: :json
+
+        assert_response :ok
+        show_data = JSON.parse(response.body)["data"]
+        assert_equal order_id, show_data["id"]
+        assert_equal creation_data["order_number"], show_data["order_number"]
+        # Raw guest token must NOT be exposed in subsequent show lookups
+        assert_nil show_data["guest_token"], "guest_token must not be returned in subsequent GET requests"
+      end
+
+      test "guest token for Order A cannot be used to view Order B" do
+        # Create Order A
+        post api_v1_orders_url, params: {
+          order: { shipping_address: @valid_address },
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+        }, as: :json
+        assert_response :created
+        token_a = JSON.parse(response.body)["data"]["guest_token"]
+
+        # Create Order B
+        post api_v1_orders_url, params: {
+          order: { shipping_address: @valid_address },
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+        }, as: :json
+        assert_response :created
+        order_b_id = JSON.parse(response.body)["data"]["id"]
+
+        # Attempt to access Order B with Token A
+        get api_v1_order_url(order_b_id), headers: { "X-Guest-Order-Token" => token_a }, as: :json
+
+        assert_response :unauthorized
+      end
+
+      test "unauthenticated caller cannot access authenticated user order even if dummy token is supplied" do
+        user_order = Order.create!(
+          user: @user,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        get api_v1_order_url(user_order.id), headers: { "X-Guest-Order-Token" => "some_token" }, as: :json
+
+        assert_response :unauthorized
+      end
+
+      test "legitimate guest customer with valid token can view timeline, but unauthorized cannot" do
+        post api_v1_orders_url, params: {
+          order: { shipping_address: @valid_address },
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+        }, as: :json
+        assert_response :created
+        creation_data = JSON.parse(response.body)["data"]
+        order_id = creation_data["id"]
+        valid_token = creation_data["guest_token"]
+
+        # Without token -> unauthorized
+        get timeline_api_v1_order_url(order_id), as: :json
+        assert_response :unauthorized
+
+        # With valid token -> success
+        get timeline_api_v1_order_url(order_id), headers: { "X-Guest-Order-Token" => valid_token }, as: :json
+        assert_response :ok
+        events = JSON.parse(response.body)["data"]
+        assert_kind_of Array, events
+        assert events.length >= 1
+      end
+
+      test "legitimate guest customer with valid token can cancel pending order, while unauthorized cannot" do
+        post api_v1_orders_url, params: {
+          order: { shipping_address: @valid_address },
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+        }, as: :json
+        assert_response :created
+        creation_data = JSON.parse(response.body)["data"]
+        order_id = creation_data["id"]
+        valid_token = creation_data["guest_token"]
+
+        # Without token -> unauthorized
+        patch cancel_api_v1_order_url(order_id), params: { reason: "Mistake" }, as: :json
+        assert_response :unauthorized
+        assert_equal "pending", Order.find(order_id).status
+
+        # With wrong token -> unauthorized
+        patch cancel_api_v1_order_url(order_id), params: { reason: "Mistake" }, headers: { "X-Guest-Order-Token" => "bad_token" }, as: :json
+        assert_response :unauthorized
+        assert_equal "pending", Order.find(order_id).status
+
+        # With valid token in header -> success
+        patch cancel_api_v1_order_url(order_id), params: { reason: "Customer changed mind" }, headers: { "X-Guest-Order-Token" => valid_token }, as: :json
+        assert_response :ok
+        assert_equal "cancelled", Order.find(order_id).status
+      end
+
+      test "legacy guest order with nil guest_token_digest fails closed and rejects unauthenticated lookup" do
+        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
+          u.password = "password123"
+          u.password_confirmation = "password123"
+          u.role = :customer
+          u.organization = @org
+          u.name = "Guest Customer"
+        end
+        legacy_order = Order.create!(
+          user: guest_user,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        legacy_order.update_columns(guest_token_digest: nil)
+        assert_nil legacy_order.reload.guest_token_digest
+
+        get api_v1_order_url(legacy_order.id), as: :json
+        assert_response :unauthorized
+
+        get api_v1_order_url(legacy_order.id), headers: { "X-Guest-Order-Token" => "some_token" }, as: :json
+        assert_response :unauthorized
+      end
+
+      test "bearer prefix in X-Guest-Order-Token header is accepted for legitimate guest" do
+        post api_v1_orders_url, params: {
+          order: { shipping_address: @valid_address },
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+        }, as: :json
+        assert_response :created
+        creation_data = JSON.parse(response.body)["data"]
+        order_id = creation_data["id"]
+        valid_token = creation_data["guest_token"]
+
+        get api_v1_order_url(order_id), headers: { "X-Guest-Order-Token" => "Bearer #{valid_token}" }, as: :json
+        assert_response :ok
+      end
+
+      test "authenticated customer cannot bypass ownership checks by presenting guest token" do
+        post api_v1_orders_url, params: {
+          order: { shipping_address: @valid_address },
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+        }, as: :json
+        assert_response :created
+        creation_data = JSON.parse(response.body)["data"]
+        order_id = creation_data["id"]
+        valid_token = creation_data["guest_token"]
+
+        # Authenticated customer (@headers) tries to access this guest order with guest token
+        get api_v1_order_url(order_id), headers: @headers.merge("X-Guest-Order-Token" => valid_token), as: :json
+        assert_response :forbidden
+      end
+
+      # =========================================================================
+      # TENANT CONTEXT & CROSS-TENANT ISOLATION REGRESSION TESTS
+      # =========================================================================
+
+      test "unauthenticated guest request cannot access cross-tenant order even with valid token" do
+        other_store = Organization.create!(
+          name: "Other Boutique",
+          slug: "other-boutique",
+          is_active: true,
+          status: "published"
+        )
+        other_guest_user = User.create!(
+          name: "Other Guest",
+          email_address: "guest-orders+#{other_store.slug}@example.local",
+          password: "Password123!",
+          role: :customer,
+          organization: other_store
+        )
+        other_order = Order.create!(
+          user: other_guest_user,
+          organization: other_store,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        other_token = other_order.raw_guest_token
+        assert other_token.present?
+
+        # Request made to default store (@org) attempting to look up other_store's order
+        get api_v1_order_url(other_order.id), headers: { "X-Guest-Order-Token" => other_token }, as: :json
+        assert_response :not_found
+        json = JSON.parse(response.body)
+        assert_equal "Order not found", json["error"]
+
+        # Also verify lookup by order_number fails
+        get api_v1_order_url(other_order.order_number), headers: { "X-Guest-Order-Token" => other_token }, as: :json
+        assert_response :not_found
+      end
+
+      test "cross-tenant guest order timeline and cancel requests are rejected with 404" do
+        other_store = Organization.create!(
+          name: "Other Boutique 2",
+          slug: "other-boutique-2",
+          is_active: true,
+          status: "published"
+        )
+        other_guest_user = User.create!(
+          name: "Other Guest 2",
+          email_address: "guest-orders+#{other_store.slug}@example.local",
+          password: "Password123!",
+          role: :customer,
+          organization: other_store
+        )
+        other_order = Order.create!(
+          user: other_guest_user,
+          organization: other_store,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        other_token = other_order.raw_guest_token
+
+        # Cross-tenant timeline request
+        get timeline_api_v1_order_url(other_order.id), headers: { "X-Guest-Order-Token" => other_token }, as: :json
+        assert_response :not_found
+
+        # Cross-tenant cancel request
+        patch cancel_api_v1_order_url(other_order.id), params: { reason: "Cancel cross-store" }, headers: { "X-Guest-Order-Token" => other_token }, as: :json
+        assert_response :not_found
+        assert_equal "pending", other_order.reload.status
+      end
+
+      test "missing tenant context causes order lookup to fail closed with 404 rather than querying Order.all" do
+        post api_v1_orders_url, params: {
+          order: { shipping_address: @valid_address },
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+        }, as: :json
+        assert_response :created
+        creation_data = JSON.parse(response.body)["data"]
+        order_id = creation_data["id"]
+        valid_token = creation_data["guest_token"]
+
+        # Simulate complete absence of tenant context (without_tenant disables test_helper auto-slug injection; Organization.stub makes current_store nil)
+        without_tenant do
+          Organization.stub(:current_store, nil) do
+            get api_v1_order_url(order_id), headers: { "X-Guest-Order-Token" => valid_token }, as: :json
+            assert_response :not_found
+            json = JSON.parse(response.body)
+            assert_equal "Order not found", json["error"]
+          end
+        end
+      end
+
+      test "guest order lookup succeeds when explicit store slug matches order organization" do
+        other_store = Organization.create!(
+          name: "Other Boutique 3",
+          slug: "other-boutique-3",
+          is_active: true,
+          status: "published"
+        )
+        other_guest_user = User.create!(
+          name: "Other Guest 3",
+          email_address: "guest-orders+#{other_store.slug}@example.local",
+          password: "Password123!",
+          role: :customer,
+          organization: other_store
+        )
+        other_order = Order.create!(
+          user: other_guest_user,
+          organization: other_store,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        other_token = other_order.raw_guest_token
+
+        # Query with explicit X-Store-Slug header matching other_store
+        get api_v1_order_url(other_order.id),
+            headers: {
+              "X-Store-Slug" => other_store.slug,
+              "X-Guest-Order-Token" => other_token
+            },
+            as: :json
+        assert_response :ok
+        assert_equal other_order.id, JSON.parse(response.body)["data"]["id"]
+      end
     end
   end
 end

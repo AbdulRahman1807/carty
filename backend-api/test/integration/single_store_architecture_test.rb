@@ -312,7 +312,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
   # =========================================================================
 
   test "complete order lifecycle: customer view, admin transitions, returns" do
-    order = @customer.orders.create!(
+    order = @customer.orders.new(
       organization: @store,
       status: "confirmed",
       payment_status: "paid",
@@ -322,7 +322,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
       total: BigDecimal("49.99"),
       payment_method: "razorpay"
     )
-    order_item = order.order_items.create!(
+    order_item = order.order_items.build(
       product: @product,
       product_variant: @variant,
       quantity: 1,
@@ -330,6 +330,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
       total: BigDecimal("49.99"),
       product_name: @product.name
     )
+    order.save!
 
     # 1. Customer order history
     get "/api/v1/orders", headers: token_headers_for(@customer)

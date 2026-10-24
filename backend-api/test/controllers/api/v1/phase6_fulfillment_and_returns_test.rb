@@ -526,19 +526,21 @@ module Api
         initial_stock1b = @variant1b.stock
 
         # Create multi-item order: 2 units of variant1 (₹1000 each) and 1 unit of variant1b (₹1200)
-        order = Order.create!(
+        order = Order.new(
           organization: @org1,
           user: @customer1,
           status: "delivered",
           payment_status: "paid",
           shipping_address: @shipping_address.to_json,
-          delivered_at: 3.days.ago
+          delivered_at: 3.days.ago,
+          subtotal: 3200.0,
+          total: 3200.0
         )
-        item1 = order.order_items.create!(product: @product1, product_variant: @variant1, product_name: "Shirt Blue M", price: 1000.0, quantity: 2, total: 2000.0)
-        item2 = order.order_items.create!(product: @product1, product_variant: @variant1b, product_name: "Shirt White L", price: 1200.0, quantity: 1, total: 1200.0)
+        item1 = order.order_items.build(product: @product1, product_variant: @variant1, product_name: "Shirt Blue M", price: 1000.0, quantity: 2, total: 2000.0)
+        item2 = order.order_items.build(product: @product1, product_variant: @variant1b, product_name: "Shirt White L", price: 1200.0, quantity: 1, total: 1200.0)
+        order.save!
         @variant1.update!(stock: initial_stock1 - 2)
         @variant1b.update!(stock: initial_stock1b - 1)
-        order.update_columns(subtotal: 3200.0, total: 3200.0)
 
         payment = create_completed_payment(order, amount: 3200.0)
 
@@ -1038,8 +1040,8 @@ module Api
         order = Order.create!(
           organization: org,
           user: user,
-          status: status,
-          payment_status: payment_status,
+          status: "pending",
+          payment_status: "unpaid",
           shipping_address: @shipping_address.to_json,
           coupon: coupon,
           coupon_code: coupon&.code
@@ -1061,6 +1063,7 @@ module Api
           status: status,
           payment_status: payment_status
         )
+        order.reload
 
         order
       end

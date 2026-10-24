@@ -19,7 +19,40 @@ default: &default
   encoding: unicode
   # For details on connection pooling, see Rails configuration guide
   # https://guides.rubyonrails.org/configuring.html#database-pooling
-  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  # Priority order: DB_POOL -> RAILS_DB_POOL -> max(RAILS_MAX_THREADS, 5).
+  # Explicit overrides (DB_POOL / RAILS_DB_POOL) are strictly validated: empty,
+  # whitespace-only, non-numeric, zero, or negative values raise an ArgumentError.
+  # When unset, defaults to max(RAILS_MAX_THREADS, 5). The floor of 5 provides a safe
+  # baseline for the default Solid Queue topology (3 worker threads + dispatcher + supervisor).
+  pool: <%=
+    validate_explicit_pool = lambda do |var_name|
+      return nil unless ENV.key?(var_name)
+      val = ENV[var_name]
+      if val.nil? || val.to_s.strip.empty?
+        raise ArgumentError, "Invalid #{var_name}: explicit pool override cannot be empty or whitespace"
+      end
+      trimmed = val.to_s.strip
+      unless trimmed.match?(/\A[1-9]\d*\z/)
+        raise ArgumentError, "Invalid #{var_name}: '#{val}' must be a positive integer greater than 0"
+      end
+      trimmed.to_i
+    end
+
+    pool_override = validate_explicit_pool.call("DB_POOL") || validate_explicit_pool.call("RAILS_DB_POOL")
+    if pool_override
+      pool_override
+    else
+      raw_threads = ENV["RAILS_MAX_THREADS"]
+      threads_num = if raw_threads.nil?
+        3
+      elsif raw_threads.to_s.strip.match?(/\A[1-9]\d*\z/)
+        raw_threads.to_s.strip.to_i
+      else
+        3
+      end
+      [threads_num, 5].max
+    end
+  %>
   host: <%= ENV.fetch("DB_HOST", "db") %>
   username: <%= ENV.fetch("POSTGRES_USER", "postgres") %>
   password: <%= ENV.fetch("POSTGRES_PASSWORD", "password") %>

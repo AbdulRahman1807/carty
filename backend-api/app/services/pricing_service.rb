@@ -8,7 +8,7 @@ class PricingService
     # Central authoritative price calculation for an array of items and optional address/coupon/discount.
     # use_variant_prices: true enforces authoritative DB lookup on ProductVariant (used during cart, quote, checkout).
     # use_variant_prices: false preserves item snapshot prices (used when recalculating existing historical orders).
-    def calculate(items:, shipping_address: nil, coupon_code: nil, coupon: nil, user: nil, organization: nil, discount: nil, use_variant_prices: true)
+    def calculate(items:, shipping_address: nil, coupon_code: nil, coupon: nil, user: nil, organization: nil, discount: nil, use_variant_prices: true, shipping_fee: nil, shipping_details: nil, tax_rate: nil)
       items_array = normalize_items(items)
 
       items_breakdown = []
@@ -109,15 +109,28 @@ class PricingService
       # Note: Shipping thresholds (e.g. Free Shipping threshold) are evaluated
       # against the gross merchandise subtotal (subtotal_bd) before coupons,
       # representing the qualifying cart value.
-      shipping_result = ShippingCalculator.calculate(
-        subtotal: subtotal_bd,
-        address: shipping_address,
-        organization: store
-      )
+      shipping_result = if shipping_fee.present?
+        ship_details = (shipping_details.is_a?(Hash) ? shipping_details : {}).stringify_keys
+        ShippingCalculator::CalculationResult.new(
+          shipping_fee: BigDecimal(shipping_fee.to_s),
+          free_shipping: ship_details["free_shipping"] || BigDecimal(shipping_fee.to_s).zero?,
+          rule_applied: ship_details["rule_applied"] || "standard_flat_rate",
+          serviceable: true,
+          error_message: nil,
+          details: ship_details.presence || { persisted: true, shipping_fee: BigDecimal(shipping_fee.to_s).to_f }
+        )
+      else
+        ShippingCalculator.calculate(
+          subtotal: subtotal_bd,
+          address: shipping_address,
+          organization: store
+        )
+      end
 
       # 5. Tax Calculation
       tax_result = TaxCalculator.calculate(
         taxable_amount: taxable_amount_bd,
+        rate: tax_rate,
         address: shipping_address,
         organization: store
       )
@@ -189,6 +202,22 @@ class PricingService
         }
       end
 
+      pd = if order.persisted? && order.pricing_details.present?
+        if order.pricing_details.is_a?(String)
+          (JSON.parse(order.pricing_details) rescue {}) || {}
+        elsif order.pricing_details.is_a?(Hash)
+          order.pricing_details
+        else
+          {}
+        end
+      else
+        {}
+      end
+
+      historical_shipping = order.shipping_fee if pd.present? && order.shipping_fee.present?
+      historical_shipping_details = pd["shipping_details"] || pd[:shipping_details] if pd.present?
+      historical_tax_rate = pd.dig("tax_details", "rate") || pd.dig(:tax_details, :rate) if pd.present?
+
       calculate(
         items: items_payload,
         shipping_address: order.shipping_address,
@@ -197,7 +226,10 @@ class PricingService
         discount: order.respond_to?(:discount) ? order.discount : 0,
         user: order.user,
         organization: order.organization,
-        use_variant_prices: false
+        use_variant_prices: false,
+        shipping_fee: historical_shipping,
+        shipping_details: historical_shipping_details,
+        tax_rate: historical_tax_rate
       )
     end
 

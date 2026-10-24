@@ -10,4 +10,20 @@ class ProductVariant < ApplicationRecord
   validates :stock, presence: true, unless: :marked_for_destruction?
   validates :stock,numericality: {only_integer: true,greater_than_or_equal_to: 0},
           if: -> { stock.present? && !marked_for_destruction? }
+
+  after_commit :sync_parent_product_embedding, on: [:create, :update, :destroy]
+
+  private
+
+  def sync_parent_product_embedding
+    return unless defined?(::Ai) && ::Ai.respond_to?(:enabled?) && ::Ai.enabled?
+
+    target_product = product || Product.find_by(id: product_id)
+    return unless target_product&.embedding_eligible?
+
+    # Volatile fields (price, stock, sku) do not affect embedding document
+    if destroyed? || previously_new_record? || saved_change_to_name? || saved_change_to_is_active?
+      GenerateProductEmbeddingJob.perform_later(target_product.id)
+    end
+  end
 end

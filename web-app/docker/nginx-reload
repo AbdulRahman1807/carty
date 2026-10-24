@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+echo "[nginx-reload] Checking TLS certificates..."
+if [ -x /docker-entrypoint.d/40-ssl-bootstrap.sh ]; then
+    /docker-entrypoint.d/40-ssl-bootstrap.sh
+fi
+/usr/sbin/nginx -t
+/usr/sbin/nginx -s reload
+echo "[nginx-reload] Nginx successfully reloaded."

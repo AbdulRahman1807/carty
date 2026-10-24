@@ -18,10 +18,10 @@ def resolve_key
   key_file = ENV["BACKUP_ENCRYPTION_KEY_FILE"].to_s.strip
   env_key = ENV["BACKUP_ENCRYPTION_KEY"].to_s.strip
 
-  key_material = if !key_file.empty? && File.exist?(key_file)
-                   File.read(key_file).strip
-                 elsif !env_key.empty?
+  key_material = if !env_key.empty?
                    env_key
+                 elsif !key_file.empty? && File.exist?(key_file)
+                   File.read(key_file).strip
                  end
 
   if key_material.nil? || key_material.empty?

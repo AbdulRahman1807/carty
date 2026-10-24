@@ -170,6 +170,7 @@ class Organization < ApplicationRecord
       store_name: eff_store["store_name"] || name,
       slug: slug,
       status: status,
+      ai_enabled: (defined?(::Ai) && ::Ai.respond_to?(:enabled?) ? ::Ai.enabled? : false),
       tagline: eff_store["tagline"],
       description: eff_store["description"],
       logo_url: eff_store["logo_url"],

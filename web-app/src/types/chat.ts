@@ -1,0 +1,79 @@
+// web-app/src/types/chat.ts
+// Type definitions for the Carty AI Shopping Assistant storefront integration
+
+export interface ChatProductVariant {
+  id: number | string;
+  name: string;
+  sku: string;
+  price: number | string;
+  stock: number;
+  is_active?: boolean;
+}
+
+export interface ChatProductImage {
+  id: number | string;
+  url: string;
+}
+
+export interface ChatProductCategory {
+  id: number | string;
+  name: string;
+}
+
+export interface ChatProductRecommendation {
+  id: number | string;
+  org_id?: number | string;
+  name: string;
+  description?: string;
+  status?: string;
+  category?: ChatProductCategory | null;
+  variants?: ChatProductVariant[];
+  images?: Array<ChatProductImage | string>;
+}
+
+export type ChatRole = 'user' | 'assistant' | 'system';
+
+export type ChatErrorType =
+  | 'rate_limit'
+  | 'service_unavailable'
+  | 'network'
+  | 'validation'
+  | 'store_not_found'
+  | 'general';
+
+export interface ChatMessage {
+  id: string;
+  role: ChatRole;
+  content: string;
+  timestamp: number;
+  products?: ChatProductRecommendation[];
+  hasMatches?: boolean;
+  isError?: boolean;
+  errorType?: ChatErrorType;
+  retryAfterSeconds?: number;
+  requestId?: string;
+}
+
+export interface ChatApiRequestTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface ChatApiRequestPayload {
+  message: string;
+  messages?: ChatApiRequestTurn[];
+}
+
+export interface ChatApiResponseData {
+  message: string;
+  products: ChatProductRecommendation[];
+  has_matches: boolean;
+  request_id?: string;
+}
+
+export interface ChatApiResponse {
+  success: boolean;
+  data?: ChatApiResponseData;
+  error?: string | Record<string, any>;
+  message?: string;
+}

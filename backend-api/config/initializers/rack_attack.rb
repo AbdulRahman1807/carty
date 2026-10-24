@@ -96,7 +96,15 @@ class Rack::Attack
     end
   end
 
-  ### 3. Custom 429 Too Many Requests Responder ###
+  ### 3. AI Chat Throttles ###
+  # Throttle POST /api/v1/chat by IP to prevent LLM abuse and cost runaway
+  throttle("chat/ip", limit: ENV.fetch("RATE_LIMIT_CHAT_IP", 20).to_i, period: 60.seconds) do |req|
+    if req.path == "/api/v1/chat" && req.post?
+      req.ip
+    end
+  end
+
+  ### 4. Custom 429 Too Many Requests Responder ###
   self.throttled_responder = lambda do |request|
     match_data = request.env["rack.attack.match_data"] || {}
     now = match_data[:epoch_time] || Time.now.to_i

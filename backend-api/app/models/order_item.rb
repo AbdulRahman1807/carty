@@ -8,13 +8,62 @@ class OrderItem < ApplicationRecord
   validates :quantity, numericality: { greater_than: 0 }
   validate :product_matches_order_organization
   validate :variant_matches_product
+  validate :prevent_item_addition_when_locked, on: :create
+  validate :prevent_item_mutation_when_locked, on: :update
 
   before_validation :copy_product_name
   before_save :calculate_total
+  before_destroy :prevent_item_destruction_when_locked
   after_save :update_order_totals
   after_destroy :update_order_totals
 
   private
+
+  def prevent_item_addition_when_locked
+    return if order.nil? || order.new_record? || (order.respond_to?(:initial_order_creation?) && order.initial_order_creation?)
+    return unless order.persisted? && order.financial_locked?
+
+    errors.add(:base, "Cannot add line items to an order with established financial terms")
+  end
+
+  def prevent_item_mutation_when_locked
+    return unless order&.persisted? && order&.financial_locked?
+
+    protected_attrs = %w[price quantity total product_id product_variant_id product_name]
+    decimal_attrs = %w[price total]
+    integer_attrs = %w[quantity product_id product_variant_id]
+
+    mutated = protected_attrs.select do |attr|
+      if attribute_changed?(attr)
+        old_val = attribute_was(attr)
+        new_val = public_send(attr)
+        if old_val.nil? && new_val.nil?
+          false
+        elsif decimal_attrs.include?(attr)
+          old_val.to_d != new_val.to_d
+        elsif integer_attrs.include?(attr)
+          old_val.to_i != new_val.to_i
+        else
+          old_val.to_s != new_val.to_s
+        end
+      else
+        false
+      end
+    end
+
+    if mutated.any?
+      errors.add(:base, "Line items are immutable for locked order (attempted to modify: #{mutated.join(', ')})")
+    end
+  end
+
+  def prevent_item_destruction_when_locked
+    return if order.nil? || Order.destroying_order?(order_id)
+
+    if order.financial_locked?
+      errors.add(:base, "Cannot remove items from an order with established financial terms")
+      throw(:abort)
+    end
+  end
 
   def product_matches_order_organization
     return unless order && product
@@ -39,6 +88,9 @@ class OrderItem < ApplicationRecord
   end
 
   def update_order_totals
-    order.send(:recalculate_totals) if order
+    return if order.nil? || order.destroyed?
+    return if order.persisted? && order.financial_locked?
+
+    order.recalculate_totals
   end
 end

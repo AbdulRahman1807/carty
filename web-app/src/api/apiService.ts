@@ -178,15 +178,15 @@ export async function service<T = any>(
 }
 
 export const apiService = {
-    get: <T = any>(url: string, params?: any) =>
-        service<T>({ url, method: 'get', params }),
-    post: <T = any>(url: string, data?: any) =>
-        service<T>({ url, method: 'post', data }),
-    put: <T = any>(url: string, data?: any) =>
-        service<T>({ url, method: 'put', data }),
-    patch: <T = any>(url: string, data?: any) =>
-        service<T>({ url, method: 'patch', data }),
-    delete: <T = any>(url: string) => service<T>({ url, method: 'delete' }),
+    get: <T = any>(url: string, params?: any, config?: AxiosRequestConfig) =>
+        service<T>({ url, method: 'get', params, ...config }),
+    post: <T = any>(url: string, data?: any, config?: AxiosRequestConfig) =>
+        service<T>({ url, method: 'post', data, ...config }),
+    put: <T = any>(url: string, data?: any, config?: AxiosRequestConfig) =>
+        service<T>({ url, method: 'put', data, ...config }),
+    patch: <T = any>(url: string, data?: any, config?: AxiosRequestConfig) =>
+        service<T>({ url, method: 'patch', data, ...config }),
+    delete: <T = any>(url: string, config?: AxiosRequestConfig) => service<T>({ url, method: 'delete', ...config }),
 };
 
 export default service;

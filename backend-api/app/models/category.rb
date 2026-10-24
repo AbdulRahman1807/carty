@@ -8,11 +8,37 @@ class Category < ApplicationRecord
 
   attr_accessor :remove_image
   before_save :purge_image_if_requested
-  
+  after_commit :sync_products_embedding, on: :update
+
   validates :name, presence: true
   validate :parent_belongs_to_same_organization
 
   private
+
+  def sync_products_embedding
+    return unless defined?(::Ai) && ::Ai.respond_to?(:enabled?) && ::Ai.enabled?
+    return unless saved_change_to_name? || saved_change_to_parent_id?
+
+    category_ids = self_and_descendant_ids
+    Product.where(category_id: category_ids, status: "active").find_each do |prod|
+      GenerateProductEmbeddingJob.perform_later(prod.id)
+    end
+  end
+
+  def self_and_descendant_ids
+    visited = Set.new([id])
+    queue = [self]
+
+    while (cat = queue.shift)
+      cat.children.find_each do |child|
+        if visited.add?(child.id)
+          queue << child
+        end
+      end
+    end
+
+    visited.to_a
+  end
 
   def parent_belongs_to_same_organization
     return unless parent && org_id

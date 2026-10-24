@@ -8,6 +8,10 @@ class OrderBlueprint < Blueprinter::Base
          :coupon_id, :coupon_code, :pricing_details, :carrier_name, :tracking_number, :tracking_url,
          :shipped_at, :delivered_at, :cancelled_at, :cancellation_reason, :created_at
 
+  field :guest_token, if: ->(_field_name, order, _options) { order.respond_to?(:raw_guest_token) && order.raw_guest_token.present? } do |order|
+    order.raw_guest_token
+  end
+
   field :shipping_address do |order|
     begin
       JSON.parse(order.shipping_address || "{}")

@@ -12,9 +12,19 @@ RUN npm run build
 # Stage 2: Serve with nginx
 FROM nginx:alpine
 
+RUN apk add --no-cache openssl
+
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY ./nginx.conf /etc/nginx/conf.d/default.conf
 
+# Production ACME/TLS bootstrap and reload tooling
+COPY ./docker/40-ssl-bootstrap.sh /docker-entrypoint.d/40-ssl-bootstrap.sh
+COPY ./docker/nginx-reload /usr/local/bin/nginx-reload
+COPY ./docker/nginx-wrapper /usr/local/bin/nginx
+RUN chmod +x /docker-entrypoint.d/40-ssl-bootstrap.sh /usr/local/bin/nginx-reload /usr/local/bin/nginx && \
+    mkdir -p /var/www/certbot
+
 EXPOSE 80
+EXPOSE 443
 
 CMD ["nginx", "-g", "daemon off;"]

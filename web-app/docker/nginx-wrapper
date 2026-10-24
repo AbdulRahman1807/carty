@@ -1,0 +1,7 @@
+#!/bin/sh
+if [ "$1" = "-s" ] && [ "$2" = "reload" ]; then
+    if [ -x /docker-entrypoint.d/40-ssl-bootstrap.sh ]; then
+        /docker-entrypoint.d/40-ssl-bootstrap.sh
+    fi
+fi
+exec /usr/sbin/nginx "$@"

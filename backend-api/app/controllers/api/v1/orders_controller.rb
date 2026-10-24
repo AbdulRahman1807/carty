@@ -5,9 +5,10 @@ module Api
       include Authorization
       include ResponseRenderingConcern
 
-      allow_unauthenticated_access only: [:create, :preview]
+      allow_unauthenticated_access only: [:create, :preview, :show, :timeline, :cancel]
       load_and_authorize_resource
-      skip_load_and_authorize_resource only: [:create, :preview]
+      skip_load_and_authorize_resource only: [:create, :preview, :show, :timeline, :cancel]
+      before_action :set_order, only: [:show, :timeline, :cancel]
 
       def index
         scope = Order.accessible_by(current_ability).includes(:user, order_items: :product)
@@ -53,6 +54,8 @@ module Api
       end
 
       def show
+        return unless authorize_order_access!
+
         view_mode = current_user&.admin? ? :admin : :default
         render_success(OrderBlueprint.render_as_json(@order, view: view_mode))
       end
@@ -286,8 +289,14 @@ module Api
           # Clear user's cart after successful order
           current_user&.cart&.cart_items&.destroy_all
 
+          token_to_expose = @order.raw_guest_token
+          response.headers["X-Guest-Order-Token"] = token_to_expose if token_to_expose.present?
+
+          rendered_order = OrderBlueprint.render_as_json(@order)
+          @order.raw_guest_token = nil
+
           render_success(
-            OrderBlueprint.render_as_json(@order),
+            rendered_order,
             "common.created",
             nil,
             :created
@@ -411,12 +420,10 @@ module Api
 
       # GET /api/v1/orders/:id/timeline
       def timeline
-        unless (current_user&.admin? && @order.org_id == current_user.org_id) || @order.user_id == current_user&.id
-          return render_error("common.forbidden", "Not authorized to view timeline for this order", :forbidden)
-        end
+        return unless authorize_order_access!
 
         events = @order.order_fulfillment_events.chronological
-        view_mode = current_user.admin? ? :admin : :customer
+        view_mode = current_user&.admin? ? :admin : :customer
 
         render_success(OrderFulfillmentEventBlueprint.render_as_json(events, view: view_mode))
       end
@@ -457,14 +464,13 @@ module Api
 
       # PATCH /api/v1/orders/:id/cancel
       def cancel
-        unless (current_user&.admin? && @order.org_id == current_user.org_id) || @order.user_id == current_user&.id
-          return render_error("common.forbidden", "Not authorized to cancel this order", :forbidden)
-        end
+        return unless authorize_order_access!
 
         reason = params[:reason].presence || params.dig(:order, :reason)
+        actor = current_user || @order.user
 
         begin
-          OrderCancellationService.cancel!(@order, actor: current_user, reason: reason)
+          OrderCancellationService.cancel!(@order, actor: actor, reason: reason)
           render_success(
             OrderBlueprint.render_as_json(@order.reload),
             "order_cancelled"
@@ -475,6 +481,53 @@ module Api
       end
 
       private
+
+      def set_order
+        target_org = current_user&.organization || Current.store || Organization.current_store
+        return render_error("common.not_found", "Order not found", :not_found) unless target_org
+
+        scope = Order.where(org_id: target_org.id)
+        id_param = params[:id].to_s.strip
+        @order = if id_param.match?(/\A\d+\z/)
+                   scope.find_by(id: id_param) || scope.find_by(order_number: id_param)
+                 else
+                   scope.find_by(order_number: id_param)
+                 end
+        return render_error("common.not_found", "Order not found", :not_found) unless @order
+      end
+
+      def authorize_order_access!
+        target_org = current_user&.organization || Current.store || Organization.current_store
+        unless target_org && @order.org_id == target_org.id
+          render_error("common.forbidden", "Not authorized to access this order", :forbidden)
+          return false
+        end
+
+        if current_user.present?
+          return true if current_user.admin? && @order.org_id == current_user.org_id
+          return true if @order.user_id == current_user.id
+
+          render_error("common.forbidden", "Not authorized to access this order", :forbidden)
+          false
+        else
+          token = extract_guest_token
+          if @order.guest? && @order.valid_guest_token?(token)
+            true
+          else
+            render_error("common.unauthorized", "Valid guest order authorization token is required", :unauthorized)
+            false
+          end
+        end
+      end
+
+      def extract_guest_token
+        token = request.headers["X-Guest-Order-Token"].presence
+        token = token.sub(/\ABearer\s+/i, "") if token.present?
+        if token.blank? && (request.post? || request.patch? || request.put?)
+          token = params[:guest_token].presence || params.dig(:order, :guest_token).presence
+        end
+        token&.strip
+      end
 
       def order_params
         if params[:order].present?

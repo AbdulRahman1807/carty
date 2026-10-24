@@ -258,7 +258,7 @@ module Api
         assert_response :forbidden
       end
 
-      test "Step 2.2: guest checkout order allows payment creation without auth header" do
+      test "Step 2.2: guest checkout order without guest token is rejected with 401" do
         guest_user = User.create!(
           email_address: "guest-orders+carty-store@example.local",
           password: "password123",
@@ -283,14 +283,262 @@ module Api
         )
         guest_order.reload
 
+        # Attempt to create payment without guest token
         post api_v1_payments_create_order_url, params: {
           order_id: guest_order.id
         }, as: :json
+
+        assert_response :unauthorized
+        json = JSON.parse(response.body)
+        assert_equal "Valid guest order authorization token is required", json["error"]
+      end
+
+      test "Step 2.2: guest checkout order with invalid or tampered token is rejected with 401" do
+        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
+          u.password = "password123"
+          u.password_confirmation = "password123"
+          u.role = :customer
+          u.organization = @org
+          u.name = "Guest Customer"
+        end
+        guest_order = Order.create!(
+          user: guest_user,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        guest_order.order_items.create!(
+          product_id: @product.id,
+          product_variant_id: @variant.id,
+          product_name: @product.name,
+          price: 30.0,
+          quantity: 1
+        )
+        guest_order.reload
+
+        # Attempt with spoofed / wrong token
+        post api_v1_payments_create_order_url, params: {
+          order_id: guest_order.id
+        }, headers: { "X-Guest-Order-Token" => "tampered_token_xyz" }, as: :json
+
+        assert_response :unauthorized
+      end
+
+      test "Step 2.2: changing order_id to another guest order fails authorization" do
+        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
+          u.password = "password123"
+          u.password_confirmation = "password123"
+          u.role = :customer
+          u.organization = @org
+          u.name = "Guest Customer"
+        end
+        guest_order_a = Order.create!(
+          user: guest_user,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        guest_order_a.order_items.create!(product_id: @product.id, product_variant_id: @variant.id, product_name: @product.name, price: 30.0, quantity: 1)
+        token_a = guest_order_a.raw_guest_token
+
+        guest_order_b = Order.create!(
+          user: guest_user,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        guest_order_b.order_items.create!(product_id: @product.id, product_variant_id: @variant.id, product_name: @product.name, price: 50.0, quantity: 1)
+
+        # Attacker tries to use Token A against Order B's order_id
+        post api_v1_payments_create_order_url, params: {
+          order_id: guest_order_b.id
+        }, headers: { "X-Guest-Order-Token" => token_a }, as: :json
+
+        assert_response :unauthorized
+      end
+
+      test "Step 2.2: legitimate guest checkout order with valid guest token allows payment creation" do
+        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
+          u.password = "password123"
+          u.password_confirmation = "password123"
+          u.role = :customer
+          u.organization = @org
+          u.name = "Guest Customer"
+        end
+        guest_order = Order.create!(
+          user: guest_user,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        guest_order.order_items.create!(
+          product_id: @product.id,
+          product_variant_id: @variant.id,
+          product_name: @product.name,
+          price: 30.0,
+          quantity: 1
+        )
+        guest_order.reload
+        valid_token = guest_order.raw_guest_token
+
+        post api_v1_payments_create_order_url, params: {
+          order_id: guest_order.id
+        }, headers: { "X-Guest-Order-Token" => valid_token }, as: :json
 
         assert_response :created
         json = JSON.parse(response.body)
         assert_not_nil json["data"]["razorpay_order_id"]
         assert_equal (guest_order.total * 100).to_i, json["data"]["amount"]
+      end
+
+      test "Step 2.2: legitimate guest can provide guest_token in request body" do
+        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
+          u.password = "password123"
+          u.password_confirmation = "password123"
+          u.role = :customer
+          u.organization = @org
+          u.name = "Guest Customer"
+        end
+        guest_order = Order.create!(
+          user: guest_user,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        guest_order.order_items.create!(
+          product_id: @product.id,
+          product_variant_id: @variant.id,
+          product_name: @product.name,
+          price: 30.0,
+          quantity: 1
+        )
+        guest_order.reload
+        valid_token = guest_order.raw_guest_token
+
+        post api_v1_payments_create_order_url, params: {
+          order_id: guest_order.id,
+          guest_token: valid_token
+        }, as: :json
+
+        assert_response :created
+        json = JSON.parse(response.body)
+        assert_not_nil json["data"]["razorpay_order_id"]
+      end
+
+      test "Step 2.2: authenticated customer cannot access guest order of another customer" do
+        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
+          u.password = "password123"
+          u.password_confirmation = "password123"
+          u.role = :customer
+          u.organization = @org
+          u.name = "Guest Customer"
+        end
+        guest_order = Order.create!(
+          user: guest_user,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        guest_order.order_items.create!(
+          product_id: @product.id,
+          product_variant_id: @variant.id,
+          product_name: @product.name,
+          price: 30.0,
+          quantity: 1
+        )
+
+        post api_v1_payments_create_order_url, params: {
+          order_id: guest_order.id
+        }, headers: @headers, as: :json
+
+        assert_response :forbidden
+      end
+
+      test "Step 2.2: store admin can create payment order for guest order" do
+        admin_headers = auth_headers_for(@admin)
+        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
+          u.password = "password123"
+          u.password_confirmation = "password123"
+          u.role = :customer
+          u.organization = @org
+          u.name = "Guest Customer"
+        end
+        guest_order = Order.create!(
+          user: guest_user,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        guest_order.order_items.create!(
+          product_id: @product.id,
+          product_variant_id: @variant.id,
+          product_name: @product.name,
+          price: 30.0,
+          quantity: 1
+        )
+
+        post api_v1_payments_create_order_url, params: {
+          order_id: guest_order.id
+        }, headers: admin_headers, as: :json
+
+        assert_response :created
+      end
+
+      test "Step 2.2: legacy guest order with nil guest_token_digest fails closed and rejects payment creation" do
+        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
+          u.password = "password123"
+          u.password_confirmation = "password123"
+          u.role = :customer
+          u.organization = @org
+          u.name = "Guest Customer"
+        end
+        legacy_order = Order.create!(
+          user: guest_user,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        legacy_order.order_items.create!(product_id: @product.id, product_variant_id: @variant.id, product_name: @product.name, price: 30.0, quantity: 1)
+        legacy_order.update_columns(guest_token_digest: nil)
+
+        post api_v1_payments_create_order_url, params: { order_id: legacy_order.id }, as: :json
+        assert_response :unauthorized
+
+        post api_v1_payments_create_order_url, params: { order_id: legacy_order.id }, headers: { "X-Guest-Order-Token" => "some_token" }, as: :json
+        assert_response :unauthorized
+      end
+
+      test "Step 2.2: bearer prefix in X-Guest-Order-Token header is accepted for payment creation" do
+        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
+          u.password = "password123"
+          u.password_confirmation = "password123"
+          u.role = :customer
+          u.organization = @org
+          u.name = "Guest Customer"
+        end
+        guest_order = Order.create!(
+          user: guest_user,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        guest_order.order_items.create!(product_id: @product.id, product_variant_id: @variant.id, product_name: @product.name, price: 30.0, quantity: 1)
+        valid_token = guest_order.raw_guest_token
+
+        post api_v1_payments_create_order_url, params: {
+          order_id: guest_order.id
+        }, headers: { "X-Guest-Order-Token" => "Bearer #{valid_token}" }, as: :json
+
+        assert_response :created
       end
 
       test "Step 2.2: unauthenticated request for registered customer order is rejected" do
@@ -413,6 +661,149 @@ module Api
         assert_response :unprocessable_entity
         json = JSON.parse(response.body)
         assert_includes json["error"].downcase, "currency mismatch"
+      end
+
+      test "Step 2.3: guest checkout verification without guest token is rejected with 401" do
+        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
+          u.password = "password123"
+          u.password_confirmation = "password123"
+          u.role = :customer
+          u.organization = @org
+          u.name = "Guest Customer"
+        end
+        guest_order = Order.create!(
+          user: guest_user,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        guest_order.order_items.create!(product_id: @product.id, product_variant_id: @variant.id, product_name: @product.name, price: 30.0, quantity: 1)
+        guest_order.reload
+
+        rzp_order_id = "order_guest_v1"
+        rzp_payment_id = "pay_guest_p1"
+        create_pending_payment(guest_order, rzp_order_id)
+        valid_sig = checkout_signature(rzp_order_id, rzp_payment_id)
+
+        # Unauthenticated request without token
+        post api_v1_payments_verify_url, params: {
+          order_id: guest_order.id,
+          razorpay_order_id: rzp_order_id,
+          razorpay_payment_id: rzp_payment_id,
+          razorpay_signature: valid_sig
+        }, as: :json
+
+        assert_response :unauthorized
+        json = JSON.parse(response.body)
+        assert_equal "Valid guest order authorization token is required", json["error"]
+      end
+
+      test "Step 2.3: guest checkout verification with invalid token is rejected with 401" do
+        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
+          u.password = "password123"
+          u.password_confirmation = "password123"
+          u.role = :customer
+          u.organization = @org
+          u.name = "Guest Customer"
+        end
+        guest_order = Order.create!(
+          user: guest_user,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        guest_order.order_items.create!(product_id: @product.id, product_variant_id: @variant.id, product_name: @product.name, price: 30.0, quantity: 1)
+        guest_order.reload
+
+        rzp_order_id = "order_guest_v2"
+        rzp_payment_id = "pay_guest_p2"
+        create_pending_payment(guest_order, rzp_order_id)
+        valid_sig = checkout_signature(rzp_order_id, rzp_payment_id)
+
+        post api_v1_payments_verify_url, params: {
+          order_id: guest_order.id,
+          razorpay_order_id: rzp_order_id,
+          razorpay_payment_id: rzp_payment_id,
+          razorpay_signature: valid_sig
+        }, headers: { "X-Guest-Order-Token" => "invalid_guest_token" }, as: :json
+
+        assert_response :unauthorized
+      end
+
+      test "Step 2.3: guest checkout verification with valid guest token succeeds and confirms order" do
+        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
+          u.password = "password123"
+          u.password_confirmation = "password123"
+          u.role = :customer
+          u.organization = @org
+          u.name = "Guest Customer"
+        end
+        guest_order = Order.create!(
+          user: guest_user,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        guest_order.order_items.create!(product_id: @product.id, product_variant_id: @variant.id, product_name: @product.name, price: 30.0, quantity: 1)
+        guest_order.reload
+        valid_token = guest_order.raw_guest_token
+
+        rzp_order_id = "order_guest_v3"
+        rzp_payment_id = "pay_guest_p3"
+        payment = create_pending_payment(guest_order, rzp_order_id)
+        valid_sig = checkout_signature(rzp_order_id, rzp_payment_id)
+
+        post api_v1_payments_verify_url, params: {
+          order_id: guest_order.id,
+          razorpay_order_id: rzp_order_id,
+          razorpay_payment_id: rzp_payment_id,
+          razorpay_signature: valid_sig
+        }, headers: { "X-Guest-Order-Token" => valid_token }, as: :json
+
+        assert_response :ok
+        json = JSON.parse(response.body)
+        assert_equal true, json["success"]
+        assert_equal "confirmed", json["data"]["status"]
+        assert_equal "paid", json["data"]["payment_status"]
+        assert_equal "confirmed", guest_order.reload.status
+        assert_equal "paid", guest_order.payment_status
+        assert_equal "completed", payment.reload.status
+      end
+
+      test "Step 2.3: authenticated customer cannot verify guest order of another customer" do
+        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
+          u.password = "password123"
+          u.password_confirmation = "password123"
+          u.role = :customer
+          u.organization = @org
+          u.name = "Guest Customer"
+        end
+        guest_order = Order.create!(
+          user: guest_user,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        guest_order.order_items.create!(product_id: @product.id, product_variant_id: @variant.id, product_name: @product.name, price: 30.0, quantity: 1)
+        guest_order.reload
+
+        rzp_order_id = "order_guest_v4"
+        rzp_payment_id = "pay_guest_p4"
+        create_pending_payment(guest_order, rzp_order_id)
+        valid_sig = checkout_signature(rzp_order_id, rzp_payment_id)
+
+        post api_v1_payments_verify_url, params: {
+          order_id: guest_order.id,
+          razorpay_order_id: rzp_order_id,
+          razorpay_payment_id: rzp_payment_id,
+          razorpay_signature: valid_sig
+        }, headers: @headers, as: :json
+
+        assert_response :forbidden
       end
 
       test "Step 2.3: late checkout verification after inventory release flags payment_requires_review" do
@@ -861,6 +1252,265 @@ module Api
         assert_equal "confirmed", @order.reload.status
         assert_equal "paid", @order.payment_status
         assert_equal "completed", payment.reload.status
+      end
+
+      # =============================================================
+      # TENANT CONTEXT & CROSS-TENANT PAYMENTS REGRESSION TESTS
+      # =============================================================
+
+      def create_store_product(store, price: 50.0)
+        cat = Category.create!(name: "Store #{store.id} Cat", organization: store, is_active: true)
+        prod = Product.new(name: "Store #{store.id} Prod", organization: store, category: cat, status: "active")
+        variant = prod.variants.build(sku: "SKU-#{store.id}-#{SecureRandom.hex(4)}", name: "Var", price: price, stock: 10)
+        prod.save!
+        [prod, variant]
+      end
+
+      test "cross-tenant payment creation is rejected with 404 Not Found" do
+        other_store = Organization.create!(
+          name: "Other Payment Store",
+          slug: "other-payment-store",
+          is_active: true,
+          status: "published"
+        )
+        other_prod, other_var = create_store_product(other_store)
+        other_guest_user = User.create!(
+          name: "Other Payment Guest",
+          email_address: "guest-orders+#{other_store.slug}@example.local",
+          password: "Password123!",
+          role: :customer,
+          organization: other_store
+        )
+        other_order = Order.create!(
+          user: other_guest_user,
+          organization: other_store,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        other_order.order_items.create!(
+          product_id: other_prod.id,
+          product_variant_id: other_var.id,
+          product_name: other_prod.name,
+          price: 50.0,
+          quantity: 1
+        )
+        other_token = other_order.raw_guest_token
+
+        # Attempt to create payment order on default store (@org) for other_store's order
+        post api_v1_payments_create_order_url,
+             params: { order_id: other_order.id },
+             headers: { "X-Guest-Order-Token" => other_token },
+             as: :json
+
+        assert_response :not_found
+        json = JSON.parse(response.body)
+        assert_equal "Order not found", json["error"]
+      end
+
+      test "cross-tenant payment verification is rejected with 403 Forbidden" do
+        other_store = Organization.create!(
+          name: "Other Payment Store 2",
+          slug: "other-payment-store-2",
+          is_active: true,
+          status: "published"
+        )
+        other_prod, other_var = create_store_product(other_store)
+        other_guest_user = User.create!(
+          name: "Other Payment Guest 2",
+          email_address: "guest-orders+#{other_store.slug}@example.local",
+          password: "Password123!",
+          role: :customer,
+          organization: other_store
+        )
+        other_order = Order.create!(
+          user: other_guest_user,
+          organization: other_store,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        other_order.order_items.create!(
+          product_id: other_prod.id,
+          product_variant_id: other_var.id,
+          product_name: other_prod.name,
+          price: 50.0,
+          quantity: 1
+        )
+        other_token = other_order.raw_guest_token
+
+        rzp_order_id = "order_cross_tenant_v1"
+        rzp_payment_id = "pay_cross_tenant_p1"
+        create_pending_payment(other_order, rzp_order_id)
+        valid_sig = checkout_signature(rzp_order_id, rzp_payment_id)
+
+        # Attempt verification on default store (@org) without specifying other_store slug
+        post api_v1_payments_verify_url,
+             params: {
+               order_id: other_order.id,
+               razorpay_order_id: rzp_order_id,
+               razorpay_payment_id: rzp_payment_id,
+               razorpay_signature: valid_sig
+             },
+             headers: { "X-Guest-Order-Token" => other_token },
+             as: :json
+
+        assert_response :forbidden
+        json = JSON.parse(response.body)
+        assert_equal "Not authorized to access this order", json["error"]
+      end
+
+      test "missing tenant context causes payment creation to fail closed with 404" do
+        guest_user = User.create!(
+          name: "Guest Cust",
+          email_address: "guest-orders+#{@org.slug}@example.local",
+          password: "Password123!",
+          role: :customer,
+          organization: @org
+        )
+        guest_order = Order.create!(
+          user: guest_user,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        guest_order.order_items.create!(
+          product_id: @product.id,
+          product_variant_id: @variant.id,
+          product_name: @product.name,
+          price: 50.0,
+          quantity: 1
+        )
+        valid_token = guest_order.raw_guest_token
+
+        without_tenant do
+          Organization.stub(:current_store, nil) do
+            post api_v1_payments_create_order_url,
+                 params: { order_id: guest_order.id },
+                 headers: { "X-Guest-Order-Token" => valid_token },
+                 as: :json
+
+            assert_response :not_found
+            json = JSON.parse(response.body)
+            assert_equal "Order not found", json["error"]
+          end
+        end
+      end
+
+      test "missing tenant context causes payment verification to fail closed with 403" do
+        guest_user = User.create!(
+          name: "Guest Cust 2",
+          email_address: "guest-orders+#{@org.slug}@example.local",
+          password: "Password123!",
+          role: :customer,
+          organization: @org
+        )
+        guest_order = Order.create!(
+          user: guest_user,
+          organization: @org,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        guest_order.order_items.create!(
+          product_id: @product.id,
+          product_variant_id: @variant.id,
+          product_name: @product.name,
+          price: 50.0,
+          quantity: 1
+        )
+        valid_token = guest_order.raw_guest_token
+
+        rzp_order_id = "order_missing_ctx_v1"
+        rzp_payment_id = "pay_missing_ctx_p1"
+        create_pending_payment(guest_order, rzp_order_id)
+        valid_sig = checkout_signature(rzp_order_id, rzp_payment_id)
+
+        without_tenant do
+          Organization.stub(:current_store, nil) do
+            post api_v1_payments_verify_url,
+                 params: {
+                   order_id: guest_order.id,
+                   razorpay_order_id: rzp_order_id,
+                   razorpay_payment_id: rzp_payment_id,
+                   razorpay_signature: valid_sig
+                 },
+                 headers: { "X-Guest-Order-Token" => valid_token },
+                 as: :json
+
+            assert_response :forbidden
+            json = JSON.parse(response.body)
+            assert_equal "Not authorized to access this order", json["error"]
+          end
+        end
+      end
+
+      test "payment creation and verification succeed when store slug matches target store" do
+        other_store = Organization.create!(
+          name: "Target Store 3",
+          slug: "target-store-3",
+          is_active: true,
+          status: "published"
+        )
+        other_prod, other_var = create_store_product(other_store)
+        other_guest_user = User.create!(
+          name: "Target Guest 3",
+          email_address: "guest-orders+#{other_store.slug}@example.local",
+          password: "Password123!",
+          role: :customer,
+          organization: other_store
+        )
+        other_order = Order.create!(
+          user: other_guest_user,
+          organization: other_store,
+          status: "pending",
+          payment_status: "unpaid",
+          shipping_address: "{}"
+        )
+        other_order.order_items.create!(
+          product_id: other_prod.id,
+          product_variant_id: other_var.id,
+          product_name: other_prod.name,
+          price: 50.0,
+          quantity: 1
+        )
+        other_token = other_order.raw_guest_token
+
+        # 1. Create payment with matching X-Store-Slug
+        post api_v1_payments_create_order_url,
+             params: { order_id: other_order.id },
+             headers: {
+               "X-Store-Slug" => other_store.slug,
+               "X-Guest-Order-Token" => other_token
+             },
+             as: :json
+
+        assert_response :created
+        pay_data = JSON.parse(response.body)["data"]
+        rzp_order_id = pay_data["razorpay_order_id"]
+        assert_not_nil rzp_order_id
+
+        # 2. Verify payment with matching X-Store-Slug
+        rzp_payment_id = "pay_target_3_p1"
+        valid_sig = checkout_signature(rzp_order_id, rzp_payment_id)
+
+        post api_v1_payments_verify_url,
+             params: {
+               order_id: other_order.id,
+               razorpay_order_id: rzp_order_id,
+               razorpay_payment_id: rzp_payment_id,
+               razorpay_signature: valid_sig
+             },
+             headers: {
+               "X-Store-Slug" => other_store.slug,
+               "X-Guest-Order-Token" => other_token
+             },
+             as: :json
+
+        assert_response :ok
+        assert_equal "confirmed", other_order.reload.status
+        assert_equal "paid", other_order.payment_status
       end
     end
   end

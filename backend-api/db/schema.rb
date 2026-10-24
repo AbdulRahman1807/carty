@@ -10,10 +10,11 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_10_19_100000) do
+ActiveRecord::Schema[8.0].define(version: 2026_10_23_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
+  enable_extension "vector"
 
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
@@ -268,7 +269,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_19_100000) do
     t.datetime "delivered_at"
     t.datetime "cancelled_at"
     t.string "cancellation_reason"
+    t.string "guest_token_digest"
     t.index ["coupon_id"], name: "index_orders_on_coupon_id"
+    t.index ["guest_token_digest"], name: "index_orders_on_guest_token_digest"
     t.index ["order_number"], name: "index_orders_on_order_number", unique: true
     t.index ["org_id", "status"], name: "index_orders_on_org_id_and_status"
     t.index ["tracking_number"], name: "index_orders_on_tracking_number"
@@ -356,7 +359,13 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_19_100000) do
     t.string "image_url"
     t.integer "reviews_count", default: 0, null: false
     t.decimal "average_rating", precision: 3, scale: 2, default: "0.0", null: false
+    t.vector "embedding", limit: 1536
+    t.string "embedding_source_hash"
+    t.datetime "embedded_at"
+    t.string "embedding_model"
     t.index ["category_id"], name: "index_products_on_category_id"
+    t.index ["embedding"], name: "index_products_on_embedding_cosine", opclass: :vector_cosine_ops, using: :hnsw
+    t.index ["embedding_model"], name: "index_products_on_embedding_model"
     t.index ["name"], name: "index_products_on_name_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["org_id"], name: "index_products_on_org_id"
     t.index ["status", "created_at"], name: "index_products_on_status_and_created_at"

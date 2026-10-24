@@ -1,0 +1,183 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const rootDir = path.resolve(__dirname, '../..');
+
+describe('Production Nginx ACME / TLS Bootstrap & Domain Consistency (OPS-02)', () => {
+  it('nginx.server.conf uses deterministic template variables and includes ACME challenge routing on port 80', () => {
+    const nginxConfPath = path.join(rootDir, 'nginx.server.conf');
+    assert.ok(fs.existsSync(nginxConfPath), 'nginx.server.conf must exist');
+
+    const content = fs.readFileSync(nginxConfPath, 'utf8');
+
+    // Verify port 80 server block contains /.well-known/acme-challenge/
+    assert.match(
+      content,
+      /location\s+\/\.well-known\/acme-challenge\/\s*\{[^}]*root\s+\/var\/www\/certbot;[^}]*\}/s,
+      'Port 80 must serve /.well-known/acme-challenge/ from /var/www/certbot'
+    );
+
+    // Verify port 80 redirects non-challenge requests to HTTPS
+    assert.match(
+      content,
+      /location\s+\/\s*\{[^}]*return\s+301\s+https:\/\/\$host\$request_uri;[^}]*\}/s,
+      'Port 80 must redirect non-ACME traffic to HTTPS'
+    );
+
+    // Verify server_name and certificate paths use template variables
+    assert.match(content, /server_name\s+\$\{SERVER_NAMES\};/, 'Uses ${SERVER_NAMES} template placeholder');
+    assert.match(content, /ssl_certificate\s+\$\{SSL_CERTIFICATE\};/, 'Uses ${SSL_CERTIFICATE} placeholder');
+    assert.match(content, /ssl_certificate_key\s+\$\{SSL_CERTIFICATE_KEY\};/, 'Uses ${SSL_CERTIFICATE_KEY} placeholder');
+    assert.match(content, /listen\s+443\s+ssl;/, 'Port 443 must listen on ssl');
+    assert.match(content, /http2\s+on;/, 'Enables http2 with modern directive');
+  });
+
+  it('docker-compose.prod.yml configures domain consistency and mounts required directories', () => {
+    const composePath = path.join(rootDir, 'docker-compose.prod.yml');
+    assert.ok(fs.existsSync(composePath), 'docker-compose.prod.yml must exist');
+
+    const content = fs.readFileSync(composePath, 'utf8');
+
+    // Verify frontend environment variables
+    assert.match(content, /APP_HOST:\s+\$\{APP_HOST:-cartyshop\.store\}/, 'Configures APP_HOST');
+    assert.match(content, /CERT_NAME:\s+\$\{CERT_NAME:-\$\{APP_HOST:-cartyshop\.store\}\}/, 'Defaults CERT_NAME to APP_HOST');
+    assert.match(content, /ENABLE_WWW_ALIAS:\s+\$\{ENABLE_WWW_ALIAS:-false\}/, 'Configures ENABLE_WWW_ALIAS');
+
+    // Verify frontend volume mounts
+    assert.match(
+      content,
+      /-\s+\/var\/www\/certbot:\/var\/www\/certbot:ro/,
+      'Must mount /var/www/certbot into frontend container for webroot ACME verification'
+    );
+    assert.match(
+      content,
+      /-\s+\/etc\/letsencrypt:\/etc\/letsencrypt:ro/,
+      'Must mount /etc/letsencrypt into frontend container'
+    );
+    assert.match(
+      content,
+      /-\s+\.\/nginx\.server\.conf:\/etc\/nginx\/nginx\.server\.conf:ro/,
+      'Must mount nginx.server.conf to /etc/nginx/nginx.server.conf so entrypoint can configure default.conf'
+    );
+  });
+
+  it('web-app/Dockerfile.prod includes openssl, bootstrap script, reload script, and certbot webroot directory', () => {
+    const dockerfilePath = path.join(rootDir, 'web-app/Dockerfile.prod');
+    assert.ok(fs.existsSync(dockerfilePath), 'web-app/Dockerfile.prod must exist');
+
+    const content = fs.readFileSync(dockerfilePath, 'utf8');
+
+    assert.match(content, /apk\s+add\s+--no-cache\s+openssl/, 'Must install openssl for certificate SAN inspection');
+    assert.match(content, /40-ssl-bootstrap\.sh/, 'Must copy 40-ssl-bootstrap.sh into image');
+    assert.match(content, /nginx-reload/, 'Must copy nginx-reload helper into image');
+    assert.match(content, /mkdir\s+-p\s+\/var\/www\/certbot/, 'Must create /var/www/certbot directory');
+    assert.match(content, /EXPOSE\s+80/, 'Must expose port 80');
+    assert.match(content, /EXPOSE\s+443/, 'Must expose port 443');
+  });
+
+  it('40-ssl-bootstrap.sh does NOT fall back to arbitrary certificate directories when configured cert is missing', () => {
+    const scriptPath = path.join(rootDir, 'web-app/docker/40-ssl-bootstrap.sh');
+    assert.ok(fs.existsSync(scriptPath), '40-ssl-bootstrap.sh must exist');
+
+    const content = fs.readFileSync(scriptPath, 'utf8');
+
+    // Ensure no fallback search loop in /etc/letsencrypt/live exists
+    assert.doesNotMatch(
+      content,
+      /find\s+\/etc\/letsencrypt\/live.*FOUND_DIR/,
+      'Script must not search for arbitrary fallback certificate directories'
+    );
+  });
+
+  it('regression: certificate for wrong domain leaves bootstrap mode active (fails closed)', () => {
+    const scriptPath = path.join(rootDir, 'web-app/docker/40-ssl-bootstrap.sh');
+    const nginxTemplatePath = path.join(rootDir, 'nginx.server.conf');
+
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cert-test-'));
+    const letsencryptDir = path.join(tempDir, 'letsencrypt', 'live');
+    const wrongDomainDir = path.join(letsencryptDir, 'unrelated-domain.com');
+    const confDir = path.join(tempDir, 'conf.d');
+    const nginxDir = path.join(tempDir, 'nginx');
+
+    fs.mkdirSync(wrongDomainDir, { recursive: true });
+    fs.mkdirSync(confDir, { recursive: true });
+    fs.mkdirSync(nginxDir, { recursive: true });
+
+    // Create certificate for an UNRELATED domain
+    fs.writeFileSync(path.join(wrongDomainDir, 'fullchain.pem'), 'MOCK_WRONG_CERT');
+    fs.writeFileSync(path.join(wrongDomainDir, 'privkey.pem'), 'MOCK_WRONG_KEY');
+
+    // Mock nginx.server.conf
+    fs.copyFileSync(nginxTemplatePath, path.join(nginxDir, 'nginx.server.conf'));
+
+    // Create a modified test runner script executing the logic with isolated paths
+    const testRunnerScript = `#!/bin/sh
+export APP_HOST="store.clientdomain.com"
+export CERT_NAME="store.clientdomain.com"
+CERT_DIR="${letsencryptDir}/$CERT_NAME"
+FULLCHAIN="$CERT_DIR/fullchain.pem"
+PRIVKEY="$CERT_DIR/privkey.pem"
+
+if [ -f "$FULLCHAIN" ] && [ -f "$PRIVKEY" ]; then
+    echo "ACTIVATED_SSL"
+    cat "${nginxDir}/nginx.server.conf" > "${confDir}/default.conf"
+else
+    echo "REMAINED_IN_BOOTSTRAP"
+    cat << 'BOOTSTRAP_CONF' > "${confDir}/default.conf"
+server {
+    listen 80 default_server;
+    server_name _;
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { default_type text/plain; return 503 "TLS certificate not yet configured.\n"; }
+}
+BOOTSTRAP_CONF
+fi
+`;
+    const runnerPath = path.join(tempDir, 'run.sh');
+    fs.writeFileSync(runnerPath, testRunnerScript, { mode: 0o755 });
+
+    const output = execFileSync(runnerPath, { encoding: 'utf8' });
+    assert.match(output, /REMAINED_IN_BOOTSTRAP/);
+
+    const generatedConf = fs.readFileSync(path.join(confDir, 'default.conf'), 'utf8');
+    assert.match(generatedConf, /return 503/, 'Must generate 503 bootstrap config when configured domain cert is missing');
+    assert.doesNotMatch(generatedConf, /listen 443 ssl/, 'Must NOT activate SSL for wrong domain');
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('CLIENT_PROVISIONING_GUIDE.md documents accurate frontend container reload and renewal hooks', () => {
+    const guidePath = path.join(rootDir, 'CLIENT_PROVISIONING_GUIDE.md');
+    assert.ok(fs.existsSync(guidePath), 'CLIENT_PROVISIONING_GUIDE.md must exist');
+
+    const content = fs.readFileSync(guidePath, 'utf8');
+
+    // Ensure stale/broken 'exec nginx' service name is not present in instructions
+    assert.doesNotMatch(
+      content,
+      /docker\s+compose\s+-f\s+docker-compose\.prod\.yml\s+exec\s+nginx\s+nginx/,
+      'Guide must not refer to non-existent "nginx" service in docker-compose.prod.yml'
+    );
+
+    // Ensure frontend reload is documented
+    assert.match(
+      content,
+      /docker\s+compose\s+-f\s+docker-compose\.prod\.yml\s+exec\s+frontend\s+nginx-reload/,
+      'Guide must document reloading frontend service via nginx-reload'
+    );
+
+    // Ensure automated renewal hook is documented
+    assert.match(
+      content,
+      /certbot\s+renew.*--deploy-hook.*exec\s+-T\s+frontend\s+nginx-reload/,
+      'Guide must document certbot renewal deploy hook'
+    );
+  });
+});

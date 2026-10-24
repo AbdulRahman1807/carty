@@ -37,11 +37,28 @@ export const orderService = {
     });
   },
 
+  getOrder(orderId: number | string, guestToken?: string) {
+    const headers: Record<string, string> = {};
+    if (guestToken) {
+      headers['X-Guest-Order-Token'] = guestToken;
+    }
+    return api({
+      url: `/orders/${orderId}`,
+      method: 'get',
+      headers,
+    });
+  },
 
-  cancelOrder(orderId: number) {
-  return api({
-    url: `/orders/${orderId}/cancel`,
-    method: 'patch',
-  });
-}
+  cancelOrder(orderId: number, guestToken?: string) {
+    const headers: Record<string, string> = {};
+    if (guestToken) {
+      headers['X-Guest-Order-Token'] = guestToken;
+    }
+    return api({
+      url: `/orders/${orderId}/cancel`,
+      method: 'patch',
+      data: guestToken ? { guest_token: guestToken } : undefined,
+      headers,
+    });
+  }
 };

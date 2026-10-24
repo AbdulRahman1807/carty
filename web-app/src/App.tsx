@@ -22,6 +22,7 @@ import { ROUTES } from './config/routes.constants';
 import ToastProvider from './components/ToastProvider';
 import { AuthProvider } from './contexts/AuthContext';
 import { CartProvider } from './contexts/CartContext';
+import { ChatProvider } from './contexts/ChatContext';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AdminCategories from './pages/admin/AdminCategories';
@@ -46,8 +47,9 @@ function App() {
           <StorefrontProvider>
             <AuthProvider>
               <CartProvider>
-                <ToastProvider />
-                <Routes>
+                <ChatProvider>
+                  <ToastProvider />
+                  <Routes>
                   {/* Customer Routes */}
                   <Route path="/" element={<MainLayout><Home /></MainLayout>} />
                   <Route path={ROUTES.PRODUCTS} element={<MainLayout><Products /></MainLayout>} />
@@ -111,6 +113,7 @@ function App() {
                   {/* Catch-all 404 Route */}
                   <Route path="*" element={<MainLayout><NotFound /></MainLayout>} />
                 </Routes>
+                </ChatProvider>
               </CartProvider>
             </AuthProvider>
           </StorefrontProvider>
