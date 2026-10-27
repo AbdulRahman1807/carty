@@ -147,13 +147,14 @@ end
 unless Rails.env.production?
   customer_email = "customer@example.com"
   customer_user = User.find_or_initialize_by(email_address: customer_email)
+  customer_phone = User.where.not(id: customer_user.id).exists?(phone_number: "9876543211", org_id: org.id) ? "9876543212" : "9876543211"
   customer_user.update!(
     password: "password123",
     password_confirmation: "password123",
     role: :customer,
     organization: org,
     name: "Customer",
-    phone_number: "9876543211"
+    phone_number: customer_phone
   )
   puts "✅ [DEV ONLY] Customer user '#{customer_email}' ready."
 end
