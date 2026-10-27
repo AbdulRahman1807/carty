@@ -28,6 +28,14 @@ if (typeof globalThis.Iterator === 'undefined') {
         [Symbol.iterator]() { return this; }
     };
 }
+if (!globalThis.Iterator.prototype.find) {
+    globalThis.Iterator.prototype.find = function(predicate) {
+        for (const item of this) {
+            if (predicate(item)) return item;
+        }
+        return undefined;
+    };
+}
 if (!Promise.withResolvers) {
     Promise.withResolvers = function() {
         let resolve, reject;
