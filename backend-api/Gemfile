@@ -33,6 +33,7 @@ gem "jwt"
 gem "rack-cors"
 gem "rack-attack"
 gem "razorpay"
+gem "aws-sdk-s3", require: false
 
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]

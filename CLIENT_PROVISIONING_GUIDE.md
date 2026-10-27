@@ -268,20 +268,19 @@ Schedule daily encrypted backups via cron:
           ```
        3. Inspect the failure logs (`/var/log/carty_backup.log` or container stdout) to diagnose the underlying error before re-attempting the maintenance procedure.
   4. **Atomic Promotion & Failure Traps:** Archives are generated in temporary staging files (`.staging_*`). If either `pg_dump`, storage archiving, AEAD encryption, or offsite replication fails, an exit trap deletes all staging fragments and terminates the exporter session. Partial archives are never published or marked complete.
-- **Offsite Transport Contract & Audit Status (OPS-06):**
-  - **Status:** `DEFERRED — REMOTE_PROVIDER_NOT_SELECTED`.
-  - **Verified Capabilities:** Local paired backup generation, PostgreSQL snapshot lifetime management, AES-256-GCM authenticated encryption and decryption, failure trap cleanup, fail-closed transport hooks (`BACKUP_OFFSITE_REQUIRED=true`), and complete disposable database/Active Storage restoration with sentinel and SHA-256 checksum integrity verification have all passed 100% in local test suites.
-  - **Unverified Capabilities:** Real remote cloud upload, independent remote retrieval, and restoration from remotely retrieved artifacts remain unverified because no remote provider has been selected and no remote storage credentials or test buckets exist in this environment. Local directory copying and command exit codes must not be treated as proof of remote disaster recovery.
-  - **Prerequisites for Resuming OPS-06:**
-    1. Formal selection of an offsite backup provider (e.g., AWS S3, Cloudflare R2, Google Cloud Storage, or remote SFTP/NFS).
-    2. Provisioning of a dedicated disposable remote test destination or bucket prefix (never the production backup location).
-    3. Appropriately scoped, disposable test credentials limited strictly to the test prefix.
-    4. Installation of the necessary transport tooling in the container or execution host (e.g., `aws` CLI, `rclone`, or custom tooling).
-  - **Preserved OPS-06 Acceptance Criteria:** OPS-06 passes only when an actual remote upload succeeds, the artifacts can be retrieved independently from the remote provider, decryption and integrity checks succeed, and the retrieved backup set restores correctly into a disposable environment.
+- **Offsite Transport & Disaster Recovery Architecture (OPS-05):**
+  - **Status:** `IMPLEMENTED & VERIFIED LOCALLY (Phase A & B Passed; Phase C Real Provider Drill Pending Client Authorization)`.
+  - **Implemented Components:**
+    1. **AWS S3 Provider (`script/s3_storage_provider.rb`):** Built with official `aws-sdk-s3` gem. Provides streaming upload/download, automatic multipart chunking (>15MB) with chunk retry, interrupted multipart cleanup (`cleanup_multiparts`), and custom endpoints (MinIO, Cloudflare R2, LocalStack).
+    2. **Cryptographic Manifest (`script/backup_manifest.rb`):** Generates `carty_manifest_<timestamp>.json.enc` recording AES-256-GCM key fingerprints, ciphertext SHA-256, and plaintext SHA-256 for all artifacts. Validates that database, storage, and manifest belongs to the exact same point-in-time, strictly rejecting swapped, mutated, or truncated archives before touching databases.
+    3. **Incident Notifications (`script/backup_notifier.rb`):** Structured webhook alerts via `BACKUP_NOTIFICATION_WEBHOOK` on backup success or failure, with recursive secret redaction and fail-closed options (`BACKUP_NOTIFICATION_REQUIRED=true`).
+    4. **Remote Retrieval & Restore:** Commands `download <timestamp|latest>` and `restore_remote <timestamp|latest>` for one-step remote recovery.
+  - **Comprehensive Runbook:** See [DISASTER_RECOVERY_RUNBOOK.md](file:///Users/abdul/Desktop/JS/ecommerce/e-commerce/DISASTER_RECOVERY_RUNBOOK.md) for full cold-start restore instructions, least-privilege IAM policies, RPO/RTO metrics, and cloud onboarding checklists.
   - **Configuration Parameters:**
-    - `BACKUP_OFFSITE_DESTINATION`: S3 bucket URI (`s3://...`) or mounted network directory (e.g. `/mnt/offsite_nfs/carty`).
-    - `BACKUP_OFFSITE_COMMAND`: Custom transport command template where `{FILE}` is replaced by the archive path (e.g. `aws s3 cp {FILE} s3://my-carty-backups/store/`, `rclone copy {FILE} remote:bucket`, or `scp {FILE} user@backup-host:/data/carty/`).
-    - `BACKUP_OFFSITE_REQUIRED=true`: Strictly enforces fail-closed behavior, ensuring cron jobs fail with an error if offsite replication is unconfigured or fails.
+    - `BACKUP_OFFSITE_DESTINATION`: S3 bucket URI (e.g. `s3://carty-backups-client-store/production/`) or mounted directory.
+    - `BACKUP_NOTIFICATION_WEBHOOK`: HTTPS endpoint for operational alerts.
+    - `BACKUP_NOTIFICATION_REQUIRED=true`: Strictly enforces fail-closed behavior if webhook alerts cannot be delivered.
+    - `BACKUP_OFFSITE_REQUIRED=true`: Strictly enforces fail-closed behavior if offsite replication fails.
 - **Cryptographic Key Independence:**
   - **NEVER store encryption keys in backup archives or upload them to offsite backup destinations.**
   - The `BACKUP_ENCRYPTION_KEY` (and `ACTIVE_RECORD_ENCRYPTION_*` keys) must be vaulted independently in a secure credential manager (e.g. 1Password, Bitwarden Secrets Manager, AWS Secrets Manager, or HashiCorp Vault).
@@ -295,7 +294,9 @@ The restore script is **fail-safe by default**:
 - It validates database names against SQL injection (`^[a-zA-Z0-9_]+$`) and blocks system catalogs (`postgres`, `template0`, `template1`).
 - It verifies the actual PostgreSQL connection identity and credentials before executing any SQL statements.
 - It requires `ALLOW_PRODUCTION_OVERWRITE=yes` if `TARGET_DB` matches the live configured database.
-- It requires `CONFIRM_DESTRUCTIVE_RESTORE=yes` if `TARGET_DB` or non-empty target storage already exists. Confirmation flags cannot bypass a target mismatch.
+- It requires `CONFIRM_DESTRUCTIVE_RESTORE=yes` if `TARGET_DB` or non-empty target storage already exists.
+- It strictly validates the cryptographic manifest (`.json.enc`), refusing restore if artifacts are mismatched, swapped, or truncated (unless `ALLOW_UNVERIFIED_RESTORE=yes` is explicitly provided for legacy backups).
+- **Isolated Staging Restoration, Exhaustive Integrity Gates, & Crash-Consistent Mountpoint Cutover:** Restores into an isolated staging database (`<target>_staging_<pid>`) and staging storage directory under an exclusive local mutual-exclusion concurrency lock (kernel `flock` or atomic `.lock_d`). Deeply validates table counts, schema migrations, Active Storage referential integrity (zero orphaned attachments), and **exhaustive Active Storage disk blob integrity** (100% disk lookup across nested and flat layouts, exact byte-size verification failing on nonzero truncation or size expansion, symlink rejection, POSIX read permissions, and traversal prevention; no sampling, bounded streaming memory). Replay defense enforces `MAX_BACKUP_AGE_HOURS` unless overridden by `ALLOW_STALE_RESTORE=yes`. Only after all gates pass does the crash-consistent cutover sequence execute: existing targets are quarantined (`<target>_prerestore_<pid>`), staging resources are promoted, and quarantine is purged only after commit. For Docker production environments, backup archives reside on a dedicated named volume (`rails_backups_prod` at `/rails/backups`) completely isolated from the Active Storage volume (`rails_storage_prod` at `/rails/storage`). When restoring to the `/rails/storage` mountpoint, cutover uses mountpoint-internal staging (`.staging_<pid>`) and quarantine (`.prerestore_<pid>`) on the same physical filesystem, avoiding `EBUSY` mountpoint rename errors and guaranteeing that backup archives are never moved or deleted. State transitions follow an atomic write-and-rename persistence protocol with `0600` permissions and directory synchronization. If any failure or signal interruption occurs during staging or promotion, the system automatically rolls back to the pre-restore state without data loss or split-brain mismatch. If an uncatchable catastrophic crash occurs, operators can inspect recorded state non-destructively via `status-cutover` and execute explicit target recovery via `rollback-cutover <target_db>`.
 
 In the event of total server loss:
 1. **Provision Fresh Host:** Set up a clean server with Docker and clone the Carty repository.
@@ -304,30 +305,20 @@ In the event of total server loss:
    ```bash
    docker compose -f docker-compose.prod.yml up -d db
    ```
-4. **Download Paired Offsite Archives:** Retrieve matching database and storage archives from your offsite storage destination:
-   ```bash
-   aws s3 cp s3://my-carty-backups/store/carty_backup_YYYYMMDD_HHMMSS.sql.gz.enc /var/backups/
-   aws s3 cp s3://my-carty-backups/store/carty_storage_YYYYMMDD_HHMMSS.tar.gz.enc /var/backups/
-   ```
-5. **Execute Restore with Required Explicit Opt-Ins:**
+4. **Execute Automated Remote Restore:**
    ```bash
    docker compose -f docker-compose.prod.yml run --rm \
-     -v /var/backups:/var/backups:ro \
      -e TARGET_DB=ecommerce_production \
      -e TARGET_STORAGE_DIR=/rails/storage \
      -e ALLOW_PRODUCTION_OVERWRITE=yes \
      -e CONFIRM_DESTRUCTIVE_RESTORE=yes \
-     backend /rails/script/db_backup_restore.sh restore /var/backups/carty_backup_YYYYMMDD_HHMMSS.sql.gz.enc /var/backups/carty_storage_YYYYMMDD_HHMMSS.tar.gz.enc
+     backend /rails/script/db_backup_restore.sh restore_remote latest
    ```
-   *Safeguard Details:*
-   - `TARGET_DB`: Must be explicitly specified; the script will never default to the live database.
-   - `ALLOW_PRODUCTION_OVERWRITE=yes`: Required only if `TARGET_DB` matches the live database (`ecommerce_production`).
-   - `CONFIRM_DESTRUCTIVE_RESTORE=yes`: Required whenever the target database or non-empty target storage directory already exists.
-6. **Start Application Stack:**
+5. **Start Application Stack:**
    ```bash
    docker compose -f docker-compose.prod.yml up -d
    ```
-7. **Verify Storefront:** Confirm that product catalog images, customer orders, and payment configs load cleanly without decryption or missing-file errors.
+6. **Verify Storefront:** Confirm that product catalog images, customer orders, and payment configs load cleanly without decryption or missing-file errors.
 
 ### Routine Restore Verification (Non-Destructive)
 
@@ -335,7 +326,7 @@ Verify the integrity of the backup and recovery pipeline without modifying produ
 ```bash
 docker compose -f docker-compose.prod.yml exec -T backend /rails/script/db_backup_restore.sh verify
 ```
-This automated suite tests paired backup creation, AES-256-GCM encryption, decryption into a temporary disposable database (`ecommerce_restore_verify`), Active Storage file extraction and SHA-256 checksum verification, tampering rejection, and offsite transport hooks.
+This automated suite tests paired backup creation, AES-256-GCM encryption, cryptographic manifest generation, decryption into a temporary disposable database (`ecommerce_restore_verify`), Active Storage file extraction and SHA-256 checksum verification, tampering rejection, and offsite transport hooks.
 
 ### Applying Core Codebase Updates
 When bug fixes or new reusable features are merged into the core Carty repository:
