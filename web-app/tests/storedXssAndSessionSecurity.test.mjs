@@ -4,12 +4,22 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { JSDOM } from 'jsdom';
+import zlib from 'node:zlib';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '../..');
 const webAppDir = path.resolve(__dirname, '..');
+
+// Node 20 / undici compatibility shim for environments lacking native zstd decompression in node:zlib
+if (!zlib.createZstdDecompress) {
+    zlib.createZstdDecompress = function() {};
+}
+if (zlib.constants && !zlib.constants.ZSTD_d_windowLogMax) {
+    zlib.constants.ZSTD_d_windowLogMax = 23;
+}
+
+const { JSDOM } = await import('jsdom');
 
 // Bootstrap JSDOM environment so DOMPurify can run in Node test runner
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
