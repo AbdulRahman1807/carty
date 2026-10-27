@@ -11,12 +11,17 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '../..');
 const webAppDir = path.resolve(__dirname, '..');
 
+import worker_threads from 'node:worker_threads';
+
 // Node 20 / undici compatibility shim for environments lacking native zstd decompression in node:zlib
 if (!zlib.createZstdDecompress) {
     zlib.createZstdDecompress = function() {};
 }
 if (zlib.constants && !zlib.constants.ZSTD_d_windowLogMax) {
     zlib.constants.ZSTD_d_windowLogMax = 23;
+}
+if (typeof worker_threads.markAsUncloneable !== 'function') {
+    worker_threads.markAsUncloneable = function(obj) { return obj; };
 }
 
 const { JSDOM } = await import('jsdom');
