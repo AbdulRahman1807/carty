@@ -24,19 +24,45 @@ module Ai
       :category,
       :query_text,
       :expected_count,
+      :is_no_match,
+      :classification,
       :semantic_retrieved_count,
       :lexical_retrieved_count,
+      :hybrid_retrieved_count,
       :semantic_metrics,
       :lexical_metrics,
+      :hybrid_metrics,
       :semantic_matches,
       :lexical_matches,
+      :hybrid_matches,
+      keyword_init: true
+    )
+
+    ClassificationSummary = Struct.new(
+      :total_cases,
+      :in_catalog_cases,
+      :no_match_cases,
+      :tp,
+      :fn,
+      :tn,
+      :fp,
+      :successful_rejection_rate,
+      :out_of_catalog_fp_rate,
+      :in_catalog_hit_rate,
       keyword_init: true
     )
 
     Summary = Struct.new(
       :total_cases,
+      :in_catalog_cases,
+      :no_match_cases,
+      :macro_averages,
+      :micro_averages,
+      :classification_summary,
       :semantic_summary,
       :lexical_summary,
+      :hybrid_summary,
+      :category_breakdown,
       :detailed_results,
       keyword_init: true
     )
@@ -109,9 +135,17 @@ module Ai
         id: "cat_01",
         category: "category_level",
         query_text: "Clothing and casual apparel",
-        expected_product_names: ["Classic Leather Jacket", "Slim Fit Denim Jeans", "Cotton T-Shirt"],
+        expected_product_names: ["Prod 1", "Classic Leather Jacket", "Slim Fit Denim Jeans", "Cotton T-Shirt"],
         filters: {},
         description: "Broad category query covering apparel products"
+      ),
+      EvaluationCase.new(
+        id: "cat_02",
+        category: "category_level",
+        query_text: "show all clothing",
+        expected_product_names: ["Prod 1"],
+        filters: {},
+        description: "Direct category query for store clothing department"
       ),
 
       # 5. Queries with Price Constraints
@@ -183,10 +217,49 @@ module Ai
         evaluate_case(test_case)
       end
 
+      in_catalog_results = results.reject(&:is_no_match)
+      no_match_results = results.select(&:is_no_match)
+
+      hybrid_classification = calculate_classification_summary(results, method: :hybrid_metrics)
+      hybrid_micro = calculate_ranking_micro_averages(results, method: :hybrid_metrics)
+      hybrid_macro = calculate_ranking_macro_averages(results, method: :hybrid_metrics)
+
+      semantic_micro = calculate_ranking_micro_averages(results, method: :semantic_metrics)
+      lexical_micro = calculate_ranking_micro_averages(results, method: :lexical_metrics)
+
+      # Build category breakdown
+      category_breakdown = results.group_by(&:category).transform_values do |cat_results|
+        {
+          total: cat_results.length,
+          in_catalog: cat_results.count { |r| !r.is_no_match },
+          no_match: cat_results.count(&:is_no_match),
+          ranking_micro: calculate_ranking_micro_averages(cat_results, method: :hybrid_metrics),
+          classification: calculate_classification_summary(cat_results, method: :hybrid_metrics)
+        }
+      end
+
+      # For backward compatibility, hybrid_summary merges ranking micro metrics with classification
+      compat_hybrid_summary = hybrid_micro.merge(
+        tp: hybrid_classification.tp,
+        fn: hybrid_classification.fn,
+        tn: hybrid_classification.tn,
+        fp: hybrid_classification.fp,
+        successful_rejection_rate: hybrid_classification.successful_rejection_rate,
+        out_of_catalog_fp_rate: hybrid_classification.out_of_catalog_fp_rate,
+        in_catalog_hit_rate: hybrid_classification.in_catalog_hit_rate
+      )
+
       Summary.new(
         total_cases: results.length,
-        semantic_summary: calculate_aggregate_metrics(results.map(&:semantic_metrics)),
-        lexical_summary: calculate_aggregate_metrics(results.map(&:lexical_metrics)),
+        in_catalog_cases: in_catalog_results.length,
+        no_match_cases: no_match_results.length,
+        macro_averages: hybrid_macro,
+        micro_averages: hybrid_micro,
+        classification_summary: hybrid_classification,
+        semantic_summary: semantic_micro,
+        lexical_summary: lexical_micro,
+        hybrid_summary: compat_hybrid_summary,
+        category_breakdown: category_breakdown,
         detailed_results: results
       )
     end
@@ -194,6 +267,8 @@ module Ai
     private
 
     def evaluate_case(test_case)
+      is_no_match = test_case.expected_product_names.empty?
+
       # Find expected product IDs in the current store
       expected_ids = Product.where(org_id: store.id, name: test_case.expected_product_names).pluck(:id)
 
@@ -217,54 +292,129 @@ module Ai
       ).call.limit(5)
       lexical_ids = lexical_scope.pluck(:id)
 
+      # 3. Execute Production Hybrid Retrieval (RRF Fused)
+      hybrid_result = HybridRetrievalService.call(
+        organization: store,
+        query: test_case.query_text,
+        filters: test_case.filters,
+        limit: 5,
+        provider: provider
+      )
+      hybrid_ids = hybrid_result.success? ? hybrid_result.products.map(&:id) : []
+
+      all_ids = (semantic_ids + lexical_ids + hybrid_ids).uniq
+      records_by_id = Product.where(id: all_ids).index_by(&:id)
+
+      hybrid_classification = classify_query(hybrid_ids, expected_ids, is_no_match: is_no_match)
+
       EvaluationResult.new(
         case_id: test_case.id,
         category: test_case.category,
         query_text: test_case.query_text,
-        expected_count: expected_ids.length,
+        expected_count: test_case.expected_product_names.length,
+        is_no_match: is_no_match,
+        classification: hybrid_classification,
         semantic_retrieved_count: semantic_ids.length,
         lexical_retrieved_count: lexical_ids.length,
-        semantic_metrics: compute_metrics(semantic_ids, expected_ids),
-        lexical_metrics: compute_metrics(lexical_ids, expected_ids),
-        semantic_matches: Product.where(id: semantic_ids).pluck(:name),
-        lexical_matches: Product.where(id: lexical_ids).pluck(:name)
+        hybrid_retrieved_count: hybrid_ids.length,
+        semantic_metrics: compute_metrics(semantic_ids, expected_ids, is_no_match: is_no_match),
+        lexical_metrics: compute_metrics(lexical_ids, expected_ids, is_no_match: is_no_match),
+        hybrid_metrics: compute_metrics(hybrid_ids, expected_ids, is_no_match: is_no_match),
+        semantic_matches: semantic_ids.map { |id| records_by_id[id]&.name }.compact,
+        lexical_matches: lexical_ids.map { |id| records_by_id[id]&.name }.compact,
+        hybrid_matches: hybrid_ids.map { |id| records_by_id[id]&.name }.compact
       )
     end
 
-    def compute_metrics(retrieved_ids, expected_ids)
+    def compute_metrics(retrieved_ids, expected_ids, is_no_match: false)
+      classification = classify_query(retrieved_ids, expected_ids, is_no_match: is_no_match)
+
+      if is_no_match
+        return {
+          is_no_match: true,
+          classification: classification,
+          recall_at_3: nil,
+          recall_at_5: nil,
+          precision_at_3: nil,
+          precision_at_5: nil,
+          result_set_precision_at_3: nil,
+          result_set_precision_at_5: nil,
+          mrr: nil,
+          ndcg_at_5: nil
+        }
+      end
+
+      if expected_ids.empty?
+        # Target product was expected in ground truth, but not found in catalog
+        return {
+          is_no_match: false,
+          classification: :fn,
+          recall_at_3: 0.0,
+          recall_at_5: 0.0,
+          precision_at_3: 0.0,
+          precision_at_5: 0.0,
+          result_set_precision_at_3: 0.0,
+          result_set_precision_at_5: 0.0,
+          mrr: 0.0,
+          ndcg_at_5: 0.0
+        }
+      end
+
       {
+        is_no_match: false,
+        classification: classification,
         recall_at_3: recall_at_k(retrieved_ids, expected_ids, 3),
         recall_at_5: recall_at_k(retrieved_ids, expected_ids, 5),
         precision_at_3: precision_at_k(retrieved_ids, expected_ids, 3),
         precision_at_5: precision_at_k(retrieved_ids, expected_ids, 5),
+        result_set_precision_at_3: result_set_precision_at_k(retrieved_ids, expected_ids, 3),
+        result_set_precision_at_5: result_set_precision_at_k(retrieved_ids, expected_ids, 5),
         mrr: reciprocal_rank(retrieved_ids, expected_ids),
         ndcg_at_5: ndcg_at_k(retrieved_ids, expected_ids, 5)
       }
     end
 
-    def recall_at_k(retrieved, expected, k)
-      return 1.0 if expected.empty? && retrieved.empty?
-      return 0.0 if expected.empty?
+    def classify_query(retrieved, expected, is_no_match: nil)
+      no_match = is_no_match.nil? ? expected.blank? : is_no_match
+      if no_match
+        retrieved.empty? ? :tn : :fp
+      else
+        hits = ((retrieved.slice(0, 5) || []).uniq & expected.uniq)
+        hits.any? ? :tp : :fn
+      end
+    end
 
-      top_k = retrieved.slice(0, k) || []
-      hits = (top_k & expected).length
-      (hits.to_f / expected.length).round(4)
+    def recall_at_k(retrieved, expected, k)
+      return nil if expected.blank?
+
+      top_k = (retrieved.slice(0, k) || []).uniq
+      hits = (top_k & expected.uniq).length
+      (hits.to_f / expected.uniq.length).round(4)
     end
 
     def precision_at_k(retrieved, expected, k)
-      top_k = retrieved.slice(0, k) || []
-      return 1.0 if expected.empty? && top_k.empty?
+      return nil if expected.blank?
+      return 0.0 if k.to_i <= 0
+
+      top_k = (retrieved.slice(0, k) || []).uniq
+      hits = (top_k & expected.uniq).length
+      (hits.to_f / k).round(4)
+    end
+
+    def result_set_precision_at_k(retrieved, expected, k)
+      return nil if expected.blank?
+
+      top_k = (retrieved.slice(0, k) || []).uniq
       return 0.0 if top_k.empty?
 
-      hits = (top_k & expected).length
-      (hits.to_f / [top_k.length, k].min).round(4)
+      hits = (top_k & expected.uniq).length
+      (hits.to_f / top_k.length).round(4)
     end
 
     def reciprocal_rank(retrieved, expected)
-      return 1.0 if expected.empty? && retrieved.empty?
-      return 0.0 if expected.empty?
+      return nil if expected.blank?
 
-      retrieved.each_with_index do |id, idx|
+      retrieved.uniq.each_with_index do |id, idx|
         return (1.0 / (idx + 1)).round(4) if expected.include?(id)
       end
 
@@ -272,20 +422,20 @@ module Ai
     end
 
     def ndcg_at_k(retrieved, expected, k)
-      return 1.0 if expected.empty? && retrieved.empty?
-      return 0.0 if expected.empty?
+      return nil if expected.blank?
 
-      top_k = retrieved.slice(0, k) || []
+      top_k = (retrieved.slice(0, k) || []).uniq
+      expected_uniq = expected.uniq
 
       dcg = 0.0
       top_k.each_with_index do |id, idx|
-        if expected.include?(id)
-          dcg += 1.0 / Math.log2(idx + 2) # idx=0 -> log2(2)=1
+        if expected_uniq.include?(id)
+          dcg += 1.0 / Math.log2(idx + 2)
         end
       end
 
       idcg = 0.0
-      [expected.length, k].min.times do |i|
+      [expected_uniq.length, k].min.times do |i|
         idcg += 1.0 / Math.log2(i + 2)
       end
 
@@ -294,18 +444,87 @@ module Ai
       (dcg / idcg).round(4)
     end
 
-    def calculate_aggregate_metrics(metrics_list)
-      return {} if metrics_list.empty?
+    def calculate_classification_summary(results, method: :hybrid_metrics)
+      in_cat = results.select { |r| r.expected_count.positive? }
+      no_match = results.select { |r| r.expected_count.zero? }
 
-      keys = metrics_list.first.keys
+      tp = in_cat.count { |r| r.public_send(method)[:classification] == :tp }
+      fn = in_cat.count { |r| r.public_send(method)[:classification] == :fn }
+      tn = no_match.count { |r| r.public_send(method)[:classification] == :tn }
+      fp = no_match.count { |r| r.public_send(method)[:classification] == :fp }
+
+      rejection_rate = (tn + fp).positive? ? (tn.to_f / (tn + fp)).round(4) : 1.0
+      out_of_catalog_fp_rate = (tn + fp).positive? ? (fp.to_f / (tn + fp)).round(4) : 0.0
+      in_catalog_hit_rate = (tp + fn).positive? ? (tp.to_f / (tp + fn)).round(4) : 0.0
+
+      ClassificationSummary.new(
+        total_cases: results.length,
+        in_catalog_cases: in_cat.length,
+        no_match_cases: no_match.length,
+        tp: tp,
+        fn: fn,
+        tn: tn,
+        fp: fp,
+        successful_rejection_rate: rejection_rate,
+        out_of_catalog_fp_rate: out_of_catalog_fp_rate,
+        in_catalog_hit_rate: in_catalog_hit_rate
+      )
+    end
+
+    def calculate_ranking_micro_averages(results, method: :hybrid_metrics)
+      in_cat = results.select { |r| r.expected_count.positive? }
+      return {} if in_cat.empty?
+
+      keys = [
+        :recall_at_3,
+        :recall_at_5,
+        :precision_at_3,
+        :precision_at_5,
+        :result_set_precision_at_3,
+        :result_set_precision_at_5,
+        :mrr,
+        :ndcg_at_5
+      ]
+
       aggregated = {}
-
       keys.each do |key|
-        values = metrics_list.map { |m| m[key] }
-        aggregated[key] = (values.sum / values.length.to_f).round(4)
+        values = in_cat.map { |r| r.public_send(method)[key] }.compact
+        aggregated[key] = values.any? ? (values.sum / values.length.to_f).round(4) : 0.0
       end
 
       aggregated
+    end
+
+    def calculate_ranking_macro_averages(results, method: :hybrid_metrics)
+      in_cat = results.select { |r| r.expected_count.positive? }
+      return {} if in_cat.empty?
+
+      grouped = in_cat.group_by(&:category)
+      keys = [
+        :recall_at_3,
+        :recall_at_5,
+        :precision_at_3,
+        :precision_at_5,
+        :result_set_precision_at_3,
+        :result_set_precision_at_5,
+        :mrr,
+        :ndcg_at_5
+      ]
+
+      category_micro_avgs = grouped.values.map do |cat_results|
+        keys.each_with_object({}) do |key, h|
+          vals = cat_results.map { |r| r.public_send(method)[key] }.compact
+          h[key] = vals.any? ? (vals.sum / vals.length.to_f).round(4) : 0.0
+        end
+      end
+
+      macro_aggregated = {}
+      keys.each do |key|
+        vals = category_micro_avgs.map { |h| h[key] }
+        macro_aggregated[key] = (vals.sum / vals.length.to_f).round(4)
+      end
+
+      macro_aggregated
     end
   end
 end

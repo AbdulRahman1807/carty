@@ -2,6 +2,8 @@
 
 require "json"
 require_relative "product_retrieval_service"
+require_relative "hybrid_retrieval_service"
+require_relative "query_interpreter"
 require_relative "llm_provider"
 require_relative "embedding_provider"
 require_relative "errors"
@@ -12,14 +14,15 @@ module Ai
   # Processing Pipeline:
   # 1. Validates user input and enforces strict length boundaries.
   # 2. Enforces trusted store/organization context.
-  # 3. Invokes the semantic retrieval service over pgvector embeddings.
-  # 4. Assembles bounded, sanitized catalog context with anti-prompt-injection delimiters.
-  # 5. Queries LLM provider with JSON output constraints.
-  # 6. Validates LLM output against retrieved product IDs (strictly discards hallucinations).
-  # 7. Fetches and returns authoritative product records from the database.
+  # 3. Resolves conversation history, extracts constraints, and reformulates query via QueryInterpreter.
+  # 4. Executes catalog-agnostic Hybrid Retrieval (Lexical + Semantic + Structured Filters + RRF).
+  # 5. Assembles bounded, sanitized catalog context with anti-prompt-injection delimiters.
+  # 6. Queries LLM provider with JSON output constraints.
+  # 7. Validates LLM output against retrieved product IDs (strictly discards hallucinations).
+  # 8. Fetches and returns authoritative product records from the database.
   class ChatOrchestrationService
     MAX_MESSAGE_LENGTH = 500
-    MAX_HISTORY_TURNS = 6
+    MAX_HISTORY_TURNS = 12
     DEFAULT_RETRIEVAL_LIMIT = 5
     MAX_RETRIEVAL_LIMIT = 10
 
@@ -104,15 +107,36 @@ module Ai
       # 3. Sanitize and validate conversation history
       sanitized_history = sanitize_history(@conversation_history)
 
-      # 4. Perform store-isolated semantic retrieval
-      retrieval_result = ProductRetrievalService.call(
+      # 4. Interpret query, extract structured constraints, and resolve conversational references
+      interpreted = QueryInterpreter.call(
+        message: @message,
+        conversation_history: sanitized_history,
+        organization: @organization
+      )
+
+      # 5. Handle conversational-only queries (e.g. "what was my first question?", greetings)
+      if interpreted.is_conversational_only
+        prompt_messages = build_conversational_prompt_messages(
+          user_message: @message,
+          history: sanitized_history
+        )
+        return invoke_llm_and_build_result(
+          prompt_messages: prompt_messages,
+          retrieved_products: []
+        )
+      end
+
+      # 6. Perform store-isolated hybrid candidate retrieval
+      combined_filters = @filters.merge(interpreted.filters)
+      combined_filters[:referenced_product_ids] = interpreted.referenced_product_ids
+
+      retrieval_result = HybridRetrievalService.call(
         organization: @organization,
         org_id: @org_id,
-        query: @message,
-        filters: @filters,
+        query: interpreted.search_text,
+        filters: combined_filters,
         limit: @retrieval_limit,
         max_distance: @max_distance,
-        exclude_stale: true,
         provider: @embedding_provider
       )
 
@@ -128,64 +152,18 @@ module Ai
       end
 
       retrieved_products = retrieval_result.products
-      retrieved_ids = retrieved_products.map(&:id)
 
-      # 5. Build prompt with bounded context and grounding constraints
+      # 7. Build prompt with bounded context and grounding constraints
       prompt_messages = build_prompt_messages(
         user_message: @message,
         history: sanitized_history,
         retrieved_products: retrieved_products
       )
 
-      # 6. Invoke LLM provider
-      active_llm = @llm_provider || ::Ai::LlmProvider.current
-      begin
-        llm_response = active_llm.chat_completion(
-          messages: prompt_messages,
-          response_format: { type: "json_object" },
-          temperature: 0.2,
-          max_tokens: 500
-        )
-      rescue ::Ai::EmbeddingError => e
-        return Result.new(
-          success?: false,
-          message: nil,
-          products: [],
-          has_matches: false,
-          error: "AI completion provider failed: #{e.message}",
-          error_type: :llm_provider_error
-        )
-      rescue StandardError => e
-        return Result.new(
-          success?: false,
-          message: nil,
-          products: [],
-          has_matches: false,
-          error: "Unexpected error during AI completion: #{e.message}",
-          error_type: :llm_provider_error
-        )
-      end
-
-      # 7. Validate and enforce grounding on LLM output
-      validated_output = parse_and_validate_llm_output(
-        content: llm_response.content,
-        retrieved_ids: retrieved_ids
-      )
-
-      # 8. Fetch authoritative products from DB for validated recommended IDs
-      authoritative_products = fetch_authoritative_products(
-        recommended_ids: validated_output[:recommended_ids],
+      # 8. Invoke LLM and return validated result
+      invoke_llm_and_build_result(
+        prompt_messages: prompt_messages,
         retrieved_products: retrieved_products
-      )
-
-      Result.new(
-        success?: true,
-        message: validated_output[:message],
-        products: authoritative_products,
-        has_matches: authoritative_products.any?,
-        retrieved_count: retrieved_products.length,
-        recommended_count: authoritative_products.length,
-        usage: llm_response.usage
       )
     end
 
@@ -252,6 +230,82 @@ module Ai
 
       messages << { role: "user", content: user_payload }
       messages
+    end
+
+    def build_conversational_prompt_messages(user_message:, history:)
+      system_content = <<~SYS
+        You are Carty's AI Shopping Assistant for a modern online store.
+        Your goal is to assist customers politely and conversationally.
+
+        RULES:
+        1. Answer the customer's question conversationally, accurately, and politely.
+        2. If the customer asks about prior questions, statements, or history in this chat, accurately recall and summarize what was said based on the dialogue history.
+        3. Do NOT invent product recommendations or claims. Since no product catalog search is being performed in this turn, set "recommended_product_ids" to [].
+        4. Output a valid JSON object matching this schema:
+        {
+          "message": "Conversational assistant answer.",
+          "recommended_product_ids": []
+        }
+      SYS
+
+      messages = [{ role: "system", content: system_content }]
+      history.each do |turn|
+        messages << { role: turn[:role], content: turn[:content] }
+      end
+      messages << { role: "user", content: user_message }
+      messages
+    end
+
+    def invoke_llm_and_build_result(prompt_messages:, retrieved_products:)
+      retrieved_ids = retrieved_products.map(&:id)
+      active_llm = @llm_provider || ::Ai::LlmProvider.current
+
+      begin
+        llm_response = active_llm.chat_completion(
+          messages: prompt_messages,
+          response_format: { type: "json_object" },
+          temperature: 0.2,
+          max_tokens: 500
+        )
+      rescue ::Ai::EmbeddingError => e
+        return Result.new(
+          success?: false,
+          message: nil,
+          products: [],
+          has_matches: false,
+          error: "AI completion provider failed: #{e.message}",
+          error_type: :llm_provider_error
+        )
+      rescue StandardError => e
+        return Result.new(
+          success?: false,
+          message: nil,
+          products: [],
+          has_matches: false,
+          error: "Unexpected error during AI completion: #{e.message}",
+          error_type: :llm_provider_error
+        )
+      end
+
+      validated_output = parse_and_validate_llm_output(
+        content: llm_response.content,
+        retrieved_ids: retrieved_ids
+      )
+
+      authoritative_products = fetch_authoritative_products(
+        recommended_ids: validated_output[:recommended_ids],
+        retrieved_products: retrieved_products
+      )
+
+      Result.new(
+        success?: true,
+        message: validated_output[:message],
+        products: authoritative_products,
+        has_matches: authoritative_products.any?,
+        retrieved_count: retrieved_products.length,
+        recommended_count: authoritative_products.length,
+        usage: llm_response.usage
+      )
     end
 
     def format_catalog_context(products)

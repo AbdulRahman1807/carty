@@ -15,8 +15,8 @@ module Ai
     DEFAULT_API_BASE = "https://api.groq.com/openai/v1"
     DEFAULT_MAX_TOKENS = 500
     DEFAULT_TEMPERATURE = 0.2
-    DEFAULT_CONNECT_TIMEOUT = 5.0
-    DEFAULT_READ_TIMEOUT = 15.0
+    DEFAULT_CONNECT_TIMEOUT = 10.0
+    DEFAULT_READ_TIMEOUT = 25.0
 
     attr_reader :model, :connect_timeout, :read_timeout, :api_base, :last_usage
 

@@ -45,10 +45,20 @@ export function sanitizeHistoryForApi(history: ChatMessage[] = []): ChatApiReque
   return history
     .filter((turn) => validRoles.has(turn.role) && turn.content && !turn.isError)
     .slice(-CHAT_MAX_HISTORY_TURNS)
-    .map((turn) => ({
-      role: turn.role as 'user' | 'assistant',
-      content: turn.content.trim().slice(0, CHAT_MAX_MESSAGE_LENGTH)
-    }));
+    .map((turn) => {
+      const pIds =
+        turn.role === 'assistant' && Array.isArray(turn.products) && turn.products.length > 0
+          ? turn.products
+              .map((p) => Number(p.id))
+              .filter((id) => Number.isFinite(id) && id > 0)
+          : undefined;
+
+      return {
+        role: turn.role as 'user' | 'assistant',
+        content: turn.content.trim().slice(0, CHAT_MAX_MESSAGE_LENGTH),
+        ...(pIds && pIds.length > 0 ? { product_ids: pIds } : {})
+      };
+    });
 }
 
 /**
