@@ -80,41 +80,65 @@ namespace :ai do
 
       sem = summary.semantic_summary
       lex = summary.lexical_summary
+      hyb = summary.micro_averages
+      cls = summary.classification_summary
 
       puts "\n=========================================================================="
       puts "                   RETRIEVAL EVALUATION REPORT"
       puts "=========================================================================="
       puts "Store: #{store.name} (ID: #{store.id}) | Total Test Cases: #{summary.total_cases}"
+      puts "In-Catalog Queries: #{summary.in_catalog_cases} | Out-of-Catalog / No-Match: #{summary.no_match_cases}"
       puts "--------------------------------------------------------------------------"
-      printf "%-24s | %-16s | %-16s | %-10s\n", "Metric", "Semantic Search", "Lexical Baseline", "Delta"
+      printf "%-28s | %-12s | %-12s | %-12s\n", "Metric (Micro-Average)", "Hybrid Search", "Semantic Only", "Lexical Only"
       puts "--------------------------------------------------------------------------"
 
       metrics = [
         ["Recall@3", :recall_at_3],
         ["Recall@5", :recall_at_5],
-        ["Precision@3", :precision_at_3],
-        ["Precision@5", :precision_at_5],
+        ["Precision@3 (Conventional)", :precision_at_3],
+        ["Precision@5 (Conventional)", :precision_at_5],
+        ["Result-Set Precision@3", :result_set_precision_at_3],
+        ["Result-Set Precision@5", :result_set_precision_at_5],
         ["Mean Reciprocal Rank (MRR)", :mrr],
         ["nDCG@5", :ndcg_at_5]
       ]
 
       metrics.each do |label, key|
+        h_val = hyb[key] || 0.0
         s_val = sem[key] || 0.0
         l_val = lex[key] || 0.0
-        delta = (s_val - l_val).round(4)
-        sign = delta >= 0 ? "+#{delta}" : "#{delta}"
-        printf "%-24s | %-16.4f | %-16.4f | %-10s\n", label, s_val, l_val, sign
+        printf "%-28s | %-12.4f | %-12.4f | %-12.4f\n", label, h_val, s_val, l_val
       end
 
       puts "--------------------------------------------------------------------------"
+      puts "--- MACRO-AVERAGES ACROSS QUERY CATEGORIES ---"
+      summary.macro_averages.each do |k, v|
+        printf "Macro %-22s: %.4f\n", k.to_s, v
+      end
+
+      puts "--------------------------------------------------------------------------"
+      puts "--- NO-MATCH CLASSIFICATION METRICS ---"
+      puts "True Positives (TP):  #{cls.tp} | False Negatives (FN): #{cls.fn}"
+      puts "True Negatives (TN):  #{cls.tn} | False Positives (FP): #{cls.fp}"
+      printf "Successful Rejection Rate (Specificity): %.2f%%\n", (cls.successful_rejection_rate * 100)
+      printf "Out-of-Catalog False-Positive Rate:     %.2f%%\n", (cls.out_of_catalog_fp_rate * 100)
+      printf "In-Catalog Discovery Rate (Sensitivity): %.2f%%\n", (cls.in_catalog_hit_rate * 100)
+      puts "--------------------------------------------------------------------------"
       puts "\n--- DETAILED QUERY BREAKDOWN ---"
       summary.detailed_results.each do |res|
-        puts "\n[#{res.case_id}] Query: \"#{res.query_text}\" (Type: #{res.category})"
+        tag = res.is_no_match ? "[NO-MATCH: #{res.classification.upcase}]" : "[IN-CATALOG: #{res.classification.upcase}]"
+        puts "\n[#{res.case_id}] Query: \"#{res.query_text}\" (Type: #{res.category}) #{tag}"
         puts "  Expected: #{res.expected_count} products"
-        puts "  Semantic Hits: #{res.semantic_matches.join(', ').presence || 'None'} (MRR: #{res.semantic_metrics[:mrr]}, R@3: #{res.semantic_metrics[:recall_at_3]})"
-        puts "  Lexical Hits:  #{res.lexical_matches.join(', ').presence || 'None'} (MRR: #{res.lexical_metrics[:mrr]}, R@3: #{res.lexical_metrics[:recall_at_3]})"
+        puts "  Hybrid Hits:   #{res.hybrid_matches.join(', ').presence || 'None'} (MRR: #{res.hybrid_metrics[:mrr] || 'N/A'}, R@3: #{res.hybrid_metrics[:recall_at_3] || 'N/A'}, Prec@3: #{res.hybrid_metrics[:precision_at_3] || 'N/A'})"
+        puts "  Semantic Hits: #{res.semantic_matches.join(', ').presence || 'None'}"
+        puts "  Lexical Hits:  #{res.lexical_matches.join(', ').presence || 'None'}"
       end
       puts "\n=========================================================================="
+    end
+
+    desc "Run reproducible 53-query cross-catalog benchmark across 5 commercial domains"
+    task cross_catalog: :environment do
+      load Rails.root.join("script/cross_catalog_benchmark.rb")
     end
   end
 end

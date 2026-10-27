@@ -83,12 +83,19 @@ namespace :ai do
             puts "  [DRY RUN] Would enqueue Product ##{product.id} (#{product.name.slice(0, 40).strip}) - status: #{product.never_embedded? ? 'never embedded' : 'stale'}"
           else
             begin
-              GenerateProductEmbeddingJob.perform_later(product.id)
-              stats[:queued] += 1
-              puts "  [QUEUED] Enqueued Product ##{product.id} (#{product.name.slice(0, 40).strip})"
+              inline_mode = ENV["INLINE"].to_s.downcase.in?(%w[true 1 yes]) || ENV["PERFORM_NOW"].to_s.downcase.in?(%w[true 1 yes])
+              if inline_mode
+                GenerateProductEmbeddingJob.perform_now(product.id)
+                stats[:queued] += 1
+                puts "  [EMBEDDED] Processed Product ##{product.id} (#{product.name.slice(0, 40).strip})"
+              else
+                GenerateProductEmbeddingJob.perform_later(product.id)
+                stats[:queued] += 1
+                puts "  [QUEUED] Enqueued Product ##{product.id} (#{product.name.slice(0, 40).strip})"
+              end
             rescue StandardError => e
               stats[:failed] += 1
-              puts "  [ERROR] Failed to enqueue Product ##{product.id}: #{e.message}"
+              puts "  [ERROR] Failed to process Product ##{product.id}: #{e.message}"
             end
           end
         end

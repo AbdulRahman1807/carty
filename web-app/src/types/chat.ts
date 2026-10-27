@@ -57,6 +57,7 @@ export interface ChatMessage {
 export interface ChatApiRequestTurn {
   role: 'user' | 'assistant';
   content: string;
+  product_ids?: number[];
 }
 
 export interface ChatApiRequestPayload {

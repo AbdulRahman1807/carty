@@ -75,7 +75,11 @@ class Product < ApplicationRecord
       return unless embedding_relevant_change?
     end
 
-    GenerateProductEmbeddingJob.perform_later(id)
+    if Rails.env.development? && ENV["ASYNC_EMBEDDING"] != "true"
+      GenerateProductEmbeddingJob.perform_now(id) rescue GenerateProductEmbeddingJob.perform_later(id)
+    else
+      GenerateProductEmbeddingJob.perform_later(id)
+    end
   end
 
   def embedding_relevant_change?

@@ -39,8 +39,23 @@ function generateMessageId(): string {
   return `msg_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
 }
 
+const CHAT_SESSION_STORAGE_KEY = 'carty_chat_messages';
+
+function loadInitialMessages(): ChatMessage[] {
+  try {
+    const raw = sessionStorage.getItem(CHAT_SESSION_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return [];
+}
+
 export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(loadInitialMessages);
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,8 +125,22 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setErrorType(null);
     setMessages([]);
     lastUserMessageRef.current = null;
+    sessionStorage.removeItem(CHAT_SESSION_STORAGE_KEY);
     setLiveAnnouncement('Conversation cleared.');
   }, []);
+
+  // Synchronize messages with sessionStorage so conversation persists across page navigation
+  useEffect(() => {
+    try {
+      if (messages.length > 0) {
+        sessionStorage.setItem(CHAT_SESSION_STORAGE_KEY, JSON.stringify(messages.slice(-20)));
+      } else {
+        sessionStorage.removeItem(CHAT_SESSION_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [messages]);
 
   const sendMessage = useCallback(
     async (content: string): Promise<boolean> => {
@@ -152,13 +181,14 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setErrorType(null);
       setIsLoading(true);
 
-      const currentMessages = [...messages, userMsg];
+      const priorHistory = messages;
+      const currentMessages = [...priorHistory, userMsg];
       setMessages(currentMessages);
 
       try {
         const result = await sendChatMessage({
           message: trimmed,
-          history: currentMessages,
+          history: priorHistory,
           signal: abortController.signal
         });
 

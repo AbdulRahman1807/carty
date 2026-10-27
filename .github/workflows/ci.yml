@@ -74,7 +74,7 @@ jobs:
       - name: Run Frontend Tests
         run: |
           cd web-app
-          npx --yes tsx --test tests/errorBoundaryAndNotFound.test.mjs
+          npm test
 
       - name: Verify Production Build
         run: |
