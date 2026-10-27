@@ -27,12 +27,13 @@ module Ai
       read_timeout: nil,
       api_base: nil
     )
+      super()
       cfg = defined?(::Ai.configuration) ? ::Ai.configuration : nil
       @api_key = api_key.presence || (cfg&.llm_provider == "groq" ? cfg.llm_api_key : nil) || ENV["GROQ_API_KEY"].presence || ENV["OPENAI_API_KEY"].presence
       @model = model.presence || (cfg&.llm_provider == "groq" ? cfg.llm_model : nil) || ENV["GROQ_CHAT_MODEL"].presence || DEFAULT_MODEL
-      @connect_timeout = (connect_timeout || cfg&.llm_connect_timeout || DEFAULT_CONNECT_TIMEOUT).to_f
-      @read_timeout = (read_timeout || cfg&.llm_read_timeout || DEFAULT_READ_TIMEOUT).to_f
-      @api_base = api_base.presence || (cfg&.llm_provider == "groq" ? cfg.llm_api_base : nil) || DEFAULT_API_BASE
+      @connect_timeout = (connect_timeout || (cfg&.llm_provider == "groq" ? cfg.llm_connect_timeout : nil) || ENV["GROQ_CONNECT_TIMEOUT"] || DEFAULT_CONNECT_TIMEOUT).to_f
+      @read_timeout = (read_timeout || (cfg&.llm_provider == "groq" ? cfg.llm_read_timeout : nil) || ENV["GROQ_READ_TIMEOUT"] || DEFAULT_READ_TIMEOUT).to_f
+      @api_base = api_base.presence || (cfg&.llm_provider == "groq" ? cfg.llm_api_base : nil) || ENV["GROQ_API_BASE"].presence || DEFAULT_API_BASE
       @last_usage = nil
     end
 
@@ -72,7 +73,7 @@ module Ai
       http.open_timeout = @connect_timeout
       http.read_timeout = @read_timeout
 
-      req = Net::HTTP::Post.new(uri)
+      req = Net::HTTP::Post.new(uri.request_uri)
       req["Content-Type"] = "application/json"
       req["Authorization"] = "Bearer #{key}"
 
@@ -80,7 +81,7 @@ module Ai
         model: @model,
         messages: messages,
         max_tokens: max_tokens,
-        temperature: temperature
+        temperature: temperature,
       }
       body[:response_format] = response_format if response_format.present?
 
@@ -109,7 +110,7 @@ module Ai
       when Net::HTTPServerError
         raise TransientError, "Groq API server error (HTTP #{response.code}): #{response.body&.slice(0, 300)}"
       else
-        raise ProviderError, "Groq API request failed with HTTP #{response.code}: #{response.body&.slice(0, 300)}"
+        raise EmbeddingError, "Groq API request failed with HTTP #{response.code}: #{response.body&.slice(0, 300)}"
       end
     end
 
@@ -118,7 +119,7 @@ module Ai
 
       content = payload.dig("choices", 0, "message", "content")
       if content.blank?
-        raise ResponseParsingError, "Groq response contained empty message content"
+        raise ValidationError, "Groq response contained empty message content"
       end
 
       # Track token usage metrics if provided
@@ -126,7 +127,7 @@ module Ai
         @last_usage = {
           prompt_tokens: usage["prompt_tokens"].to_i,
           completion_tokens: usage["completion_tokens"].to_i,
-          total_tokens: usage["total_tokens"].to_i
+          total_tokens: usage["total_tokens"].to_i,
         }
       end
 
@@ -137,7 +138,7 @@ module Ai
         usage: @last_usage
       )
     rescue JSON::ParserError => e
-      raise ResponseParsingError, "Failed to parse Groq response JSON: #{e.message}"
+      raise ValidationError, "Failed to parse Groq response JSON: #{e.message}"
     end
   end
 end
