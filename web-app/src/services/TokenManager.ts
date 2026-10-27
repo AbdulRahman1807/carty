@@ -1,19 +1,90 @@
-const AUTH_TOKEN_KEY = 'shophub_auth_token';
+/**
+ * TokenManager
+ * Secure in-memory token manager and session lifecycle coordinator.
+ * 
+ * SECURITY ARCHITECTURE:
+ * - Session credentials (JWTs) are isolated in module closure memory (`inMemoryToken`).
+ * - Web browsers authenticate predominantly via HttpOnly, Secure, SameSite=Lax cookies
+ *   ('carty_auth_token'), which cannot be extracted by JavaScript (XSS mitigation).
+ * - No sensitive authentication tokens are written to `localStorage`.
+ * - A non-sensitive boolean presence hint ('carty_logged_in') in localStorage tracks
+ *   session state across tabs and browser restarts without exposing cryptographic secrets
+ *   to DOM scrapers.
+ */
+
+const LOGGED_IN_HINT_KEY = 'carty_logged_in';
+const LEGACY_STORAGE_KEY = 'shophub_auth_token';
+
+let inMemoryToken: string | null = null;
 
 export const TokenManager = {
+    /**
+     * Retrieves the current access token from memory if present.
+     * When null (e.g. after hard page reload or new tab), requests rely on the HttpOnly cookie.
+     */
     getAccessToken: async (): Promise<string | null> => {
-        return localStorage.getItem(AUTH_TOKEN_KEY);
+        return inMemoryToken;
     },
+
+    /**
+     * Sets the active authentication token in memory and records session existence hint.
+     * Purges any legacy tokens from localStorage to prevent credential leakage.
+     */
     setToken: async (token: string): Promise<void> => {
-        localStorage.setItem(AUTH_TOKEN_KEY, token);
+        inMemoryToken = token;
+        if (typeof window !== 'undefined') {
+            try {
+                // Record non-sensitive presence hint (contains NO secrets, tokens, or PII)
+                localStorage.setItem(LOGGED_IN_HINT_KEY, 'true');
+                // Defensively wipe legacy raw token key from localStorage if previously stored
+                localStorage.removeItem(LEGACY_STORAGE_KEY);
+            } catch {
+                // Storage quota or disabled in private browsing
+            }
+        }
     },
+
+    /**
+     * Clears session credentials from memory and local storage markers.
+     */
     clearToken: async (): Promise<void> => {
-        localStorage.removeItem(AUTH_TOKEN_KEY);
+        inMemoryToken = null;
+        if (typeof window !== 'undefined') {
+            try {
+                localStorage.removeItem(LOGGED_IN_HINT_KEY);
+                localStorage.removeItem(LEGACY_STORAGE_KEY);
+                sessionStorage.removeItem('carty_session_active');
+            } catch {
+                // Silently ignore
+            }
+        }
     },
+
+    /**
+     * Checks if a session may be active (either via in-memory token or persistent login hint).
+     */
     hasValidToken: (): boolean => {
-        return !!localStorage.getItem(AUTH_TOKEN_KEY);
+        if (inMemoryToken) return true;
+        if (typeof window !== 'undefined') {
+            try {
+                return localStorage.getItem(LOGGED_IN_HINT_KEY) === 'true';
+            } catch {
+                return false;
+            }
+        }
+        return false;
     },
+
+    /**
+     * Diagnostic helper for verification and testing.
+     */
     debugTokenStorage: async (): Promise<void> => {
-        console.info('Token from storage:', localStorage.getItem(AUTH_TOKEN_KEY));
+        if (typeof window !== 'undefined') {
+            const leakedToken = localStorage.getItem(LEGACY_STORAGE_KEY);
+            if (leakedToken) {
+                console.warn('SECURITY ALERT: Legacy auth token found in localStorage. Purging...');
+                localStorage.removeItem(LEGACY_STORAGE_KEY);
+            }
+        }
     },
 };

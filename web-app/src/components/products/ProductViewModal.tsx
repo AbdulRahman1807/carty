@@ -16,6 +16,7 @@ import {
   Image,
 } from "lucide-react";
 import { z } from "zod";
+import { SafeHtml } from "../common/SafeHtml";
 
 /* ─── Types ─────────────────────────────────────── */
 type Variant = {
@@ -575,9 +576,11 @@ export default function ProductModal({
                       />
                       <FieldError error={errors.description} />
                     </>
+                  ) : draft.description ? (
+                    <SafeHtml html={draft.description} className="prose prose-sm text-slate-600 max-w-none" />
                   ) : (
                     <p className="text-sm leading-relaxed text-slate-600">
-                      {draft.description || <span className="italic text-slate-300">No description.</span>}
+                      <span className="italic text-slate-300">No description.</span>
                     </p>
                   )}
                 </section>

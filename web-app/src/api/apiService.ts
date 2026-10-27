@@ -45,8 +45,10 @@ export const API_BASE_URL = import.meta?.env?.VITE_API_URL || '/api/v1';
 export const apiClient = axios.create({
     baseURL: API_BASE_URL,
     timeout: 30000,
+    withCredentials: true,
     headers: {
         Accept: 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
     },
 });
 
@@ -60,6 +62,9 @@ apiClient.interceptors.request.use(
             config.headers['X-Preview-Store-Slug'] = previewSlug;
             config.headers['X-Preview-Tenant-Slug'] = previewSlug;
         }
+
+        // Always attach X-Requested-With for CSRF defense on cookie-based requests
+        config.headers['X-Requested-With'] = 'XMLHttpRequest';
 
         const isAuthEndpoint =
             config.url?.includes('/login') ||

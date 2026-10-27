@@ -13,6 +13,7 @@ import { toast } from 'react-toastify';
 import { ProductDetailSkeleton } from '../components/ui/Skeleton';
 import { getWishlist, toggleWishlistItem } from '../utils/wishlist';
 import { ROUTES } from '../config/routes.constants';
+import { SafeHtml } from '../components/common/SafeHtml';
 
 export default function ProductDetail() {
   const { id } = useParams<{ id: string }>();
@@ -286,8 +287,8 @@ export default function ProductDetail() {
 
             {/* Description */}
             {product.description && (
-              <div
-                dangerouslySetInnerHTML={{ __html: product.description }}
+              <SafeHtml
+                html={product.description}
                 className="prose prose-sm text-gray-500 mb-6 max-w-none"
               />
             )}

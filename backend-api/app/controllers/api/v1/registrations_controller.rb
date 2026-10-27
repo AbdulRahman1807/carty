@@ -24,6 +24,7 @@ module Api
             email: user.email_address,
             auth_time: Time.current.to_i
           )
+          set_auth_cookie(token)
           render json: {
             success: true,
             token: token,

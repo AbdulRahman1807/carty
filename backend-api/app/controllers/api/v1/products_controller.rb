@@ -74,15 +74,13 @@ module Api
         product = model_class.new(resource_params.except(:images))
         product.org_id = current_store.id if product.respond_to?(:org_id)
 
-        if product.save
-          if resource_params[:images].present?
-            resource_params[:images].each do |img|
-              product.images.attach(img)
-            end
+        if resource_params[:images].present?
+          resource_params[:images].each do |img|
+            product.images.attach(img)
           end
+        end
 
-          product.reload
-
+        if product.save
           render_success(
             ProductBlueprint.render_as_json(product),
             create_response_key,
@@ -96,26 +94,22 @@ module Api
 
       def update
         product = model_class.find(params[:id])
-        delete_ids = resource_params[:delete_image_ids]
+        success = false
 
-        if delete_ids.present?
-          delete_ids.each do |id|
-            attachment = product.images.attachments.find_by(id: id)
-            attachment&.purge
+        Product.transaction do
+          delete_ids = resource_params[:delete_image_ids]
+          if delete_ids.present?
+            delete_ids.each do |id|
+              attachment = product.images.attachments.find_by(id: id)
+              attachment&.purge
+            end
           end
-        end
-
-        if product.update(resource_params.except(:images, :delete_image_ids, :image_order_ids))
 
           if resource_params[:image_order_ids].present?
             ordered_ids = resource_params[:image_order_ids].map(&:to_i)
-
             attachments = product.images.attachments.where(id: ordered_ids).index_by(&:id)
-
             ordered_blobs = ordered_ids.map { |id| attachments[id]&.blob }.compact
-
             product.images.detach
-
             ordered_blobs.each do |blob|
               product.images.attach(blob)
             end
@@ -127,8 +121,15 @@ module Api
             end
           end
 
-          product.reload
+          if product.errors.empty? && product.update(resource_params.except(:images, :delete_image_ids, :image_order_ids))
+            success = true
+          else
+            raise ActiveRecord::Rollback
+          end
+        end
 
+        if success
+          product.reload
           render_success(
             ProductBlueprint.render_as_json(product),
             success_response_key

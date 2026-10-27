@@ -10,6 +10,7 @@ class Review < ApplicationRecord
   belongs_to :moderated_by, class_name: "User", optional: true
 
   before_validation :assign_org_id, on: :create
+  before_validation :sanitize_content
 
   validates :rating, presence: true,
                      numericality: { only_integer: true, greater_than_or_equal_to: 1, less_than_or_equal_to: 5 }
@@ -56,6 +57,11 @@ class Review < ApplicationRecord
 
   def assign_org_id
     self.org_id ||= product&.org_id
+  end
+
+  def sanitize_content
+    self.title = HtmlSanitizerService.strip_tags(title) if title.present?
+    self.body = HtmlSanitizerService.strip_tags(body) if body.present?
   end
 
   def recalculate_product_rating

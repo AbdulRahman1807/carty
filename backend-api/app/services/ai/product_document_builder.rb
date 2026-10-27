@@ -90,8 +90,9 @@ module Ai
       category_path = build_category_path
       sections << "Category: #{category_path}" if category_path.present?
 
-      # 3. Product Description (Optional - truncated at MAX_DESCRIPTION_LENGTH)
-      description = normalize_whitespace(product.description)
+      # 3. Product Description (Optional - stripped of HTML markup and truncated at MAX_DESCRIPTION_LENGTH)
+      raw_desc = HtmlSanitizerService.strip_tags(product.description)
+      description = normalize_whitespace(raw_desc)
       if description.present?
         description = description[0...MAX_DESCRIPTION_LENGTH].strip if description.length > MAX_DESCRIPTION_LENGTH
         sections << "Description: #{description}"

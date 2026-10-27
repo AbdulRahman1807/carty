@@ -151,7 +151,20 @@ export const authService = {
     },
 
     isAuthenticated: (): boolean => {
-        return TokenManager.hasValidToken();
+        // The presence hint is solely a session restoration trigger, never proof of authentication.
+        // Proof requires a verified active user profile in client state.
+        if (typeof window !== 'undefined') {
+            const cachedUser = localStorage.getItem('shophub_current_user');
+            if (cachedUser && TokenManager.hasValidToken()) {
+                try {
+                    const parsed = JSON.parse(cachedUser);
+                    return Boolean(parsed?.id);
+                } catch {
+                    return false;
+                }
+            }
+        }
+        return false;
     },
 
     sendPasswordResetEmail: async (email: string): Promise<any> => {

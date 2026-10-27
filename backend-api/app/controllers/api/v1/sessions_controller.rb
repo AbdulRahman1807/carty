@@ -1,7 +1,7 @@
 module Api
   module V1
     class SessionsController < ApplicationController
-      allow_unauthenticated_access only: %i[ new create refresh ]
+      allow_unauthenticated_access only: %i[ new create refresh destroy ]
       rate_limit to: 10, within: 3.minutes, only: :create, with: -> { redirect_to new_session_url, alert: "Try again later." }
 
       def new
@@ -13,11 +13,12 @@ module Api
       end
 
       def destroy
+        clear_auth_cookie
         handle_response(success: true, message: "Logged out successfully")
       end
 
       def refresh
-        token = request.headers["Authorization"]&.split(" ")&.last
+        token = bearer_token
         return render_unauthorized("Token missing") unless token
 
         decoded = JsonWebToken.decode_for_refresh(token)
@@ -28,16 +29,19 @@ module Api
         return render_unauthorized("Account has been deleted") if @user.deleted?
 
         if @user.password_changed_at.present? && decoded[:auth_time].to_i < @user.password_changed_at.to_i
+          clear_auth_cookie
           return render_unauthorized("Session revoked due to password change, please log in again")
         end
 
         auth_time = decoded[:auth_time]
         if JsonWebToken.session_expired?(auth_time)
+          clear_auth_cookie
           return render_unauthorized("Session expired, please log in again")
         end
 
         # Invalidate if role has changed
         if decoded[:role].present? && decoded[:role].to_s != @user.role.to_s
+          clear_auth_cookie
           return render_unauthorized("Session revoked due to privilege change, please log in again")
         end
 
@@ -75,7 +79,7 @@ module Api
         true
       end
 
-      def render_unauthorized(message)
+      def render_unauthorized(message = "Authentication required")
         handle_response(success: false, error: message, status: :unauthorized)
       end
 
@@ -95,6 +99,7 @@ module Api
 
       def generate_token_response(auth_time: Time.current.to_i)
         token = JsonWebToken.encode(token_payload(auth_time: auth_time))
+        set_auth_cookie(token)
         handle_response(success: true, data: {
           token: token,
           user: {

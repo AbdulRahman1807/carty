@@ -12,6 +12,7 @@ class Category < ApplicationRecord
 
   validates :name, presence: true
   validate :parent_belongs_to_same_organization
+  validate :validate_image_attachment
 
   private
 
@@ -51,5 +52,62 @@ class Category < ApplicationRecord
     if ActiveModel::Type::Boolean.new.cast(remove_image)
       image.purge if image.attached?
     end
+  end
+
+  def validate_image_attachment
+    return unless image.attached? && image.blob.present?
+
+    if image.blob.byte_size > ImageSafetyValidator::MAX_BYTES
+      errors.add(:image, "must be smaller than 5MB")
+      return
+    end
+
+    begin
+      bytes = extract_image_bytes(image)
+      if bytes.blank?
+        errors.add(:image, "contains an empty or unreadable file.")
+        return
+      end
+
+      result = ImageSafetyValidator.validate(
+        bytes,
+        filename: image.blob.filename.to_s,
+        declared_type: image.blob.content_type.to_s
+      )
+
+      unless result[:valid]
+        errors.add(:image, "failed file validation: #{result[:error]}")
+      end
+    rescue StandardError => e
+      Rails.logger.warn("Category image validation warning: #{e.message}")
+      errors.add(:image, "could not be validated for safety.")
+    end
+  end
+
+  def extract_image_bytes(img)
+    change = attachment_changes[img.name.to_s]
+    if change
+      attachables = change.respond_to?(:attachables) ? change.attachables : [change.attachable]
+      matching = attachables.find do |att|
+        att_blob = att.is_a?(ActiveStorage::Blob) ? att : nil
+        filename = att.is_a?(Hash) ? att[:filename] : (att.respond_to?(:original_filename) ? att.original_filename : nil)
+        att_blob == img.blob || filename == img.blob.filename.to_s
+      end
+      if matching
+        io = matching.is_a?(Hash) ? matching[:io] : matching
+        if io.respond_to?(:read)
+          io.rewind if io.respond_to?(:rewind)
+          bytes = io.read(ImageSafetyValidator::MAX_BYTES + 1)
+          io.rewind if io.respond_to?(:rewind)
+          return bytes
+        end
+      end
+    end
+
+    if img.blob.service.exist?(img.blob.key)
+      img.blob.download
+    end
+  rescue StandardError
+    nil
   end
 end

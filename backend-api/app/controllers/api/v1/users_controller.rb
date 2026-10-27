@@ -59,8 +59,8 @@ module Api
       # Strong params
       # --------------------
       def resource_params
-        permitted = [:name, :email_address, :phone_number, :password]
-        permitted << :role if current_user&.admin?
+        permitted = [:name, :phone_number]
+        permitted += [:email_address, :password, :role] if current_user&.admin?
         params.require(:user).permit(*permitted)
       end
 

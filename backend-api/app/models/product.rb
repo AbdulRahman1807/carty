@@ -57,11 +57,13 @@ class Product < ApplicationRecord
   validates :status, inclusion: { in: %w[active inactive archived], message: "%{value} is not a valid status" }
 
   attr_accessor :remove_image
+  before_validation :sanitize_description
   before_save :purge_images_if_requested
   after_commit :enqueue_embedding_sync, on: [:create, :update]
 
   validate :must_have_at_least_one_variant
   validate :category_belongs_to_same_organization
+  validate :validate_image_attachments
 
   private
 
@@ -107,5 +109,71 @@ class Product < ApplicationRecord
     if remaining.empty?
       errors.add(:base, "Product must have at least one variant")
     end
+  end
+
+  def sanitize_description
+    return if description.blank?
+    self.description = HtmlSanitizerService.sanitize(description)
+  end
+
+  def validate_image_attachments
+    return unless images.attached?
+
+    images.each do |img|
+      next unless img.blob.present?
+
+      if img.blob.byte_size > ImageSafetyValidator::MAX_BYTES
+        errors.add(:images, "contains a file larger than the maximum permitted size (5MB).")
+        next
+      end
+
+      begin
+        bytes = extract_image_bytes(img)
+        if bytes.blank?
+          errors.add(:images, "contains an empty or unreadable file.")
+          next
+        end
+
+        result = ImageSafetyValidator.validate(
+          bytes,
+          filename: img.blob.filename.to_s,
+          declared_type: img.blob.content_type.to_s
+        )
+
+        unless result[:valid]
+          errors.add(:images, "failed file validation: #{result[:error]}")
+        end
+      rescue StandardError => e
+        Rails.logger.warn("Product image validation warning: #{e.message}")
+        errors.add(:images, "could not be validated for safety.")
+      end
+    end
+  end
+
+  def extract_image_bytes(img)
+    change = attachment_changes[img.name.to_s]
+    if change
+      attachables = change.respond_to?(:attachables) ? change.attachables : [change.attachable]
+      matching = attachables.find do |att|
+        att_blob = att.is_a?(ActiveStorage::Blob) ? att : nil
+        filename = att.is_a?(Hash) ? att[:filename] : (att.respond_to?(:original_filename) ? att.original_filename : nil)
+        att_blob == img.blob || filename == img.blob.filename.to_s
+      end
+      if matching
+        io = matching.is_a?(Hash) ? matching[:io] : matching
+        if io.respond_to?(:read)
+          io.rewind if io.respond_to?(:rewind)
+          bytes = io.read(ImageSafetyValidator::MAX_BYTES + 1)
+          io.rewind if io.respond_to?(:rewind)
+          return bytes
+        end
+      end
+    end
+
+    if img.blob.service.exist?(img.blob.key)
+      img.blob.download
+    end
+  rescue StandardError
+    nil
   end
 end

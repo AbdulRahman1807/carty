@@ -6,6 +6,7 @@ import { ChatProductRecommendation, ChatProductVariant } from '../../types/chat'
 import { useCart } from '../../contexts/CartContext';
 import { getProductRoute } from '../../config/routes.constants';
 import { toast } from 'react-toastify';
+import { stripHtml } from '../common/SafeHtml';
 
 interface ChatProductCardProps {
   product: ChatProductRecommendation;
@@ -136,7 +137,7 @@ export const ChatProductCard: React.FC<ChatProductCardProps> = ({
           </h4>
           {product.description && (
             <p className="text-[11px] text-neutral-500 line-clamp-2 mt-0.5">
-              {product.description}
+              {stripHtml(product.description)}
             </p>
           )}
         </div>
