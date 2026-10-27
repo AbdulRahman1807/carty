@@ -32,3 +32,7 @@
 # Ignore master key for decrypting credentials and more.
 /config/master.key
 vendor/bundle
+
+# Ignore backups generated locally, but keep directory.
+/backups/*
+!/backups/.keep
