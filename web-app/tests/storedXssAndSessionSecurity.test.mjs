@@ -23,6 +23,11 @@ if (zlib.constants && !zlib.constants.ZSTD_d_windowLogMax) {
 if (typeof worker_threads.markAsUncloneable !== 'function') {
     worker_threads.markAsUncloneable = function(obj) { return obj; };
 }
+if (typeof globalThis.Iterator === 'undefined') {
+    globalThis.Iterator = class Iterator {
+        [Symbol.iterator]() { return this; }
+    };
+}
 
 const { JSDOM } = await import('jsdom');
 
