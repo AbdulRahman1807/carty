@@ -425,7 +425,7 @@ export default function Dashboard() {
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
               {products.map((product: any) => {
                 const image = product.images?.[0];
-                const imageUrl = typeof image === 'string' ? image : image?.url;
+                const imageUrl = (typeof image === 'string' ? image : image?.url) || product.image_url;
                 const variantCount = product.variants?.length ?? 0;
 
                 return (

@@ -58,7 +58,11 @@ module Api
         normalized_email = identifier.to_s.strip.downcase
 
         scope = User.active
-        @user = scope.find_by(email_address: normalized_email)
+        if Current.store.present?
+          @user = scope.find_by(org_id: Current.store.id, email_address: normalized_email)
+          @user ||= scope.find_by(org_id: Current.store.id, phone_number: normalized_phone) if normalized_phone.present?
+        end
+        @user ||= scope.find_by(email_address: normalized_email)
         @user ||= scope.find_by(phone_number: normalized_phone) if normalized_phone.present?
 
         if @user.nil?

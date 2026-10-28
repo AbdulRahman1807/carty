@@ -45,7 +45,8 @@ export default function AdminPaymentSettings() {
       const data = await storefrontApi.getPaymentConfig();
       setConfig(data);
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to load payment credentials status');
+      const errorMsg = err.response?.data?.error || 'Failed to load payment credentials status';
+      toast.error(errorMsg, { toastId: `payment-config-load-${errorMsg}` });
     } finally {
       setLoading(false);
     }
@@ -59,12 +60,12 @@ export default function AdminPaymentSettings() {
     e.preventDefault();
 
     if (!isEmailVerified) {
-      toast.error('Email verification required before configuring payment credentials.');
+      toast.error('Email verification required before configuring payment credentials.', { toastId: 'payment-config-unverified' });
       return;
     }
 
     if (!keyId.trim() || !keySecret.trim() || !webhookSecret.trim()) {
-      toast.error('Key ID, Key Secret, and Webhook Secret are all required.');
+      toast.error('Key ID, Key Secret, and Webhook Secret are all required.', { toastId: 'payment-config-missing-fields' });
       return;
     }
 
@@ -83,7 +84,8 @@ export default function AdminPaymentSettings() {
       setWebhookSecret('');
       toast.success('Razorpay credentials updated and encrypted successfully!');
     } catch (err: any) {
-      toast.error(err.response?.data?.error || err.message || 'Failed to save payment credentials');
+      const errorMsg = err.response?.data?.error || err.message || 'Failed to save payment credentials';
+      toast.error(errorMsg, { toastId: `payment-config-save-${errorMsg}` });
     } finally {
       setSubmitting(false);
     }
@@ -97,7 +99,8 @@ export default function AdminPaymentSettings() {
       setConfig({ configured: false, provider: 'razorpay' });
       toast.info('Payment credentials revoked. Checkout is disabled until new credentials are provided.');
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to revoke credentials');
+      const errorMsg = err.response?.data?.error || 'Failed to revoke credentials';
+      toast.error(errorMsg, { toastId: `payment-config-revoke-${errorMsg}` });
     } finally {
       setRevoking(false);
     }

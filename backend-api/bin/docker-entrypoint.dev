@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -e
 
+rm -f /rails/tmp/pids/server.pid
+
 echo "🔄 Installing missing gems if any..."
 bundle check || bundle install
 

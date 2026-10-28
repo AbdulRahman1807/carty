@@ -134,7 +134,8 @@ export default function AdminStorefrontSettings() {
         setPaymentConfig(paymentRes);
       }
     } catch (err: any) {
-      toast.error(err.response?.data?.error || err.message || 'Failed to load storefront settings');
+      const errorMsg = err.response?.data?.error || err.message || 'Failed to load storefront settings';
+      toast.error(errorMsg, { toastId: `storefront-load-${errorMsg}` });
     } finally {
       setLoading(false);
     }
@@ -176,7 +177,7 @@ export default function AdminStorefrontSettings() {
       toast.success('Storefront configuration saved successfully!');
     } catch (err: any) {
       const errorMsg = err.response?.data?.error || err.response?.data?.errors?.join(', ') || err.message;
-      toast.error(errorMsg || 'Failed to update storefront configuration');
+      toast.error(errorMsg || 'Failed to update storefront configuration', { toastId: `storefront-save-${errorMsg}` });
     } finally {
       setSaving(false);
     }
@@ -185,7 +186,7 @@ export default function AdminStorefrontSettings() {
   // Publication controls
   const handlePublish = async () => {
     if (!user?.emailVerified) {
-      toast.error('Email verification required before publishing your storefront.');
+      toast.error('Email verification required before publishing your storefront.', { toastId: 'storefront-publish-unverified' });
       return;
     }
 
@@ -195,7 +196,8 @@ export default function AdminStorefrontSettings() {
       setOrgData((prev) => prev ? { ...prev, status: 'published' } : prev);
       toast.success(res.message || 'Store is now live and published to the public!');
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to publish store. Check prerequisites.');
+      const errorMsg = err.response?.data?.error || 'Failed to publish store. Check prerequisites.';
+      toast.error(errorMsg, { toastId: `storefront-publish-${errorMsg}` });
     } finally {
       setPublishing(false);
     }
@@ -209,7 +211,8 @@ export default function AdminStorefrontSettings() {
       setOrgData((prev) => prev ? { ...prev, status: 'draft' } : prev);
       toast.info(res.message || 'Storefront returned to draft mode. Public access is disabled.');
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to unpublish store');
+      const errorMsg = err.response?.data?.error || 'Failed to unpublish store';
+      toast.error(errorMsg, { toastId: `storefront-unpublish-${errorMsg}` });
     } finally {
       setPublishing(false);
     }

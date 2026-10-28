@@ -6,6 +6,7 @@ class ProductBlueprint < Blueprinter::Base
          :description,
          :status,
          :category_id,
+         :image_url,
          :reviews_count,
          :average_rating,
          :created_at,
@@ -16,13 +17,22 @@ class ProductBlueprint < Blueprinter::Base
   association :product_attributes, blueprint: ::ProductAttributeBlueprint
 
   field :images do |product|
-    next [] unless product.images.attached?
-
-    product.images.attachments.map do |attachment|
-      {
-        id: attachment.id,
-        url: Rails.application.routes.url_helpers.rails_blob_url(attachment)
-      }
+    if product.images.attached?
+      product.images.attachments.map do |attachment|
+        {
+          id: attachment.id,
+          url: Rails.application.routes.url_helpers.rails_blob_url(attachment)
+        }
+      end
+    elsif product.image_url.present?
+      [
+        {
+          id: 0,
+          url: product.image_url
+        }
+      ]
+    else
+      []
     end
   end
 end

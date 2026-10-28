@@ -160,11 +160,11 @@ module Api
           return
         end
 
-        # Privileged actions (publishing, unpublishing, updating) require verified email ownership
-        if action_name.in?(%w[publish unpublish update]) && !current_user.email_verified?
+        # Privileged actions (publishing and unpublishing live store) require verified email ownership
+        if action_name.in?(%w[publish unpublish]) && !current_user.email_verified?
           render json: {
             success: false,
-            error: "Email verification required before configuring or publishing this storefront"
+            error: "Email verification required before publishing this storefront"
           }, status: :forbidden
           return
         end

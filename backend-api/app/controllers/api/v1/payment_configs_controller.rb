@@ -8,6 +8,7 @@ module Api
       include ResponseRenderingConcern
 
       before_action :require_admin!
+      before_action :require_email_verified!, only: %i[create destroy]
 
       # GET /api/v1/payment_config
       def show
@@ -73,7 +74,9 @@ module Api
         unless current_user&.admin?
           return render_error("common.forbidden", "Only store administrators can manage payment credentials", :forbidden)
         end
+      end
 
+      def require_email_verified!
         unless current_user.email_verified?
           return render_error("common.forbidden", "Email verification required before configuring payment credentials", :forbidden)
         end

@@ -393,4 +393,169 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
     assert_equal "Carty", store.name
     assert store.published?
   end
+
+  # =========================================================================
+  # 6. ADMIN PANEL DATA INTEGRITY & AUTHORIZATION BOUNDARIES (AUDIT REGRESSION)
+  # =========================================================================
+
+  test "orders index returns authoritative meta metrics with revenue exclusively from paid orders" do
+    _order_pending = @customer.orders.create!(
+      organization: @store,
+      status: "pending",
+      payment_status: "unpaid",
+      subtotal: BigDecimal("100.00"),
+      tax: BigDecimal("18.00"),
+      shipping_fee: BigDecimal("0.00"),
+      total: BigDecimal("118.00"),
+      payment_method: "razorpay"
+    )
+
+    order_paid_confirmed = @customer.orders.create!(
+      organization: @store,
+      status: "confirmed",
+      payment_status: "paid",
+      subtotal: BigDecimal("50.00"),
+      tax: BigDecimal("9.00"),
+      shipping_fee: BigDecimal("50.00"),
+      total: BigDecimal("109.00"),
+      payment_method: "razorpay"
+    )
+
+    order_delivered = @customer.orders.create!(
+      organization: @store,
+      status: "delivered",
+      payment_status: "paid",
+      subtotal: BigDecimal("75.00"),
+      tax: BigDecimal("13.50"),
+      shipping_fee: BigDecimal("0.00"),
+      total: BigDecimal("88.50"),
+      payment_method: "razorpay"
+    )
+
+    get "/api/v1/orders", headers: token_headers_for(@admin)
+    assert_response :ok
+
+    json = JSON.parse(response.body)
+    meta = json.dig("data", "meta") || json["meta"]
+    assert_not_nil meta
+
+    # Revenue must only sum paid orders (109.00 + 88.50 = 197.50), NOT unpaid (118.00)
+    expected_paid_revenue = (order_paid_confirmed.total + order_delivered.total).to_f
+    assert_in_delta expected_paid_revenue, meta["total_revenue"], 0.01
+
+    assert meta["pending_count"] >= 1
+    assert meta["completed_count"] >= 1
+    assert meta["total_count"] >= 3
+  end
+
+  test "unverified store admin can read storefront config and save draft, but cannot publish" do
+    unverified_admin = User.create!(
+      name: "Unverified Admin",
+      email_address: "unverified_admin_#{SecureRandom.hex(4)}@store.test",
+      password: "Password123!",
+      password_confirmation: "Password123!",
+      role: :admin,
+      organization: @store,
+      email_verified_at: nil
+    )
+
+    # 1. Read storefront config succeeds
+    get "/api/v1/admin/storefront/config", headers: token_headers_for(unverified_admin)
+    assert_response :ok
+
+    # 2. Saving draft configuration succeeds
+    patch "/api/v1/admin/storefront/config",
+          params: { storefront_config: { tagline: "Draft Tagline" } }.to_json,
+          headers: token_headers_for(unverified_admin)
+    assert_response :ok
+    assert_equal "Draft Tagline", JSON.parse(response.body)["data"]["storefront_config"]["tagline"]
+
+    # 3. Publishing fails with 403 Forbidden because email is unverified
+    post "/api/v1/admin/storefront/publish", headers: token_headers_for(unverified_admin)
+    assert_response :forbidden
+    assert_match(/email verification required/i, JSON.parse(response.body)["error"])
+
+    # 4. Once verified, publishing succeeds
+    unverified_admin.update!(email_verified_at: Time.current)
+    post "/api/v1/admin/storefront/publish", headers: token_headers_for(unverified_admin)
+    assert_response :ok
+  end
+
+  test "unverified store admin can read payment config status but cannot create or rotate credentials" do
+    unverified_admin = User.create!(
+      name: "Unverified Admin 2",
+      email_address: "unverified_admin2_#{SecureRandom.hex(4)}@store.test",
+      password: "Password123!",
+      password_confirmation: "Password123!",
+      role: :admin,
+      organization: @store,
+      email_verified_at: nil
+    )
+
+    # 1. Read payment config status succeeds (returns 200 without leaking secrets)
+    get "/api/v1/payment_config", headers: token_headers_for(unverified_admin)
+    assert_response :ok
+    json = JSON.parse(response.body)["data"]
+    assert_equal "razorpay", json["provider"]
+
+    # 2. Creating payment config is forbidden without email verification
+    post "/api/v1/payment_config",
+         params: { key_id: "rzp_test_123", key_secret: "secret123", webhook_secret: "wh_sec_123" }.to_json,
+         headers: token_headers_for(unverified_admin)
+    assert_response :forbidden
+    assert_match(/email verification required/i, JSON.parse(response.body)["error"])
+
+    # 3. Once email is verified, payment credentials can be configured
+    unverified_admin.update!(email_verified_at: Time.current)
+    post "/api/v1/payment_config",
+         params: { key_id: "rzp_test_valid123", key_secret: "secret123", webhook_secret: "wh_sec_123" }.to_json,
+         headers: token_headers_for(unverified_admin)
+    assert_response :created
+  end
+
+  test "foreign store admin cannot access or manage another store's storefront, orders, or payment configs" do
+    foreign_store = Organization.create!(name: "Foreign Store", slug: "foreign-store-#{SecureRandom.hex(4)}", status: "published", is_active: true)
+    foreign_admin = User.create!(
+      name: "Foreign Admin",
+      email_address: "foreign_admin_#{SecureRandom.hex(4)}@store.test",
+      password: "Password123!",
+      password_confirmation: "Password123!",
+      role: :admin,
+      organization: foreign_store,
+      email_verified_at: Time.current
+    )
+
+    # Storefront config for @store is forbidden to foreign admin
+    get "/api/v1/admin/storefront/config", headers: token_headers_for(foreign_admin)
+    assert_response :forbidden
+
+    # Foreign admin accessing orders sees only their own store's orders (zero from @store)
+    get "/api/v1/orders", headers: token_headers_for(foreign_admin)
+    assert_response :ok
+    assert_equal 0, JSON.parse(response.body)["data"]["meta"]["total_count"]
+  end
+
+  test "product blueprint serializes image_url and falls back when no ActiveStorage blobs are attached" do
+    test_url = "https://images.unsplash.com/photo-test-product"
+    product_with_url = Product.new(
+      name: "Unsplash Image Product",
+      description: "Has external image url but no attachment",
+      organization: @store,
+      category: @category,
+      status: "active",
+      image_url: test_url
+    )
+    product_with_url.variants.build(
+      sku: "TEST-URL-SKU",
+      name: "Default",
+      price: BigDecimal("29.99"),
+      stock: 10
+    )
+    product_with_url.save!
+
+    rendered = ProductBlueprint.render_as_json(product_with_url)
+    assert_equal test_url, rendered["image_url"]
+    assert_equal 1, rendered["images"].length
+    assert_equal test_url, rendered["images"][0]["url"]
+  end
 end

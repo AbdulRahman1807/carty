@@ -59,11 +59,11 @@ export default function AdminOrders() {
         setPage(1);
     };
 
-    // Stats calculation based on current page data
+    // Stats calculation: prefer authoritative server-side aggregates from meta, falling back to page calculation
     const totalOrders = meta?.total_count ?? 0;
-    const pendingOrders = orders.filter(o => o?.status === "pending").length;
-    const completedOrders = orders.filter(o => o?.status === "delivered").length;
-    const totalRevenue = orders.reduce((acc, o) => acc + Number(o?.total ?? 0), 0);
+    const pendingOrders = meta?.pending_count ?? orders.filter(o => o?.status === "pending").length;
+    const completedOrders = meta?.completed_count ?? orders.filter(o => o?.status === "delivered").length;
+    const totalRevenue = meta?.total_revenue ?? orders.filter(o => o?.payment_status === "paid").reduce((acc, o) => acc + Number(o?.total ?? 0), 0);
 
     return (
         <div className="space-y-6">

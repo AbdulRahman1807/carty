@@ -47,7 +47,10 @@ module Api
               current_page: orders.current_page,
               per_page: orders.per_page,
               total_pages: orders.total_pages,
-              total_count: orders.total_entries
+              total_count: orders.total_entries,
+              total_revenue: scope.where(payment_status: "paid").sum(:total).to_f,
+              pending_count: scope.where(status: "pending").count,
+              completed_count: scope.where(status: "delivered").count
             }
           }
         )

@@ -42,6 +42,9 @@ const OrderAPI = {
                 per_page: number;
                 total_pages: number;
                 total_count: number;
+                total_revenue?: number;
+                pending_count?: number;
+                completed_count?: number;
             };
         }>(BASE_PATH, params);
     },

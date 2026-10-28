@@ -72,7 +72,8 @@ export default function ProductDataGrid({
             sortable: false,
             renderCell: (params) => {
                 const product = params.row;
-                const primaryImage = product.images?.[0]?.url;
+                const imageItem = product.images?.[0];
+                const primaryImage = (typeof imageItem === 'string' ? imageItem : imageItem?.url) || (product as any).image_url;
 
                 return (
                     <div className="flex items-center justify-center w-full h-full">

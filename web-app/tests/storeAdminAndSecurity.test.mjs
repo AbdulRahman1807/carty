@@ -181,3 +181,81 @@ describe('Draft Storefront Preview Parameter Resolution', () => {
   });
 });
 
+describe('Admin Orders Metrics & Accounting Semantics', () => {
+  test('totalRevenue sums exclusively paid orders and excludes unpaid or cancelled orders', () => {
+    const orders = [
+      { id: 99, status: 'pending', payment_status: 'unpaid', total: 11328 },
+      { id: 100, status: 'pending', payment_status: 'unpaid', total: 59 },
+      { id: 115, status: 'confirmed', payment_status: 'paid', total: 91.3 }
+    ];
+
+    // Flawed legacy calculation: summed all totals
+    const legacyRevenue = orders.reduce((acc, o) => acc + Number(o?.total ?? 0), 0);
+    assert.equal(legacyRevenue, 11478.3);
+
+    // Correct accounting semantics: sum only paid orders
+    const accurateRevenue = orders.filter((o) => o?.payment_status === 'paid').reduce((acc, o) => acc + Number(o?.total ?? 0), 0);
+    assert.equal(accurateRevenue, 91.3);
+  });
+
+  test('prefer authoritative server-side aggregates from meta over page slice', () => {
+    const meta = {
+      total_count: 3,
+      total_revenue: 91.3,
+      pending_count: 2,
+      completed_count: 0
+    };
+    const pageOrders = [
+      { id: 115, status: 'confirmed', payment_status: 'paid', total: 91.3 }
+    ];
+
+    const totalOrders = meta?.total_count ?? 0;
+    const pendingOrders = meta?.pending_count ?? pageOrders.filter((o) => o?.status === 'pending').length;
+    const completedOrders = meta?.completed_count ?? pageOrders.filter((o) => o?.status === 'delivered').length;
+    const totalRevenue = meta?.total_revenue ?? pageOrders.filter((o) => o?.payment_status === 'paid').reduce((acc, o) => acc + Number(o?.total ?? 0), 0);
+
+    assert.equal(totalOrders, 3);
+    assert.equal(pendingOrders, 2);
+    assert.equal(completedOrders, 0);
+    assert.equal(totalRevenue, 91.3);
+  });
+});
+
+describe('Product Image Primary URL Resolution', () => {
+  test('resolves primary image from ActiveStorage attachment object', () => {
+    const productWithBlob = {
+      id: 1,
+      name: 'Blob Product',
+      images: [{ id: 5, url: 'http://cdn.store.test/blob-image.jpg' }],
+      image_url: 'http://cdn.store.test/fallback.jpg'
+    };
+    const imageItem = productWithBlob.images?.[0];
+    const primaryImage = (typeof imageItem === 'string' ? imageItem : imageItem?.url) || productWithBlob.image_url;
+    assert.equal(primaryImage, 'http://cdn.store.test/blob-image.jpg');
+  });
+
+  test('falls back to image_url when ActiveStorage attachments array is empty', () => {
+    const productWithFallback = {
+      id: 2,
+      name: 'Fallback Product',
+      images: [],
+      image_url: 'https://images.unsplash.com/photo-sample'
+    };
+    const imageItem = productWithFallback.images?.[0];
+    const primaryImage = (typeof imageItem === 'string' ? imageItem : imageItem?.url) || productWithFallback.image_url;
+    assert.equal(primaryImage, 'https://images.unsplash.com/photo-sample');
+  });
+
+  test('resolves string image item when images contains plain URLs', () => {
+    const productWithStringImg = {
+      id: 3,
+      name: 'String Image Product',
+      images: ['http://cdn.store.test/string-image.jpg'],
+      image_url: null
+    };
+    const imageItem = productWithStringImg.images?.[0];
+    const primaryImage = (typeof imageItem === 'string' ? imageItem : imageItem?.url) || productWithStringImg.image_url;
+    assert.equal(primaryImage, 'http://cdn.store.test/string-image.jpg');
+  });
+});
+

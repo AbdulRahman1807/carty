@@ -29,7 +29,8 @@ export interface Product {
     };
     variants: ProductVariant[];
     product_attributes: ProductAttribute[];
-    images?: string[];
+    images?: (string | { id?: number; url: string })[];
+    image_url?: string;
 }
 
 export interface ProductFormData extends Omit<Product, 'id' | 'variants' | 'product_attributes' | 'category'> {
