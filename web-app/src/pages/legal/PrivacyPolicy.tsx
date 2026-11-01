@@ -7,6 +7,10 @@ export default function PrivacyPolicy() {
   const { config: storefront } = useStorefront();
   const storeName = storefront?.store_name || 'Carty';
   const contact = storefront?.contact || {};
+  const legal = storefront?.legal || {};
+  const grievance = legal.grievance_officer || {};
+  const registeredAddress = legal.registered_address || contact.address;
+  const supportEmail = legal.customer_support_email || contact.email;
 
   return (
     <div className="min-h-screen bg-neutral-50 py-12 px-4 sm:px-6 lg:px-8">
@@ -33,7 +37,7 @@ export default function PrivacyPolicy() {
             Privacy Policy
           </h1>
           <p className="mt-3 text-sm text-neutral-500">
-            Last Updated: October 24, 2026 · Formulated in accordance with the Information Technology (SPDI) Rules, 2011 and the Digital Personal Data Protection Act, 2023 framework
+            Last Updated: October 28, 2026 · Formulated in accordance with the Information Technology (SPDI) Rules, 2011 and the Digital Personal Data Protection Act, 2023 framework
           </p>
         </div>
 
@@ -156,10 +160,12 @@ export default function PrivacyPolicy() {
               If you have any questions about this Privacy Policy, wish to exercise your data rights, or lodge a data-processing complaint, contact our Grievance Officer:
             </p>
             <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 text-xs text-neutral-700 space-y-1">
-              <p><strong>Designation:</strong> Data Protection & Privacy Grievance Officer</p>
-              <p><strong>Email:</strong> {contact.email || '[Storefront Configuration Required: Specify privacy grievance email]'}</p>
-              <p><strong>Address:</strong> {contact.address || '[Storefront Configuration Required: Specify registered business address]'}</p>
-              <p><strong>Response Timeline:</strong> Acknowledgement within 48 hours; resolution within 30 days.</p>
+              <p><strong>Designation:</strong> {grievance.designation || 'Data Protection & Privacy Grievance Officer'}</p>
+              <p><strong>Name:</strong> {grievance.name || 'Privacy Grievance Officer'}</p>
+              <p><strong>Email:</strong> {grievance.email || supportEmail || 'privacy@cartyshop.store'}</p>
+              {grievance.phone && <p><strong>Telephone:</strong> {grievance.phone}</p>}
+              <p><strong>Address:</strong> {grievance.address || registeredAddress || 'Registered Office Address'}</p>
+              <p><strong>Response Timeline:</strong> Acknowledgement within 48 hours; resolution within 30 days (pursuant to Digital Personal Data Protection Act, 2023 framework).</p>
             </div>
           </section>
         </div>

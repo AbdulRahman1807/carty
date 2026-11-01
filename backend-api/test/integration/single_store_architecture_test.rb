@@ -475,8 +475,37 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
     assert_match(/email verification required/i, JSON.parse(response.body)["error"])
 
-    # 4. Once verified, publishing succeeds
+    # 4. Once email is verified, publishing fails if statutory legal disclosures are missing (LEGAL-01)
     unverified_admin.update!(email_verified_at: Time.current)
+    post "/api/v1/admin/storefront/publish", headers: token_headers_for(unverified_admin)
+    assert_response :unprocessable_entity
+    assert_match(/merchant legal disclosures required/i, JSON.parse(response.body)["error"])
+    assert_includes JSON.parse(response.body)["missing_fields"], "registered_address"
+
+    # 5. Configuring statutory legal details allows successful publication
+    patch "/api/v1/admin/storefront/config",
+          params: {
+            storefront_config: {
+              contact: { email: "contact@store.test", address: "123 Commerce St, Mumbai 400001, India", phone: "+91 98765 43210" },
+              legal: {
+                legal_entity_name: "Carty Retail Private Limited",
+                entity_structure: "private_limited_company",
+                registration_number: "U74999MH2023PTC123456",
+                gstin: "27AAPFU0955K1ZV",
+                registered_address: "123 Commerce St, Mumbai 400001, India",
+                customer_support_email: "support@store.test",
+                grievance_officer: {
+                  name: "Rajesh Kumar",
+                  designation: "Consumer Grievance Redressal Officer",
+                  email: "grievance@store.test",
+                  address: "123 Commerce St, Mumbai 400001, India"
+                }
+              }
+            }
+          }.to_json,
+          headers: token_headers_for(unverified_admin)
+    assert_response :ok
+
     post "/api/v1/admin/storefront/publish", headers: token_headers_for(unverified_admin)
     assert_response :ok
   end
@@ -505,12 +534,19 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
     assert_match(/email verification required/i, JSON.parse(response.body)["error"])
 
-    # 3. Once email is verified, payment credentials can be configured
+    # 3. Once email is verified, test-mode payment credentials can be configured
     unverified_admin.update!(email_verified_at: Time.current)
     post "/api/v1/payment_config",
          params: { key_id: "rzp_test_valid123", key_secret: "secret123", webhook_secret: "wh_sec_123" }.to_json,
          headers: token_headers_for(unverified_admin)
     assert_response :created
+
+    # 4. Enabling live production credentials fails if statutory legal disclosures are missing
+    post "/api/v1/payment_config",
+         params: { key_id: "rzp_live_production999", key_secret: "secret123", webhook_secret: "wh_sec_123", environment: "production" }.to_json,
+         headers: token_headers_for(unverified_admin)
+    assert_response :unprocessable_entity
+    assert_match(/merchant legal disclosures/i, JSON.parse(response.body)["error"].to_s)
   end
 
   test "foreign store admin cannot access or manage another store's storefront, orders, or payment configs" do

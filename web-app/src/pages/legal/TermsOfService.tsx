@@ -7,8 +7,45 @@ export default function TermsOfService() {
   const { config: storefront } = useStorefront();
   const storeName = storefront?.store_name || 'Carty';
   const contact = storefront?.contact || {};
+  const legal = storefront?.legal || {};
   const policies = storefront?.policies || {};
   const returnWindowDays = policies.return_window_days ?? 14;
+
+  const isLegalConfigured = Boolean(storefront?.legal_disclosures_configured);
+  const legalEntityName = legal.legal_entity_name || storeName;
+  const registeredAddress = legal.registered_address || contact.address;
+  const supportEmail = legal.customer_support_email || contact.email;
+  const supportPhone = legal.customer_support_phone || contact.phone;
+  const grievance = legal.grievance_officer || {};
+
+  const formatEntityStructure = (structure?: string | null) => {
+    switch (structure) {
+      case 'private_limited_company':
+        return 'Private Limited Company (incorporated under Companies Act, 2013)';
+      case 'public_limited_company':
+        return 'Public Limited Company (incorporated under Companies Act, 2013)';
+      case 'limited_liability_partnership':
+        return 'Limited Liability Partnership (LLP registered under LLP Act, 2008)';
+      case 'partnership':
+        return 'Partnership Firm (registered under Indian Partnership Act, 1932)';
+      case 'sole_proprietorship':
+        return 'Sole Proprietorship';
+      default:
+        return structure ? structure.replace(/_/g, ' ') : 'Sole Proprietorship';
+    }
+  };
+
+  const getRegistrationLabel = (structure?: string | null) => {
+    switch (structure) {
+      case 'private_limited_company':
+      case 'public_limited_company':
+        return 'Corporate Identification Number (CIN)';
+      case 'limited_liability_partnership':
+        return 'LLP Identification Number (LLPIN)';
+      default:
+        return 'Business Registration / Udyam MSME Identifier';
+    }
+  };
 
   return (
     <div className="min-h-screen bg-neutral-50 py-12 px-4 sm:px-6 lg:px-8">
@@ -35,7 +72,7 @@ export default function TermsOfService() {
             Terms of Service
           </h1>
           <p className="mt-3 text-sm text-neutral-500">
-            Last Updated: October 24, 2026 · Effective for all users and customers of {storeName}
+            Last Updated: October 28, 2026 · Effective for all users and customers of {storeName}
           </p>
         </div>
 
@@ -47,18 +84,57 @@ export default function TermsOfService() {
               <Shield className="w-4 h-4 text-primary-600" />
               1. Platform Operator & Consumer Protection Disclosure
             </h2>
-            <p className="mb-2">
+            <p className="mb-3">
               These Terms of Service (&quot;Terms&quot;) govern your access to and use of the e-commerce storefront operated under the brand name <strong>{storeName}</strong>.
             </p>
-            <div className="mt-3 text-xs text-neutral-600 space-y-1.5 bg-white p-4 rounded-xl border border-neutral-200">
-              <p><strong>Operating Entity & Legal Structure:</strong> {storeName} [Storefront Configuration Required: Specify legal entity name and structure (e.g. Private Limited Company, LLP, Partnership Firm, or Sole Proprietorship) in Storefront Settings]</p>
-              <p><strong>Business Registration (CIN / LLPIN / Udyam):</strong> [Storefront Configuration Required: Specify commercial registration number applicable to merchant's legal structure in Storefront Settings]</p>
-              <p><strong>GST Identification Number (GSTIN):</strong> [Storefront Configuration Required: Specify GSTIN in Storefront Settings prior to live commercial transactions]</p>
-              <p><strong>E-Commerce Model:</strong> Direct storefront fulfillment. Applicable provisions of the Consumer Protection (E-Commerce) Rules, 2020 (including rules applicable to inventory e-commerce entities where inventory is merchant-owned) govern order processing, cancellations, and returns.</p>
-              <p><strong>Registered Office Address:</strong> {contact.address || '[Storefront Configuration Required: Specify registered physical address in Storefront Settings]'}</p>
-              <p><strong>Customer Support Email:</strong> {contact.email || '[Storefront Configuration Required: Specify customer support email in Storefront Settings]'}</p>
-              <p><strong>Customer Support Telephone:</strong> {contact.phone || '[Storefront Configuration Required: Specify customer care contact number in Storefront Settings]'}</p>
-              <p><strong>Governing Jurisdiction:</strong> Republic of India (subject to Consumer Protection Act, 2019 and applicable e-commerce regulations)</p>
+
+            {!isLegalConfigured && (
+              <div className="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-amber-950">Statutory Merchant Disclosures Notice</p>
+                  <p className="mt-0.5 text-amber-800">
+                    This storefront is currently operating under platform default policies. Specific merchant entity registration and statutory identifiers are pending configuration by store administration in Storefront Settings.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-3 text-xs text-neutral-600 space-y-2 bg-white p-4 sm:p-5 rounded-xl border border-neutral-200">
+              <p>
+                <strong>Operating Entity:</strong> {legalEntityName} ({formatEntityStructure(legal.entity_structure)})
+              </p>
+              <p>
+                <strong>{getRegistrationLabel(legal.entity_structure)}:</strong>{' '}
+                {legal.registration_number
+                  ? legal.registration_number
+                  : legal.entity_structure === 'sole_proprietorship'
+                  ? 'Unregistered Sole Proprietorship'
+                  : 'Pending verification in Storefront Settings'}
+              </p>
+              <p>
+                <strong>GST Identification Number (GSTIN):</strong>{' '}
+                {legal.gstin
+                  ? legal.gstin
+                  : legal.gst_exempt
+                  ? 'Exempt from registration pursuant to Section 22/24 of Central Goods and Services Tax Act, 2017'
+                  : 'Pending statutory GSTIN configuration'}
+              </p>
+              <p>
+                <strong>E-Commerce Model:</strong> Direct storefront fulfillment. Applicable provisions of the Consumer Protection (E-Commerce) Rules, 2020 govern order processing, cancellations, and returns.
+              </p>
+              <p>
+                <strong>Registered Office Address:</strong> {registeredAddress || 'Pending merchant configuration'}
+              </p>
+              <p>
+                <strong>Customer Support Email:</strong> {supportEmail || 'support@cartyshop.store'}
+              </p>
+              <p>
+                <strong>Customer Support Telephone:</strong> {supportPhone || 'Available via Customer Support Email'}
+              </p>
+              <p>
+                <strong>Governing Jurisdiction:</strong> Republic of India (subject to Consumer Protection Act, 2019 and applicable e-commerce regulations)
+              </p>
             </div>
           </section>
 
@@ -141,9 +217,11 @@ export default function TermsOfService() {
               Under Rule 4(4) and Rule 4(5) of the Consumer Protection (E-Commerce) Rules, 2020, {storeName} maintains an active grievance redressal mechanism:
             </p>
             <div className="p-4 rounded-xl bg-amber-50/60 border border-amber-200 text-xs text-amber-950 space-y-1.5">
-              <p><strong>Grievance Officer:</strong> Customer Grievance & Compliance Officer</p>
-              <p><strong>Grievance Contact Email:</strong> {contact.email || '[Storefront Configuration Required: Specify grievance officer email]'}</p>
-              <p><strong>Grievance Office Address:</strong> {contact.address || '[Storefront Configuration Required: Specify registered grievance address]'}</p>
+              <p><strong>Grievance Officer:</strong> {grievance.name || 'Consumer Grievance Redressal Officer'}</p>
+              <p><strong>Designation:</strong> {grievance.designation || 'Consumer Grievance Redressal Officer'}</p>
+              <p><strong>Grievance Contact Email:</strong> {grievance.email || supportEmail || 'support@cartyshop.store'}</p>
+              {grievance.phone && <p><strong>Telephone:</strong> {grievance.phone}</p>}
+              <p><strong>Grievance Office Address:</strong> {grievance.address || registeredAddress || 'Registered Office Address'}</p>
               <p><strong>Acknowledgement SLA:</strong> Every consumer complaint is acknowledged with a unique ticket reference within <strong>48 hours</strong>.</p>
               <p><strong>Resolution SLA:</strong> Every verified consumer grievance is addressed and redressed within <strong>30 days (1 month)</strong> of receipt.</p>
             </div>

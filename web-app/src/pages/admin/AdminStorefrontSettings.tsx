@@ -11,7 +11,11 @@ import {
   RotateCcw,
   Save,
   Radio,
-  ExternalLink
+  ExternalLink,
+  Scale,
+  ShieldCheck,
+  Building2,
+  Copy
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
@@ -20,7 +24,9 @@ import { useAuth } from '../../contexts/AuthContext';
 import {
   StorefrontAdminResponse,
   StorefrontTheme,
-  PaymentConfigData
+  PaymentConfigData,
+  StorefrontLegal,
+  StorefrontConfig
 } from '../../types/storefront';
 import { toast } from 'react-toastify';
 
@@ -40,9 +46,10 @@ export default function AdminStorefrontSettings() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  const [activeTab, setActiveTab] = useState<'branding' | 'appearance' | 'contact' | 'business'>('branding');
+  const [activeTab, setActiveTab] = useState<'branding' | 'appearance' | 'contact' | 'business' | 'legal'>('branding');
 
   const [orgData, setOrgData] = useState<StorefrontAdminResponse['organization'] | null>(null);
+  const [storefrontConfig, setStorefrontConfig] = useState<StorefrontConfig | null>(null);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfigData | null>(null);
 
   // Form states
@@ -68,6 +75,24 @@ export default function AdminStorefrontSettings() {
     address: '',
   });
 
+  const [legal, setLegal] = useState<StorefrontLegal>({
+    legal_entity_name: '',
+    entity_structure: 'sole_proprietorship',
+    registration_number: '',
+    gstin: '',
+    gst_exempt: false,
+    registered_address: '',
+    customer_support_email: '',
+    customer_support_phone: '',
+    grievance_officer: {
+      name: '',
+      designation: 'Consumer Grievance Redressal Officer',
+      email: '',
+      phone: '',
+      address: '',
+    },
+  });
+
   const [businessSettings, setBusinessSettings] = useState({
     shipping_flat_rate: 50,
     free_shipping_threshold: 999,
@@ -90,6 +115,7 @@ export default function AdminStorefrontSettings() {
 
       if (adminConfig) {
         setOrgData(adminConfig.organization);
+        setStorefrontConfig(adminConfig.storefront_config || null);
         setStoreName(adminConfig.storefront_config?.store_name || adminConfig.organization.name || '');
         setTagline(adminConfig.storefront_config?.tagline || '');
         setDescription(adminConfig.storefront_config?.description || '');
@@ -116,6 +142,26 @@ export default function AdminStorefrontSettings() {
             email: adminConfig.storefront_config.contact.email || '',
             phone: adminConfig.storefront_config.contact.phone || '',
             address: adminConfig.storefront_config.contact.address || '',
+          });
+        }
+        if (adminConfig.storefront_config?.legal) {
+          const leg = adminConfig.storefront_config.legal;
+          setLegal({
+            legal_entity_name: leg.legal_entity_name || '',
+            entity_structure: leg.entity_structure || 'sole_proprietorship',
+            registration_number: leg.registration_number || '',
+            gstin: leg.gstin || '',
+            gst_exempt: Boolean(leg.gst_exempt),
+            registered_address: leg.registered_address || '',
+            customer_support_email: leg.customer_support_email || '',
+            customer_support_phone: leg.customer_support_phone || '',
+            grievance_officer: {
+              name: leg.grievance_officer?.name || '',
+              designation: leg.grievance_officer?.designation || 'Consumer Grievance Redressal Officer',
+              email: leg.grievance_officer?.email || '',
+              phone: leg.grievance_officer?.phone || '',
+              address: leg.grievance_officer?.address || '',
+            },
           });
         }
         if (adminConfig.business_settings) {
@@ -145,6 +191,21 @@ export default function AdminStorefrontSettings() {
     loadSettings();
   }, []);
 
+  const isLegalConfigured = Boolean(
+    storefrontConfig?.legal_disclosures_configured ??
+    (
+      (legal.legal_entity_name?.trim() || storeName.trim()) &&
+      (legal.registered_address?.trim() || contact.address.trim()) &&
+      (legal.customer_support_email?.trim() || contact.email.trim() || legal.customer_support_phone?.trim() || contact.phone.trim()) &&
+      legal.grievance_officer?.name?.trim() &&
+      (legal.grievance_officer?.email?.trim() || legal.customer_support_email?.trim() || contact.email.trim()) &&
+      (
+        !['private_limited_company', 'public_limited_company', 'limited_liability_partnership'].includes(legal.entity_structure || '') ||
+        Boolean(legal.registration_number?.trim())
+      )
+    )
+  );
+
   // Save Settings
   const handleSave = async () => {
     setSaving(true);
@@ -168,12 +229,30 @@ export default function AdminStorefrontSettings() {
             phone: contact.phone.trim() || undefined,
             address: contact.address.trim() || undefined,
           },
+          legal: {
+            legal_entity_name: legal.legal_entity_name?.trim() || undefined,
+            entity_structure: legal.entity_structure || 'sole_proprietorship',
+            registration_number: legal.registration_number?.trim() || undefined,
+            gstin: legal.gstin?.trim() || undefined,
+            gst_exempt: Boolean(legal.gst_exempt),
+            registered_address: legal.registered_address?.trim() || undefined,
+            customer_support_email: legal.customer_support_email?.trim() || undefined,
+            customer_support_phone: legal.customer_support_phone?.trim() || undefined,
+            grievance_officer: {
+              name: legal.grievance_officer?.name?.trim() || undefined,
+              designation: legal.grievance_officer?.designation?.trim() || 'Consumer Grievance Redressal Officer',
+              email: legal.grievance_officer?.email?.trim() || undefined,
+              phone: legal.grievance_officer?.phone?.trim() || undefined,
+              address: legal.grievance_officer?.address?.trim() || undefined,
+            },
+          },
         },
         business_settings: businessSettings,
       };
 
       const updated = await storefrontApi.updateAdminConfig(payload);
       setOrgData(updated.organization);
+      setStorefrontConfig(updated.storefront_config);
       toast.success('Storefront configuration saved successfully!');
     } catch (err: any) {
       const errorMsg = err.response?.data?.error || err.response?.data?.errors?.join(', ') || err.message;
@@ -187,6 +266,12 @@ export default function AdminStorefrontSettings() {
   const handlePublish = async () => {
     if (!user?.emailVerified) {
       toast.error('Email verification required before publishing your storefront.', { toastId: 'storefront-publish-unverified' });
+      return;
+    }
+
+    if (!isLegalConfigured) {
+      toast.error('Merchant statutory legal disclosures required before publishing storefront. Please complete the Legal & Compliance tab.', { toastId: 'storefront-publish-unconfigured-legal' });
+      setActiveTab('legal');
       return;
     }
 
@@ -333,6 +418,21 @@ export default function AdminStorefrontSettings() {
                     Razorpay Credentials Configured {isPaymentConfigured ? '✓' : '(Recommended for direct checkout)'}
                   </span>
                 </div>
+
+                <div className="flex items-center gap-2 text-xs">
+                  {isLegalConfigured ? (
+                    <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                  ) : (
+                    <span className="w-4 h-4 rounded-full border border-amber-600 text-[10px] flex items-center justify-center font-bold">!</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('legal')}
+                    className={`text-left hover:underline ${isLegalConfigured ? 'text-emerald-800 font-medium' : 'text-amber-900 font-semibold'}`}
+                  >
+                    Merchant Legal Disclosures {isLegalConfigured ? '✓' : '(Action Required: Configure Identity)'}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -345,6 +445,7 @@ export default function AdminStorefrontSettings() {
           { id: 'branding', label: 'Branding & Identity', icon: Store },
           { id: 'appearance', label: 'Theme & Typography', icon: Palette },
           { id: 'contact', label: 'Contact Information', icon: Mail },
+          { id: 'legal', label: 'Legal & Compliance', icon: Scale },
           { id: 'business', label: 'Shipping & Tax Settings', icon: Truck },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -636,6 +737,265 @@ export default function AdminStorefrontSettings() {
                 max={90}
                 step={1}
               />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── TAB 5: Legal & Compliance ── */}
+      {activeTab === 'legal' && (
+        <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 space-y-8">
+          <div className="border-b pb-4">
+            <div className="flex items-center gap-2 text-primary-600 mb-1">
+              <ShieldCheck className="w-5 h-5" />
+              <span className="text-xs font-bold uppercase tracking-wider">Statutory Compliance (LEGAL-01)</span>
+            </div>
+            <h2 className="text-lg font-bold text-neutral-900">Merchant Legal Disclosures & Identity</h2>
+            <p className="text-xs text-neutral-500 mt-1">
+              Statutory disclosures required by the Consumer Protection (E-Commerce) Rules, 2020 and the Digital Personal Data Protection Act, 2023.
+              These verified details are published on your Terms of Service and Privacy Policy pages.
+            </p>
+          </div>
+
+          {/* Section 1: Operating Entity & Structure */}
+          <div className="space-y-4">
+            <h3 className="text-sm font-bold text-neutral-900 flex items-center gap-2">
+              <Building2 className="w-4 h-4 text-primary-600" />
+              1. Operating Entity & Commercial Registration
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                  Legal Entity Structure <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={legal.entity_structure || 'sole_proprietorship'}
+                  onChange={(e) => setLegal({ ...legal, entity_structure: e.target.value as any })}
+                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-300 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
+                >
+                  <option value="sole_proprietorship">Sole Proprietorship (Individual / Merchant Owned)</option>
+                  <option value="partnership">Partnership Firm (Indian Partnership Act, 1932)</option>
+                  <option value="limited_liability_partnership">Limited Liability Partnership (LLP)</option>
+                  <option value="private_limited_company">Private Limited Company (Companies Act, 2013)</option>
+                  <option value="public_limited_company">Public Limited Company (Companies Act, 2013)</option>
+                  <option value="other">Other Entity Structure</option>
+                </select>
+                <p className="text-xs text-neutral-400 mt-1">
+                  Determines statutory identification requirements and tax audit retention periods.
+                </p>
+              </div>
+
+              <div>
+                <Input
+                  label="Registered Legal Entity / Trade Name"
+                  required
+                  value={legal.legal_entity_name || ''}
+                  onChange={(e) => setLegal({ ...legal, legal_entity_name: e.target.value })}
+                  placeholder="e.g. Carty Retail Private Limited or Abdul Rahman Enterprises"
+                  helperText="Statutory business name registered with government authorities."
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <Input
+                  label={
+                    ['private_limited_company', 'public_limited_company'].includes(legal.entity_structure || '')
+                      ? 'Corporate Identification Number (CIN) *'
+                      : legal.entity_structure === 'limited_liability_partnership'
+                      ? 'LLP Identification Number (LLPIN) *'
+                      : 'Commercial Registration Identifier (Udyam / MSME / Trade License / Optional)'
+                  }
+                  value={legal.registration_number || ''}
+                  onChange={(e) => setLegal({ ...legal, registration_number: e.target.value.toUpperCase() })}
+                  placeholder={
+                    ['private_limited_company', 'public_limited_company'].includes(legal.entity_structure || '')
+                      ? 'e.g. U74999MH2023PTC123456'
+                      : legal.entity_structure === 'limited_liability_partnership'
+                      ? 'e.g. AAA-1234'
+                      : 'e.g. UDYAM-MH-01-0000000 or Registration Number'
+                  }
+                  helperText={
+                    ['private_limited_company', 'public_limited_company'].includes(legal.entity_structure || '')
+                      ? 'Mandatory for incorporated companies under Section 128 of the Companies Act, 2013.'
+                      : legal.entity_structure === 'limited_liability_partnership'
+                      ? 'Mandatory for LLPs under Section 34 of the Limited Liability Partnership Act, 2008.'
+                      : 'Optional for unregistered sole proprietorships; specify if registered under MSME or local authorities.'
+                  }
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: Taxation & GST */}
+          <div className="space-y-4 pt-4 border-t">
+            <h3 className="text-sm font-bold text-neutral-900">2. Indirect Taxation & GST Identification</h3>
+
+            <div className="space-y-4">
+              <label className="flex items-start gap-3 p-3.5 rounded-xl border border-neutral-200 bg-neutral-50/60 cursor-pointer hover:bg-neutral-50 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={Boolean(legal.gst_exempt)}
+                  onChange={(e) => setLegal({ ...legal, gst_exempt: e.target.checked })}
+                  className="mt-0.5 rounded border-neutral-300 text-primary-600 focus:ring-primary-500 w-4 h-4"
+                />
+                <div className="text-xs space-y-0.5">
+                  <span className="font-semibold text-neutral-900">
+                    Business is exempt from GST registration
+                  </span>
+                  <p className="text-neutral-500">
+                    Check if annual turnover is below mandatory statutory thresholds (₹40 Lakhs for goods / ₹20 Lakhs for services in India) or exempt under Sections 23/24 of CGST Act.
+                  </p>
+                </div>
+              </label>
+
+              {!legal.gst_exempt && (
+                <div>
+                  <Input
+                    label="Goods and Services Tax Identification Number (GSTIN)"
+                    value={legal.gstin || ''}
+                    onChange={(e) => setLegal({ ...legal, gstin: e.target.value.toUpperCase() })}
+                    placeholder="e.g. 27AAPFU0955K1ZV"
+                    helperText="15-character alphanumeric GSTIN used for tax invoice compliance and audit defense."
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Section 3: Registered Office Address */}
+          <div className="space-y-4 pt-4 border-t">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-neutral-900">3. Registered Office Physical Address</h3>
+              {contact.address && (
+                <button
+                  type="button"
+                  onClick={() => setLegal({ ...legal, registered_address: contact.address })}
+                  className="text-xs text-primary-600 hover:text-primary-700 font-semibold inline-flex items-center gap-1"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copy from Contact Address</span>
+                </button>
+              )}
+            </div>
+
+            <div>
+              <Input
+                label="Registered Office Address *"
+                value={legal.registered_address || ''}
+                onChange={(e) => setLegal({ ...legal, registered_address: e.target.value })}
+                placeholder="Complete physical address (Street, Building/Suite, City, State, PIN Code, Country)"
+                helperText="Physical address for statutory correspondence and legal jurisdiction. Do not use P.O. Box."
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+              <div>
+                <Input
+                  label="Legal Contact / Customer Care Email"
+                  type="email"
+                  value={legal.customer_support_email || ''}
+                  onChange={(e) => setLegal({ ...legal, customer_support_email: e.target.value })}
+                  placeholder="legal@yourdomain.com or support@yourdomain.com"
+                  helperText="Primary email published for consumer rights and statutory legal communications."
+                />
+              </div>
+              <div>
+                <Input
+                  label="Customer Care Telephone"
+                  type="tel"
+                  value={legal.customer_support_phone || ''}
+                  onChange={(e) => setLegal({ ...legal, customer_support_phone: e.target.value })}
+                  placeholder="+91 98765 43210"
+                  helperText="Customer care telephone line published on legal disclosures."
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 4: Grievance Redressal Officer */}
+          <div className="space-y-4 pt-4 border-t">
+            <div className="bg-primary-50/50 border border-primary-100 rounded-xl p-4 text-xs text-primary-950 space-y-1">
+              <p className="font-semibold text-primary-900">
+                Statutory Redressal Mechanism (Rule 4(4) of Consumer Protection (E-Commerce) Rules, 2020):
+              </p>
+              <p className="text-primary-800">
+                Every e-commerce entity shall appoint a Grievance Officer and display their contact details prominently.
+                Complaints must be acknowledged within <strong>48 hours</strong> and redressed within <strong>30 days</strong>.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <Input
+                  label="Grievance Officer Full Name *"
+                  required
+                  value={legal.grievance_officer?.name || ''}
+                  onChange={(e) =>
+                    setLegal({
+                      ...legal,
+                      grievance_officer: { ...(legal.grievance_officer || {}), name: e.target.value }
+                    })
+                  }
+                  placeholder="e.g. Rajesh Kumar or Abdul Rahman"
+                />
+              </div>
+              <div>
+                <Input
+                  label="Designation"
+                  value={legal.grievance_officer?.designation || 'Consumer Grievance Redressal Officer'}
+                  onChange={(e) =>
+                    setLegal({
+                      ...legal,
+                      grievance_officer: { ...(legal.grievance_officer || {}), designation: e.target.value }
+                    })
+                  }
+                  placeholder="Consumer Grievance Redressal Officer"
+                />
+              </div>
+              <div>
+                <Input
+                  label="Grievance Email Address *"
+                  type="email"
+                  required
+                  value={legal.grievance_officer?.email || ''}
+                  onChange={(e) =>
+                    setLegal({
+                      ...legal,
+                      grievance_officer: { ...(legal.grievance_officer || {}), email: e.target.value }
+                    })
+                  }
+                  placeholder="grievance@yourdomain.com"
+                />
+              </div>
+              <div>
+                <Input
+                  label="Grievance Telephone"
+                  type="tel"
+                  value={legal.grievance_officer?.phone || ''}
+                  onChange={(e) =>
+                    setLegal({
+                      ...legal,
+                      grievance_officer: { ...(legal.grievance_officer || {}), phone: e.target.value }
+                    })
+                  }
+                  placeholder="+91 98765 43210"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <Input
+                  label="Grievance Officer Physical Office Address"
+                  value={legal.grievance_officer?.address || ''}
+                  onChange={(e) =>
+                    setLegal({
+                      ...legal,
+                      grievance_officer: { ...(legal.grievance_officer || {}), address: e.target.value }
+                    })
+                  }
+                  placeholder="Leave blank to default to registered office address above"
+                />
+              </div>
             </div>
           </div>
         </div>

@@ -32,7 +32,17 @@ module Api
         environment = params[:environment].presence || "production"
 
         if key_id.blank? || key_secret.blank? || webhook_secret.blank?
-          return render_error("payment_config.validation_error", "Key ID, Key Secret, and Webhook Secret are required", :bad_request)
+          return render_error("payment_configs.validation_error", "Key ID, Key Secret, and Webhook Secret are required", :bad_request)
+        end
+
+        # Prevent live payment processing without statutory merchant legal disclosures
+        is_live = (environment == "production" && !key_id.start_with?("rzp_test_")) || key_id.start_with?("rzp_live_")
+        if is_live && !store.legal_disclosures_configured?
+          return render_error(
+            "payment_configs.legal_disclosures_required",
+            "Merchant legal disclosures (legal entity name, registered address, and grievance officer) must be configured in Storefront Settings before enabling live payment processing",
+            :unprocessable_entity
+          )
         end
 
         config = StorePaymentConfig.rotate!(

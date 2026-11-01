@@ -50,6 +50,34 @@ export interface StorefrontFooter {
   customer_service_links?: StorefrontNavigationItem[];
 }
 
+export type EntityStructure =
+  | 'sole_proprietorship'
+  | 'partnership'
+  | 'limited_liability_partnership'
+  | 'private_limited_company'
+  | 'public_limited_company'
+  | 'other';
+
+export interface GrievanceOfficerConfig {
+  name?: string | null;
+  designation?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+}
+
+export interface StorefrontLegal {
+  legal_entity_name?: string | null;
+  entity_structure?: EntityStructure | null;
+  registration_number?: string | null;
+  gstin?: string | null;
+  gst_exempt?: boolean | null;
+  registered_address?: string | null;
+  customer_support_email?: string | null;
+  customer_support_phone?: string | null;
+  grievance_officer?: GrievanceOfficerConfig | null;
+}
+
 export interface StorefrontPolicies {
   free_shipping_threshold: number;
   return_window_days: number;
@@ -70,6 +98,9 @@ export interface StorefrontConfig {
   typography: StorefrontTypography;
   layout: StorefrontLayout;
   contact: StorefrontContact;
+  legal?: StorefrontLegal;
+  legal_disclosures_configured?: boolean;
+  missing_legal_disclosures?: string[];
   social_links: StorefrontSocialLinks;
   navigation: StorefrontNavigationItem[];
   footer: StorefrontFooter;

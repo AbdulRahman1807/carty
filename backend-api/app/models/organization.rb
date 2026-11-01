@@ -39,6 +39,19 @@ class Organization < ApplicationRecord
   ALLOWED_BANNER_STYLES = %w[standard hero_split minimal].freeze
   ALLOWED_GRID_COLUMNS = [3, 4].freeze
 
+  ALLOWED_ENTITY_STRUCTURES = %w[
+    sole_proprietorship
+    partnership
+    limited_liability_partnership
+    private_limited_company
+    public_limited_company
+    other
+  ].freeze
+
+  CIN_REGEX = /\A[L|U][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{6}\z/
+  LLPIN_REGEX = /\A(?:[A-Z]{3}-[0-9]{4}|[A-Z0-9]{7,8})\z/
+  GSTIN_REGEX = /\A[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}\z/
+
   DEFAULT_STOREFRONT_CONFIG = {
     "store_name" => nil,
     "tagline" => "Modern Fashion and Lifestyle",
@@ -69,6 +82,23 @@ class Organization < ApplicationRecord
       "email" => nil,
       "phone" => nil,
       "address" => nil
+    },
+    "legal" => {
+      "legal_entity_name" => nil,
+      "entity_structure" => "sole_proprietorship",
+      "registration_number" => nil,
+      "gstin" => nil,
+      "gst_exempt" => false,
+      "registered_address" => nil,
+      "customer_support_email" => nil,
+      "customer_support_phone" => nil,
+      "grievance_officer" => {
+        "name" => nil,
+        "designation" => "Grievance Officer",
+        "email" => nil,
+        "phone" => nil,
+        "address" => nil
+      }
     },
     "social_links" => {
       "facebook" => nil,
@@ -153,6 +183,19 @@ class Organization < ApplicationRecord
       merged["footer"]["copyright_text"] = "© #{Time.current.year} #{name}. All rights reserved."
     end
 
+    if merged["legal"].is_a?(Hash)
+      legal = merged["legal"]
+      legal["legal_entity_name"] = merged["store_name"] || name if legal["legal_entity_name"].blank?
+      legal["registered_address"] = merged.dig("contact", "address") if legal["registered_address"].blank?
+      legal["customer_support_email"] = merged.dig("contact", "email") if legal["customer_support_email"].blank?
+      legal["customer_support_phone"] = merged.dig("contact", "phone") if legal["customer_support_phone"].blank?
+      if legal["grievance_officer"].is_a?(Hash)
+        legal["grievance_officer"]["email"] = legal["customer_support_email"] if legal["grievance_officer"]["email"].blank?
+        legal["grievance_officer"]["address"] = legal["registered_address"] if legal["grievance_officer"]["address"].blank?
+        legal["grievance_officer"]["phone"] = legal["customer_support_phone"] if legal["grievance_officer"]["phone"].blank?
+      end
+    end
+
     merged
   end
 
@@ -160,6 +203,38 @@ class Organization < ApplicationRecord
     base = deep_dup(DEFAULT_BUSINESS_SETTINGS)
     overrides = business_settings.is_a?(Hash) ? business_settings : {}
     deep_merge(base, overrides)
+  end
+
+  def legal_disclosures_configured?
+    missing_legal_disclosures.empty?
+  end
+
+  def missing_legal_disclosures
+    eff = effective_storefront_config
+    legal = eff["legal"].is_a?(Hash) ? eff["legal"] : {}
+    contact = eff["contact"].is_a?(Hash) ? eff["contact"] : {}
+    gov = legal["grievance_officer"].is_a?(Hash) ? legal["grievance_officer"] : {}
+    raw_legal = storefront_config.is_a?(Hash) && storefront_config["legal"].is_a?(Hash) ? storefront_config["legal"] : {}
+
+    missing = []
+    missing << "legal_entity_name" if raw_legal["legal_entity_name"].blank? && legal["legal_entity_name"].blank?
+    missing << "registered_address" if (legal["registered_address"].presence || contact["address"].presence).blank?
+
+    has_support = legal["customer_support_email"].present? || contact["email"].present? ||
+                  legal["customer_support_phone"].present? || contact["phone"].present?
+    missing << "customer_support_contact" unless has_support
+
+    missing << "grievance_officer_name" if gov["name"].blank?
+    missing << "grievance_officer_email" if gov["email"].blank? && legal["customer_support_email"].blank? && contact["email"].blank?
+
+    case legal["entity_structure"].to_s
+    when "private_limited_company", "public_limited_company"
+      missing << "cin" if legal["registration_number"].blank?
+    when "limited_liability_partnership"
+      missing << "llpin" if legal["registration_number"].blank?
+    end
+
+    missing
   end
 
   def public_storefront_config
@@ -182,6 +257,9 @@ class Organization < ApplicationRecord
       contact: eff_store["contact"],
       social_links: eff_store["social_links"],
       navigation: eff_store["navigation"],
+      legal: eff_store["legal"],
+      legal_disclosures_configured: legal_disclosures_configured?,
+      missing_legal_disclosures: missing_legal_disclosures,
       policies: {
         free_shipping_threshold: eff_biz["free_shipping_threshold"].to_f,
         shipping_flat_rate: eff_biz["shipping_flat_rate"].to_f,
@@ -219,6 +297,45 @@ class Organization < ApplicationRecord
     if storefront_config["colors"].is_a?(Hash)
       storefront_config["colors"].each do |k, v|
         storefront_config["colors"][k] = v.to_s.strip.downcase if v.is_a?(String)
+      end
+    end
+
+    # Sanitize contact fields
+    if storefront_config["contact"].is_a?(Hash)
+      %w[email phone address].each do |field|
+        if storefront_config["contact"][field].is_a?(String)
+          storefront_config["contact"][field] = ActionController::Base.helpers.strip_tags(storefront_config["contact"][field]).strip
+        end
+      end
+    end
+
+    # Sanitize legal fields
+    if storefront_config["legal"].is_a?(Hash)
+      legal = storefront_config["legal"]
+      %w[legal_entity_name registered_address customer_support_email customer_support_phone].each do |field|
+        if legal[field].is_a?(String)
+          legal[field] = ActionController::Base.helpers.strip_tags(legal[field]).strip
+        end
+      end
+      if legal["registration_number"].is_a?(String)
+        legal["registration_number"] = ActionController::Base.helpers.strip_tags(legal["registration_number"]).strip.upcase
+      end
+      if legal["gstin"].is_a?(String)
+        legal["gstin"] = ActionController::Base.helpers.strip_tags(legal["gstin"]).strip.upcase
+      end
+      if legal["customer_support_email"].is_a?(String)
+        legal["customer_support_email"] = legal["customer_support_email"].downcase
+      end
+      if legal["grievance_officer"].is_a?(Hash)
+        gov = legal["grievance_officer"]
+        %w[name designation email phone address].each do |field|
+          if gov[field].is_a?(String)
+            gov[field] = ActionController::Base.helpers.strip_tags(gov[field]).strip
+          end
+        end
+        if gov["email"].is_a?(String)
+          gov["email"] = gov["email"].downcase
+        end
       end
     end
   end
@@ -307,6 +424,51 @@ class Organization < ApplicationRecord
         nav.each_with_index do |item, idx|
           unless item.is_a?(Hash) && item["label"].present? && item["path"].is_a?(String) && item["path"].match?(SAFE_PATH_REGEX)
             errors.add(:storefront_config, "navigation[#{idx}] must contain a label and a relative path starting with /")
+          end
+        end
+      end
+    end
+
+    # Legal configuration validation
+    if (legal = storefront_config["legal"]).present?
+      unless legal.is_a?(Hash)
+        errors.add(:storefront_config, "legal must be an object")
+      else
+        if legal["entity_structure"].present? && !ALLOWED_ENTITY_STRUCTURES.include?(legal["entity_structure"].to_s)
+          errors.add(:storefront_config, "legal.entity_structure must be one of: #{ALLOWED_ENTITY_STRUCTURES.join(', ')}")
+        end
+
+        structure = legal["entity_structure"].to_s
+        reg_num = legal["registration_number"].to_s.strip
+        if reg_num.present?
+          case structure
+          when "private_limited_company", "public_limited_company"
+            unless reg_num.match?(CIN_REGEX)
+              errors.add(:storefront_config, "legal.registration_number (CIN) must be a valid 21-character Corporate Identification Number (e.g. U74999MH2023PTC123456)")
+            end
+          when "limited_liability_partnership"
+            unless reg_num.match?(LLPIN_REGEX)
+              errors.add(:storefront_config, "legal.registration_number (LLPIN) must be a valid LLP Identification Number (e.g. AAA-1234)")
+            end
+          end
+        end
+
+        gstin = legal["gstin"].to_s.strip
+        if gstin.present? && !gstin.match?(GSTIN_REGEX)
+          errors.add(:storefront_config, "legal.gstin must be a valid 15-character GSTIN (e.g. 27AAPFU0955K1ZV)")
+        end
+
+        if legal["customer_support_email"].present? && !legal["customer_support_email"].to_s.match?(URI::MailTo::EMAIL_REGEXP)
+          errors.add(:storefront_config, "legal.customer_support_email must be a valid email address")
+        end
+
+        if (gov = legal["grievance_officer"]).present?
+          if gov.is_a?(Hash)
+            if gov["email"].present? && !gov["email"].to_s.match?(URI::MailTo::EMAIL_REGEXP)
+              errors.add(:storefront_config, "legal.grievance_officer.email must be a valid email address")
+            end
+          else
+            errors.add(:storefront_config, "legal.grievance_officer must be an object")
           end
         end
       end

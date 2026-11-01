@@ -112,6 +112,16 @@ module Api
       # POST /api/v1/admin/storefront/publish
       def publish
         org = Current.store || Organization.current_store
+
+        unless org.legal_disclosures_configured?
+          missing = org.missing_legal_disclosures
+          return render json: {
+            success: false,
+            error: "Merchant legal disclosures required before publishing storefront. Missing: #{missing.join(', ')}",
+            missing_fields: missing
+          }, status: :unprocessable_entity
+        end
+
         org.publish!
         render json: {
           success: true,
@@ -190,6 +200,23 @@ module Api
             :show_newsletter
           ],
           contact: [:email, :phone, :address],
+          legal: [
+            :legal_entity_name,
+            :entity_structure,
+            :registration_number,
+            :gstin,
+            :gst_exempt,
+            :registered_address,
+            :customer_support_email,
+            :customer_support_phone,
+            grievance_officer: [
+              :name,
+              :designation,
+              :email,
+              :phone,
+              :address
+            ]
+          ],
           social_links: [:facebook, :twitter, :instagram, :linkedin],
           navigation: [:label, :path],
           footer: [
