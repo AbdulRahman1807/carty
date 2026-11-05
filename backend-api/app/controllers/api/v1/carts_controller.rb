@@ -92,6 +92,30 @@ module Api
         render_success(cart_json(cart.reload))
       end
 
+      def merge
+        cart = find_or_create_cart
+        migration_id = params[:migration_id].presence || request.headers["X-Cart-Migration-Id"].presence
+        items = params[:items] || []
+
+        result = CartMigrationService.migrate_guest_cart(
+          cart: cart,
+          items: items,
+          migration_id: migration_id
+        )
+
+        if result.success
+          render_success({
+            cart: cart_json(result.cart),
+            merged_items: result.merged_items,
+            rejected_items: result.rejected_items,
+            is_reused: result.is_reused,
+            migration_id: result.migration_id
+          })
+        else
+          render_error("common.operation_failed", result.error, result.status_code || :unprocessable_entity)
+        end
+      end
+
       private
 
       def find_or_create_cart

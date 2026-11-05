@@ -46,6 +46,10 @@ type Product = {
   product_attributes?: any[];
 };
 
+type DraftProduct = Omit<Product, "images"> & {
+  images: ImageItem[];
+};
+
 interface Props {
   product: Product | null;
   isOpen: boolean;
@@ -175,13 +179,12 @@ export default function ProductModal({
   initialMode = "view",
 }: Props) {
   const [mode, setMode] = useState<"view" | "edit">(initialMode);
-  const [draft, setDraft] = useState<(Product & { images: ImageItem[] }) | null>(null);
+  const [draft, setDraft] = useState<DraftProduct | null>(null);
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [activeImg, setActiveImg] = useState(0);
   const [deletedImageIds, setDeletedImageIds] = useState<number[]>([]);
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [tab, setTab] = useState<Tab>("details");
-  const fileRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const inputRefs = useRef<Record<string, HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | HTMLDivElement | null>>({});
 
@@ -250,10 +253,10 @@ export default function ProductModal({
   /* ── Handlers ── */
   const handleClose = () => {
     setMode(initialMode);
-    setDraft(product ? ({
+    setDraft(product ? {
       ...product,
       images: (product.images || []).map(toImageItem),
-    } as Product & { images: ImageItem[] }) : null);
+    } : null);
     setNewFiles([]);
     setDeletedImageIds([]);
     setActiveImg(0);
@@ -261,14 +264,16 @@ export default function ProductModal({
     onClose();
   };
 
-  const set = <K extends keyof Product,>(key: K, val: Product[K]) => {
+  const set = <K extends keyof DraftProduct,>(key: K, val: DraftProduct[K]) => {
     setDraft((p) => (p ? { ...p, [key]: val } : p));
     clearErr(key as string);
   };
 
   const handleSave = () => {
     if (!draft || !validate()) return;
-    const orderedIds = draft.images.filter((i) => i.id).map((i) => i.id);
+    const orderedIds = draft.images
+      .map((i) => i.id)
+      .filter((id): id is number => typeof id === "number");
     const payload: any = {
       ...draft,
       images: newFiles.length ? newFiles : undefined,
@@ -509,7 +514,7 @@ export default function ProductModal({
                     : "border-transparent hover:border-slate-300"
                     }`}
                 >
-                  <img src={draft.images[i] instanceof Object ? (draft.images[i] as ImageItem).url : (draft.images[i] as string)} alt="" className="h-full w-full object-cover" />
+                  <img src={draft.images[i]?.url} alt="" className="h-full w-full object-cover" />
                 </button>
               ))}
               {isEdit && (

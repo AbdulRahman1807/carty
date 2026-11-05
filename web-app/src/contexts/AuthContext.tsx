@@ -1,6 +1,8 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import type { User, AuthResponse } from '../types';
-import authService from '../api/authService';
+import authService, { LogoutResult } from '../api/authService';
+import { TokenManager } from '../services/TokenManager';
+import { toast } from 'react-toastify';
 
 interface AuthContextType {
     user: User | null;
@@ -9,7 +11,7 @@ interface AuthContextType {
     isAdmin: boolean;
     login: (identifier: string, password: string) => Promise<AuthResponse>;
     register: (userData: { name: string; email: string; password: string; phone?: string }) => Promise<AuthResponse>;
-    logout: () => Promise<void>;
+    logout: () => Promise<LogoutResult>;
     updateUser: (user: User) => void;
 }
 
@@ -75,14 +77,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
     };
 
-    const logout = async () => {
-        setIsLoading(true);
-        try {
-            await authService.logoutUser(); // clears token
-            setUser(null);                 // 🔥 THIS is the real logout
-        } finally {
-            setIsLoading(false);
+    const logout = (): Promise<LogoutResult> => {
+        // 1. Immediately clear local authentication state (0ms)
+        setUser(null);
+        TokenManager.clearTokenSync();
+        if (typeof window !== 'undefined') {
+            try {
+                localStorage.removeItem('shophub_current_user');
+            } catch {
+                // Ignore storage restrictions
+            }
         }
+
+        // 2. Initiate backend logout request asynchronously without blocking UI navigation
+        const logoutPromise = authService.logoutUser();
+
+        // 3. Handle backend session invalidation failure explicitly
+        logoutPromise.then((result) => {
+            if (!result.success) {
+                console.error('[AuthContext] Backend logout session invalidation failed:', result.error);
+                toast.error(result.error || 'Failed to invalidate server session');
+            }
+        });
+
+        return logoutPromise;
     };
 
     const updateUser = (updatedUser: User) => {

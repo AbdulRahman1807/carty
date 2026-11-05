@@ -56,6 +56,8 @@ class CookieAuthenticationTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_includes response.headers["Clear-Site-Data"].to_s, "cookies"
+    refute_includes response.headers["Clear-Site-Data"].to_s, "storage"
+    refute_includes response.headers["Clear-Site-Data"].to_s, "cache"
   end
 
   test "cookie authenticated state-changing request rejects cross-site Sec-Fetch-Site" do

@@ -125,17 +125,6 @@ export default function AdminProducts() {
     setPage(1);
   };
 
-  const [formData, setFormData] = useState({
-    name: '',
-    slug: '',
-    category_id: '',
-    description: '',
-    images: [],
-    variants: [
-      { sku: '', price: '', stock: '' }
-    ],
-  });
-
   // Calculate statistics
 const activeProducts = products.filter(
   (p: any) => p?.status === "active"
@@ -283,7 +272,7 @@ const outOfStockProducts = products.filter((p: any) => {
             {
               price: "",
               sku: "",
-              stock: "",
+              stock: 0,
             }
           ],
         }}

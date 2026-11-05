@@ -1,15 +1,6 @@
 import { DataGrid, GridColDef } from "@mui/x-data-grid";
 import { Edit, Trash2 } from "lucide-react";
-
-
-type Category = {
-    id: number;
-    name: string;
-    slug: string;
-    image_url?: string | null;
-    is_active: boolean;
-    parent_id: number | null;
-};
+import { Category } from "../../api/category";
 
 type Props = {
     rows: Category[];
@@ -49,11 +40,12 @@ export default function CategoryDataGrid({
         const categoryMap = new Map(categories.map(c => [c.id, c]));
 
         categories.forEach(cat => {
-            if (cat.parent_id === null || !categoryMap.has(cat.parent_id)) {
+            const parentId = cat.parent_id;
+            if (parentId == null || !categoryMap.has(parentId)) {
                 roots.push(cat);
             } else {
-                if (!childrenMap.has(cat.parent_id)) childrenMap.set(cat.parent_id, []);
-                childrenMap.get(cat.parent_id)!.push(cat);
+                if (!childrenMap.has(parentId)) childrenMap.set(parentId, []);
+                childrenMap.get(parentId)!.push(cat);
             }
         });
 

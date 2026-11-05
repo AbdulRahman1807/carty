@@ -16,6 +16,7 @@ const LOGGED_IN_HINT_KEY = 'carty_logged_in';
 const LEGACY_STORAGE_KEY = 'shophub_auth_token';
 
 let inMemoryToken: string | null = null;
+let inFlightLogoutPromise: Promise<any> | null = null;
 
 export const TokenManager = {
     /**
@@ -45,9 +46,9 @@ export const TokenManager = {
     },
 
     /**
-     * Clears session credentials from memory and local storage markers.
+     * Synchronously clears session credentials from memory and local storage markers.
      */
-    clearToken: async (): Promise<void> => {
+    clearTokenSync: (): void => {
         inMemoryToken = null;
         if (typeof window !== 'undefined') {
             try {
@@ -56,6 +57,40 @@ export const TokenManager = {
                 sessionStorage.removeItem('carty_session_active');
             } catch {
                 // Silently ignore
+            }
+        }
+    },
+
+    /**
+     * Clears session credentials from memory and local storage markers.
+     */
+    clearToken: async (): Promise<void> => {
+        TokenManager.clearTokenSync();
+    },
+
+    /**
+     * Records an active in-flight logout promise to synchronize state across asynchronous calls.
+     */
+    setLogoutPromise: (promise: Promise<any> | null): void => {
+        inFlightLogoutPromise = promise;
+    },
+
+    /**
+     * Retrieves the active in-flight logout promise, if one exists.
+     */
+    getLogoutPromise: (): Promise<any> | null => {
+        return inFlightLogoutPromise;
+    },
+
+    /**
+     * Waits for any in-flight logout to finish server cookie invalidation.
+     */
+    waitForLogout: async (): Promise<void> => {
+        if (inFlightLogoutPromise) {
+            try {
+                await inFlightLogoutPromise;
+            } catch {
+                // Ignore errors during wait
             }
         }
     },

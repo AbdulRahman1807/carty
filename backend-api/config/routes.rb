@@ -43,6 +43,7 @@ Rails.application.routes.draw do
           get    "",       to: "carts#show"
           put    "update", to: "carts#update_item"
           delete "remove", to: "carts#remove_item"
+          post   "merge",  to: "carts#merge"
         end
 
         post   :add_item

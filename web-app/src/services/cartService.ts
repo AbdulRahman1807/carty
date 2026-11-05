@@ -17,6 +17,40 @@ export interface CartResponse {
     items: CartItem[];
 }
 
+export interface CartMergePayloadItem {
+    product_id: number;
+    product_variant_id: number;
+    quantity: number;
+}
+
+export interface CartMergeRejectedItem {
+    product_id: number;
+    product_name?: string | null;
+    product_variant_id: number;
+    variant_name?: string | null;
+    requested_quantity?: number;
+    unfulfilled_quantity?: number;
+    reason: string;
+}
+
+export interface CartMergeMergedItem {
+    product_id: number;
+    product_name?: string | null;
+    product_variant_id: number;
+    variant_name?: string | null;
+    quantity_added: number;
+    total_quantity: number;
+    adjusted?: boolean;
+}
+
+export interface CartMergeResponse {
+    cart: CartResponse;
+    merged_items: CartMergeMergedItem[];
+    rejected_items: CartMergeRejectedItem[];
+    is_reused?: boolean;
+    migration_id: string;
+}
+
 export const cartService = {
     getCart: () => apiService.get<CartResponse>('/cart'),
 
@@ -32,4 +66,10 @@ export const cartService = {
 
     removeItem: (itemId: number) =>
         apiService.delete<CartResponse>(`/cart/remove?item_id=${itemId}`),
+
+    mergeCart: (migrationId: string, items: CartMergePayloadItem[]) =>
+        apiService.post<CartMergeResponse>('/cart/merge', {
+            migration_id: migrationId,
+            items,
+        }),
 };

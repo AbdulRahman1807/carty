@@ -9,6 +9,7 @@ class User < ApplicationRecord
   has_many :coupon_redemptions, dependent: :destroy
   has_many :reviews, dependent: :destroy
   has_one :cart, dependent: :destroy
+  has_many :cart_migrations, dependent: :destroy
 
   scope :active, -> { where(deleted_at: nil) }
 

@@ -5,6 +5,7 @@ export interface User {
     org_id: number;
     name: string;
     email_address: string;
+    phone_number?: string | null;
     role: "admin" | "manager" | "user" | "customer";
     created_at: string;
     updated_at: string;
@@ -14,6 +15,7 @@ export interface UserPayload {
     name: string;
     email_address: string;
     password?: string;
+    phone_number?: string | null;
     role: "admin" | "manager" | "user" | "customer";
 }
 

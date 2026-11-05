@@ -76,6 +76,11 @@ jobs:
           cd web-app
           npm test
 
+      - name: Typecheck Frontend
+        run: |
+          cd web-app
+          npm run typecheck
+
       - name: Verify Production Build
         run: |
           cd web-app

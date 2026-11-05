@@ -71,7 +71,10 @@ apiClient.interceptors.request.use(
             config.url?.includes('/signup') ||
             config.url?.includes('/refresh');
 
-        if (!isAuthEndpoint) {
+        if (isAuthEndpoint) {
+            // Prevent race conditions: wait for any in-flight logout to finish server cookie invalidation
+            await TokenManager.waitForLogout();
+        } else {
             const token = await TokenManager.getAccessToken();
             if (token) {
                 config.headers.Authorization = `Bearer ${token}`;
@@ -97,13 +100,13 @@ apiClient.interceptors.request.use(
 // --------------------
 apiClient.interceptors.response.use(
     (response: AxiosResponse) => {
-        if (import.meta.env.DEV) {
+        if (import.meta?.env?.DEV) {
             console.info(`✅ ${response.config.method?.toUpperCase()} ${response.config.url}`, response.status);
         }
         return response;
     },
     async (error: AxiosError) => {
-        if (import.meta.env.DEV) {
+        if (import.meta?.env?.DEV) {
             console.error(
                 `❌ ${error.config?.method?.toUpperCase()} ${error.config?.url}`,
                 error.response?.status,
@@ -130,7 +133,9 @@ apiClient.interceptors.response.use(
 // --------------------
 // Generic Service
 // --------------------
-interface ServiceConfig extends AxiosRequestConfig {
+export type ApiRequestConfig = Omit<AxiosRequestConfig, 'url' | 'method'>;
+
+export interface ServiceConfig extends ApiRequestConfig {
     url: string;
     method: 'get' | 'post' | 'put' | 'patch' | 'delete';
     data?: any;
@@ -183,15 +188,16 @@ export async function service<T = any>(
 }
 
 export const apiService = {
-    get: <T = any>(url: string, params?: any, config?: AxiosRequestConfig) =>
-        service<T>({ url, method: 'get', params, ...config }),
-    post: <T = any>(url: string, data?: any, config?: AxiosRequestConfig) =>
-        service<T>({ url, method: 'post', data, ...config }),
-    put: <T = any>(url: string, data?: any, config?: AxiosRequestConfig) =>
-        service<T>({ url, method: 'put', data, ...config }),
-    patch: <T = any>(url: string, data?: any, config?: AxiosRequestConfig) =>
-        service<T>({ url, method: 'patch', data, ...config }),
-    delete: <T = any>(url: string, config?: AxiosRequestConfig) => service<T>({ url, method: 'delete', ...config }),
+    get: <T = any>(url: string, params?: any, config?: ApiRequestConfig) =>
+        service<T>({ ...config, url, method: 'get', ...(params !== undefined ? { params } : {}) }),
+    post: <T = any>(url: string, data?: any, config?: ApiRequestConfig) =>
+        service<T>({ ...config, url, method: 'post', ...(data !== undefined ? { data } : {}) }),
+    put: <T = any>(url: string, data?: any, config?: ApiRequestConfig) =>
+        service<T>({ ...config, url, method: 'put', ...(data !== undefined ? { data } : {}) }),
+    patch: <T = any>(url: string, data?: any, config?: ApiRequestConfig) =>
+        service<T>({ ...config, url, method: 'patch', ...(data !== undefined ? { data } : {}) }),
+    delete: <T = any>(url: string, config?: ApiRequestConfig) =>
+        service<T>({ ...config, url, method: 'delete' }),
 };
 
 export default service;

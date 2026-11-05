@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { productService } from '../services/productService';
 import { ProductFormData, Product } from '../types/product';
 
@@ -45,7 +45,7 @@ export function useProducts(page = 1, perPage = 10) {
         },
       };
     },
-    keepPreviousData: true,
+    placeholderData: keepPreviousData,
   });
 }
 

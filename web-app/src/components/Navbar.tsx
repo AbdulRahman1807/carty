@@ -13,7 +13,7 @@ export default function Navbar() {
   const { config: storefront } = useStorefront();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
-  const { itemCount: cartCount, clearCart } = useCart();
+  const { itemCount: cartCount } = useCart();
   const { user, logout, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -48,12 +48,11 @@ export default function Navbar() {
     return addWishlistListener(syncWishlist);
   }, [isAuthenticated]);
 
-  const handleLogout = async () => {
-    await logout();
-    clearCart();
+  const handleLogout = () => {
     setIsUserMenuOpen(false);
     setIsMobileMenuOpen(false);
     navigate(ROUTES.HOME);
+    logout();
   };
 
   const getUserInitial = () => {

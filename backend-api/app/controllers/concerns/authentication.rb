@@ -41,7 +41,7 @@ module Authentication
 
   def clear_auth_cookie
     cookies.delete(AUTH_COOKIE_NAME, path: "/", same_site: :lax)
-    response.headers["Clear-Site-Data"] = '"cookies", "storage", "cache"'
+    response.headers["Clear-Site-Data"] = '"cookies"'
   end
 
   def bearer_token

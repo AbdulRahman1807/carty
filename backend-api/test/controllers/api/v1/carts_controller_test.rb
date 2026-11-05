@@ -88,4 +88,148 @@ class Api::V1::CartsControllerTest < ActionDispatch::IntegrationTest
     json = JSON.parse(response.body)
     assert_equal "Only 5 items available", json["error"]
   end
+
+  test "POST /api/v1/cart/merge requires authentication" do
+    post "/api/v1/cart/merge",
+         params: {
+           migration_id: "mig_unauth_test",
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+         },
+         as: :json
+
+    assert_response :unauthorized
+  end
+
+  test "POST /api/v1/cart/merge merges items and returns valid cart response" do
+    @user.cart&.cart_items&.destroy_all
+
+    post "/api/v1/cart/merge",
+         params: {
+           migration_id: "mig_ctrl_success",
+           items: [
+             { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
+           ]
+         },
+         headers: @auth_headers,
+         as: :json
+
+    assert_response :success
+    data = JSON.parse(response.body)["data"]
+    assert_equal "mig_ctrl_success", data["migration_id"]
+    assert_equal false, data["is_reused"]
+    assert_equal 1, data["merged_items"].size
+    assert_equal 0, data["rejected_items"].size
+
+    cart = data["cart"]
+    assert_equal 1, cart["items"].size
+    assert_equal @product.id, cart["items"].first["product_id"]
+    assert_equal @variant.id, cart["items"].first["product_variant_id"]
+    assert_equal 2, cart["items"].first["quantity"]
+  end
+
+  test "POST /api/v1/cart/merge is idempotent across consecutive calls" do
+    @user.cart&.cart_items&.destroy_all
+    mig_id = "mig_ctrl_idempotent_#{SecureRandom.hex(4)}"
+
+    post "/api/v1/cart/merge",
+         params: {
+           migration_id: mig_id,
+           items: [
+             { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
+           ]
+         },
+         headers: @auth_headers,
+         as: :json
+
+    assert_response :success
+    data1 = JSON.parse(response.body)["data"]
+    assert_equal false, data1["is_reused"]
+    assert_equal 1, data1["cart"]["items"].first["quantity"]
+
+    # Replay identical migration
+    post "/api/v1/cart/merge",
+         params: {
+           migration_id: mig_id,
+           items: [
+             { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
+           ]
+         },
+         headers: @auth_headers,
+         as: :json
+
+    assert_response :success
+    data2 = JSON.parse(response.body)["data"]
+    assert_equal true, data2["is_reused"], "Replayed request must have is_reused true"
+    assert_equal 1, data2["cart"]["items"].first["quantity"], "Quantity must not be incremented on replay"
+  end
+
+  test "POST /api/v1/cart/merge accepts migration_id via X-Cart-Migration-Id header" do
+    @user.cart&.cart_items&.destroy_all
+    mig_id = "mig_header_#{SecureRandom.hex(4)}"
+
+    post "/api/v1/cart/merge",
+         params: {
+           items: [
+             { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
+           ]
+         },
+         headers: @auth_headers.merge("X-Cart-Migration-Id" => mig_id),
+         as: :json
+
+    assert_response :success
+    data = JSON.parse(response.body)["data"]
+    assert_equal mig_id, data["migration_id"]
+  end
+
+  test "POST /api/v1/cart/merge handles partial stock availability gracefully" do
+    @user.cart&.cart_items&.destroy_all
+    @variant.update_columns(stock: 2)
+
+    post "/api/v1/cart/merge",
+         params: {
+           migration_id: "mig_ctrl_stock_adjust",
+           items: [
+             { product_id: @product.id, product_variant_id: @variant.id, quantity: 5 }
+           ]
+         },
+         headers: @auth_headers,
+         as: :json
+
+    assert_response :success
+    data = JSON.parse(response.body)["data"]
+    assert_equal 1, data["merged_items"].size
+    assert_equal 2, data["merged_items"].first["quantity_added"]
+    assert_equal 1, data["rejected_items"].size
+    assert_equal 2, data["cart"]["items"].first["quantity"]
+  end
+
+  test "POST /api/v1/cart/merge rejects migration_id that belongs to another user" do
+    other_user = users(:admin)
+    other_cart = other_user.cart || other_user.create_cart!(organization: @org)
+    mig_id = "mig_stolen_#{SecureRandom.hex(4)}"
+
+    CartMigration.create!(
+      cart: other_cart,
+      user: other_user,
+      organization: @org,
+      migration_id: mig_id,
+      status: "completed",
+      source_items: [],
+      merged_items: [],
+      rejected_items: []
+    )
+
+    post "/api/v1/cart/merge",
+         params: {
+           migration_id: mig_id,
+           items: [
+             { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
+           ]
+         },
+         headers: @auth_headers,
+         as: :json
+
+    assert_response :forbidden
+    assert_equal "Migration ID mismatch", JSON.parse(response.body)["error"]
+  end
 end

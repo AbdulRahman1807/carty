@@ -2,9 +2,20 @@ import { apiService, service } from './apiService';
 import { TokenManager } from '../services/TokenManager';
 import type { User, AuthResponse } from '../types';
 
+export interface LogoutResult {
+    success: boolean;
+    error?: string;
+}
+
+let inFlightLogoutPromise: Promise<LogoutResult> | null = null;
+
 // Auth Service
 export const authService = {
     loginUser: async (identifier: string, password: string): Promise<AuthResponse> => {
+        // Prevent race condition: wait for any pending logout to complete session invalidation
+        if (inFlightLogoutPromise) {
+            await inFlightLogoutPromise;
+        }
         try {
             const response = await service<any>({
                 url: '/login',
@@ -51,6 +62,10 @@ export const authService = {
         password: string;
         phone?: string;
     }): Promise<AuthResponse> => {
+        // Prevent race condition: wait for any pending logout to complete session invalidation
+        if (inFlightLogoutPromise) {
+            await inFlightLogoutPromise;
+        }
         try {
             const response = await service<any>({
                 url: '/signup',
@@ -102,21 +117,65 @@ export const authService = {
         }
     },
 
-    logoutUser: async (): Promise<void> => {
-        try {
-            await apiService.delete('/logout');
-        } catch (error) {
-            console.error('Logout request failed:', error);
-        } finally {
-            await TokenManager.clearToken();
-            if (typeof window !== 'undefined') {
+    logoutUser: (): Promise<LogoutResult> => {
+        // 1. Immediately wipe client credentials & storage hints (0ms latency)
+        TokenManager.clearTokenSync();
+        if (typeof window !== 'undefined') {
+            try {
                 localStorage.removeItem('shophub_current_user');
+            } catch {
+                // Ignore storage restrictions
+            }
+        }
+
+        // 2. Prevent duplicate logout requests from repeated clicks
+        if (inFlightLogoutPromise) {
+            return inFlightLogoutPromise;
+        }
+
+        // 3. Dispatch backend logout request without blocking caller UI transitions
+        const logoutPromise = (async (): Promise<LogoutResult> => {
+            try {
+                const response = await apiService.delete('/logout');
+                if (response.success === false) {
+                    const errorMsg = response.message || response.error || 'Server session invalidation returned failure';
+                    console.error('[authService] Backend logout failed:', errorMsg);
+                    return { success: false, error: errorMsg };
+                }
+                return { success: true };
+            } catch (error: any) {
+                const errorMsg = error?.message || error?.error || 'Network error during session invalidation';
+                console.error('[authService] Logout network request failed:', errorMsg);
+                return { success: false, error: errorMsg };
+            } finally {
+                inFlightLogoutPromise = null;
+                TokenManager.setLogoutPromise(null);
+            }
+        })();
+
+        inFlightLogoutPromise = logoutPromise;
+        TokenManager.setLogoutPromise(logoutPromise);
+
+        return inFlightLogoutPromise;
+    },
+
+    isLogoutPending: (): boolean => inFlightLogoutPromise !== null,
+
+    waitForPendingLogout: async (): Promise<void> => {
+        if (inFlightLogoutPromise) {
+            try {
+                await inFlightLogoutPromise;
+            } catch {
+                // Ignore errors during wait
             }
         }
     },
 
     getCurrentUser: async (): Promise<{ success: boolean; user?: User } | null> => {
         try {
+            if (inFlightLogoutPromise) {
+                return null;
+            }
             const hasToken = TokenManager.hasValidToken();
             if (!hasToken) return null;
 

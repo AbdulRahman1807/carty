@@ -9,7 +9,18 @@ import { CartItemSkeleton } from '../components/ui/Skeleton';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 
 export default function Cart() {
-  const { items, subtotal, isLoading, updateQuantity, removeFromCart } = useCart();
+  const {
+    items,
+    subtotal,
+    isLoading,
+    updateQuantity,
+    removeFromCart,
+    migrationNotice,
+    retryMigration,
+    dismissMigrationNotice,
+    clearRejectedGuestItems,
+    isMigrationPending,
+  } = useCart();
   const { config: storefront } = useStorefront();
 
   const [removingId, setRemovingId] = useState<number | null>(null);
@@ -32,6 +43,10 @@ export default function Cart() {
   }, []);
 
   const handleRemove = (itemId: number, name: string) => {
+    if (isMigrationPending) {
+      toast.info('Cart synchronization in progress. Please wait a moment.');
+      return;
+    }
     setItemToRemove({ id: itemId, name });
     setIsConfirmModalOpen(true);
   };
@@ -55,6 +70,11 @@ export default function Cart() {
 
   const handleQtyUpdate = async (itemId: number, newQty: number) => {
     if (newQty < 1) return;
+    const currentItem = items.find(i => i.id === itemId);
+    if (currentItem && newQty < currentItem.quantity && isMigrationPending) {
+      toast.info('Cart synchronization in progress. Please wait a moment.');
+      return;
+    }
 
     setUpdatingId(itemId);
 
@@ -102,7 +122,61 @@ export default function Cart() {
 
   if (items.length === 0) {
     return (
-      <div className="min-h-screen bg-neutral-50 flex items-center justify-center py-32 px-4">
+      <div className="min-h-screen bg-neutral-50 flex flex-col items-center justify-center py-20 px-4">
+        {migrationNotice && migrationNotice.rejectedItems.length > 0 && (
+          <div className="max-w-xl w-full mb-6">
+            <div className="bg-amber-50 border border-amber-200 rounded-3xl p-5 shadow-sm text-amber-900">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex-1">
+                  <h3 className="font-bold text-amber-950 text-base mb-1">
+                    Notice: Some items from your guest cart could not be added
+                  </h3>
+                  <p className="text-sm text-amber-800 mb-3">
+                    {migrationNotice.mergedCount > 0
+                      ? 'Some items were successfully merged, but the following could not be fulfilled:'
+                      : 'The following items from your previous guest session could not be fulfilled:'}
+                  </p>
+                  <ul className="space-y-1 text-sm bg-white/70 border border-amber-200/60 rounded-2xl p-3 mb-3">
+                    {migrationNotice.rejectedItems.map((item, idx) => (
+                      <li key={idx} className="flex justify-between items-center text-xs sm:text-sm">
+                        <span className="font-medium text-amber-950">
+                          {item.product_name || `Product #${item.product_id}`}
+                          {item.variant_name ? ` (${item.variant_name})` : ''}
+                          {item.unfulfilled_quantity ? ` × ${item.unfulfilled_quantity}` : ''}
+                        </span>
+                        <span className="text-amber-700 bg-amber-100/80 px-2.5 py-0.5 rounded-full text-xs">
+                          {item.reason}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => retryMigration()}
+                      className="px-4 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition"
+                    >
+                      Retry Remaining Items
+                    </button>
+                    <button
+                      onClick={clearRejectedGuestItems}
+                      className="px-4 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs sm:text-sm font-semibold rounded-xl transition"
+                    >
+                      Dismiss &amp; Discard Remainder
+                    </button>
+                  </div>
+                </div>
+                <button
+                  onClick={dismissMigrationNotice}
+                  className="text-amber-500 hover:text-amber-700 text-lg leading-none p-1"
+                  aria-label="Dismiss notice"
+                >
+                  &times;
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="text-center max-w-md w-full bg-white p-12 rounded-3xl border border-neutral-100 shadow-xl shadow-neutral-200/40 animate-in fade-in slide-in-from-bottom-8 duration-500">
           <div className="w-24 h-24 bg-primary-50 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner">
             <ShoppingBag className="w-12 h-12 text-primary-400" />
@@ -163,6 +237,69 @@ export default function Cart() {
 
         {/* LEFT — Items */}
         <div className="lg:col-span-8 flex flex-col gap-6">
+
+          {/* Cart Migration Pending Synchronization Notice */}
+          {isMigrationPending && (
+            <div className="bg-blue-50 border border-blue-200 rounded-3xl p-4 shadow-sm text-blue-900 flex items-center gap-3">
+              <div className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse flex-shrink-0" />
+              <p className="text-sm font-medium text-blue-800">
+                A cart update is currently synchronizing with your account...
+              </p>
+            </div>
+          )}
+
+          {/* Guest Cart Partial Migration Notice */}
+          {migrationNotice && migrationNotice.rejectedItems.length > 0 && (
+            <div className="bg-amber-50 border border-amber-200 rounded-3xl p-5 shadow-sm text-amber-900">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex-1">
+                  <h3 className="font-bold text-amber-950 text-base mb-1">
+                    Notice: Some items from your guest cart could not be added
+                  </h3>
+                  <p className="text-sm text-amber-800 mb-3">
+                    {migrationNotice.mergedCount > 0
+                      ? 'Some items were successfully merged, but the following could not be fulfilled:'
+                      : 'The following items from your previous guest session could not be fulfilled:'}
+                  </p>
+                  <ul className="space-y-1 text-sm bg-white/70 border border-amber-200/60 rounded-2xl p-3 mb-3">
+                    {migrationNotice.rejectedItems.map((item, idx) => (
+                      <li key={idx} className="flex justify-between items-center text-xs sm:text-sm">
+                        <span className="font-medium text-amber-950">
+                          {item.product_name || `Product #${item.product_id}`}
+                          {item.variant_name ? ` (${item.variant_name})` : ''}
+                          {item.unfulfilled_quantity ? ` × ${item.unfulfilled_quantity}` : ''}
+                        </span>
+                        <span className="text-amber-700 bg-amber-100/80 px-2.5 py-0.5 rounded-full text-xs">
+                          {item.reason}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => retryMigration()}
+                      className="px-4 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition"
+                    >
+                      Retry Remaining Items
+                    </button>
+                    <button
+                      onClick={clearRejectedGuestItems}
+                      className="px-4 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs sm:text-sm font-semibold rounded-xl transition"
+                    >
+                      Dismiss &amp; Discard Remainder
+                    </button>
+                  </div>
+                </div>
+                <button
+                  onClick={dismissMigrationNotice}
+                  className="text-amber-500 hover:text-amber-700 text-lg leading-none p-1"
+                  aria-label="Dismiss notice"
+                >
+                  &times;
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Free shipping */}
           {shipping > 0 ? (
@@ -236,8 +373,8 @@ export default function Cart() {
                       
                       <button
                         onClick={() => handleRemove(item.id, item.product_name)}
-                        disabled={isRemoving || isLoading}
-                        className="p-2.5 text-neutral-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all flex-shrink-0 bg-neutral-50 sm:bg-transparent"
+                        disabled={isRemoving || isLoading || isMigrationPending}
+                        className="p-2.5 text-neutral-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all flex-shrink-0 bg-neutral-50 sm:bg-transparent disabled:opacity-40 disabled:pointer-events-none"
                         aria-label="Remove item"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -249,7 +386,7 @@ export default function Cart() {
                       <div className="flex items-center gap-3 bg-neutral-50 border border-neutral-200 rounded-xl p-1 shadow-inner">
                         <button
                           onClick={() => handleQtyUpdate(item.id, item.quantity - 1)}
-                          disabled={item.quantity <= 1 || isUpdating}
+                          disabled={item.quantity <= 1 || isUpdating || isMigrationPending}
                           className="p-1.5 text-neutral-600 hover:text-neutral-900 hover:bg-white hover:shadow-sm rounded-lg transition-all disabled:opacity-50 disabled:hover:bg-transparent"
                         >
                           <Minus className="w-4 h-4" />

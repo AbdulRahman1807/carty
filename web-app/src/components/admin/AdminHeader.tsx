@@ -3,7 +3,6 @@ import { User, LogOut, ChevronDown, AlertTriangle, Mail } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../config/routes.constants';
 import { useAuth } from '../../contexts/AuthContext';
-import { useCart } from '../../contexts/CartContext';
 import { useStorefront } from '../../contexts/StorefrontContext';
 import { authService } from '../../api/authService';
 import { toast } from 'react-toastify';
@@ -11,7 +10,6 @@ import { toast } from 'react-toastify';
 export default function AdminHeader() {
     const navigate = useNavigate();
     const { logout, user } = useAuth();
-    const { clearCart } = useCart();
     const { organization } = useStorefront();
     const [isOpen, setIsOpen] = useState(false);
     const [resending, setResending] = useState(false);
@@ -27,11 +25,10 @@ export default function AdminHeader() {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    const handleLogout = async () => {
+    const handleLogout = () => {
         setIsOpen(false);
-        clearCart();
-        await logout();
         navigate(ROUTES.HOME, { replace: true });
+        logout();
     };
 
     const handleResendVerification = async () => {

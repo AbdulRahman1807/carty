@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_10_24_220000) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_01_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -81,6 +81,25 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_24_220000) do
     t.check_constraint "price >= 0::numeric", name: "check_cart_items_price_non_negative"
     t.check_constraint "quantity > 0", name: "check_cart_items_quantity_positive"
     t.check_constraint "total >= 0::numeric", name: "check_cart_items_total_non_negative"
+  end
+
+  create_table "cart_migrations", force: :cascade do |t|
+    t.bigint "cart_id", null: false
+    t.bigint "user_id", null: false
+    t.bigint "org_id", null: false
+    t.string "migration_id", null: false
+    t.string "status", default: "completed", null: false
+    t.jsonb "source_items", default: []
+    t.jsonb "merged_items", default: []
+    t.jsonb "rejected_items", default: []
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["cart_id", "created_at"], name: "index_cart_migrations_on_cart_id_and_created_at"
+    t.index ["cart_id"], name: "index_cart_migrations_on_cart_id"
+    t.index ["migration_id"], name: "index_cart_migrations_on_migration_id", unique: true
+    t.index ["org_id"], name: "index_cart_migrations_on_org_id"
+    t.index ["user_id", "created_at"], name: "index_cart_migrations_on_user_id_and_created_at"
+    t.index ["user_id"], name: "index_cart_migrations_on_user_id"
   end
 
   create_table "carts", force: :cascade do |t|
@@ -601,6 +620,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_24_220000) do
   add_foreign_key "cart_items", "carts"
   add_foreign_key "cart_items", "product_variants"
   add_foreign_key "cart_items", "products"
+  add_foreign_key "cart_migrations", "carts"
+  add_foreign_key "cart_migrations", "organizations", column: "org_id"
+  add_foreign_key "cart_migrations", "users"
   add_foreign_key "carts", "organizations", column: "org_id"
   add_foreign_key "carts", "users"
   add_foreign_key "categories", "organizations", column: "org_id"

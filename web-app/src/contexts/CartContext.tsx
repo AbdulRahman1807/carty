@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { cartService, CartResponse, CartItem } from '../services/cartService';
-import { guestCart } from '../services/guestCart';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { cartService, CartResponse, CartItem, CartMergePayloadItem, CartMergeRejectedItem } from '../services/cartService';
+import { guestCart, GuestCartItem, PendingMigrationRecord } from '../services/guestCart';
 import { useAuth } from './AuthContext';
 import { useStorefront } from './StorefrontContext';
 
@@ -11,6 +11,11 @@ interface AddToCartOptions {
     image?: string;
 }
 
+export interface MigrationNotice {
+    mergedCount: number;
+    rejectedItems: CartMergeRejectedItem[];
+}
+
 interface CartContextType {
     cart: CartResponse | null;
     items: CartItem[];
@@ -18,11 +23,16 @@ interface CartContextType {
     subtotal: number;
     isLoading: boolean;
     error: string | null;
+    migrationNotice: MigrationNotice | null;
+    isMigrationPending: boolean;
     addToCart: (productId: string | number, quantity: number, variantId?: string | number, options?: AddToCartOptions) => Promise<void>;
     updateQuantity: (itemId: number, quantity: number) => Promise<void>;
     removeFromCart: (itemId: number) => Promise<void>;
     refreshCart: () => Promise<void>;
     clearCart: () => void;
+    dismissMigrationNotice: () => void;
+    retryMigration: () => Promise<void>;
+    clearRejectedGuestItems: () => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -33,13 +43,28 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const [cart, setCart] = useState<CartResponse | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [migrationNotice, setMigrationNotice] = useState<MigrationNotice | null>(null);
+    const [isMigrationPending, setIsMigrationPending] = useState<boolean>(() => guestCart.hasPendingMigration(tenantSlug));
+    const isMigratingRef = useRef(false);
 
     const clearCart = useCallback(() => {
         setCart(null);
         if (!isAuthenticated) {
             guestCart.clear(tenantSlug);
+            setIsMigrationPending(false);
         }
     }, [isAuthenticated, tenantSlug]);
+
+    const dismissMigrationNotice = useCallback(() => {
+        guestCart.clearNotice(tenantSlug);
+        setMigrationNotice(null);
+    }, [tenantSlug]);
+
+    const clearRejectedGuestItems = useCallback(() => {
+        guestCart.clear(tenantSlug);
+        setMigrationNotice(null);
+        setIsMigrationPending(false);
+    }, [tenantSlug]);
 
     const refreshCart = useCallback(async () => {
         if (!isAuthenticated) {
@@ -60,15 +85,187 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
     }, [isAuthenticated, tenantSlug]);
 
-    // Initial fetch and tenant changes
-    useEffect(() => {
-        if (isAuthenticated) {
-            setIsLoading(true);
-            refreshCart().finally(() => setIsLoading(false));
+    const migrateGuestCart = useCallback(async (isExplicitRetry = false) => {
+        if (!isAuthenticated || isMigratingRef.current) {
+            return;
+        }
+
+        const guest = guestCart.getCart(tenantSlug);
+        const pending = guestCart.getPendingMigration(tenantSlug);
+
+        let migrationId: string;
+        let payloadItems: CartMergePayloadItem[];
+        let effectiveExplicitRetry = isExplicitRetry;
+
+        if (pending && pending.migration_id && pending.items?.length > 0) {
+            // Ambiguous failure recovery: resend exact original migration ID and payload
+            migrationId = pending.migration_id;
+            payloadItems = pending.items;
+            effectiveExplicitRetry = pending.is_explicit_retry ?? isExplicitRetry;
         } else {
-            setCart(guestCart.getCart(tenantSlug));
+            if (!guest.items || guest.items.length === 0) {
+                return;
+            }
+
+            if (isExplicitRetry) {
+                // Explicit retry: submit all residual quantities under a fresh migration ID
+                guestCart.clearMigrationId(tenantSlug);
+                guestCart.clearPendingMigration(tenantSlug);
+
+                migrationId = guestCart.getMigrationId(tenantSlug);
+                payloadItems = guest.items.map((item) => ({
+                    product_id: Number(item.product_id),
+                    product_variant_id: Number(item.product_variant_id || 0),
+                    quantity: Number(item.quantity),
+                }));
+            } else {
+                // Automatic migration: submit only fresh additions (quantity - attempted_quantity)
+                payloadItems = guest.items
+                    .map((item) => {
+                        const freshQty = item.quantity - ((item as GuestCartItem).attempted_quantity || 0);
+                        return {
+                            product_id: Number(item.product_id),
+                            product_variant_id: Number(item.product_variant_id || 0),
+                            quantity: Math.max(0, freshQty),
+                        };
+                    })
+                    .filter((item) => item.quantity > 0);
+
+                if (payloadItems.length === 0) {
+                    return;
+                }
+
+                migrationId = guestCart.getMigrationId(tenantSlug);
+            }
+
+            // Persist pending migration record before network dispatch
+            guestCart.setPendingMigration(
+                {
+                    migration_id: migrationId,
+                    items: payloadItems,
+                    created_at: Date.now(),
+                    is_explicit_retry: isExplicitRetry,
+                },
+                tenantSlug
+            );
+        }
+
+        isMigratingRef.current = true;
+        setIsMigrationPending(true);
+        setIsLoading(true);
+
+        try {
+            const response = await cartService.mergeCart(migrationId, payloadItems);
+            if (response.success && response.data?.cart) {
+                setCart(response.data.cart);
+                setError(null);
+
+                const rejected = response.data.rejected_items || [];
+                const merged = response.data.merged_items || [];
+
+                const pendingRecord: PendingMigrationRecord = {
+                    migration_id: migrationId,
+                    items: payloadItems,
+                    created_at: pending?.created_at || Date.now(),
+                    is_explicit_retry: effectiveExplicitRetry,
+                };
+
+                const reconciledGuest = guestCart.reconcileMigrationResult(
+                    pendingRecord,
+                    {
+                        cart: response.data.cart,
+                        merged_items: merged,
+                        rejected_items: rejected,
+                    },
+                    tenantSlug
+                );
+
+                if (rejected.length > 0 && reconciledGuest.items.length > 0) {
+                    const notice: MigrationNotice = {
+                        mergedCount: merged.length,
+                        rejectedItems: rejected,
+                    };
+                    setMigrationNotice(notice);
+                    guestCart.setNotice(notice, tenantSlug);
+                } else {
+                    setMigrationNotice(null);
+                    guestCart.clearNotice(tenantSlug);
+                }
+            } else {
+                console.error('Failed to merge guest cart:', response.message || response.error);
+                await refreshCart();
+            }
+        } catch (err: any) {
+            // Ambiguous failure: retain migration ID and pending payload for idempotent retry
+            console.error('Error during guest cart migration:', err);
+            await refreshCart();
+        } finally {
+            setIsLoading(false);
+            isMigratingRef.current = false;
+            setIsMigrationPending(guestCart.hasPendingMigration(tenantSlug));
         }
     }, [isAuthenticated, tenantSlug, refreshCart]);
+
+    const retryMigration = useCallback(async () => {
+        await migrateGuestCart(true);
+    }, [migrateGuestCart]);
+
+    // Initial fetch, auth state changes, and tenant changes
+    useEffect(() => {
+        setIsMigrationPending(guestCart.hasPendingMigration(tenantSlug));
+
+        if (isAuthenticated) {
+            const guest = guestCart.getCart(tenantSlug);
+            const pending = guestCart.getPendingMigration(tenantSlug);
+
+            // Restore and synchronize persistent migration notice
+            const savedNotice = guestCart.getNotice(tenantSlug);
+            if (savedNotice && guest.items.length > 0) {
+                const validRejected = savedNotice.rejectedItems.filter((rej) =>
+                    guest.items.some(
+                        (it) =>
+                            Number(it.product_id) === Number(rej.product_id) &&
+                            Number(it.product_variant_id || 0) === Number(rej.product_variant_id || 0)
+                    )
+                );
+                if (validRejected.length > 0) {
+                    setMigrationNotice({
+                        mergedCount: savedNotice.mergedCount,
+                        rejectedItems: validRejected,
+                    });
+                } else {
+                    guestCart.clearNotice(tenantSlug);
+                    setMigrationNotice(null);
+                }
+            } else {
+                guestCart.clearNotice(tenantSlug);
+                setMigrationNotice(null);
+            }
+
+            // Retry ambiguous pending migration immediately if present
+            if (pending && pending.migration_id) {
+                migrateGuestCart(false);
+                return;
+            }
+
+            // Only auto-migrate fresh unattempted quantities (quantity - attempted_quantity > 0)
+            const hasUnattempted = guest.items.some((item) => {
+                const fresh = item.quantity - ((item as GuestCartItem).attempted_quantity || 0);
+                return fresh > 0;
+            });
+
+            if (hasUnattempted) {
+                migrateGuestCart(false);
+            } else {
+                setIsLoading(true);
+                refreshCart().finally(() => setIsLoading(false));
+            }
+        } else {
+            setCart(guestCart.getCart(tenantSlug));
+            setError(null);
+            setMigrationNotice(null);
+        }
+    }, [isAuthenticated, tenantSlug, migrateGuestCart, refreshCart]);
 
 
     const addToCart = async (
@@ -124,6 +321,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const updateQuantity = async (itemId: number, quantity: number) => {
         if (quantity < 1) return;
 
+        const currentItem = (cart?.items || []).find((item, index) =>
+            item.id === itemId || index + 1 === itemId
+        );
+        const currentQty = currentItem?.quantity ?? 0;
+
+        if (quantity < currentQty && (isMigrationPending || guestCart.hasPendingMigration(tenantSlug) || isMigratingRef.current)) {
+            const msg = 'Cannot decrease item quantity while cart migration is pending synchronization';
+            setError(msg);
+            throw new Error(msg);
+        }
+
         if (!isAuthenticated) {
             const response = guestCart.updateItem(itemId, quantity, tenantSlug);
             setCart(response);
@@ -154,13 +362,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     };
 
     const removeFromCart = async (itemId: number) => {
+        if (isMigrationPending || guestCart.hasPendingMigration(tenantSlug) || isMigratingRef.current) {
+            const msg = 'Cannot remove items while cart migration is pending synchronization';
+            setError(msg);
+            throw new Error(msg);
+        }
+
         if (!isAuthenticated) {
             const response = guestCart.removeItem(itemId, tenantSlug);
             setCart(response);
             setError(null);
             return;
         }
-
 
         setIsLoading(true);
         try {
@@ -197,11 +410,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 subtotal,
                 isLoading,
                 error,
+                migrationNotice,
+                isMigrationPending,
                 addToCart,
                 updateQuantity,
                 removeFromCart,
                 refreshCart,
-                clearCart
+                clearCart,
+                dismissMigrationNotice,
+                retryMigration,
+                clearRejectedGuestItems,
             }}
         >
             {children}
