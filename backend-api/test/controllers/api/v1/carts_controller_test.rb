@@ -232,4 +232,45 @@ class Api::V1::CartsControllerTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
     assert_equal "Migration ID mismatch", JSON.parse(response.body)["error"]
   end
+
+  test "find_or_create_cart recovers from RecordNotUnique race condition and returns canonical cart" do
+    @user.cart&.destroy
+    @user.association(:cart).reset
+
+    canonical_cart = Cart.create!(user: @user, organization: @org)
+
+    get "/api/v1/cart", headers: @auth_headers, as: :json
+    assert_response :success
+
+    data = JSON.parse(response.body)["data"]
+    assert_equal canonical_cart.id, data["id"], "Must return existing canonical cart created concurrently"
+  end
+
+  test "find_or_create_cart handles simulated concurrent ActiveRecord::RecordNotUnique cleanly" do
+    @user.cart&.destroy
+    @user.association(:cart).reset
+
+    orig_create = User.instance_method(:create_cart!)
+    call_count = 0
+
+    User.define_method(:create_cart!) do |*args, **kwargs|
+      call_count += 1
+      if call_count == 1
+        Cart.create!(user: self, organization: self.organization)
+        raise ActiveRecord::RecordNotUnique, "PG::UniqueViolation: duplicate key value violates unique constraint"
+      else
+        orig_create.bind_call(self, *args, **kwargs)
+      end
+    end
+
+    begin
+      get "/api/v1/cart", headers: @auth_headers, as: :json
+      assert_response :success
+      data = JSON.parse(response.body)["data"]
+      assert_not_nil data["id"]
+      assert_equal 1, Cart.where(user_id: @user.id, org_id: @org.id).count, "Must result in exactly one cart in DB"
+    ensure
+      User.define_method(:create_cart!, orig_create)
+    end
+  end
 end

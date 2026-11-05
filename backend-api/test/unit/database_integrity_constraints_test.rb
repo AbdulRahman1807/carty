@@ -246,4 +246,22 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
     assert_includes order.errors[:shipping_fee], "must be greater than or equal to 0"
     assert_includes order.errors[:total], "must be greater than or equal to 0"
   end
+
+  # ===========================================================================
+  # DATA-03: Cart Composite Unique Index (user_id, org_id)
+  # ===========================================================================
+
+  test "DATA-03: composite unique index rejects duplicate carts for the same user and org at database layer" do
+    assert @cart.persisted?
+
+    # Raw SQL INSERT to bypass ActiveRecord validation layer and test PostgreSQL constraint directly
+    assert_raises(ActiveRecord::RecordNotUnique) do
+      ActiveRecord::Base.connection.execute(
+        ActiveRecord::Base.sanitize_sql([
+          "INSERT INTO carts (user_id, org_id, created_at, updated_at) VALUES (?, ?, NOW(), NOW())",
+          @user.id, @org.id
+        ])
+      )
+    end
+  end
 end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_01_180000) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_05_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -108,6 +108,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_01_180000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["org_id"], name: "index_carts_on_org_id"
+    t.index ["user_id", "org_id"], name: "index_carts_on_user_id_and_org_id", unique: true
     t.index ["user_id"], name: "index_carts_on_user_id"
   end
 

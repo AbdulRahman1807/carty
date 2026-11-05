@@ -45,6 +45,29 @@ module Api
         assert_equal expected_subtotal, order_data["subtotal"].to_f
       end
 
+      test "coverage 7: placing an order clears the customer's cart" do
+        cart = @user.cart || @user.create_cart!(organization: @org)
+        cart.cart_items.find_or_create_by!(
+          product: @product,
+          product_variant: @variant
+        ) do |item|
+          item.price = @variant.price
+          item.quantity = 2
+          item.total = @variant.price * 2
+        end
+        assert cart.cart_items.reload.count > 0
+
+        post api_v1_orders_url, params: {
+          order: { shipping_address: @valid_address },
+          items: [
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
+          ]
+        }, headers: @headers, as: :json
+
+        assert_response :created
+        assert_equal 0, cart.reload.cart_items.count, "Checkout must clear the customer's cart items"
+      end
+
       test "placing an order with quantity exceeding stock rolls back and does not alter stock" do
         initial_stock = @variant.stock
         requested_qty = initial_stock + 10

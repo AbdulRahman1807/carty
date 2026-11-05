@@ -120,11 +120,20 @@ module Api
 
       def find_or_create_cart
         cart = current_user.cart
-        unless cart
-          # Ensure we link the cart to the user's organization
-          cart = current_user.create_cart(organization: current_user.organization)
+        return cart if cart
+
+        begin
+          current_user.create_cart!(organization: current_user.organization)
+        rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
+          if e.is_a?(ActiveRecord::RecordInvalid) && !e.record.errors.of_kind?(:user_id, :taken)
+            raise
+          end
+
+          current_user.association(:cart).reset
+          canonical_cart = Cart.find_by!(user_id: current_user.id, org_id: current_user.org_id)
+          current_user.association(:cart).target = canonical_cart
+          canonical_cart
         end
-        cart
       end
 
       def cart_json(cart)
