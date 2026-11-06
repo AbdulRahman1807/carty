@@ -610,7 +610,8 @@ module Api
         # Attempt refund greater than captured amount
         post api_v1_payments_refund_url, headers: @admin1_headers, params: {
           payment_id: payment.id,
-          amount_paise: 150000 # ₹1500.00
+          amount_paise: 150000, # ₹1500.00
+          idempotency_key: "rfnd_excess_test_1"
         }, as: :json
 
         assert_response :unprocessable_entity

@@ -1095,6 +1095,7 @@ module Api
 
         post api_v1_payments_refund_url, params: {
           payment_id: payment.id,
+          idempotency_key: "rfnd_success_key_1",
           reason: "Late payment resolved via full refund"
         }, headers: admin_headers, as: :json
 
@@ -1111,6 +1112,69 @@ module Api
         assert_not_nil refund_op
         assert_equal "processed", refund_op.status
         assert_equal json["data"]["refund_id"], refund_op.gateway_refund_id
+      end
+
+      test "Admin refund: returns 400 Bad Request when Idempotency-Key is missing" do
+        admin_headers = auth_headers_for(@admin)
+        payment = create_pending_payment(@order, "order_test_missing_key")
+        payment.mark_completed!({ "id" => "pay_test_missing_key" })
+
+        post api_v1_payments_refund_url, params: {
+          payment_id: payment.id,
+          reason: "No key provided"
+        }, headers: admin_headers, as: :json
+
+        assert_response :bad_request
+        json = JSON.parse(response.body)
+        assert_includes json["error"].downcase, "idempotency"
+      end
+
+      test "Admin refund: returns 422 Unprocessable Entity when Idempotency-Key is invalid format" do
+        admin_headers = auth_headers_for(@admin)
+        payment = create_pending_payment(@order, "order_test_invalid_key")
+        payment.mark_completed!({ "id" => "pay_test_invalid_key" })
+
+        # Too short (< 10 chars, Razorpay min length)
+        post api_v1_payments_refund_url, params: {
+          payment_id: payment.id,
+          idempotency_key: "short_9ch"
+        }, headers: admin_headers, as: :json
+        assert_response :unprocessable_entity
+
+        # Invalid characters (spaces, special chars)
+        post api_v1_payments_refund_url, params: {
+          payment_id: payment.id,
+          idempotency_key: "invalid key with spaces!"
+        }, headers: admin_headers, as: :json
+        assert_response :unprocessable_entity
+      end
+
+      test "Admin refund: gateway status pending returns 202 Accepted and retains submitted state" do
+        admin_headers = auth_headers_for(@admin)
+        payment = create_pending_payment(@order, "order_test_rf_pending")
+        payment.mark_completed!({ "id" => "pay_test_rf_pending" })
+        idempotency_key = "rfnd_pending_test_key"
+
+        pending_gateway = Object.new
+        def pending_gateway.refund_payment(*)
+          { "id" => "rfnd_gw_pending_123", "status" => "pending", "amount" => 100000 }
+        end
+
+        RazorpayGateway.stub(:for_store, pending_gateway) do
+          post api_v1_payments_refund_url, params: {
+            payment_id: payment.id,
+            idempotency_key: idempotency_key
+          }, headers: admin_headers, as: :json
+
+          assert_response :accepted
+          json = JSON.parse(response.body)
+          assert_equal "accepted", json["message"]
+          assert_equal "submitted", json["data"]["operation_status"]
+
+          op = payment.refund_operations.find_by(idempotency_key: idempotency_key)
+          assert_equal "submitted", op.status
+          assert_equal "rfnd_gw_pending_123", op.gateway_refund_id
+        end
       end
 
       test "Admin refund: retries with identical idempotency_key are idempotent and reuse existing record" do
@@ -1147,6 +1211,31 @@ module Api
         assert_equal 1, payment.refund_operations.count
       end
 
+      test "Admin refund: retrying same idempotency_key with altered amount is rejected with 422" do
+        admin_headers = auth_headers_for(@admin)
+        payment = create_pending_payment(@order, "order_test_rf_alter")
+        payment.mark_completed!({ "id" => "pay_test_rf_alter" })
+        idempotency_key = "rfnd_idem_alter_amount"
+
+        # Attempt 1: ₹40 refund
+        post api_v1_payments_refund_url, params: {
+          payment_id: payment.id,
+          amount: 40.0,
+          idempotency_key: idempotency_key
+        }, headers: admin_headers, as: :json
+        assert_response :ok
+
+        # Attempt 2: Same key, altered amount ₹50
+        post api_v1_payments_refund_url, params: {
+          payment_id: payment.id,
+          amount: 50.0,
+          idempotency_key: idempotency_key
+        }, headers: admin_headers, as: :json
+        assert_response :unprocessable_entity
+        json = JSON.parse(response.body)
+        assert_includes json["error"], "cannot alter amount"
+      end
+
       test "Admin refund: preserves shipped order status and distinguishes from payment status" do
         admin_headers = auth_headers_for(@admin)
         payment = create_pending_payment(@order, "order_test_rf_shipped")
@@ -1155,6 +1244,7 @@ module Api
 
         post api_v1_payments_refund_url, params: {
           payment_id: payment.id,
+          idempotency_key: "rfnd_shipped_order_key",
           reason: "Damaged item partial return"
         }, headers: admin_headers, as: :json
 
@@ -1209,12 +1299,220 @@ module Api
         payment = create_pending_payment(@order, "order_test_rf3")
 
         post api_v1_payments_refund_url, params: {
-          payment_id: payment.id
+          payment_id: payment.id,
+          idempotency_key: "rfnd_key_pending_payment"
         }, headers: admin_headers, as: :json
 
         assert_response :unprocessable_entity
         json = JSON.parse(response.body)
         assert_includes json["error"].downcase, "only completed"
+      end
+
+      test "Admin refund: multiple partial refunds with identical amounts with distinct keys execute separately" do
+        admin_headers = auth_headers_for(@admin)
+        rzp_order_id = "order_test_rf_multi"
+        payment = create_pending_payment(@order, rzp_order_id)
+        payment.mark_completed!({ "id" => "pay_test_rf_multi" })
+        @order.update!(status: "confirmed", payment_status: "paid")
+
+        # First ₹20 refund
+        post api_v1_payments_refund_url, params: {
+          payment_id: payment.id,
+          amount: 20.0,
+          idempotency_key: "rfnd_multi_partial_key_1",
+          reason: "Damaged item 1"
+        }, headers: admin_headers, as: :json
+        assert_response :ok
+        d1 = JSON.parse(response.body)["data"]
+        assert_equal false, d1["is_reused"]
+        op1_id = d1["refund_id"]
+
+        # Second ₹20 refund (same amount, distinct idempotency_key)
+        post api_v1_payments_refund_url, params: {
+          payment_id: payment.id,
+          amount: 20.0,
+          idempotency_key: "rfnd_multi_partial_key_2",
+          reason: "Damaged item 2"
+        }, headers: admin_headers, as: :json
+        assert_response :ok
+        d2 = JSON.parse(response.body)["data"]
+        assert_equal false, d2["is_reused"]
+        op2_id = d2["refund_id"]
+
+        refute_equal op1_id, op2_id
+        refute_equal d1["idempotency_key"], d2["idempotency_key"]
+        assert_equal 2, payment.reload.refund_operations.count
+        assert_equal 40.0, payment.total_refunded_amount.to_f
+        assert_equal (@order.total - 40.0).to_f, payment.remaining_refundable_amount.to_f
+        assert_equal "partially_refunded", payment.status
+      end
+
+      test "Webhooks: refund.processed correlates by notes.idempotency_key when gateway_refund_id is not yet set" do
+        payment = create_pending_payment(@order, "order_wh_corr_1")
+        payment.mark_completed!({ "id" => "pay_wh_corr_1" })
+        refund_intent_key = "rfnd_intent_wh_corr_#{SecureRandom.hex(6)}"
+
+        # Operation created in submitted state with NO gateway_refund_id yet
+        refund_op = payment.refund_operations.create!(
+          amount: 300.0,
+          currency: "INR",
+          status: "submitted",
+          idempotency_key: refund_intent_key
+        )
+
+        gw_refund_id = "rfnd_rzp_corr_#{SecureRandom.hex(4)}"
+        wh_payload = {
+          "entity" => "event",
+          "event" => "refund.processed",
+          "event_id" => "evt_wh_corr_#{SecureRandom.hex(4)}",
+          "payload" => {
+            "payment" => {
+              "entity" => {
+                "id" => payment.gateway_payment_id,
+                "order_id" => payment.payment_reference
+              }
+            },
+            "refund" => {
+              "entity" => {
+                "id" => gw_refund_id,
+                "payment_id" => payment.gateway_payment_id,
+                "amount" => 30000,
+                "status" => "processed",
+                "notes" => {
+                  "idempotency_key" => refund_intent_key
+                }
+              }
+            }
+          }
+        }.to_json
+
+        wh_sig = OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.webhook_secret, wh_payload)
+        post api_v1_payments_webhook_url,
+             params: wh_payload,
+             headers: { "X-Razorpay-Signature" => wh_sig, "CONTENT_TYPE" => "application/json" }
+
+        assert_response :ok
+        refund_op.reload
+        assert_equal "processed", refund_op.status
+        assert_equal gw_refund_id, refund_op.gateway_refund_id
+      end
+
+      test "Webhooks: refund.processed ingests external gateway refund directly created in dashboard" do
+        payment = create_pending_payment(@order, "order_wh_ext_1")
+        payment.mark_completed!({ "id" => "pay_wh_ext_1" })
+
+        gw_ext_refund_id = "rfnd_ext_dashboard_#{SecureRandom.hex(4)}"
+        wh_payload = {
+          "entity" => "event",
+          "event" => "refund.processed",
+          "event_id" => "evt_wh_ext_#{SecureRandom.hex(4)}",
+          "payload" => {
+            "payment" => {
+              "entity" => {
+                "id" => payment.gateway_payment_id,
+                "order_id" => payment.payment_reference
+              }
+            },
+            "refund" => {
+              "entity" => {
+                "id" => gw_ext_refund_id,
+                "payment_id" => payment.gateway_payment_id,
+                "amount" => 50000,
+                "status" => "processed",
+                "notes" => { "refund_reason" => "Razorpay Dashboard initiated refund" }
+              }
+            }
+          }
+        }.to_json
+
+        wh_sig = OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.webhook_secret, wh_payload)
+        post api_v1_payments_webhook_url,
+             params: wh_payload,
+             headers: { "X-Razorpay-Signature" => wh_sig, "CONTENT_TYPE" => "application/json" }
+
+        assert_response :ok
+        ext_op = payment.refund_operations.find_by(gateway_refund_id: gw_ext_refund_id)
+        assert_not_nil ext_op
+        assert_equal "processed", ext_op.status
+        assert_equal 500.0, ext_op.amount.to_f
+        assert_match(/^ext_rfnd_/, ext_op.idempotency_key)
+        assert_equal 500.0, payment.reload.total_refunded_amount.to_f
+      end
+
+      test "Webhooks: refund.failed for unmatched refund does not mutate unrelated pending operations" do
+        payment = create_pending_payment(@order, "order_wh_unmatched_fail")
+        payment.mark_completed!({ "id" => "pay_wh_unmatched_fail" })
+
+        # Existing pending refund
+        existing_op = payment.refund_operations.create!(
+          amount: 250.0,
+          currency: "INR",
+          status: "submitted",
+          idempotency_key: "pending_unrelated_op"
+        )
+
+        wh_payload = {
+          "entity" => "event",
+          "event" => "refund.failed",
+          "event_id" => "evt_wh_fail_#{SecureRandom.hex(4)}",
+          "payload" => {
+            "payment" => {
+              "entity" => {
+                "id" => payment.gateway_payment_id,
+                "order_id" => payment.payment_reference
+              }
+            },
+            "refund" => {
+              "entity" => {
+                "id" => "rfnd_completely_unknown_999",
+                "payment_id" => payment.gateway_payment_id,
+                "amount" => 25000,
+                "error_description" => "Bank declined refund",
+                "notes" => {}
+              }
+            }
+          }
+        }.to_json
+
+        wh_sig = OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.webhook_secret, wh_payload)
+        post api_v1_payments_webhook_url,
+             params: wh_payload,
+             headers: { "X-Razorpay-Signature" => wh_sig, "CONTENT_TYPE" => "application/json" }
+
+        assert_response :ok
+        # existing_op must NOT have been mutated!
+        existing_op.reload
+        assert_equal "submitted", existing_op.status
+      end
+
+      test "RazorpayGateway: refund_payment passes X-Refund-Idempotency header during HTTP call" do
+        gw = RazorpayGateway.new(
+          key_id: "rzp_live_fake123",
+          key_secret: "secret123",
+          webhook_secret: "whsec123",
+          environment: "production"
+        )
+        gw.test_http = true
+
+        captured_headers = nil
+        mock_response = OpenStruct.new(
+          code: 200,
+          body: { "id" => "rfnd_hdr_test_1", "amount" => 10000, "status" => "processed" }.to_json
+        )
+
+        HTTParty.stub(:post, ->(url, options) {
+          captured_headers = options[:headers]
+          mock_response
+        }) do
+          gw.refund_payment(
+            payment_id: "pay_hdr_123",
+            amount_paise: 10000,
+            idempotency_key: "idem_hdr_key_456"
+          )
+        end
+
+        assert_not_nil captured_headers
+        assert_equal "idem_hdr_key_456", captured_headers["X-Refund-Idempotency"]
       end
 
       # =============================================================

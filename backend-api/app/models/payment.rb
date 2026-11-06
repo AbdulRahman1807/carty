@@ -40,8 +40,12 @@ class Payment < ApplicationRecord
     refund_operations.processed.sum(:amount)
   end
 
+  def total_reserved_refund_amount
+    refund_operations.where(status: %w[requested submitted reconciliation_needed rate_limited]).sum(:amount)
+  end
+
   def remaining_refundable_amount
-    [amount - total_refunded_amount, BigDecimal("0.0")].max
+    [amount - (total_refunded_amount + total_reserved_refund_amount), BigDecimal("0.0")].max
   end
 
   def mark_completed!(gateway_data = {})

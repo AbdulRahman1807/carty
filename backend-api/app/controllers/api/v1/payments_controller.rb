@@ -381,31 +381,64 @@ module Api
                 gateway_refund_id = refund_entity["id"]
                 refund_amount_paise = refund_entity["amount"].to_i
                 refund_amount = (refund_amount_paise.to_d / 100).round(2)
+                notes = refund_entity["notes"] || {}
+                idempotency_key = notes["idempotency_key"].presence || refund_entity["idempotency_key"].presence
 
-                refund_op = payment.refund_operations.find_by(gateway_refund_id: gateway_refund_id) ||
-                            payment.refund_operations.where(amount: refund_amount, status: %w[requested submitted reconciliation_needed]).first
+                # Correlate by gateway_refund_id first, then by stable notes.idempotency_key
+                # ELIMINATE ambiguous amount-only fallback!
+                refund_op = nil
+                refund_op = payment.refund_operations.find_by(gateway_refund_id: gateway_refund_id) if gateway_refund_id.present?
+                refund_op ||= payment.refund_operations.find_by(idempotency_key: idempotency_key) if idempotency_key.present?
 
-                refund_op&.mark_processed!(gateway_refund_id, event_payload)
+                if refund_op.nil?
+                  # Ingest external direct refund initiated from gateway dashboard
+                  begin
+                    refund_op = payment.refund_operations.create!(
+                      amount: refund_amount,
+                      currency: payment.currency,
+                      status: "submitted",
+                      gateway_refund_id: gateway_refund_id,
+                      idempotency_key: "ext_rfnd_#{gateway_refund_id || SecureRandom.hex(12)}",
+                      reason: notes["refund_reason"].presence || "Direct gateway refund (#{gateway_refund_id})",
+                      gateway_response: event_payload
+                    )
+                  rescue ActiveRecord::RecordNotUnique
+                    refund_op = payment.refund_operations.find_by(gateway_refund_id: gateway_refund_id) ||
+                                RefundOperation.find_by(gateway_refund_id: gateway_refund_id)
+                  end
+                end
 
-                total_refunded = payment.refund_operations.processed.sum(:amount)
-                new_status = total_refunded >= payment.amount ? "refunded" : "partially_refunded"
-                payment.update!(status: new_status)
-                order.update!(payment_status: new_status)
+                if refund_op.present?
+                  RefundService.apply_refund_success!(
+                    refund_op: refund_op,
+                    gateway_refund_id: gateway_refund_id,
+                    gateway_response: event_payload,
+                    reason: notes["refund_reason"].presence || "Webhook refund.processed"
+                  )
+                end
+
                 payment_event.update!(status: "completed")
 
               when "refund.failed"
                 refund_entity = payload.dig("payload", "refund", "entity") || {}
                 gateway_refund_id = refund_entity["id"]
                 err_desc = refund_entity["error_description"] || "Gateway refund failed"
+                notes = refund_entity["notes"] || {}
+                idempotency_key = notes["idempotency_key"].presence || refund_entity["idempotency_key"].presence
 
-                refund_op = payment.refund_operations.find_by(gateway_refund_id: gateway_refund_id) ||
-                            payment.refund_operations.where(status: %w[requested submitted reconciliation_needed]).first
+                refund_op = nil
+                refund_op = payment.refund_operations.find_by(gateway_refund_id: gateway_refund_id) if gateway_refund_id.present?
+                refund_op ||= payment.refund_operations.find_by(idempotency_key: idempotency_key) if idempotency_key.present?
 
-                if refund_op&.processed?
-                  payment_event.update!(status: "preserved_processed_state")
+                if refund_op.present?
+                  if refund_op.processed?
+                    payment_event.update!(status: "preserved_processed_state")
+                  else
+                    refund_op.mark_failed!(err_desc, event_payload)
+                    payment_event.update!(status: "failed")
+                  end
                 else
-                  refund_op&.mark_failed!(err_desc, event_payload)
-                  payment_event.update!(status: "failed")
+                  payment_event.update!(status: "unmatched_refund_failed")
                 end
               end
             end
@@ -442,7 +475,26 @@ module Api
           payment.amount
         end
 
-        idempotency_key = params[:idempotency_key].presence || "rfnd_key_#{payment.id}_#{amount_paise || (amount * 100).round}"
+        # Require a valid idempotency key to prevent accidental duplicate refunds on retry
+        idempotency_key = params[:idempotency_key].presence ||
+                          request.headers["Idempotency-Key"].presence ||
+                          request.headers["X-Idempotency-Key"].presence
+
+        if idempotency_key.blank?
+          return render_error(
+            "common.operation_failed",
+            "Idempotency-Key header or idempotency_key parameter is required to initiate a refund",
+            :bad_request
+          )
+        end
+
+        unless idempotency_key.is_a?(String) && idempotency_key.length.between?(10, 128) && idempotency_key.match?(/\A[a-zA-Z0-9_\-.:]+\z/)
+          return render_error(
+            "common.validation_error",
+            "Idempotency key must be between 10 and 128 characters and contain only alphanumeric, dash, underscore, colon, or dot characters",
+            :unprocessable_entity
+          )
+        end
 
         result = RefundService.process_refund(
           payment: payment,
@@ -453,6 +505,7 @@ module Api
         )
 
         if result[:success]
+          status_symbol = result[:status_code] || (result[:status] == "pending" ? :accepted : :ok)
           render_success(
             {
               payment_id: payment.id,
@@ -460,13 +513,17 @@ module Api
               order_status: order.status,
               payment_status: payment.reload.status,
               refund_id: result[:refund_operation].gateway_refund_id,
-              idempotency_key: idempotency_key,
+              idempotency_key: result[:refund_operation].idempotency_key,
+              status: result[:refund_operation].status,
+              operation_status: result[:refund_operation].status,
               is_reused: result[:is_reused]
             },
-            "payments.refunded"
+            "common.success",
+            result[:status] == "pending" ? "accepted" : "Refund processed successfully",
+            status_symbol
           )
         else
-          render_error("payments.refund_failed", result[:error], result[:status_code])
+          render_error("common.operation_failed", result[:error], result[:status_code])
         end
       end
 

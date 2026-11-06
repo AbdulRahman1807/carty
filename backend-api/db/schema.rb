@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_05_210000) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_06_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -421,6 +421,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_05_210000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["gateway_refund_id"], name: "index_refund_operations_on_gateway_refund_id"
+    t.index ["gateway_refund_id"], name: "index_refund_operations_on_unique_gateway_refund_id", unique: true, where: "(gateway_refund_id IS NOT NULL)"
     t.index ["idempotency_key"], name: "index_refund_operations_on_idempotency_key", unique: true
     t.index ["payment_id"], name: "index_refund_operations_on_payment_id"
     t.index ["requested_by_id"], name: "index_refund_operations_on_requested_by_id"

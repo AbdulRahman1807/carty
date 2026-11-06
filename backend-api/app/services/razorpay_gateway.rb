@@ -6,10 +6,41 @@ require "openssl"
 require "httparty"
 
 class RazorpayGateway
-  class GatewayError < StandardError; end
-  class ConfigurationError < StandardError; end
+  class GatewayError < StandardError
+    attr_reader :http_code, :error_data
+
+    def initialize(message = nil, http_code: nil, error_data: nil)
+      super(message)
+      @http_code = http_code
+      @error_data = error_data
+    end
+  end
+
+  class ConfigurationError < GatewayError; end
+
+  # Definitive client rejections (400, 401, 403, 404, 422) where non-execution is established
+  class ClientError < GatewayError; end
+
+  # Gateway internal errors (5xx)
+  class ServerError < GatewayError; end
+
+  # Network transport interruptions (timeouts, resets, dropped sockets)
+  class NetworkTimeoutError < GatewayError; end
+
+  # Transient rate limiting (429 Too Many Requests) - intent remains valid, safe to retry with same key
+  class RateLimitedError < GatewayError; end
+
+  # Upstream gateway timeouts (408 Request Timeout) - status uncertain, requires reconciliation
+  class GatewayTimeoutError < GatewayError; end
+
+  # Upstream conflict / concurrent gateway collision (409 Conflict) - requires reconciliation
+  class ConflictError < GatewayError; end
+
+  # Malformed or incomplete response (2xx with unparseable body or missing entity ID)
+  class MalformedResponseError < GatewayError; end
 
   attr_reader :key_id, :key_secret, :webhook_secret, :environment
+  attr_accessor :test_http
 
   def initialize(key_id:, key_secret:, webhook_secret:, environment: "production")
     @key_id = key_id
@@ -91,7 +122,7 @@ class RazorpayGateway
     raise GatewayError, "Amount must be a positive integer in paise" if amount_paise.to_i < 100
 
     # In test environment or placeholder mode, return a deterministic mock entity
-    if Rails.env.test? || key_id == "rzp_test_placeholder_key"
+    if (Rails.env.test? && !test_http) || key_id == "rzp_test_placeholder_key"
       mock_id = "order_test_#{SecureRandom.hex(8)}"
       return OpenStruct.new(
         id: mock_id,
@@ -145,10 +176,10 @@ class RazorpayGateway
   end
 
   # Issues a refund via Razorpay API
-  def refund_payment(payment_id:, amount_paise: nil, notes: {})
+  def refund_payment(payment_id:, amount_paise: nil, notes: {}, idempotency_key: nil)
     raise GatewayError, "Payment ID is required" if payment_id.blank?
 
-    if Rails.env.test? || key_id == "rzp_test_placeholder_key"
+    if (Rails.env.test? && !test_http) || key_id == "rzp_test_placeholder_key"
       mock_refund_id = "rfnd_test_#{SecureRandom.hex(8)}"
       return OpenStruct.new(
         id: mock_refund_id,
@@ -159,7 +190,8 @@ class RazorpayGateway
           "id" => mock_refund_id,
           "payment_id" => payment_id,
           "amount" => amount_paise,
-          "status" => "processed"
+          "status" => "processed",
+          "notes" => notes
         }
       )
     end
@@ -168,10 +200,13 @@ class RazorpayGateway
     body_params[:amount] = amount_paise if amount_paise.present?
     body_params[:notes] = notes if notes.present?
 
+    headers = { "Content-Type" => "application/json", "User-Agent" => "Carty-Gateway/1.0" }
+    headers["X-Refund-Idempotency"] = idempotency_key.to_s if idempotency_key.present?
+
     response = HTTParty.post(
       "https://api.razorpay.com/v1/payments/#{payment_id}/refund",
       basic_auth: { username: key_id, password: key_secret },
-      headers: { "Content-Type" => "application/json", "User-Agent" => "Carty-Gateway/1.0" },
+      headers: headers,
       body: body_params.to_json,
       timeout: 15
     )
@@ -179,6 +214,10 @@ class RazorpayGateway
     handle_http_response(response, "process refund")
   rescue GatewayError
     raise
+  rescue Timeout::Error, Net::ReadTimeout, Net::OpenTimeout, Errno::ECONNRESET, Errno::ECONNREFUSED, SocketError => e
+    safe_error = sanitize_error(e.message)
+    Rails.logger.error("[RazorpayGateway] Refund network timeout: #{safe_error}")
+    raise NetworkTimeoutError.new("Payment gateway network timeout: #{safe_error}")
   rescue StandardError => e
     safe_error = sanitize_error(e.message)
     Rails.logger.error("[RazorpayGateway] Refund failed: #{safe_error}")
@@ -188,13 +227,44 @@ class RazorpayGateway
   private
 
   def handle_http_response(response, action_desc)
-    body = JSON.parse(response.body) rescue {}
+    raw_body = response.body.to_s
+    body = JSON.parse(raw_body) rescue nil
+
     if response.code.between?(200, 299)
+      unless body.is_a?(Hash) && body["id"].present?
+        safe_body = sanitize_error(raw_body[0..120])
+        raise MalformedResponseError.new(
+          "Gateway 2xx response for #{action_desc} was malformed or missing entity ID (raw: #{safe_body})",
+          http_code: response.code,
+          error_data: body
+        )
+      end
+
       OpenStruct.new(body.merge(to_h: body))
-    else
-      err_msg = body.dig("error", "description") || "Gateway error (code: #{response.code})"
+    elsif response.code == 429
+      err_msg = body.is_a?(Hash) ? (body.dig("error", "description") || "Too many requests to payment gateway") : "Rate limit exceeded (code: 429)"
       safe_msg = sanitize_error(err_msg)
-      raise GatewayError, "Failed to #{action_desc}: #{safe_msg}"
+      raise RateLimitedError.new("Failed to #{action_desc}: #{safe_msg}", http_code: 429, error_data: body)
+    elsif response.code == 408
+      err_msg = body.is_a?(Hash) ? (body.dig("error", "description") || "Gateway request timeout") : "Gateway request timeout (code: 408)"
+      safe_msg = sanitize_error(err_msg)
+      raise GatewayTimeoutError.new("Failed to #{action_desc}: #{safe_msg}", http_code: 408, error_data: body)
+    elsif response.code == 409
+      err_msg = body.is_a?(Hash) ? (body.dig("error", "description") || "Gateway conflict") : "Gateway conflict (code: 409)"
+      safe_msg = sanitize_error(err_msg)
+      raise ConflictError.new("Failed to #{action_desc}: #{safe_msg}", http_code: 409, error_data: body)
+    elsif response.code.between?(400, 499)
+      err_msg = body.is_a?(Hash) ? (body.dig("error", "description") || "Gateway client error (code: #{response.code})") : "Gateway error (code: #{response.code})"
+      safe_msg = sanitize_error(err_msg)
+      raise ClientError.new("Failed to #{action_desc}: #{safe_msg}", http_code: response.code, error_data: body)
+    elsif response.code >= 500
+      err_msg = body.is_a?(Hash) ? (body.dig("error", "description") || "Gateway server error (code: #{response.code})") : "Gateway server error (code: #{response.code})"
+      safe_msg = sanitize_error(err_msg)
+      raise ServerError.new("Failed to #{action_desc}: #{safe_msg}", http_code: response.code, error_data: body)
+    else
+      err_msg = body.is_a?(Hash) ? (body.dig("error", "description") || "Gateway error (code: #{response.code})") : "Gateway error (code: #{response.code})"
+      safe_msg = sanitize_error(err_msg)
+      raise GatewayError.new("Failed to #{action_desc}: #{safe_msg}", http_code: response.code, error_data: body)
     end
   end
 

@@ -16,15 +16,19 @@ class RecoverStalledNotificationsJob < ApplicationJob
       begin
         delivery.with_lock do
           next unless delivery.sending? && delivery.last_attempted_at < NotificationDelivery::STALLED_TIMEOUT.ago
-          Rails.logger.warn("[RecoverStalledNotificationsJob] Recovering abandoned notification ##{delivery.id} (#{delivery.notification_type} on #{delivery.record_type}##{delivery.record_id})")
-          # Reset to pending or immediately re-enqueue
-          delivery.update!(status: "pending")
-          CustomerNotificationJob.perform_later(
-            delivery.notification_type,
-            delivery.record_type,
-            delivery.record_id
-          )
-          stalled_count += 1
+          if delivery.attempts_count >= NotificationDelivery::MAX_ATTEMPTS
+            Rails.logger.warn("[RecoverStalledNotificationsJob] Abandoned notification ##{delivery.id} exceeded max attempts (#{NotificationDelivery::MAX_ATTEMPTS}); marking failed.")
+            delivery.mark_failed!("Abandoned worker execution exceeded max attempts (#{NotificationDelivery::MAX_ATTEMPTS})")
+          else
+            Rails.logger.warn("[RecoverStalledNotificationsJob] Recovering abandoned notification ##{delivery.id} (#{delivery.notification_type} on #{delivery.record_type}##{delivery.record_id})")
+            delivery.update!(status: "pending", last_attempted_at: Time.current)
+            CustomerNotificationJob.perform_later(
+              delivery.notification_type,
+              delivery.record_type,
+              delivery.record_id
+            )
+            stalled_count += 1
+          end
         end
       rescue StandardError => e
         Rails.logger.error("[RecoverStalledNotificationsJob] Failed recovering stalled delivery ##{delivery.id}: #{e.message}")
@@ -38,6 +42,7 @@ class RecoverStalledNotificationsJob < ApplicationJob
         delivery.with_lock do
           next unless delivery.failed? && delivery.attempts_count < NotificationDelivery::MAX_ATTEMPTS
           Rails.logger.info("[RecoverStalledNotificationsJob] Retrying failed notification ##{delivery.id} (#{delivery.notification_type} on #{delivery.record_type}##{delivery.record_id})")
+          delivery.update!(last_attempted_at: Time.current)
           CustomerNotificationJob.perform_later(
             delivery.notification_type,
             delivery.record_type,
@@ -50,9 +55,36 @@ class RecoverStalledNotificationsJob < ApplicationJob
       end
     end
 
+    # 3. Recover pending outbox records that were persisted in a business transaction but never dispatched
+    # (e.g. process crashed or terminated after database commit before asynchronous job enqueue)
+    pending_count = 0
+    pending_deliveries = NotificationDelivery.pending
+      .where("created_at < ?", 1.minute.ago)
+      .where("last_attempted_at IS NULL OR last_attempted_at < ?", NotificationDelivery::STALLED_TIMEOUT.ago)
+      .limit(batch_size)
+
+    pending_deliveries.find_each do |delivery|
+      begin
+        delivery.with_lock do
+          next unless delivery.pending? && delivery.created_at < 1.minute.ago
+          Rails.logger.info("[RecoverStalledNotificationsJob] Recovering unqueued pending outbox delivery ##{delivery.id} (#{delivery.notification_type} on #{delivery.record_type}##{delivery.record_id})")
+          delivery.update!(last_attempted_at: Time.current)
+          CustomerNotificationJob.perform_later(
+            delivery.notification_type,
+            delivery.record_type,
+            delivery.record_id
+          )
+          pending_count += 1
+        end
+      rescue StandardError => e
+        Rails.logger.error("[RecoverStalledNotificationsJob] Failed recovering pending delivery ##{delivery.id}: #{e.message}")
+      end
+    end
+
     {
       recovered_stalled: stalled_count,
-      retried_failed: retried_count
+      retried_failed: retried_count,
+      recovered_pending: pending_count
     }
   end
 end

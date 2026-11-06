@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 import type { User, AuthResponse } from '../types';
 import authService, { LogoutResult } from '../api/authService';
 import { TokenManager } from '../services/TokenManager';
+import PaymentAPI from '../api/payment';
 import { toast } from 'react-toastify';
 
 interface AuthContextType {
@@ -81,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // 1. Immediately clear local authentication state (0ms)
         setUser(null);
         TokenManager.clearTokenSync();
+        PaymentAPI.clearAllRefundIntents();
         if (typeof window !== 'undefined') {
             try {
                 localStorage.removeItem('shophub_current_user');

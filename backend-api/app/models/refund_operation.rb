@@ -3,14 +3,16 @@ class RefundOperation < ApplicationRecord
   belongs_to :payment
   belongs_to :requested_by, class_name: "User", optional: true
 
-  STATUSES = %w[requested submitted processed failed reconciliation_needed].freeze
+  STATUSES = %w[requested submitted processed failed reconciliation_needed rate_limited].freeze
 
   validates :amount, presence: true, numericality: { greater_than: 0 }
   validates :idempotency_key, presence: true, uniqueness: true
+  validates :gateway_refund_id, uniqueness: true, allow_nil: true
   validates :status, inclusion: { in: STATUSES }
+  validate :cannot_transition_from_processed, on: :update
 
   scope :processed, -> { where(status: "processed") }
-  scope :pending_review, -> { where(status: %w[submitted reconciliation_needed]) }
+  scope :pending_review, -> { where(status: %w[submitted reconciliation_needed rate_limited]) }
 
   def requested?
     status == "requested"
@@ -32,8 +34,22 @@ class RefundOperation < ApplicationRecord
     status == "reconciliation_needed"
   end
 
+  def rate_limited?
+    status == "rate_limited"
+  end
+
   def mark_submitted!
+    return false if processed?
     update!(status: "submitted")
+  end
+
+  def mark_rate_limited!(error_message)
+    return false if processed?
+    sanitized_error = error_message.to_s.gsub(/rzp_[a-zA-Z0-9_]+/, "[FILTERED]")
+    update!(
+      status: "rate_limited",
+      last_error: sanitized_error
+    )
   end
 
   def mark_processed!(gateway_id, gateway_data = {})
@@ -62,10 +78,20 @@ class RefundOperation < ApplicationRecord
   end
 
   def mark_reconciliation_needed!(error_message)
+    return false if processed?
+
     sanitized_error = error_message.to_s.gsub(/rzp_[a-zA-Z0-9_]+/, "[FILTERED]")
     update!(
       status: "reconciliation_needed",
       last_error: sanitized_error
     )
+  end
+
+  private
+
+  def cannot_transition_from_processed
+    if status_was == "processed" && status != "processed"
+      errors.add(:status, "cannot transition away from processed")
+    end
   end
 end

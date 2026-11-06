@@ -20,7 +20,6 @@ class NotificationDelivery < ApplicationRecord
   scope :stalled, -> {
     where(status: "sending")
       .where("last_attempted_at < ?", STALLED_TIMEOUT.ago)
-      .where("attempts_count < ?", MAX_ATTEMPTS)
   }
 
   scope :retryable_failures, -> {
@@ -96,6 +95,10 @@ class NotificationDelivery < ApplicationRecord
       last_error: sanitized_error,
       metadata: (metadata || {}).merge("last_failed_at" => Time.current.iso8601)
     )
+  end
+
+  def pending?
+    status == "pending"
   end
 
   def sending?
