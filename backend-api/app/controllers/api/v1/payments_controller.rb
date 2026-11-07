@@ -50,7 +50,7 @@ module Api
                 key_id: gateway.key_id,
                 order_id: order.id,
                 order_number: order.order_number,
-                is_reused: true
+                is_reused: true,
               },
               "payments.order_reused"
             )
@@ -81,7 +81,7 @@ module Api
               key_id: gateway.key_id,
               order_id: order.id,
               order_number: order.order_number,
-              is_reused: false
+              is_reused: false,
             },
             "payments.order_created",
             nil,
@@ -100,7 +100,7 @@ module Api
               key_id: gateway&.key_id || RazorpayService.key_id,
               order_id: order.id,
               order_number: order.order_number,
-              is_reused: true
+              is_reused: true,
             },
             "payments.order_reused"
           )
@@ -177,7 +177,7 @@ module Api
                   order_number: order.order_number,
                   status: order.status,
                   payment_status: order.payment_status,
-                  requires_review: order.status == "payment_requires_review"
+                  requires_review: order.status == "payment_requires_review",
                 },
                 "payments.verified"
               )
@@ -202,7 +202,7 @@ module Api
                   order_number: order.order_number,
                   status: order.status,
                   payment_status: order.payment_status,
-                  requires_review: true
+                  requires_review: true,
                 },
                 "payments.requires_review"
               )
@@ -222,7 +222,7 @@ module Api
                   order_number: order.order_number,
                   status: order.status,
                   payment_status: order.payment_status,
-                  requires_review: false
+                  requires_review: false,
                 },
                 "payments.verified"
               )
@@ -379,42 +379,29 @@ module Api
               when "refund.processed"
                 refund_entity = payload.dig("payload", "refund", "entity") || {}
                 gateway_refund_id = refund_entity["id"]
-                refund_amount_paise = refund_entity["amount"].to_i
-                refund_amount = (refund_amount_paise.to_d / 100).round(2)
                 notes = refund_entity["notes"] || {}
                 idempotency_key = notes["idempotency_key"].presence || refund_entity["idempotency_key"].presence
 
                 # Correlate by gateway_refund_id first, then by stable notes.idempotency_key
-                # ELIMINATE ambiguous amount-only fallback!
                 refund_op = nil
                 refund_op = payment.refund_operations.find_by(gateway_refund_id: gateway_refund_id) if gateway_refund_id.present?
                 refund_op ||= payment.refund_operations.find_by(idempotency_key: idempotency_key) if idempotency_key.present?
 
-                if refund_op.nil?
-                  # Ingest external direct refund initiated from gateway dashboard
-                  begin
-                    refund_op = payment.refund_operations.create!(
-                      amount: refund_amount,
-                      currency: payment.currency,
-                      status: "submitted",
-                      gateway_refund_id: gateway_refund_id,
-                      idempotency_key: "ext_rfnd_#{gateway_refund_id || SecureRandom.hex(12)}",
-                      reason: notes["refund_reason"].presence || "Direct gateway refund (#{gateway_refund_id})",
-                      gateway_response: event_payload
-                    )
-                  rescue ActiveRecord::RecordNotUnique
-                    refund_op = payment.refund_operations.find_by(gateway_refund_id: gateway_refund_id) ||
-                                RefundOperation.find_by(gateway_refund_id: gateway_refund_id)
-                  end
-                end
-
                 if refund_op.present?
+                  refund_op.observation_generation += 1
+                  refund_op.last_gateway_observed_at = Time.current
+                  refund_op.last_gateway_status = "processed"
+                  refund_op.save! if refund_op.changed?
+
                   RefundService.apply_refund_success!(
                     refund_op: refund_op,
                     gateway_refund_id: gateway_refund_id,
                     gateway_response: event_payload,
                     reason: notes["refund_reason"].presence || "Webhook refund.processed"
                   )
+                else
+                  # Unified external refund ingestion with payload validation & prospective math
+                  PaymentRefundAuditService.ingest_external_refund!(payment, refund_entity)
                 end
 
                 payment_event.update!(status: "completed")
@@ -431,6 +418,11 @@ module Api
                 refund_op ||= payment.refund_operations.find_by(idempotency_key: idempotency_key) if idempotency_key.present?
 
                 if refund_op.present?
+                  refund_op.observation_generation += 1
+                  refund_op.last_gateway_observed_at = Time.current
+                  refund_op.last_gateway_status = "failed"
+                  refund_op.save! if refund_op.changed?
+
                   if refund_op.processed?
                     payment_event.update!(status: "preserved_processed_state")
                   else
@@ -438,7 +430,8 @@ module Api
                     payment_event.update!(status: "failed")
                   end
                 else
-                  payment_event.update!(status: "unmatched_refund_failed")
+                  PaymentRefundAuditService.ingest_external_refund!(payment, refund_entity)
+                  payment_event.update!(status: "failed")
                 end
               end
             end
@@ -516,7 +509,7 @@ module Api
               idempotency_key: result[:refund_operation].idempotency_key,
               status: result[:refund_operation].status,
               operation_status: result[:refund_operation].status,
-              is_reused: result[:is_reused]
+              is_reused: result[:is_reused],
             },
             "common.success",
             result[:status] == "pending" ? "accepted" : "Refund processed successfully",

@@ -4,6 +4,7 @@ class Order < ApplicationRecord
   belongs_to :coupon, optional: true
   has_many :order_items, dependent: :destroy
   has_many :payments, dependent: :destroy
+  has_many :refund_operations, through: :payments
   has_one :coupon_redemption, dependent: :destroy
   has_many :order_fulfillment_events, dependent: :destroy
   has_many :order_returns, dependent: :destroy
@@ -41,7 +42,7 @@ class Order < ApplicationRecord
     "return_rejected" => %w[delivered],
     "returned" => [],
     "cancelled" => [],
-    "payment_requires_review" => %w[confirmed processing cancelled]
+    "payment_requires_review" => %w[confirmed processing cancelled],
   }.freeze
 
   validates :order_number, presence: true, uniqueness: true

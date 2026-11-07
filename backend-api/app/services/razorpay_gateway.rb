@@ -39,6 +39,24 @@ class RazorpayGateway
   # Malformed or incomplete response (2xx with unparseable body or missing entity ID)
   class MalformedResponseError < GatewayError; end
 
+  PaginationResult = Struct.new(
+    :items,
+    :complete,
+    :item_count,
+    :page_count,
+    :safety_cap_reached,
+    :failure_reason,
+    keyword_init: true
+  ) do
+    def complete?
+      !!complete
+    end
+
+    def safety_cap_reached?
+      !!safety_cap_reached
+    end
+  end
+
   attr_reader :key_id, :key_secret, :webhook_secret, :environment
   attr_accessor :test_http
 
@@ -106,7 +124,7 @@ class RazorpayGateway
 
   def configured?
     if Rails.env.production?
-      key_id.present? && key_secret.present? && !key_id.to_s.include?("placeholder")
+      key_id.present? && key_secret.present? && key_id.to_s.exclude?("placeholder")
     else
       key_id.present? && key_secret.present?
     end
@@ -135,7 +153,7 @@ class RazorpayGateway
           "amount" => amount_paise,
           "currency" => currency,
           "receipt" => receipt,
-          "status" => "created"
+          "status" => "created",
         }
       )
     end
@@ -191,7 +209,7 @@ class RazorpayGateway
           "payment_id" => payment_id,
           "amount" => amount_paise,
           "status" => "processed",
-          "notes" => notes
+          "notes" => notes,
         }
       )
     end
@@ -214,7 +232,7 @@ class RazorpayGateway
     handle_http_response(response, "process refund")
   rescue GatewayError
     raise
-  rescue Timeout::Error, Net::ReadTimeout, Net::OpenTimeout, Errno::ECONNRESET, Errno::ECONNREFUSED, SocketError => e
+  rescue Timeout::Error, Errno::ECONNRESET, Errno::ECONNREFUSED, SocketError => e
     safe_error = sanitize_error(e.message)
     Rails.logger.error("[RazorpayGateway] Refund network timeout: #{safe_error}")
     raise NetworkTimeoutError.new("Payment gateway network timeout: #{safe_error}")
@@ -224,6 +242,125 @@ class RazorpayGateway
     raise GatewayError, "Refund failed: #{safe_error}"
   end
 
+  # Fetches a single refund by ID
+  def fetch_refund(refund_id)
+    raise GatewayError, "Refund ID is required" if refund_id.blank?
+
+    if (Rails.env.test? && !test_http) || key_id == "rzp_test_placeholder_key"
+      return OpenStruct.new(
+        id: refund_id,
+        payment_id: "pay_test_#{SecureRandom.hex(8)}",
+        amount: 1000,
+        currency: "INR",
+        status: "processed",
+        created_at: Time.current.to_i,
+        to_h: {
+          "id" => refund_id,
+          "payment_id" => "pay_test_placeholder",
+          "amount" => 1000,
+          "currency" => "INR",
+          "status" => "processed",
+          "created_at" => Time.current.to_i,
+        }
+      )
+    end
+
+    response = HTTParty.get(
+      "https://api.razorpay.com/v1/refunds/#{refund_id}",
+      basic_auth: { username: key_id, password: key_secret },
+      headers: { "Content-Type" => "application/json", "User-Agent" => "Carty-Gateway/1.0" },
+      timeout: 15
+    )
+
+    handle_http_response(response, "fetch refund")
+  rescue GatewayError
+    raise
+  rescue Timeout::Error, Errno::ECONNRESET, Errno::ECONNREFUSED, SocketError => e
+    safe_error = sanitize_error(e.message)
+    Rails.logger.error("[RazorpayGateway] Fetch refund network timeout: #{safe_error}")
+    raise NetworkTimeoutError.new("Payment gateway network timeout: #{safe_error}")
+  rescue StandardError => e
+    safe_error = sanitize_error(e.message)
+    Rails.logger.error("[RazorpayGateway] Fetch refund failed: #{safe_error}")
+    raise GatewayError, "Fetch refund failed: #{safe_error}"
+  end
+
+  # Fetches multiple refunds for a payment across pagination pages
+  def fetch_all_payment_refunds(payment_id:, anchor_to: nil, max_pages: 5, limit: 100)
+    raise GatewayError, "Payment ID is required" if payment_id.blank?
+
+    if (Rails.env.test? && !test_http) || key_id == "rzp_test_placeholder_key"
+      return PaginationResult.new(
+        items: [],
+        complete: true,
+        item_count: 0,
+        page_count: 1,
+        safety_cap_reached: false,
+        failure_reason: nil
+      )
+    end
+
+    seen_ids = Set.new
+    deduped_items = []
+    skip = 0
+    anchor_timestamp = anchor_to || Time.current.to_i
+    actual_pages = 0
+
+    max_pages.times do |page_index|
+      actual_pages = page_index + 1
+      url = "https://api.razorpay.com/v1/payments/#{payment_id}/refunds?count=#{limit}&skip=#{skip}&to=#{anchor_timestamp}"
+
+      response = HTTParty.get(
+        url,
+        basic_auth: { username: key_id, password: key_secret },
+        headers: { "Content-Type" => "application/json", "User-Agent" => "Carty-Gateway/1.0" },
+        timeout: 15
+      )
+
+      result = handle_http_response(response, "list payment refunds")
+      items = result.items || result[:items] || result["items"] || []
+
+      items.each do |item|
+        item_h = item.respond_to?(:to_h) ? item.to_h : item
+        item_id = item_h["id"] || item_h[:id]
+        if item_id.present? && seen_ids.add?(item_id)
+          deduped_items << item_h
+        end
+      end
+
+      if items.size < limit
+        return PaginationResult.new(
+          items: deduped_items,
+          complete: true,
+          item_count: deduped_items.size,
+          page_count: actual_pages,
+          safety_cap_reached: false,
+          failure_reason: nil
+        )
+      end
+
+      skip += limit
+    end
+
+    PaginationResult.new(
+      items: deduped_items,
+      complete: false,
+      item_count: deduped_items.size,
+      page_count: max_pages,
+      safety_cap_reached: true,
+      failure_reason: :max_page_cap_reached
+    )
+  rescue HTTParty::Error, Timeout::Error, SocketError, Errno::ECONNRESET => e
+    PaginationResult.new(
+      items: deduped_items,
+      complete: false,
+      item_count: deduped_items.size,
+      page_count: actual_pages,
+      safety_cap_reached: false,
+      failure_reason: e.message
+    )
+  end
+
   private
 
   def handle_http_response(response, action_desc)
@@ -231,7 +368,8 @@ class RazorpayGateway
     body = JSON.parse(raw_body) rescue nil
 
     if response.code.between?(200, 299)
-      unless body.is_a?(Hash) && body["id"].present?
+      valid_entity = body.is_a?(Hash) && (body["id"].present? || body["entity"] == "collection" || body["items"].is_a?(Array))
+      unless valid_entity
         safe_body = sanitize_error(raw_body[0..120])
         raise MalformedResponseError.new(
           "Gateway 2xx response for #{action_desc} was malformed or missing entity ID (raw: #{safe_body})",

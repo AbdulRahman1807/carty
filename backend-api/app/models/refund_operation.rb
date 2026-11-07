@@ -2,6 +2,7 @@
 class RefundOperation < ApplicationRecord
   belongs_to :payment
   belongs_to :requested_by, class_name: "User", optional: true
+  has_many :reconciliation_anomalies, foreign_key: :existing_refund_operation_id, dependent: :restrict_with_exception, inverse_of: :existing_refund_operation
 
   STATUSES = %w[requested submitted processed failed reconciliation_needed rate_limited].freeze
 
@@ -9,10 +10,19 @@ class RefundOperation < ApplicationRecord
   validates :idempotency_key, presence: true, uniqueness: true
   validates :gateway_refund_id, uniqueness: true, allow_nil: true
   validates :status, inclusion: { in: STATUSES }
+  validates :observation_generation, numericality: { greater_than_or_equal_to: 0 }
+  validates :reconciliation_attempts_count, numericality: { greater_than_or_equal_to: 0 }
   validate :cannot_transition_from_processed, on: :update
 
   scope :processed, -> { where(status: "processed") }
   scope :pending_review, -> { where(status: %w[submitted reconciliation_needed rate_limited]) }
+  scope :claimable_for_reconciliation, -> {
+    where(status: %w[submitted reconciliation_needed rate_limited])
+      .where("claim_expires_at IS NULL OR claim_expires_at <= ?", Time.current)
+      .where("next_reconciliation_at IS NULL OR next_reconciliation_at <= ?", Time.current)
+  }
+  scope :requiring_manual_review, -> { where(requires_manual_review: true) }
+  scope :with_financial_discrepancy, -> { where(financial_discrepancy: true) }
 
   def requested?
     status == "requested"

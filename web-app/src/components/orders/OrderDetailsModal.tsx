@@ -1,6 +1,19 @@
-import { Order } from "../../api/order";
+import { useState } from "react";
+import { Order, RefundOperation } from "../../api/order";
+import { AdminRefundAPI } from "../../api/adminRefund";
 import Button from "../ui/Button";
-import { Package, Truck, CheckCircle, XCircle, Clock } from "lucide-react";
+import {
+    Package,
+    Truck,
+    CheckCircle,
+    XCircle,
+    Clock,
+    AlertTriangle,
+    RefreshCw,
+    ShieldAlert,
+    ArrowDownCircle,
+} from "lucide-react";
+import { toast } from "react-toastify";
 
 interface Props {
     order: Order;
@@ -10,6 +23,8 @@ interface Props {
 }
 
 export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayment, isLoading }: Props) {
+    const [reconcilingId, setReconcilingId] = useState<number | null>(null);
+
     const statuses = [
         { value: "pending", label: "Pending", icon: Clock, color: "text-amber-600 bg-amber-50" },
         { value: "confirmed", label: "Confirmed", icon: CheckCircle, color: "text-blue-600 bg-blue-50" },
@@ -18,8 +33,44 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayme
         { value: "cancelled", label: "Cancelled", icon: XCircle, color: "text-red-600 bg-red-50" },
     ];
     const isLocked = order?.status === "cancelled" || order?.status === "delivered";
+
+    const refundOperations: RefundOperation[] = [
+        ...(order?.refund_operations || []),
+        ...(order?.payments?.flatMap((p) => p.refund_operations || []) || []),
+    ].filter((op, idx, arr) => arr.findIndex((x) => x.id === op.id) === idx);
+
+    const hasDiscrepancy =
+        order?.status === "payment_requires_review" ||
+        order?.payments?.some((p) => p.financial_discrepancy || p.requires_manual_review) ||
+        refundOperations.some((r) => r.financial_discrepancy || r.requires_manual_review);
+
+    const handleReconcile = async (refundId: number) => {
+        setReconcilingId(refundId);
+        try {
+            const response = await AdminRefundAPI.reconcile(refundId);
+            toast.info(response.message || `Reconciliation queued for refund #${refundId} (HTTP 202 Accepted)`);
+        } catch (err: any) {
+            toast.error(err?.message || "Failed to initiate reconciliation");
+        } finally {
+            setReconcilingId(null);
+        }
+    };
+
     return (
         <div className="space-y-8">
+            {/* Discrepancy & Manual Review Alert Banner */}
+            {hasDiscrepancy && (
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-amber-900 flex items-start gap-3">
+                    <AlertTriangle className="w-5 h-5 text-amber-600 mt-0.5 shrink-0" />
+                    <div>
+                        <h4 className="font-bold text-sm">Financial Discrepancy & Manual Review Required</h4>
+                        <p className="text-xs text-amber-700 mt-1">
+                            This order has an unresolved financial discrepancy, an ambiguous gateway status, or a flagged refund requiring manual operator attention.
+                        </p>
+                    </div>
+                </div>
+            )}
+
             {/* Header Info */}
             <div className="grid grid-cols-2 gap-8">
                 <div>
@@ -99,7 +150,6 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayme
                                         {item.product_name ?? "Unknown Product"}
                                     </td>
 
-                                    {/* FIXED */}
                                     <td className="px-4 py-4 text-right text-neutral-600">
                                         ₹{(Number(item.price) || 0).toFixed(2)}
                                     </td>
@@ -108,7 +158,6 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayme
                                         {item.quantity}
                                     </td>
 
-                                    {/* FIXED */}
                                     <td className="px-4 py-4 text-right font-bold text-neutral-900">
                                         ₹{(Number(item.total) || 0).toFixed(2)}
                                     </td>
@@ -130,13 +179,15 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayme
                 </div>
             </div>
 
-            {/* Payment Status */}
+            {/* Payment Status & Details */}
             <div className="flex items-center justify-between p-4 bg-primary-50 rounded-2xl border border-primary-100">
                 <div className="flex items-center gap-3">
                     <div
                         className={`w-10 h-10 rounded-full flex items-center justify-center ${
                             order?.payment_status === "paid"
                                 ? "bg-green-100 text-green-600"
+                                : order?.payment_status === "partially_refunded"
+                                ? "bg-amber-100 text-amber-600"
                                 : "bg-primary-100 text-primary-600"
                         }`}
                     >
@@ -148,12 +199,12 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayme
                             Payment Status
                         </p>
                         <p className="font-bold text-neutral-900 capitalize">
-                            {order?.payment_status ?? "unpaid"}
+                            {order?.payment_status?.replace("_", " ") ?? "unpaid"}
                         </p>
                     </div>
                 </div>
 
-                {order?.payment_status !== "paid" && onUpdatePayment && (
+                {order?.payment_status !== "paid" && order?.payment_status !== "partially_refunded" && onUpdatePayment && (
                     <Button
                         size="sm"
                         onClick={() => {
@@ -165,6 +216,88 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayme
                     >
                         Mark as Paid
                     </Button>
+                )}
+            </div>
+
+            {/* Refund Ledger & Reconciliation Section */}
+            <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-neutral-900 flex items-center gap-2">
+                        <ArrowDownCircle className="w-4 h-4 text-neutral-600" />
+                        Refund History & Reconciliation ({refundOperations.length})
+                    </h3>
+                </div>
+
+                {refundOperations.length === 0 ? (
+                    <div className="p-4 rounded-xl border border-dashed border-neutral-200 text-center text-xs text-neutral-500">
+                        No refund operations recorded for this order.
+                    </div>
+                ) : (
+                    <div className="border border-neutral-100 rounded-2xl overflow-hidden divide-y divide-neutral-100">
+                        {refundOperations.map((refund) => (
+                            <div key={refund.id} className="p-4 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-neutral-50/50 transition-colors">
+                                <div className="space-y-1">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <span className="font-bold text-sm text-neutral-900">
+                                            ₹{(Number(refund.amount) || 0).toFixed(2)}
+                                        </span>
+                                        <span className={`px-2 py-0.5 rounded-full text-xs font-medium uppercase tracking-wider ${
+                                            refund.status === "processed"
+                                                ? "bg-green-100 text-green-700"
+                                                : refund.status === "failed"
+                                                ? "bg-red-100 text-red-700"
+                                                : refund.status === "reconciliation_needed"
+                                                ? "bg-orange-100 text-orange-700"
+                                                : refund.status === "rate_limited"
+                                                ? "bg-purple-100 text-purple-700"
+                                                : "bg-amber-100 text-amber-700"
+                                        }`}>
+                                            {refund.status.replace("_", " ")}
+                                        </span>
+                                        {refund.financial_discrepancy && (
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200">
+                                                <ShieldAlert className="w-3 h-3" />
+                                                Discrepancy: ₹{(Number(refund.discrepancy_amount) || 0).toFixed(2)}
+                                            </span>
+                                        )}
+                                        {refund.requires_manual_review && (
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                                <AlertTriangle className="w-3 h-3" />
+                                                Manual Review
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="flex items-center gap-4 text-xs text-neutral-500 flex-wrap">
+                                        <span>ID: #{refund.id}</span>
+                                        {refund.gateway_refund_id && (
+                                            <span className="font-mono">Gateway: {refund.gateway_refund_id}</span>
+                                        )}
+                                        {refund.created_at && (
+                                            <span>{new Date(refund.created_at).toLocaleString()}</span>
+                                        )}
+                                    </div>
+                                    {refund.manual_review_reason && (
+                                        <p className="text-xs text-amber-800 bg-amber-50/80 px-2 py-1 rounded border border-amber-200/50 mt-1">
+                                            <span className="font-semibold">Reason:</span> {refund.manual_review_reason}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div className="shrink-0 flex items-center gap-2">
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => handleReconcile(refund.id)}
+                                        disabled={reconcilingId === refund.id}
+                                        isLoading={reconcilingId === refund.id}
+                                        leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${reconcilingId === refund.id ? "animate-spin" : ""}`} />}
+                                    >
+                                        Reconcile
+                                    </Button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
                 )}
             </div>
         </div>

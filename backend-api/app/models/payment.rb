@@ -2,6 +2,9 @@ class Payment < ApplicationRecord
   belongs_to :order
   has_many :payment_events, dependent: :nullify
   has_many :refund_operations, dependent: :destroy
+  has_many :reconciliation_anomalies, foreign_key: :existing_payment_id, dependent: :restrict_with_exception, inverse_of: :existing_payment
+
+  LOOKBACK_WINDOW = 180.days
 
   delegate :org_id, :organization, to: :order, allow_nil: true
 
@@ -15,6 +18,40 @@ class Payment < ApplicationRecord
   scope :completed, -> { where(status: "completed") }
   scope :failed, -> { where(status: "failed") }
   scope :refunded, -> { where(status: %w[refunded partially_refunded]) }
+
+  # Batch 2B Audit Scopes:
+  scope :eligible_for_active_refund_audit, -> {
+    where(status: %w[completed partially_refunded])
+      .where(financial_discrepancy: false)
+      .where(requires_manual_review: false)
+      .where(created_at: LOOKBACK_WINDOW.ago..)
+      .where("last_refund_audited_at IS NULL OR last_refund_audited_at <= ?", 24.hours.ago)
+  }
+
+  scope :eligible_for_settled_refund_audit, -> {
+    where(status: "refunded")
+      .where(financial_discrepancy: false)
+      .where(requires_manual_review: false)
+      .where(created_at: LOOKBACK_WINDOW.ago..)
+      .where(
+        "(updated_at <= :seven_days_ago AND (last_refund_audited_at IS NULL OR last_refund_audited_at <= updated_at)) OR " \
+        "(last_refund_audited_at <= :ninety_days_ago)",
+        seven_days_ago: 7.days.ago,
+        ninety_days_ago: 90.days.ago
+      )
+  }
+
+  scope :requiring_operator_review, -> {
+    where("financial_discrepancy = TRUE OR requires_manual_review = TRUE")
+  }
+
+  scope :aged_with_unresolved_operations, -> {
+    where(payments: { created_at: ...LOOKBACK_WINDOW.ago })
+      .joins(:refund_operations)
+      .where(refund_operations: { status: %w[submitted reconciliation_needed] })
+      .where("payments.last_refund_audited_at IS NULL OR payments.last_refund_audited_at <= ?", 7.days.ago)
+      .distinct
+  }
 
   def pending?
     status == "pending"
@@ -73,6 +110,7 @@ class Payment < ApplicationRecord
     )
   end
 
+  # rubocop:disable Rails/SkipsModelValidations
   def anonymize_customer_pii!
     if gateway_response.is_a?(Hash) && gateway_response.present?
       scrubbed = gateway_response.deep_dup
@@ -96,15 +134,13 @@ class Payment < ApplicationRecord
       end
     end
   end
+  # rubocop:enable Rails/SkipsModelValidations
 
   def scrub_pii_hash!(hash)
     pii_keys = %w[email contact phone customer_name customer_email customer_phone cardholder_name vpa notes billing_address shipping_address]
     hash.each do |k, v|
       key_str = k.to_s.downcase
-      if pii_keys.include?(key_str)
-        hash[k] = "[REDACTED]"
-      elsif key_str == "name" && (hash.key?("network") || hash.key?("last4") || hash.key?("card"))
-        # Specific redaction for cardholder name without touching generic names
+      if pii_keys.include?(key_str) || (key_str == "name" && (hash.key?("network") || hash.key?("last4") || hash.key?("card")))
         hash[k] = "[REDACTED]"
       elsif v.is_a?(Hash)
         scrub_pii_hash!(v)

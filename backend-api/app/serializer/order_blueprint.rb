@@ -28,5 +28,7 @@ class OrderBlueprint < Blueprinter::Base
   view :admin do
     association :order_fulfillment_events, blueprint: OrderFulfillmentEventBlueprint, view: :admin
     association :order_returns, blueprint: OrderReturnBlueprint, view: :admin
+    association :payments, blueprint: PaymentBlueprint, view: :admin
+    association :refund_operations, blueprint: RefundOperationBlueprint
   end
 end

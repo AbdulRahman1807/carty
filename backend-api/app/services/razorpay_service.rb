@@ -35,7 +35,7 @@ class RazorpayService
 
   def self.configured?
     if Rails.env.production?
-      key_id.present? && key_secret.present? && !key_id.to_s.include?("placeholder")
+      key_id.present? && key_secret.present? && key_id.to_s.exclude?("placeholder")
     else
       key_id.present? && key_secret.present?
     end
@@ -105,5 +105,42 @@ class RazorpayService
     raise NetworkTimeoutError.new(e.message)
   rescue RazorpayGateway::GatewayError => e
     raise PaymentError.new(e.message, http_code: e.http_code, error_data: e.error_data)
+  end
+
+  # Fetches a single refund using standalone platform credentials
+  def self.fetch_refund(refund_id)
+    gateway = RazorpayGateway.for_standalone
+    raise PaymentError, "Payment gateway is not configured" unless gateway
+
+    gateway.fetch_refund(refund_id)
+  rescue RazorpayGateway::RateLimitedError => e
+    raise RateLimitedError.new(e.message, http_code: e.http_code, error_data: e.error_data)
+  rescue RazorpayGateway::GatewayTimeoutError => e
+    raise GatewayTimeoutError.new(e.message, http_code: e.http_code, error_data: e.error_data)
+  rescue RazorpayGateway::ConflictError => e
+    raise ConflictError.new(e.message, http_code: e.http_code, error_data: e.error_data)
+  rescue RazorpayGateway::MalformedResponseError => e
+    raise MalformedResponseError.new(e.message, http_code: e.http_code, error_data: e.error_data)
+  rescue RazorpayGateway::ClientError => e
+    raise ClientError.new(e.message, http_code: e.http_code, error_data: e.error_data)
+  rescue RazorpayGateway::ServerError => e
+    raise ServerError.new(e.message, http_code: e.http_code, error_data: e.error_data)
+  rescue RazorpayGateway::NetworkTimeoutError => e
+    raise NetworkTimeoutError.new(e.message)
+  rescue RazorpayGateway::GatewayError => e
+    raise PaymentError.new(e.message, http_code: e.http_code, error_data: e.error_data)
+  end
+
+  # Fetches all refunds for a payment across pagination pages
+  def self.fetch_all_payment_refunds(payment_id:, anchor_to: nil, max_pages: 5, limit: 100)
+    gateway = RazorpayGateway.for_standalone
+    raise PaymentError, "Payment gateway is not configured" unless gateway
+
+    gateway.fetch_all_payment_refunds(
+      payment_id: payment_id,
+      anchor_to: anchor_to,
+      max_pages: max_pages,
+      limit: limit
+    )
   end
 end

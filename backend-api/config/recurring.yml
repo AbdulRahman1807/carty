@@ -6,6 +6,12 @@ default: &default
   recover_stalled_notifications:
     class: RecoverStalledNotificationsJob
     schedule: "every 5 minutes"
+  reconcile_refunds:
+    class: RefundReconciliationJob
+    schedule: "every 5 minutes"
+  audit_payment_refunds:
+    class: PaymentRefundAuditJob
+    schedule: "every 1 hour"
 
 production:
   <<: *default

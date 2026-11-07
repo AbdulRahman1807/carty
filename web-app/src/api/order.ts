@@ -10,11 +10,53 @@ export interface OrderItem {
     product?: any;
 }
 
+export interface RefundOperation {
+    id: number;
+    payment_id: number;
+    order_id?: number;
+    order_number?: string;
+    amount: number;
+    currency: string;
+    status: "requested" | "submitted" | "rate_limited" | "reconciliation_needed" | "processed" | "failed";
+    gateway_refund_id?: string;
+    reason?: string;
+    idempotency_key?: string;
+    financial_discrepancy: boolean;
+    discrepancy_amount: number;
+    requires_manual_review: boolean;
+    manual_review_reason?: string;
+    last_gateway_status?: string;
+    last_gateway_observed_at?: string;
+    reconciliation_attempts_count: number;
+    next_reconciliation_at?: string;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface Payment {
+    id: number;
+    order_id: number;
+    amount: number;
+    currency: string;
+    status: string;
+    provider: string;
+    gateway_payment_id?: string;
+    payment_reference?: string;
+    gateway_order_id?: string;
+    total_refunded_amount: number;
+    financial_discrepancy: boolean;
+    requires_manual_review: boolean;
+    last_refund_audited_at?: string;
+    created_at: string;
+    updated_at: string;
+    refund_operations?: RefundOperation[];
+}
+
 export interface Order {
     id: number;
     order_number: string;
-    status: "pending" | "confirmed" | "shipped" | "delivered" | "cancelled";
-    payment_status: "unpaid" | "paid" | "refunded";
+    status: "pending" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled" | "payment_requires_review";
+    payment_status: "unpaid" | "paid" | "refunded" | "partially_refunded";
     subtotal: number;
     tax: number;
     shipping_fee: number;
@@ -26,6 +68,8 @@ export interface Order {
         email_address: string;
     };
     order_items: OrderItem[];
+    payments?: Payment[];
+    refund_operations?: RefundOperation[];
 }
 
 const BASE_PATH = "/orders";

@@ -124,6 +124,15 @@ Rails.application.routes.draw do
       post  "admin/storefront/publish", to: "storefronts#publish"
       post  "admin/storefront/unpublish", to: "storefronts#unpublish"
 
+      # Admin Refunds & Reconciliation
+      namespace :admin do
+        resources :refunds, only: [:index] do
+          member do
+            post :reconcile
+          end
+        end
+      end
+
       get "dashboard", to: "dashboard#index"
       get "health",    to: "health#show"
     end

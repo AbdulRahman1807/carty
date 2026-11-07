@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_06_120000) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_07_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -64,6 +64,14 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_06_120000) do
     t.index ["user_id", "address_type"], name: "index_unique_default_address_per_user_and_type", unique: true, where: "(is_default = true)"
     t.index ["user_id", "is_default"], name: "index_addresses_on_user_id_and_is_default"
     t.index ["user_id"], name: "index_addresses_on_user_id"
+  end
+
+  create_table "audit_rate_limits", force: :cascade do |t|
+    t.datetime "bucket_hour", null: false
+    t.integer "requests_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["bucket_hour"], name: "index_audit_rate_limits_on_bucket_hour", unique: true
   end
 
   create_table "cart_items", force: :cascade do |t|
@@ -349,10 +357,16 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_06_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "gateway_payment_id"
+    t.boolean "financial_discrepancy", default: false, null: false
+    t.boolean "requires_manual_review", default: false, null: false
+    t.datetime "last_refund_audited_at"
+    t.index ["financial_discrepancy"], name: "index_payments_on_financial_discrepancy", where: "(financial_discrepancy = true)"
     t.index ["gateway_payment_id"], name: "index_payments_on_gateway_payment_id"
     t.index ["order_id"], name: "index_payments_on_order_id"
     t.index ["order_id"], name: "index_unique_pending_payment_per_order", unique: true, where: "((status)::text = 'pending'::text)"
     t.index ["payment_reference"], name: "index_payments_on_payment_reference", unique: true
+    t.index ["requires_manual_review"], name: "index_payments_on_requires_manual_review", where: "(requires_manual_review = true)"
+    t.index ["status", "last_refund_audited_at"], name: "index_payments_on_refund_audit_rotation", where: "((status)::text = ANY ((ARRAY['completed'::character varying, 'partially_refunded'::character varying, 'refunded'::character varying])::text[]))"
     t.check_constraint "amount > 0::numeric", name: "check_payments_amount_positive"
   end
 
@@ -407,6 +421,31 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_06_120000) do
     t.index ["status"], name: "index_products_on_status"
   end
 
+  create_table "reconciliation_anomalies", force: :cascade do |t|
+    t.string "gateway_refund_id", null: false
+    t.bigint "existing_refund_operation_id"
+    t.bigint "existing_payment_id"
+    t.bigint "conflicting_refund_operation_id"
+    t.bigint "conflicting_payment_id"
+    t.string "anomaly_type", null: false
+    t.text "reason"
+    t.jsonb "details"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_reconciliation_anomalies_on_created_at"
+    t.index ["gateway_refund_id"], name: "index_reconciliation_anomalies_on_gateway_refund_id"
+  end
+
+  create_table "reconciliation_anomaly_resolutions", force: :cascade do |t|
+    t.bigint "reconciliation_anomaly_id", null: false
+    t.bigint "admin_user_id"
+    t.string "resolution_action", null: false
+    t.text "notes", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["reconciliation_anomaly_id"], name: "idx_on_reconciliation_anomaly_id_e24a25ef36"
+  end
+
   create_table "refund_operations", force: :cascade do |t|
     t.bigint "payment_id", null: false
     t.bigint "requested_by_id"
@@ -420,11 +459,27 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_06_120000) do
     t.text "last_error"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "reconciliation_attempts_count", default: 0, null: false
+    t.datetime "last_reconciliation_attempted_at"
+    t.datetime "last_gateway_observed_at"
+    t.integer "observation_generation", default: 0, null: false
+    t.datetime "next_reconciliation_at"
+    t.string "last_gateway_status"
+    t.string "claim_token"
+    t.datetime "claim_started_at"
+    t.datetime "claim_expires_at"
+    t.boolean "financial_discrepancy", default: false, null: false
+    t.decimal "discrepancy_amount", precision: 12, scale: 2
+    t.boolean "requires_manual_review", default: false, null: false
+    t.text "manual_review_reason"
+    t.index ["financial_discrepancy"], name: "index_refund_operations_on_discrepancy", where: "(financial_discrepancy = true)"
     t.index ["gateway_refund_id"], name: "index_refund_operations_on_gateway_refund_id"
     t.index ["gateway_refund_id"], name: "index_refund_operations_on_unique_gateway_refund_id", unique: true, where: "(gateway_refund_id IS NOT NULL)"
     t.index ["idempotency_key"], name: "index_refund_operations_on_idempotency_key", unique: true
     t.index ["payment_id"], name: "index_refund_operations_on_payment_id"
     t.index ["requested_by_id"], name: "index_refund_operations_on_requested_by_id"
+    t.index ["requires_manual_review"], name: "index_refund_operations_on_manual_review", where: "(requires_manual_review = true)"
+    t.index ["status", "claim_expires_at", "next_reconciliation_at"], name: "index_refund_operations_on_claim_poll", where: "((status)::text = ANY ((ARRAY['submitted'::character varying, 'reconciliation_needed'::character varying, 'rate_limited'::character varying])::text[]))"
     t.index ["status"], name: "index_refund_operations_on_status"
   end
 
@@ -650,6 +705,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_06_120000) do
   add_foreign_key "product_variants", "products"
   add_foreign_key "products", "categories"
   add_foreign_key "products", "organizations", column: "org_id"
+  add_foreign_key "reconciliation_anomalies", "payments", column: "existing_payment_id", on_delete: :restrict
+  add_foreign_key "reconciliation_anomalies", "refund_operations", column: "existing_refund_operation_id", on_delete: :restrict
+  add_foreign_key "reconciliation_anomaly_resolutions", "reconciliation_anomalies", on_delete: :restrict
   add_foreign_key "refund_operations", "payments"
   add_foreign_key "refund_operations", "users", column: "requested_by_id"
   add_foreign_key "sessions", "users"

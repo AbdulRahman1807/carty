@@ -20,11 +20,12 @@ require "minitest/mock"
 module ActiveSupport
   class TestCase
     # Run tests in parallel with specified workers
-    parallel_workers = if ENV["PARALLEL_WORKERS"].present?
-                         ENV["PARALLEL_WORKERS"].to_i
-                       else
-                         [Concurrent.processor_count, 4].min
-                       end
+    parallel_workers =
+      if ENV["PARALLEL_WORKERS"].present?
+        ENV["PARALLEL_WORKERS"].to_i
+      else
+        [Concurrent.processor_count, 4].min
+      end
     parallelize(workers: parallel_workers) unless parallel_workers == 1
 
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
@@ -54,6 +55,7 @@ module ActiveSupport
   end
 end
 
+
 module ActionDispatch
   module Integration
     class Session
@@ -82,7 +84,7 @@ module ActionDispatch
   end
 
   class IntegrationTest
-    def without_tenant(&block)
+    def without_tenant(&_block)
       sess = integration_session
       sess.instance_variable_set(:@disable_default_tenant, true)
       yield
@@ -98,6 +100,3 @@ module ActionDispatch
     end
   end
 end
-
-
-
