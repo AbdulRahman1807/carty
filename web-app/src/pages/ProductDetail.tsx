@@ -68,7 +68,11 @@ export default function ProductDetail() {
       });
       toast.success('Product successfully added to cart');
     } catch (error: any) {
-      toast.error(error.message || 'Failed to add to cart. Please try again.');
+      const rawMsg = error?.message || 'Failed to add to cart. Please try again.';
+      const msg = (/only \d+ items? available/i.test(rawMsg) || /exceeds available stock/i.test(rawMsg))
+        ? 'Limited stock available. The requested quantity exceeds currently available inventory.'
+        : rawMsg;
+      toast.error(msg);
     }
   };
 
@@ -83,7 +87,11 @@ export default function ProductDetail() {
       });
       navigate('/checkout');
     } catch (error: any) {
-      toast.error(error.message || 'Failed to add to cart. Please try again.');
+      const rawMsg = error?.message || 'Failed to add to cart. Please try again.';
+      const msg = (/only \d+ items? available/i.test(rawMsg) || /exceeds available stock/i.test(rawMsg))
+        ? 'Limited stock available. The requested quantity exceeds currently available inventory.'
+        : rawMsg;
+      toast.error(msg);
     }
   };
 
@@ -246,7 +254,7 @@ export default function ProductDetail() {
               </span>
               {selectedVariant && selectedVariant.stock <= 5 && selectedVariant.stock > 0 && (
                 <span className="text-xs text-amber-600 font-bold px-2 py-0.5 bg-amber-50 border border-amber-200 rounded-full">
-                  Only {selectedVariant.stock} left!
+                  Limited stock available — order soon!
                 </span>
               )}
               {selectedVariant && selectedVariant.stock === 0 && (

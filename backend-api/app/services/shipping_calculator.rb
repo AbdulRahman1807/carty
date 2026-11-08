@@ -8,7 +8,7 @@ class ShippingCalculator
   DEFAULT_REMOTE_ZONES = [
     "Andaman and Nicobar Islands",
     "Ladakh",
-    "Lakshadweep"
+    "Lakshadweep",
   ].freeze
   DEFAULT_UNSERVICEABLE_PINCODES = %w[000000 999999].freeze
 
@@ -19,6 +19,9 @@ class ShippingCalculator
     :serviceable,
     :error_message,
     :details,
+    :logistics_tier,
+    :estimated_delivery_days,
+    :estimated_delivery_label,
     keyword_init: true
   )
 
@@ -73,32 +76,50 @@ class ShippingCalculator
 
     # Validates serviceability for a given address
     # Address can be a Hash, ActionController::Parameters, JSON string, or nil.
-    def serviceability(address)
+    def serviceability(address, organization = nil)
       addr = normalize_address(address)
       return { serviceable: true, error_message: nil } if addr.blank?
+
+      country = addr["country"].to_s.strip.upcase.presence || "IN"
+      unless AddressMetadata.delivery_supported?(country, organization)
+        c_name = AddressMetadata.country_name(country)
+        return {
+          serviceable: false,
+          error_message: "Shipping is currently only available within India. Delivery to #{c_name} is not available.",
+        }
+      end
 
       pincode = extract_pincode(addr)
       if pincode.blank?
         return {
           serviceable: false,
-          error_message: "Postal code is required for delivery"
+          error_message: "Postal code is required for delivery",
         }
       end
 
-      # Validate 6-digit Indian postal code format
-      unless pincode.match?(/\A[1-9]\d{5}\z/)
-        return {
-          serviceable: false,
-          error_message: "Invalid 6-digit postal code format: #{pincode}"
-        }
-      end
+      if country == "IN"
+        # Validate 6-digit Indian postal code format
+        unless pincode.match?(/\A[1-9]\d{5}\z/)
+          return {
+            serviceable: false,
+            error_message: "Invalid 6-digit postal code format: #{pincode}",
+          }
+        end
 
-      # Check blacklist/unserviceable areas
-      if unserviceable_pincodes.include?(pincode)
-        return {
-          serviceable: false,
-          error_message: "Delivery is currently unserviceable for pincode #{pincode}"
-        }
+        # Check blacklist/unserviceable areas
+        if unserviceable_pincodes.include?(pincode)
+          return {
+            serviceable: false,
+            error_message: "Delivery is currently unserviceable for pincode #{pincode}",
+          }
+        end
+      else
+        unless AddressMetadata.postal_valid?(country, pincode)
+          return {
+            serviceable: false,
+            error_message: "Invalid postal code format for #{AddressMetadata.country_name(country)}: #{pincode}",
+          }
+        end
       end
 
       { serviceable: true, error_message: nil }
@@ -110,7 +131,7 @@ class ShippingCalculator
       addr = normalize_address(address)
 
       # 1. Serviceability check
-      svc = serviceability(addr)
+      svc = serviceability(addr, organization)
       unless svc[:serviceable]
         return CalculationResult.new(
           shipping_fee: BigDecimal("0.00"),
@@ -118,7 +139,10 @@ class ShippingCalculator
           rule_applied: "unserviceable_location",
           serviceable: false,
           error_message: svc[:error_message],
-          details: { reason: svc[:error_message] }
+          details: { reason: svc[:error_message] },
+          logistics_tier: :unserviceable,
+          estimated_delivery_days: nil,
+          estimated_delivery_label: "Unserviceable"
         )
       end
 
@@ -130,12 +154,19 @@ class ShippingCalculator
           rule_applied: "no_address_provided",
           serviceable: true,
           error_message: nil,
-          details: { note: "Shipping calculated when delivery address is provided" }
+          details: { note: "Shipping calculated when delivery address is provided" },
+          logistics_tier: :standard,
+          estimated_delivery_days: nil,
+          estimated_delivery_label: "Standard Delivery (estimate calculated at checkout)",
         )
       end
 
+      state = addr["state"].to_s.strip
+      tier = resolve_logistics_tier(state)
+
       store = organization || (defined?(Current) ? Current.store : nil)
       store_biz = store&.business_settings.is_a?(Hash) ? store.business_settings : {}
+      sla = delivery_sla_for_tier(tier, store_biz)
 
       effective_flat_rate = if store_biz["shipping_flat_rate"].present?
         BigDecimal(store_biz["shipping_flat_rate"].to_s)
@@ -165,13 +196,15 @@ class ShippingCalculator
           error_message: nil,
           details: {
             threshold: effective_threshold.to_f,
-            subtotal: subtotal_bd.to_f
-          }
+            subtotal: subtotal_bd.to_f,
+          },
+          logistics_tier: tier,
+          estimated_delivery_days: sla[:days],
+          estimated_delivery_label: sla[:label],
         )
       end
 
       # 4. Regional rules (e.g. Remote zones like Andaman & Nicobar, Ladakh, Lakshadweep)
-      state = addr["state"].to_s.strip
       if remote_zone?(state)
         total_fee = (effective_flat_rate + effective_surcharge).round(2, BigDecimal::ROUND_HALF_UP)
         return CalculationResult.new(
@@ -183,8 +216,11 @@ class ShippingCalculator
           details: {
             zone: state,
             base_rate: effective_flat_rate.to_f,
-            surcharge: effective_surcharge.to_f
-          }
+            surcharge: effective_surcharge.to_f,
+          },
+          logistics_tier: :remote,
+          estimated_delivery_days: sla[:days],
+          estimated_delivery_label: sla[:label],
         )
       end
 
@@ -197,8 +233,11 @@ class ShippingCalculator
         error_message: nil,
         details: {
           rate: effective_flat_rate.to_f,
-          free_shipping_threshold: effective_threshold&.to_f
-        }
+          free_shipping_threshold: effective_threshold&.to_f,
+        },
+        logistics_tier: tier,
+        estimated_delivery_days: sla[:days],
+        estimated_delivery_label: sla[:label],
       )
     end
 
@@ -239,6 +278,21 @@ class ShippingCalculator
       return false if state.blank?
 
       remote_zones.any? { |rz| rz.casecmp?(state) }
+    end
+
+    def resolve_logistics_tier(state)
+      remote_zone?(state) ? :remote : :standard
+    end
+
+    def delivery_sla_for_tier(tier, store_biz = {})
+      case tier
+      when :remote
+        days = store_biz["remote_delivery_days"].presence || "5-8 business days"
+        { days: days, label: "Remote Area Delivery (estimated #{days})" }
+      else
+        days = store_biz["standard_delivery_days"].presence || "3-5 business days"
+        { days: days, label: "Standard Delivery (estimated #{days})" }
+      end
     end
   end
 end

@@ -10,12 +10,14 @@ import { toast } from 'react-toastify';
 const { auth, messages } = UI_CONFIG;
 
 export default function Login() {
-  const [identifier, setIdentifier] = useState('');
+  const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const initialEmail = searchParams.get('email') || '';
+  const [identifier, setIdentifier] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const { login, isLoading } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
 
   const from = location.state?.from?.pathname || ROUTES.HOME;
 

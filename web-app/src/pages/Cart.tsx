@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-import { Trash2, Plus, Minus, ShoppingBag, ArrowRight, Tag, Check } from 'lucide-react';
+import { Trash2, Plus, Minus, ShoppingBag, ArrowRight, Tag, Check, AlertCircle, AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '../config/routes.constants';
 import { useCart } from '../contexts/CartContext';
 import { useStorefront } from '../contexts/StorefrontContext';
+import { cartService } from '../services/cartService';
 import { toast } from 'react-toastify';
 import { CartItemSkeleton } from '../components/ui/Skeleton';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
@@ -12,6 +13,8 @@ export default function Cart() {
   const {
     items,
     subtotal,
+    cart,
+    refreshCart,
     isLoading,
     updateQuantity,
     removeFromCart,
@@ -27,6 +30,20 @@ export default function Cart() {
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [itemToRemove, setItemToRemove] = useState<{ id: number, name: string } | null>(null);
+  const [isAcknowledgingPrices, setIsAcknowledgingPrices] = useState(false);
+
+  const handleAcknowledgePrices = async () => {
+    try {
+      setIsAcknowledgingPrices(true);
+      await cartService.acknowledgePrices();
+      await refreshCart();
+      toast.success('Updated prices acknowledged');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to acknowledge updated prices');
+    } finally {
+      setIsAcknowledgingPrices(false);
+    }
+  };
 
   const freeShippingThreshold = storefront?.policies?.free_shipping_threshold ?? 999;
   const shippingFlatRate = storefront?.policies?.shipping_flat_rate ?? 50;
@@ -38,9 +55,21 @@ export default function Cart() {
     ? Math.min((subtotal / freeShippingThreshold) * 100, 100)
     : 100;
 
+  const hasUnavailableItems = Boolean(cart?.has_unavailable_items || items.some(i => i.is_available === false));
+  const hasPriceChanges = Boolean(cart?.has_price_changes || items.some(i => i.price_changed));
+
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, []);
+    refreshCart();
+  }, [refreshCart]);
+
+  const handleRemoveUnavailable = async () => {
+    const unavail = items.filter(i => i.is_available === false);
+    for (const it of unavail) {
+      await removeFromCart(it.id);
+    }
+    toast.success('Removed unavailable items from cart');
+  };
 
   const handleRemove = (itemId: number, name: string) => {
     if (isMigrationPending) {
@@ -301,6 +330,55 @@ export default function Cart() {
             </div>
           )}
 
+          {/* Price Change Notice */}
+          {hasPriceChanges && (
+            <div className="bg-amber-50 border border-amber-200 rounded-3xl p-5 shadow-sm text-amber-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-100 flex items-center justify-center flex-shrink-0 text-amber-700">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-amber-950 text-sm">Price Notice — Action Required</h4>
+                  <p className="text-xs text-amber-800 mt-1 leading-relaxed">
+                    Prices for items in your cart have changed since you added them. Please review the updated prices below and click Accept to proceed.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isAcknowledgingPrices}
+                onClick={handleAcknowledgePrices}
+                className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl transition-colors whitespace-nowrap shadow-sm self-end sm:self-center disabled:opacity-50"
+              >
+                {isAcknowledgingPrices ? 'Updating...' : 'I Accept Updated Prices'}
+              </button>
+            </div>
+          )}
+
+          {/* Unavailable Items Notice */}
+          {hasUnavailableItems && (
+            <div className="bg-rose-50 border border-rose-200 rounded-3xl p-5 shadow-sm text-rose-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5">
+                <div className="w-9 h-9 rounded-xl bg-rose-100 flex items-center justify-center flex-shrink-0 text-rose-700">
+                  <AlertCircle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-rose-950 text-sm">Unavailable Items in Cart</h4>
+                  <p className="text-xs text-rose-800 mt-1 leading-relaxed">
+                    Some items are no longer available for purchase. Please remove them before proceeding to checkout.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleRemoveUnavailable}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl transition-colors whitespace-nowrap shadow-sm self-end sm:self-center"
+              >
+                Remove Unavailable
+              </button>
+            </div>
+          )}
+
           {/* Free shipping */}
           {shipping > 0 ? (
             <div className="bg-white border border-primary-100 rounded-3xl p-6 shadow-md shadow-primary-500/5 relative overflow-hidden">
@@ -369,6 +447,12 @@ export default function Cart() {
                             <Tag className="w-3.5 h-3.5" /> {item.variant_name}
                           </p>
                         )}
+                        {item.is_available === false && (
+                          <p className="text-xs font-semibold text-rose-600 mt-2 flex items-center gap-1.5 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full w-fit">
+                            <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                            {item.unavailable_reason || 'Product is no longer available'}
+                          </p>
+                        )}
                       </div>
                       
                       <button
@@ -386,7 +470,7 @@ export default function Cart() {
                       <div className="flex items-center gap-3 bg-neutral-50 border border-neutral-200 rounded-xl p-1 shadow-inner">
                         <button
                           onClick={() => handleQtyUpdate(item.id, item.quantity - 1)}
-                          disabled={item.quantity <= 1 || isUpdating || isMigrationPending}
+                          disabled={item.quantity <= 1 || isUpdating || isMigrationPending || item.is_available === false}
                           className="p-1.5 text-neutral-600 hover:text-neutral-900 hover:bg-white hover:shadow-sm rounded-lg transition-all disabled:opacity-50 disabled:hover:bg-transparent"
                         >
                           <Minus className="w-4 h-4" />
@@ -394,7 +478,7 @@ export default function Cart() {
                         <span className="w-6 text-center text-sm font-bold text-neutral-900 select-none">{item.quantity}</span>
                         <button
                           onClick={() => handleQtyUpdate(item.id, item.quantity + 1)}
-                          disabled={isUpdating}
+                          disabled={isUpdating || item.is_available === false}
                           className="p-1.5 text-neutral-600 hover:text-primary-600 hover:bg-white hover:shadow-sm rounded-lg transition-all disabled:opacity-50 disabled:hover:bg-transparent"
                         >
                           <Plus className="w-4 h-4" />
@@ -406,6 +490,11 @@ export default function Cart() {
                         <p className="text-xl font-bold text-neutral-900 tracking-tight">
                           ₹{item.total.toLocaleString('en-IN')}
                         </p>
+                        {item.price_changed && item.previous_price && (
+                          <p className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full mt-1 inline-block">
+                            Was ₹{item.previous_price.toLocaleString('en-IN')}
+                          </p>
+                        )}
                         {item.quantity > 1 && (
                           <p className="text-xs font-medium text-neutral-500 mt-0.5">
                             ₹{item.price.toLocaleString('en-IN')} each
@@ -461,12 +550,42 @@ export default function Cart() {
             
             <p className="text-xs text-neutral-500 text-right mt-2 font-medium">Including all taxes</p>
 
-            <Link to={ROUTES.CHECKOUT} className="block mt-8">
-              <button className="w-full py-4 px-6 bg-gradient-to-r from-primary-600 to-accent-600 hover:from-primary-500 hover:to-accent-500 text-white font-bold rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-primary-500/25 transition-all duration-300 hover:-translate-y-0.5 active:scale-95">
-                Proceed to Checkout
-                <ArrowRight className="w-5 h-5 ml-1" />
-              </button>
-            </Link>
+            {hasUnavailableItems ? (
+              <div className="mt-8 space-y-2">
+                <button
+                  type="button"
+                  disabled
+                  className="w-full py-4 px-6 bg-neutral-200 text-neutral-400 font-bold rounded-2xl flex items-center justify-center gap-2 cursor-not-allowed"
+                >
+                  Proceed to Checkout
+                  <ArrowRight className="w-5 h-5 ml-1" />
+                </button>
+                <p className="text-xs text-rose-600 font-medium text-center">
+                  Please remove unavailable items from your cart before checkout
+                </p>
+              </div>
+            ) : hasPriceChanges ? (
+              <div className="mt-8 space-y-2">
+                <button
+                  type="button"
+                  disabled
+                  className="w-full py-4 px-6 bg-neutral-200 text-neutral-400 font-bold rounded-2xl flex items-center justify-center gap-2 cursor-not-allowed"
+                >
+                  Proceed to Checkout
+                  <ArrowRight className="w-5 h-5 ml-1" />
+                </button>
+                <p className="text-xs text-amber-700 font-medium text-center">
+                  Please accept the updated item prices above to proceed to checkout
+                </p>
+              </div>
+            ) : (
+              <Link to={ROUTES.CHECKOUT} className="block mt-8">
+                <button className="w-full py-4 px-6 bg-gradient-to-r from-primary-600 to-accent-600 hover:from-primary-500 hover:to-accent-500 text-white font-bold rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-primary-500/25 transition-all duration-300 hover:-translate-y-0.5 active:scale-95">
+                  Proceed to Checkout
+                  <ArrowRight className="w-5 h-5 ml-1" />
+                </button>
+              </Link>
+            )}
             
             <div className="mt-6 flex items-center justify-center gap-2 text-xs font-bold text-neutral-400 bg-neutral-50 py-3 rounded-xl border border-neutral-100">
               <ShoppingBag className="w-4 h-4" /> Secure checkout

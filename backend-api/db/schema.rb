@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_07_120000) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_08_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -52,8 +52,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_07_120000) do
     t.string "address_line_1", null: false
     t.string "address_line_2"
     t.string "city", null: false
-    t.string "state", null: false
-    t.string "postal_code", null: false
+    t.string "state"
+    t.string "postal_code"
     t.string "country", default: "IN", null: false
     t.boolean "is_default", default: false, null: false
     t.string "address_type", default: "shipping", null: false
@@ -366,7 +366,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_07_120000) do
     t.index ["order_id"], name: "index_unique_pending_payment_per_order", unique: true, where: "((status)::text = 'pending'::text)"
     t.index ["payment_reference"], name: "index_payments_on_payment_reference", unique: true
     t.index ["requires_manual_review"], name: "index_payments_on_requires_manual_review", where: "(requires_manual_review = true)"
-    t.index ["status", "last_refund_audited_at"], name: "index_payments_on_refund_audit_rotation", where: "((status)::text = ANY ((ARRAY['completed'::character varying, 'partially_refunded'::character varying, 'refunded'::character varying])::text[]))"
+    t.index ["status", "last_refund_audited_at"], name: "index_payments_on_refund_audit_rotation", where: "((status)::text = ANY (ARRAY[('completed'::character varying)::text, ('partially_refunded'::character varying)::text, ('refunded'::character varying)::text]))"
     t.check_constraint "amount > 0::numeric", name: "check_payments_amount_positive"
   end
 
@@ -479,7 +479,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_07_120000) do
     t.index ["payment_id"], name: "index_refund_operations_on_payment_id"
     t.index ["requested_by_id"], name: "index_refund_operations_on_requested_by_id"
     t.index ["requires_manual_review"], name: "index_refund_operations_on_manual_review", where: "(requires_manual_review = true)"
-    t.index ["status", "claim_expires_at", "next_reconciliation_at"], name: "index_refund_operations_on_claim_poll", where: "((status)::text = ANY ((ARRAY['submitted'::character varying, 'reconciliation_needed'::character varying, 'rate_limited'::character varying])::text[]))"
+    t.index ["status", "claim_expires_at", "next_reconciliation_at"], name: "index_refund_operations_on_claim_poll", where: "((status)::text = ANY (ARRAY[('submitted'::character varying)::text, ('reconciliation_needed'::character varying)::text, ('rate_limited'::character varying)::text]))"
     t.index ["status"], name: "index_refund_operations_on_status"
   end
 

@@ -211,7 +211,10 @@ module Api
         target_org = current_store || Current.store
         return model_class.none unless target_org.present?
 
-        model_class.where(org_id: target_org.id)
+        scope = model_class.where(org_id: target_org.id)
+        is_admin = current_user.present? && current_user.respond_to?(:admin?) && current_user.admin?
+        scope = scope.where(status: "active") unless is_admin
+        scope
       end
     end
   end

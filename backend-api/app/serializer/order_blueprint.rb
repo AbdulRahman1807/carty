@@ -6,7 +6,11 @@ class OrderBlueprint < Blueprinter::Base
 
   fields :order_number, :status, :payment_status, :subtotal, :discount, :tax, :shipping_fee, :total,
          :coupon_id, :coupon_code, :pricing_details, :carrier_name, :tracking_number, :tracking_url,
-         :shipped_at, :delivered_at, :cancelled_at, :cancellation_reason, :created_at
+         :shipped_at, :delivered_at, :cancelled_at, :cancellation_reason, :created_at, :expires_at
+
+  field :is_expired do |order|
+    order.expired?
+  end
 
   field :guest_token, if: ->(_field_name, order, _options) { order.respond_to?(:raw_guest_token) && order.raw_guest_token.present? } do |order|
     order.raw_guest_token

@@ -24,7 +24,8 @@ export const authService = {
             });
 
             if (response.success && response.data?.token) {
-                await TokenManager.setToken(response.data.token);
+                const isAdmin = response.data?.user?.role === 'admin';
+                await TokenManager.setToken(response.data.token, isAdmin);
 
                 // Fetch the user profile after login
                 const userResult = await authService.getCurrentUser();
@@ -182,6 +183,9 @@ export const authService = {
             const response = await apiService.get('/me');
 
             if (!response.success || !response.data) {
+                TokenManager.clearTokenSync();
+                localStorage.removeItem('shophub_current_user');
+                sessionStorage.removeItem('shophub_current_user');
                 return null;
             }
 
@@ -197,7 +201,13 @@ export const authService = {
                 orgId: userData.org_id,
             };
 
-            localStorage.setItem('shophub_current_user', JSON.stringify(user));
+            if (user.role === 'admin') {
+                sessionStorage.setItem('shophub_current_user', JSON.stringify(user));
+                localStorage.removeItem('shophub_current_user');
+            } else {
+                localStorage.setItem('shophub_current_user', JSON.stringify(user));
+                sessionStorage.removeItem('shophub_current_user');
+            }
 
             return {
                 success: true,
@@ -205,6 +215,9 @@ export const authService = {
             };
         } catch (error) {
             console.error('Error fetching current user:', error);
+            TokenManager.clearTokenSync();
+            localStorage.removeItem('shophub_current_user');
+            sessionStorage.removeItem('shophub_current_user');
             return null;
         }
     },
@@ -213,7 +226,7 @@ export const authService = {
         // The presence hint is solely a session restoration trigger, never proof of authentication.
         // Proof requires a verified active user profile in client state.
         if (typeof window !== 'undefined') {
-            const cachedUser = localStorage.getItem('shophub_current_user');
+            const cachedUser = localStorage.getItem('shophub_current_user') || sessionStorage.getItem('shophub_current_user');
             if (cachedUser && TokenManager.hasValidToken()) {
                 try {
                     const parsed = JSON.parse(cachedUser);

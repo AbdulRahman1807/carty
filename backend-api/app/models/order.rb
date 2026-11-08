@@ -12,7 +12,7 @@ class Order < ApplicationRecord
   around_destroy :track_destroying_order, prepend: true
   around_save :track_initial_order_creation, prepend: true
 
-  attr_accessor :raw_guest_token
+  attr_accessor :raw_guest_token, :expected_total
 
   EXPIRES_AFTER = 30.minutes
   STATUSES = %w[

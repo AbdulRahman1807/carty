@@ -21,6 +21,7 @@ export default function Register() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [duplicateEmailError, setDuplicateEmailError] = useState<string | null>(null);
   const { register, isLoading } = useAuth();
   const navigate = useNavigate();
 
@@ -35,8 +36,12 @@ export default function Register() {
       toast.error(messages.validation.invalidPhone);
       return;
     }
+    if (formData.password.length < 8) {
+      toast.error('Password must be at least 8 characters long.');
+      return;
+    }
     if (!validatePassword(formData.password)) {
-      toast.error(messages.validation.passwordTooShort);
+      toast.error('Password is too weak. Please include a mix of uppercase, lowercase, numbers, or symbols.');
       return;
     }
     if (formData.password !== formData.confirmPassword) {
@@ -44,6 +49,7 @@ export default function Register() {
       return;
     }
 
+    setDuplicateEmailError(null);
     try {
       const response = await register({
         name: formData.name,
@@ -56,10 +62,18 @@ export default function Register() {
         toast.success(messages.success.registerSuccess);
         navigate(ROUTES.HOME, { replace: true });
       } else {
-        toast.error(response.message);
+        const errorMsg = response.message || '';
+        if (/already (been taken|exists|registered)/i.test(errorMsg) || /email.*taken/i.test(errorMsg)) {
+          setDuplicateEmailError(formData.email);
+        }
+        toast.error(errorMsg);
       }
-    } catch {
-      toast.error(messages.error.genericError);
+    } catch (err: any) {
+      const errorMsg = err?.message || err?.error || '';
+      if (/already (been taken|exists|registered)/i.test(errorMsg) || /email.*taken/i.test(errorMsg)) {
+        setDuplicateEmailError(formData.email);
+      }
+      toast.error(errorMsg || messages.error.genericError);
     }
   };
 
@@ -86,6 +100,22 @@ export default function Register() {
             <p className="text-gray-400 text-sm">{auth.register.subtitle}</p>
           </div>
 
+          {/* Duplicate email alert banner */}
+          {duplicateEmailError && (
+            <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+              <div>
+                <p className="font-bold text-amber-950">Account already exists</p>
+                <p className="text-xs text-amber-800 mt-0.5">An account with <strong>{duplicateEmailError}</strong> is already registered.</p>
+              </div>
+              <Link
+                to={`${ROUTES.LOGIN}?email=${encodeURIComponent(duplicateEmailError)}`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition-colors whitespace-nowrap shadow-sm"
+              >
+                Sign In Instead <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          )}
+
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <Input
@@ -101,7 +131,10 @@ export default function Register() {
               label={auth.register.fields.email.label}
               placeholder={auth.register.fields.email.placeholder}
               value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              onChange={(e) => {
+                setFormData({ ...formData, email: e.target.value });
+                if (duplicateEmailError) setDuplicateEmailError(null);
+              }}
               leftIcon={<Mail className="w-4 h-4" />}
               required
             />
@@ -137,7 +170,7 @@ export default function Register() {
                 }
                 required
               />
-              <PasswordStrengthIndicator password={formData.password} showRequirements={false} />
+              <PasswordStrengthIndicator password={formData.password} showRequirements={true} />
             </div>
             <Input
               type={showConfirmPassword ? 'text' : 'password'}

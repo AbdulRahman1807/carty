@@ -3,7 +3,10 @@ import { apiService } from "./apiService";
 export interface OrderItem {
     id: number;
     product_id: number;
+    product_variant_id?: number;
     product_name: string;
+    variant_name?: string;
+    product_description?: string;
     price: number;
     quantity: number;
     total: number;
@@ -58,10 +61,25 @@ export interface Order {
     status: "pending" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled" | "payment_requires_review";
     payment_status: "unpaid" | "paid" | "refunded" | "partially_refunded";
     subtotal: number;
+    discount?: number;
+    coupon_code?: string;
     tax: number;
     shipping_fee: number;
     total: number;
+    pricing_details?: any;
+    shipping_address?: {
+        full_name?: string;
+        email?: string;
+        phone?: string;
+        address?: string;
+        city?: string;
+        state?: string;
+        zip_code?: string;
+        country?: string;
+    };
     created_at: string;
+    expires_at?: string;
+    is_expired?: boolean;
     user: {
         id: number;
         name: string;

@@ -158,7 +158,8 @@ export default function OrderConfirmation() {
       // Step 1: Idempotently get or reuse Razorpay gateway order
       const paymentRes = await PaymentAPI.createOrder(order.id, token);
       if (!paymentRes.success || !paymentRes.data) {
-        toast.error('Failed to initialize payment gateway. Please try again.');
+        toast.error((paymentRes as any)?.error || 'Failed to initialize payment gateway. Please try again.');
+        fetchOrder(true);
         return;
       }
 
@@ -455,27 +456,45 @@ export default function OrderConfirmation() {
           </div>
 
           {/* Action Row for Unpaid / Actionable Order */}
-          {isUnpaid && !isCancelled && (
-            <div className="mt-6 pt-6 border-t border-neutral-100 flex flex-wrap items-center justify-center gap-3">
-              <Button
-                variant="primary"
-                size="md"
-                onClick={handleCompletePayment}
-                disabled={retryingPayment}
-                leftIcon={<CreditCard className="w-4 h-4" />}
-              >
-                {retryingPayment ? 'Launching Payment Gateway…' : 'Complete Payment Now'}
-              </Button>
-              <Button
-                variant="outline"
-                size="md"
-                onClick={() => fetchOrder(true)}
-                leftIcon={<RefreshCw className="w-4 h-4" />}
-              >
-                Check for Updates
-              </Button>
-            </div>
-          )}
+          {(() => {
+            const isExpired = Boolean(
+              (order as any).is_expired ||
+              ((order as any).expires_at && new Date((order as any).expires_at) <= new Date())
+            );
+            if (isUnpaid && isExpired) {
+              return (
+                <div className="mt-6 pt-6 border-t border-neutral-100 flex flex-col items-center justify-center text-center">
+                  <span className="inline-flex items-center text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl">
+                    Order reservation has expired and inventory has been released.
+                  </span>
+                </div>
+              );
+            }
+            if (isUnpaid && !isCancelled) {
+              return (
+                <div className="mt-6 pt-6 border-t border-neutral-100 flex flex-wrap items-center justify-center gap-3">
+                  <Button
+                    variant="primary"
+                    size="md"
+                    onClick={handleCompletePayment}
+                    disabled={retryingPayment}
+                    leftIcon={<CreditCard className="w-4 h-4" />}
+                  >
+                    {retryingPayment ? 'Launching Payment Gateway…' : 'Complete Payment Now'}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="md"
+                    onClick={() => fetchOrder(true)}
+                    leftIcon={<RefreshCw className="w-4 h-4" />}
+                  >
+                    Check for Updates
+                  </Button>
+                </div>
+              );
+            }
+            return null;
+          })()}
         </div>
 
         {/* ── Main Content Grid ── */}

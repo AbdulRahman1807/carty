@@ -7,95 +7,224 @@ import { useStorefront } from '../contexts/StorefrontContext';
 import { toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import {
-  Truck, MapPin, User, Mail, Phone, Home,
-  CheckCircle2, ArrowRight, ArrowLeft, Sparkles
+  Truck, User, Mail, Home,
+  CheckCircle2, ArrowRight, ArrowLeft, Sparkles,
+  AlertTriangle, Plus
 } from 'lucide-react';
 import { ROUTES, getOrderConfirmationRoute } from '../config/routes.constants';
 import Input from '../components/ui/Input';
 import PaymentAPI, { loadRazorpayScript } from '../api/payment';
+import CountrySelector, { getFlagEmoji } from '../components/ui/CountrySelector';
+import CityAutocomplete from '../components/ui/CityAutocomplete';
+import { addressMetadataService, CountryDetails } from '../services/addressMetadataService';
+import { addressService, Address } from '../services/addressService';
 
 type CheckoutStep = 'shipping' | 'review';
-
-const INDIA_STATE_CITY_OPTIONS: Record<string, string[]> = {
-  'Andhra Pradesh': ['Visakhapatnam', 'Vijayawada', 'Guntur', 'Tirupati', 'Other'],
-  'Arunachal Pradesh': ['Itanagar', 'Naharlagun', 'Tawang', 'Pasighat', 'Other'],
-  Assam: ['Guwahati', 'Silchar', 'Dibrugarh', 'Jorhat', 'Other'],
-  Bihar: ['Patna', 'Gaya', 'Muzaffarpur', 'Bhagalpur', 'Other'],
-  Chhattisgarh: ['Raipur', 'Bilaspur', 'Durg', 'Bhilai', 'Other'],
-  Goa: ['Panaji', 'Margao', 'Mapusa', 'Vasco da Gama', 'Other'],
-  Gujarat: ['Ahmedabad', 'Surat', 'Vadodara', 'Rajkot', 'Other'],
-  Haryana: ['Gurugram', 'Faridabad', 'Panipat', 'Ambala', 'Other'],
-  'Himachal Pradesh': ['Shimla', 'Dharamshala', 'Solan', 'Mandi', 'Other'],
-  Jharkhand: ['Ranchi', 'Jamshedpur', 'Dhanbad', 'Bokaro', 'Other'],
-  Karnataka: ['Bengaluru', 'Mysuru', 'Mangaluru', 'Hubballi', 'Other'],
-  Kerala: ['Kochi', 'Thiruvananthapuram', 'Kozhikode', 'Thrissur', 'Other'],
-  'Madhya Pradesh': ['Indore', 'Bhopal', 'Jabalpur', 'Gwalior', 'Other'],
-  Maharashtra: ['Mumbai', 'Pune', 'Nagpur', 'Nashik', 'Other'],
-  Manipur: ['Imphal', 'Thoubal', 'Bishnupur', 'Churachandpur', 'Other'],
-  Meghalaya: ['Shillong', 'Tura', 'Jowai', 'Nongpoh', 'Other'],
-  Mizoram: ['Aizawl', 'Lunglei', 'Champhai', 'Serchhip', 'Other'],
-  Nagaland: ['Kohima', 'Dimapur', 'Mokokchung', 'Tuensang', 'Other'],
-  Odisha: ['Bhubaneswar', 'Cuttack', 'Rourkela', 'Puri', 'Other'],
-  Punjab: ['Ludhiana', 'Amritsar', 'Jalandhar', 'Patiala', 'Other'],
-  Rajasthan: ['Jaipur', 'Jodhpur', 'Udaipur', 'Kota', 'Other'],
-  Sikkim: ['Gangtok', 'Namchi', 'Gyalshing', 'Mangan', 'Other'],
-  'Tamil Nadu': ['Chennai', 'Coimbatore', 'Madurai', 'Tiruchirappalli', 'Other'],
-  Telangana: ['Hyderabad', 'Warangal', 'Nizamabad', 'Karimnagar', 'Other'],
-  Tripura: ['Agartala', 'Udaipur', 'Dharmanagar', 'Kailasahar', 'Other'],
-  'Uttar Pradesh': ['Lucknow', 'Noida', 'Kanpur', 'Varanasi', 'Other'],
-  Uttarakhand: ['Dehradun', 'Haridwar', 'Haldwani', 'Roorkee', 'Other'],
-  'West Bengal': ['Kolkata', 'Howrah', 'Siliguri', 'Durgapur', 'Other'],
-  'Andaman and Nicobar Islands': ['Port Blair', 'Other'],
-  Chandigarh: ['Chandigarh', 'Other'],
-  'Dadra and Nagar Haveli and Daman and Diu': ['Daman', 'Diu', 'Silvassa', 'Other'],
-  Delhi: ['New Delhi', 'North Delhi', 'South Delhi', 'Dwarka', 'Other'],
-  'Jammu and Kashmir': ['Srinagar', 'Jammu', 'Anantnag', 'Baramulla', 'Other'],
-  Ladakh: ['Leh', 'Kargil', 'Other'],
-  Lakshadweep: ['Kavaratti', 'Other'],
-  Puducherry: ['Puducherry', 'Karaikal', 'Mahe', 'Yanam', 'Other'],
-};
 
 export default function Checkout() {
   const [currentStep, setCurrentStep] = useState<CheckoutStep>('shipping');
   const [shippingInfo, setShippingInfo] = useState({
-    fullName: '', email: '', phone: '', address: '', city: '', state: '', zipCode: '',
+    fullName: '',
+    email: '',
+    phone: '',
+    country: 'IN',
+    address: '',
+    city: '',
+    state: '',
+    zipCode: '',
   });
+  const [savedAddresses, setSavedAddresses] = useState<Address[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
+  const [useNewAddress, setUseNewAddress] = useState(false);
+  const [countryDetails, setCountryDetails] = useState<CountryDetails | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [validatingQuote, setValidatingQuote] = useState(false);
   const [placingOrder, setPlacingOrder] = useState(false);
+  const [authoritativeQuote, setAuthoritativeQuote] = useState<{
+    subtotal: number;
+    shipping_fee: number;
+    tax: number;
+    total: number;
+    discount?: number;
+    serviceable?: boolean;
+    error_message?: string | null;
+    items?: any[];
+    logistics_tier?: string;
+    estimated_delivery_days?: string;
+    estimated_delivery_label?: string;
+  } | null>(null);
+  const [priceChangeNotice, setPriceChangeNotice] = useState<{
+    oldTotal: number;
+    newTotal: number;
+    acknowledged: boolean;
+  } | null>(null);
 
   const steps = [
     { id: 'shipping' as CheckoutStep, label: 'Shipping', icon: Truck },
     { id: 'review' as CheckoutStep, label: 'Review', icon: CheckCircle2 },
   ];
 
-  const { items, subtotal, clearCart } = useCart();
+  const { items, subtotal, clearCart, cart } = useCart();
   const { user } = useAuth();
   const { config: storefront, organization } = useStorefront();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (items.some(i => i.is_available === false) || cart?.has_unavailable_items) {
+      toast.error('One or more items in your cart are no longer available. Please review your cart.');
+      navigate(ROUTES.CART);
+    }
+  }, [items, cart, navigate]);
 
   const freeShippingThreshold = storefront?.policies?.free_shipping_threshold ?? 999;
   const shippingFlatRate = storefront?.policies?.shipping_flat_rate ?? 50;
   const taxRate = storefront?.policies?.tax_rate ?? 0.18;
 
-  const shipping = subtotal >= freeShippingThreshold ? 0 : shippingFlatRate;
-  const tax = Number((subtotal * taxRate).toFixed(2));
-  const total = Number((subtotal + shipping + tax).toFixed(2));
-  const stateOptions = Object.keys(INDIA_STATE_CITY_OPTIONS);
-  const cityOptions = shippingInfo.state ? INDIA_STATE_CITY_OPTIONS[shippingInfo.state] ?? [] : [];
+  const initialShipping = subtotal >= freeShippingThreshold ? 0 : shippingFlatRate;
+  const initialTax = Number((subtotal * taxRate).toFixed(2));
+  const initialTotal = Number((subtotal + initialShipping + initialTax).toFixed(2));
 
+  const effectiveSubtotal = authoritativeQuote ? Number(authoritativeQuote.subtotal) : subtotal;
+  const effectiveShipping = authoritativeQuote ? Number(authoritativeQuote.shipping_fee) : initialShipping;
+  const effectiveTax = authoritativeQuote ? Number(authoritativeQuote.tax) : initialTax;
+  const rawQuoteTotal = authoritativeQuote ? Number(authoritativeQuote.total) : initialTotal;
+  const quoteDiscount = authoritativeQuote ? Number((authoritativeQuote as any).discount || 0) : 0;
+  const computedSum = Math.max(0, effectiveSubtotal - quoteDiscount + effectiveShipping + effectiveTax);
+  const effectiveTotal = (rawQuoteTotal <= 0 && effectiveSubtotal > 0 && quoteDiscount < effectiveSubtotal)
+    ? Number(computedSum.toFixed(2))
+    : rawQuoteTotal;
+
+  // Load country details whenever country changes
   useEffect(() => {
-    if (!user) {
-      return;
-    }
+    let mounted = true;
+    addressMetadataService.getCountryDetails(shippingInfo.country).then((details) => {
+      if (mounted) setCountryDetails(details);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [shippingInfo.country]);
 
-    setShippingInfo((current) => ({
-      ...current,
-      fullName: current.fullName || user.name || '',
-      email: current.email || user.email || '',
-      phone: current.phone || user.phone || '',
-    }));
+  // Load saved addresses for authenticated users
+  useEffect(() => {
+    if (!user) return;
+
+    addressService.getAddresses('shipping').then((res) => {
+      if (res.success && res.data && res.data.length > 0) {
+        setSavedAddresses(res.data);
+        const defaultAddr = res.data.find(a => a.is_default) || res.data[0];
+        setSelectedAddressId(defaultAddr.id);
+        setUseNewAddress(false);
+        setShippingInfo({
+          fullName: defaultAddr.full_name || user.name || '',
+          email: user.email || '',
+          phone: defaultAddr.phone_number || user.phone || '',
+          country: (defaultAddr.country || 'IN').toUpperCase(),
+          address: [defaultAddr.address_line_1, defaultAddr.address_line_2].filter(Boolean).join(', '),
+          city: defaultAddr.city || '',
+          state: defaultAddr.state || '',
+          zipCode: defaultAddr.postal_code || '',
+        });
+      } else {
+        setShippingInfo((current) => ({
+          ...current,
+          fullName: current.fullName || user.name || '',
+          email: current.email || user.email || '',
+          phone: current.phone || user.phone || '',
+        }));
+      }
+    });
   }, [user]);
 
+  const handleSelectSavedAddress = (addr: Address) => {
+    setSelectedAddressId(addr.id);
+    setUseNewAddress(false);
+    setShippingInfo({
+      fullName: addr.full_name,
+      email: user?.email || shippingInfo.email,
+      phone: addr.phone_number,
+      country: (addr.country || 'IN').toUpperCase(),
+      address: [addr.address_line_1, addr.address_line_2].filter(Boolean).join(', '),
+      city: addr.city,
+      state: addr.state || '',
+      zipCode: addr.postal_code || '',
+    });
+    setFieldErrors({});
+  };
+
+  const handleChooseNewAddress = () => {
+    setSelectedAddressId(null);
+    setUseNewAddress(true);
+    setShippingInfo({
+      fullName: user?.name || '',
+      email: user?.email || '',
+      phone: user?.phone || '',
+      country: 'IN',
+      address: '',
+      city: '',
+      state: '',
+      zipCode: '',
+    });
+    setFieldErrors({});
+  };
+
   const getCurrentStepIndex = () => steps.findIndex(s => s.id === currentStep);
+
+  const validateShipping = (): boolean => {
+    const errors: Record<string, string> = {};
+
+    if (!shippingInfo.fullName || shippingInfo.fullName.trim().length < 2) {
+      errors.fullName = 'Full Name must be at least 2 characters.';
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!shippingInfo.email || !emailRegex.test(shippingInfo.email.trim())) {
+      errors.email = 'Please provide a valid email address.';
+    }
+
+    const phoneValidation = addressMetadataService.validatePhone(
+      shippingInfo.country,
+      shippingInfo.phone
+    );
+    if (!phoneValidation.valid) {
+      errors.phone = phoneValidation.error || 'Please provide a valid phone number.';
+    }
+
+    if (!shippingInfo.address || shippingInfo.address.trim().length < 3) {
+      errors.address = 'Street address must be at least 3 characters.';
+    }
+
+    if (countryDetails?.subdivision_required && (!shippingInfo.state || !shippingInfo.state.trim())) {
+      errors.state = `Please select a ${countryDetails.subdivision_label || 'state'}.`;
+    }
+
+    if (!shippingInfo.city || shippingInfo.city.trim().length < 2) {
+      errors.city = 'City is required.';
+    }
+
+    const postalValidation = addressMetadataService.validatePostalCode(
+      shippingInfo.country,
+      shippingInfo.zipCode,
+      countryDetails?.postal_required ?? true
+    );
+    if (!postalValidation.valid) {
+      errors.zipCode = postalValidation.error || 'Please provide a valid postal code.';
+    }
+
+    if (countryDetails && !countryDetails.delivery_supported) {
+      errors.country = `Shipping is currently only available within India. Delivery to ${countryDetails.name} is unavailable.`;
+    }
+
+    setFieldErrors(errors);
+
+    const firstError = Object.values(errors)[0];
+    if (firstError) {
+      toast.error(firstError);
+      return false;
+    }
+
+    return true;
+  };
 
   const renderStepActions = (sidebar = false) => {
     const wrapperClass = sidebar
@@ -119,10 +248,21 @@ export default function Checkout() {
           <button
             type="submit"
             form="checkout-shipping-form"
-            className={`inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition-colors shadow-sm shadow-indigo-200 ${sidebar ? 'order-2 w-full px-6 py-3' : 'px-6 py-2.5'
+            disabled={validatingQuote}
+            className={`inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition-colors shadow-sm shadow-indigo-200 disabled:opacity-70 disabled:cursor-not-allowed ${sidebar ? 'order-2 w-full px-6 py-3' : 'px-6 py-2.5'
               }`}
           >
-            Review Order <ArrowRight className="w-4 h-4" />
+            {validatingQuote ? (
+              <>
+                <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                </svg>
+                Verifying Prices…
+              </>
+            ) : (
+              <>Review Order <ArrowRight className="w-4 h-4" /></>
+            )}
           </button>
         </div>
       );
@@ -143,7 +283,7 @@ export default function Checkout() {
         <button
           type="button"
           onClick={handlePlaceOrder}
-          disabled={placingOrder}
+          disabled={placingOrder || Boolean(priceChangeNotice && !priceChangeNotice.acknowledged)}
           className={`inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition-colors shadow-sm shadow-indigo-200 disabled:opacity-70 disabled:cursor-not-allowed ${sidebar ? 'order-2 w-full px-8 py-3' : 'px-8 py-3'
             }`}
         >
@@ -163,23 +303,109 @@ export default function Checkout() {
     );
   };
 
-  const handleShippingSubmit = (e: React.FormEvent) => {
+  const handleShippingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const normalizedZipCode = shippingInfo.zipCode.replace(/\D/g, '');
-    if (normalizedZipCode.length !== 6) {
-      toast.error('ZIP Code must be exactly 6 digits.');
+    if (items.some(i => i.is_available === false) || cart?.has_unavailable_items) {
+      toast.error('One or more items in your cart are no longer available. Please review your cart.');
+      navigate(ROUTES.CART);
       return;
     }
 
-    if (normalizedZipCode !== shippingInfo.zipCode) {
-      setShippingInfo((current) => ({
-        ...current,
-        zipCode: normalizedZipCode,
-      }));
+    if (!validateShipping()) {
+      return;
     }
 
-    setCurrentStep('review');
+    const isIndia = shippingInfo.country.toUpperCase() === 'IN';
+    const normalizedZipCode = isIndia ? shippingInfo.zipCode.replace(/\D/g, '') : shippingInfo.zipCode.trim();
+    const normalizedPhone = isIndia ? shippingInfo.phone.replace(/\D/g, '') : shippingInfo.phone.trim();
+    setShippingInfo((current) => ({
+      ...current,
+      zipCode: normalizedZipCode,
+      phone: normalizedPhone,
+    }));
+
+    setValidatingQuote(true);
+    try {
+      const quoteRes = await orderService.previewOrder({
+        address_id: selectedAddressId && !useNewAddress ? selectedAddressId : undefined,
+        items: items.map(item => ({
+          product_id: item.product_id,
+          product_variant_id: (item as any).product_variant_id ?? 0,
+          quantity: item.quantity,
+        })),
+        shipping_address: {
+          full_name: shippingInfo.fullName.trim(),
+          email: shippingInfo.email.trim(),
+          phone: normalizedPhone,
+          address: shippingInfo.address.trim(),
+          city: shippingInfo.city.trim(),
+          state: shippingInfo.state.trim(),
+          zip_code: normalizedZipCode,
+          country: shippingInfo.country.trim(),
+        },
+      });
+
+      if (!quoteRes.success || !quoteRes.data) {
+        const errorMsg = quoteRes.message || 'Unable to quote pricing for current items.';
+        toast.error(errorMsg);
+        return;
+      }
+
+      const quote = quoteRes.data;
+
+      // Strictly verify delivery serviceability
+      if (quote.serviceable === false) {
+        const errorMsg = quote.error_message || `Delivery is currently unserviceable for ${normalizedZipCode}. Please enter a different delivery address.`;
+        toast.error(errorMsg);
+        setFieldErrors(prev => ({ ...prev, zipCode: errorMsg }));
+        setAuthoritativeQuote(null);
+        setPriceChangeNotice(null);
+        return;
+      }
+
+      const quoteTotal = Number(quote.total);
+      const quoteSubtotal = Number(quote.subtotal || 0);
+      const quoteDiscount = Number((quote as any).discount || 0);
+
+      // Guard against invalid or 0 total when items have non-zero value
+      if (quoteTotal <= 0 && quoteSubtotal > 0 && quoteDiscount < quoteSubtotal) {
+        toast.error('Store pricing calculation returned an invalid zero total. Please review your cart.');
+        setAuthoritativeQuote(null);
+        setPriceChangeNotice(null);
+        return;
+      }
+
+      setAuthoritativeQuote(quote);
+
+      if (Math.abs(quoteTotal - initialTotal) > 0.05) {
+        setPriceChangeNotice({
+          oldTotal: initialTotal,
+          newTotal: quoteTotal,
+          acknowledged: false,
+        });
+      } else {
+        setPriceChangeNotice(null);
+      }
+
+      setCurrentStep('review');
+    } catch (err: any) {
+      const msg = err?.message || err?.error || 'Failed to verify current store pricing. Please check your cart.';
+      toast.error(msg);
+    } finally {
+      setValidatingQuote(false);
+    }
+  };
+
+  const handleCountryChange = (countryCode: string) => {
+    setShippingInfo((current) => ({
+      ...current,
+      country: countryCode,
+      state: '',
+      city: '',
+      zipCode: '',
+    }));
+    setFieldErrors({});
   };
 
   const handleStateChange = (state: string) => {
@@ -188,6 +414,9 @@ export default function Checkout() {
       state,
       city: '',
     }));
+    if (fieldErrors.state) {
+      setFieldErrors(prev => ({ ...prev, state: '' }));
+    }
   };
 
   const handlePlaceOrder = async () => {
@@ -196,20 +425,51 @@ export default function Checkout() {
       return;
     }
 
+    if (items.some(i => i.is_available === false) || cart?.has_unavailable_items) {
+      toast.error('One or more items in your cart are no longer available. Please review your cart.');
+      navigate(ROUTES.CART);
+      return;
+    }
+
+    if (countryDetails && !countryDetails.delivery_supported) {
+      toast.error(`Shipping is currently only available within India. Delivery to ${countryDetails.name} is unavailable.`);
+      setCurrentStep('shipping');
+      return;
+    }
+
+    if (!authoritativeQuote || authoritativeQuote.serviceable === false) {
+      toast.error('Delivery is not serviceable for this address. Please update your shipping details.');
+      setCurrentStep('shipping');
+      return;
+    }
+
+    if (effectiveTotal <= 0 && effectiveSubtotal > 0) {
+      toast.error('Order total cannot be zero when items have a non-zero value. Please review your cart.');
+      return;
+    }
+
+    if (priceChangeNotice && !priceChangeNotice.acknowledged) {
+      toast.error('Please acknowledge the updated order total before placing your order.');
+      return;
+    }
+
     setPlacingOrder(true);
     try {
       const payload = {
         order: {
-          tax: Math.round(tax),
-          shipping_fee: shipping,
+          tax: Math.round(effectiveTax),
+          shipping_fee: effectiveShipping,
+          expected_total: effectiveTotal,
+          address_id: selectedAddressId && !useNewAddress ? selectedAddressId : undefined,
           shipping_address: {
-            full_name: shippingInfo.fullName,
-            email: shippingInfo.email,
-            phone: shippingInfo.phone,
-            address: shippingInfo.address,
-            city: shippingInfo.city,
-            state: shippingInfo.state,
-            zip_code: shippingInfo.zipCode,
+            full_name: shippingInfo.fullName.trim(),
+            email: shippingInfo.email.trim(),
+            phone: shippingInfo.phone.trim(),
+            address: shippingInfo.address.trim(),
+            city: shippingInfo.city.trim(),
+            state: shippingInfo.state.trim(),
+            zip_code: shippingInfo.zipCode.trim(),
+            country: shippingInfo.country.trim(),
           },
         },
         items: items.map(item => ({
@@ -415,104 +675,334 @@ export default function Checkout() {
                     <p className="text-xs text-gray-400">Where should we deliver your order?</p>
                   </div>
                 </div>
-                <form id="checkout-shipping-form" onSubmit={handleShippingSubmit} className="px-6 py-6 space-y-5">
-                  <Input
-                    label="Full Name"
-                    placeholder="Name"
-                    value={shippingInfo.fullName}
-                    onChange={(e) => setShippingInfo({ ...shippingInfo, fullName: e.target.value })}
-                    leftIcon={<User className="w-4 h-4" />}
-                    required
-                  />
-                  <div className="grid sm:grid-cols-2 gap-5">
-                    <Input
-                      type="email" label="Email" placeholder="Email"
-                      value={shippingInfo.email}
-                      onChange={(e) => setShippingInfo({ ...shippingInfo, email: e.target.value })}
-                      leftIcon={<Mail className="w-4 h-4" />} required
-                    />
-                    <Input
-                      type="tel" label="Phone"
-                      value={shippingInfo.phone}
-                      onChange={(e) => setShippingInfo({ ...shippingInfo, phone: e.target.value })}
-                      leftIcon={<Phone className="w-4 h-4" />} required
-                    />
-                  </div>
-                  <Input
-                    label="Address"
-                    value={shippingInfo.address}
-                    onChange={(e) => setShippingInfo({ ...shippingInfo, address: e.target.value })}
-                    leftIcon={<Home className="w-4 h-4" />} required
-                  />
-                  <div className="grid sm:grid-cols-3 gap-5">
-                    <div className="w-full">
-                      <label className="block text-sm font-medium text-neutral-700 mb-1.5" htmlFor="shipping-state">
-                        State
-                      </label>
-                      <div className="relative">
-                        <select
-                          id="shipping-state"
-                          value={shippingInfo.state}
-                          onChange={(e) => handleStateChange(e.target.value)}
-                          required
-                          className="w-full rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-neutral-900 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                        >
-                          <option value="">Select State</option>
-                          {stateOptions.map((state) => (
-                            <option key={state} value={state}>
-                              {state}
-                            </option>
-                          ))}
-                        </select>
+
+                <div className="px-6 py-6 space-y-6">
+                  {/* Saved Address Selector for Logged In Users */}
+                  {user && savedAddresses.length > 0 && (
+                    <div className="space-y-3 pb-6 border-b border-gray-100">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">
+                          Saved Delivery Addresses
+                        </label>
+                        {!useNewAddress ? (
+                          <button
+                            type="button"
+                            onClick={handleChooseNewAddress}
+                            className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-700 font-semibold"
+                          >
+                            <Plus className="w-3.5 h-3.5" /> Enter a new address
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const def = savedAddresses.find(a => a.is_default) || savedAddresses[0];
+                              handleSelectSavedAddress(def);
+                            }}
+                            className="text-xs text-indigo-600 hover:text-indigo-700 font-semibold"
+                          >
+                            Use a saved address
+                          </button>
+                        )}
                       </div>
-                    </div>
-                    <div className="w-full">
-                      <label className="block text-sm font-medium text-neutral-700 mb-1.5" htmlFor="shipping-city">
-                        City
-                      </label>
-                      <div className="relative">
-                        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none">
-                          <MapPin className="w-4 h-4" />
+
+                      {!useNewAddress && (
+                        <div className="grid sm:grid-cols-2 gap-3">
+                          {savedAddresses.map((addr) => {
+                            const isSelected = selectedAddressId === addr.id;
+                            const isDeliveryAllowed = addr.country.toUpperCase() === 'IN';
+                            return (
+                              <div
+                                key={addr.id}
+                                onClick={() => handleSelectSavedAddress(addr)}
+                                className={`p-4 rounded-xl border text-left cursor-pointer transition-all ${
+                                  isSelected
+                                    ? 'border-indigo-600 bg-indigo-50/40 shadow-sm ring-1 ring-indigo-600'
+                                    : 'border-gray-200 hover:border-gray-300 bg-white'
+                                }`}
+                              >
+                                <div className="flex items-start justify-between gap-2 mb-1.5">
+                                  <div className="flex items-center gap-1.5 truncate">
+                                    <span className="text-base" role="img" aria-label={addr.country}>
+                                      {getFlagEmoji(addr.country)}
+                                    </span>
+                                    <span className="font-bold text-sm text-gray-900 truncate">
+                                      {addr.full_name}
+                                    </span>
+                                  </div>
+                                  {addr.is_default && (
+                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-indigo-100 text-indigo-700">
+                                      Default
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-gray-600 truncate">{addr.address_line_1}</p>
+                                <p className="text-xs text-gray-600 truncate">
+                                  {[addr.city, addr.state].filter(Boolean).join(', ')} {addr.postal_code}
+                                </p>
+                                <p className="text-xs text-gray-500 mt-1 font-mono">{addr.phone_number}</p>
+                                {!isDeliveryAllowed && (
+                                  <div className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded">
+                                    <AlertTriangle className="w-3 h-3 text-amber-600" /> Shipping not available to {addr.country}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
-                        <select
-                          id="shipping-city"
-                          value={shippingInfo.city}
-                          onChange={(e) => setShippingInfo({ ...shippingInfo, city: e.target.value })}
-                          required
-                          disabled={!shippingInfo.state}
-                          className="w-full rounded-lg border border-neutral-300 bg-white py-2.5 pl-12 pr-4 text-neutral-900 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-400"
-                        >
-                          <option value="">{shippingInfo.state ? 'Select City' : 'Select State First'}</option>
-                          {cityOptions.map((city) => (
-                            <option key={city} value={city}>
-                              {city}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                      )}
                     </div>
-                    <Input label="ZIP Code" placeholder="400001"
-                      value={shippingInfo.zipCode}
-                      onChange={(e) => setShippingInfo({
-                        ...shippingInfo,
-                        zipCode: e.target.value.replace(/\D/g, '').slice(0, 6),
-                      })}
-                      inputMode="numeric"
-                      pattern="[0-9]{6}"
-                      maxLength={6}
-                      required
-                    />
-                  </div>
-                  <div className="lg:hidden">
-                    {renderStepActions()}
-                  </div>
-                </form>
+                  )}
+
+                  {/* Form: shown if guest, no saved addresses, or user selected 'Enter a new address' */}
+                  {(!user || savedAddresses.length === 0 || useNewAddress) && (
+                    <form id="checkout-shipping-form" onSubmit={handleShippingSubmit} className="space-y-5">
+                      {/* Country Selector */}
+                      <CountrySelector
+                        value={shippingInfo.country}
+                        onChange={handleCountryChange}
+                      />
+
+                      {countryDetails && !countryDetails.delivery_supported && (
+                        <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs flex items-start gap-2.5">
+                          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                          <div>
+                            <strong>Delivery Unavailable:</strong> Shipping is currently only fulfilled within India. Delivery to {countryDetails.name} is not available. Please choose or enter an Indian address to complete checkout.
+                          </div>
+                        </div>
+                      )}
+
+                      <Input
+                        label="Full Name"
+                        placeholder="Full Name"
+                        value={shippingInfo.fullName}
+                        onChange={(e) => {
+                          setShippingInfo({ ...shippingInfo, fullName: e.target.value });
+                          if (fieldErrors.fullName) setFieldErrors(prev => ({ ...prev, fullName: '' }));
+                        }}
+                        leftIcon={<User className="w-4 h-4" />}
+                        error={fieldErrors.fullName}
+                        required
+                      />
+
+                      <div className="grid sm:grid-cols-2 gap-5">
+                        <Input
+                          type="email"
+                          label="Email"
+                          placeholder="Email Address"
+                          value={shippingInfo.email}
+                          onChange={(e) => {
+                            setShippingInfo({ ...shippingInfo, email: e.target.value });
+                            if (fieldErrors.email) setFieldErrors(prev => ({ ...prev, email: '' }));
+                          }}
+                          leftIcon={<Mail className="w-4 h-4" />}
+                          error={fieldErrors.email}
+                          required
+                        />
+
+                        <div>
+                          <label className="block text-sm font-medium text-neutral-700 mb-1.5">
+                            Phone Number <span className="text-red-500">*</span>
+                          </label>
+                          <div className="flex rounded-xl shadow-sm">
+                            <span className="inline-flex items-center px-3 rounded-l-xl border border-r-0 border-gray-300 bg-gray-50 text-gray-500 text-xs font-mono font-medium">
+                              {countryDetails?.phone_code || '+91'}
+                            </span>
+                            <input
+                              type="tel"
+                              value={shippingInfo.phone}
+                              placeholder={countryDetails?.phone_placeholder || '98765 43210'}
+                              onChange={(e) => {
+                                setShippingInfo({ ...shippingInfo, phone: e.target.value });
+                                if (fieldErrors.phone) setFieldErrors(prev => ({ ...prev, phone: '' }));
+                              }}
+                              className={`w-full rounded-r-xl border bg-white px-3.5 py-2.5 text-sm text-neutral-900 transition-all focus:outline-none focus:ring-2 ${
+                                fieldErrors.phone
+                                  ? 'border-red-500 border-2 focus:ring-red-100'
+                                  : 'border-gray-300 focus:border-indigo-500 focus:ring-indigo-100'
+                              }`}
+                              required
+                            />
+                          </div>
+                          {fieldErrors.phone && (
+                            <p role="alert" className="text-xs text-red-600 mt-1">
+                              {fieldErrors.phone}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <Input
+                        label="Address"
+                        placeholder="Street address, house/flat, landmark"
+                        value={shippingInfo.address}
+                        onChange={(e) => {
+                          setShippingInfo({ ...shippingInfo, address: e.target.value });
+                          if (fieldErrors.address) setFieldErrors(prev => ({ ...prev, address: '' }));
+                        }}
+                        leftIcon={<Home className="w-4 h-4" />}
+                        error={fieldErrors.address}
+                        required
+                      />
+
+                      <div className="grid sm:grid-cols-3 gap-5">
+                        {countryDetails?.subdivision_type !== 'none' && (
+                          <div className="w-full">
+                            <label className="block text-sm font-medium text-neutral-700 mb-1.5" htmlFor="shipping-state">
+                              {countryDetails?.subdivision_label || 'State / Region'}{' '}
+                              {countryDetails?.subdivision_required && <span className="text-red-500">*</span>}
+                            </label>
+                            {countryDetails?.subdivisions && countryDetails.subdivisions.length > 0 ? (
+                              <select
+                                id="shipping-state"
+                                value={shippingInfo.state}
+                                onChange={(e) => {
+                                  handleStateChange(e.target.value);
+                                  if (fieldErrors.state) setFieldErrors(prev => ({ ...prev, state: '' }));
+                                }}
+                                required={countryDetails?.subdivision_required}
+                                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-neutral-900 transition-all focus:outline-none focus:ring-2 focus:ring-primary-500 ${
+                                  fieldErrors.state ? 'border-red-500 border-2' : 'border-neutral-300'
+                                }`}
+                              >
+                                <option value="">Select {countryDetails.subdivision_label || 'State'}</option>
+                                {countryDetails.subdivisions.map((sub) => (
+                                  <option key={sub.code} value={sub.name}>
+                                    {sub.name}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                id="shipping-state"
+                                type="text"
+                                value={shippingInfo.state}
+                                onChange={(e) => {
+                                  handleStateChange(e.target.value);
+                                  if (fieldErrors.state) setFieldErrors(prev => ({ ...prev, state: '' }));
+                                }}
+                                placeholder={`Enter ${countryDetails?.subdivision_label || 'State'}`}
+                                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-neutral-900 transition-all focus:outline-none focus:ring-2 focus:ring-primary-500 ${
+                                  fieldErrors.state ? 'border-red-500 border-2' : 'border-neutral-300'
+                                }`}
+                              />
+                            )}
+                            {fieldErrors.state && (
+                              <p role="alert" className="text-xs text-red-600 mt-1.5">
+                                {fieldErrors.state}
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="w-full">
+                          <CityAutocomplete
+                            countryCode={shippingInfo.country}
+                            stateName={shippingInfo.state}
+                            value={shippingInfo.city}
+                            onChange={(city) => {
+                              setShippingInfo({ ...shippingInfo, city });
+                              if (fieldErrors.city) setFieldErrors(prev => ({ ...prev, city: '' }));
+                            }}
+                            onSelectSuggestion={(sug) => {
+                              setShippingInfo(prev => ({
+                                ...prev,
+                                city: sug.city,
+                                zipCode: (!prev.zipCode && sug.postalCode) ? sug.postalCode : prev.zipCode,
+                              }));
+                              if (fieldErrors.city) setFieldErrors(prev => ({ ...prev, city: '' }));
+                            }}
+                            error={fieldErrors.city}
+                          />
+                        </div>
+
+                        <div className="w-full">
+                          <label className="block text-sm font-medium text-neutral-700 mb-1.5">
+                            {countryDetails?.postal_label || 'ZIP Code'}{' '}
+                            {countryDetails?.postal_required ? (
+                              <span className="text-red-500">*</span>
+                            ) : (
+                              <span className="text-gray-400 font-normal lowercase">(optional)</span>
+                            )}
+                          </label>
+                          <input
+                            type="text"
+                            value={shippingInfo.zipCode}
+                            placeholder={countryDetails?.postal_placeholder || 'Postal code'}
+                            onChange={(e) => {
+                              setShippingInfo({
+                                ...shippingInfo,
+                                zipCode: e.target.value,
+                              });
+                              if (fieldErrors.zipCode) setFieldErrors(prev => ({ ...prev, zipCode: '' }));
+                            }}
+                            className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-neutral-900 transition-all focus:outline-none focus:ring-2 ${
+                              fieldErrors.zipCode ? 'border-red-500 border-2' : 'border-neutral-300'
+                            }`}
+                            required={countryDetails?.postal_required ?? true}
+                          />
+                          {fieldErrors.zipCode && (
+                            <p role="alert" className="text-xs text-red-600 mt-1.5">
+                              {fieldErrors.zipCode}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="lg:hidden">
+                        {renderStepActions()}
+                      </div>
+                    </form>
+                  )}
+
+                  {/* If user is using an existing selected saved address, show form submit hook */}
+                  {user && savedAddresses.length > 0 && !useNewAddress && (
+                    <form id="checkout-shipping-form" onSubmit={handleShippingSubmit}>
+                      <div className="lg:hidden">
+                        {renderStepActions()}
+                      </div>
+                    </form>
+                  )}
+                </div>
               </div>
             )}
 
             {/* Review */}
             {currentStep === 'review' && (
               <div className="space-y-4">
+                {/* Price Change Warning & Acceptance Banner */}
+                {priceChangeNotice && !priceChangeNotice.acknowledged && (priceChangeNotice.newTotal > 0 || effectiveSubtotal === 0 || quoteDiscount >= effectiveSubtotal) && (
+                  <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 shadow-sm text-amber-950">
+                    <div className="flex items-start gap-3.5">
+                      <div className="w-9 h-9 rounded-xl bg-amber-200 text-amber-800 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <Sparkles className="w-5 h-5" />
+                      </div>
+                      <div className="flex-1">
+                        <h4 className="font-bold text-sm text-amber-950">Notice: Item Pricing Has Changed</h4>
+                        <p className="text-xs text-amber-900 mt-1 leading-relaxed">
+                          The catalog price for one or more items changed after being added to your cart. 
+                          Your previous estimated total was <strong>₹{priceChangeNotice.oldTotal.toFixed(0)}</strong>. 
+                          The authoritative store total is now <strong>₹{priceChangeNotice.newTotal.toFixed(0)}</strong>.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setPriceChangeNotice(prev => prev ? { ...prev, acknowledged: true } : null)}
+                          className="mt-3.5 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all"
+                        >
+                          I understand and accept the updated total of ₹{priceChangeNotice.newTotal.toFixed(0)}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {priceChangeNotice?.acknowledged && (
+                  <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs flex items-center gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                    <span>Updated total of <strong>₹{priceChangeNotice.newTotal.toFixed(0)}</strong> has been reviewed and accepted.</span>
+                  </div>
+                )}
+
                 <div className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
                   <div className="flex items-center gap-3 px-6 py-5 border-b border-gray-100">
                     <div className="w-9 h-9 bg-indigo-50 rounded-xl flex items-center justify-center">
@@ -529,14 +1019,34 @@ export default function Checkout() {
                     <div>
                       <div className="flex items-center justify-between mb-2">
                         <h3 className="text-sm font-bold text-gray-900">Shipping Address</h3>
-                        <button onClick={() => setCurrentStep('shipping')}
-                          className="text-xs text-indigo-600 hover:text-indigo-700 font-bold">Edit</button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPriceChangeNotice(null);
+                            setCurrentStep('shipping');
+                          }}
+                          className="text-xs text-indigo-600 hover:text-indigo-700 font-bold"
+                        >
+                          Edit
+                        </button>
                       </div>
-                      <div className="bg-gray-50 rounded-xl p-4 space-y-1 text-sm text-gray-600">
-                        <p className="font-semibold text-gray-900">{shippingInfo.fullName}</p>
+                      <div className="bg-gray-50 rounded-xl p-4 space-y-1.5 text-sm text-gray-600">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-base" role="img" aria-label={shippingInfo.country}>
+                            {getFlagEmoji(shippingInfo.country)}
+                          </span>
+                          <span className="font-semibold text-gray-900">{shippingInfo.fullName}</span>
+                          <span className="text-xs text-gray-500 font-mono">({shippingInfo.country.toUpperCase()})</span>
+                        </div>
                         <p>{shippingInfo.address}</p>
-                        <p>{shippingInfo.city}, {shippingInfo.state} {shippingInfo.zipCode}</p>
+                        <p>{[shippingInfo.city, shippingInfo.state].filter(Boolean).join(', ')} {shippingInfo.zipCode}</p>
                         <p>{shippingInfo.email} · {shippingInfo.phone}</p>
+                        {countryDetails && !countryDetails.delivery_supported && (
+                          <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+                            <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                            Delivery to {countryDetails.name} is currently unavailable.
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -558,13 +1068,16 @@ export default function Checkout() {
               </div>
 
               <div className="px-6 py-4 space-y-3 max-h-52 overflow-y-auto border-b border-gray-100">
-                {items.map((item) => (
-                  <div key={item.id} className="flex justify-between items-start gap-2">
+                {(authoritativeQuote?.items || items).map((item: any, idx: number) => (
+                  <div key={item.id ?? idx} className="flex justify-between items-start gap-2">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-gray-900 truncate">{item.product_name}</p>
-                      <p className="text-xs text-gray-400">Qty: {item.quantity}</p>
+                      <p className="text-xs text-gray-400">
+                        Qty: {item.quantity}
+                        {item.variant_name ? ` · ${item.variant_name}` : ''}
+                      </p>
                     </div>
-                    <p className="text-sm font-bold text-gray-900 flex-shrink-0">₹{item.total.toLocaleString()}</p>
+                    <p className="text-sm font-bold text-gray-900 flex-shrink-0">₹{Number(item.total).toLocaleString()}</p>
                   </div>
                 ))}
               </div>
@@ -572,26 +1085,33 @@ export default function Checkout() {
               <div className="px-6 py-4 space-y-3 border-b border-gray-100">
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Subtotal</span>
-                  <span className="font-semibold text-gray-900">₹{subtotal.toLocaleString()}</span>
+                  <span className="font-semibold text-gray-900">₹{effectiveSubtotal.toLocaleString()}</span>
                 </div>
-                <div className="flex justify-between text-sm text-gray-600">
-                  <span>Shipping</span>
-                  {shipping === 0 ? (
+                <div className="flex justify-between items-start text-sm text-gray-600">
+                  <div className="flex flex-col">
+                    <span>Shipping</span>
+                    {authoritativeQuote?.estimated_delivery_label && (
+                      <span className="text-[11px] text-indigo-600 font-medium">
+                        {authoritativeQuote.estimated_delivery_label}
+                      </span>
+                    )}
+                  </div>
+                  {effectiveShipping === 0 ? (
                     <span className="text-emerald-600 font-bold text-xs px-2 py-0.5 bg-emerald-50 border border-emerald-200 rounded-full">FREE</span>
                   ) : (
-                    <span className="font-semibold text-gray-900">₹{shipping}</span>
+                    <span className="font-semibold text-gray-900">₹{effectiveShipping}</span>
                   )}
                 </div>
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Tax (GST 18%)</span>
-                  <span className="font-semibold text-gray-900">₹{tax.toFixed(0)}</span>
+                  <span className="font-semibold text-gray-900">₹{effectiveTax.toFixed(0)}</span>
                 </div>
               </div>
 
               <div className="px-6 py-4 border-b border-gray-100">
                 <div className="flex justify-between items-center">
                   <span className="text-sm font-bold text-gray-900">Total</span>
-                  <span className="text-2xl font-bold text-indigo-600">₹{total.toFixed(0)}</span>
+                  <span className="text-2xl font-bold text-indigo-600">₹{effectiveTotal.toFixed(0)}</span>
                 </div>
               </div>
 

@@ -13,12 +13,14 @@ module Api
 
         product = Product.where(org_id: cart.org_id).find_by(id: params[:product_id])
         return render_error("common.not_found", "Product not found", :not_found) unless product
+        return render_error("common.operation_failed", "Product is not available for purchase", :unprocessable_entity) unless product.status == "active"
 
         variant_id = params[:product_variant_id]
         return render_error("common.validation_error", "Variant is required", :unprocessable_entity) unless variant_id
 
         variant = product.variants.find_by(id: variant_id)
         return render_error("common.not_found", "Variant not found", :not_found) unless variant
+        return render_error("common.operation_failed", "Variant is not available for purchase", :unprocessable_entity) unless variant.is_active?
 
         return render_error("common.operation_failed", "Out of stock", :unprocessable_entity) if variant.stock <= 0
 
@@ -116,6 +118,22 @@ module Api
         end
       end
 
+      def acknowledge_prices
+        cart = find_or_create_cart
+        cart.cart_items.includes(:product, :product_variant).each do |item|
+          variant = item.product_variant
+          product = item.product
+          next unless product && variant && product.org_id == cart.org_id && variant.product_id == product.id
+
+          server_price = variant.price
+          if server_price.present?
+            new_total = (server_price.to_d * item.quantity.to_i).round(2, BigDecimal::ROUND_HALF_UP)
+            item.update_columns(price: server_price, total: new_total)
+          end
+        end
+        render_success(cart_json(cart.reload), nil, "Prices acknowledged and updated")
+      end
+
       private
 
       def find_or_create_cart
@@ -137,25 +155,60 @@ module Api
       end
 
       def cart_json(cart)
+        items_payload = cart.cart_items.includes(:product, :product_variant).map do |item|
+          variant = item.product_variant
+          product = item.product
+
+          current_price = variant&.price
+          stored_price = item.price
+          price_changed = current_price.present? && stored_price.present? && (current_price.to_d != stored_price.to_d)
+
+          effective_price = current_price.presence || stored_price
+          effective_total = (effective_price.to_d * item.quantity.to_i).round(2, BigDecimal::ROUND_HALF_UP)
+
+          is_product_active = product&.status == "active"
+          is_variant_active = variant.present? && variant.is_active?
+          is_in_stock = variant.present? && variant.stock.to_i > 0
+          is_available = is_product_active && is_variant_active && is_in_stock
+
+          unavailable_reason =
+            if !is_product_active
+              "Product is no longer available"
+            elsif !is_variant_active
+              "Selected variant is no longer available"
+            elsif !is_in_stock
+              "Item is currently out of stock"
+            end
+
+          {
+            id: item.id,
+            product_id: item.product_id,
+            product_variant_id: item.product_variant_id,
+            product_name: product&.name,
+            variant_name: variant&.name,
+            quantity: item.quantity,
+            price: effective_price.to_f,
+            total: effective_total.to_f,
+            price_changed: price_changed,
+            previous_price: (price_changed ? stored_price.to_f : nil),
+            is_available: is_available,
+            unavailable_reason: unavailable_reason,
+            image: (
+              if product&.images&.attached?
+                rails_blob_path(product.images.first, only_path: true)
+              end
+            )
+          }
+        end
+
+        has_price_changes = items_payload.any? { |i| i[:price_changed] }
+        has_unavailable_items = items_payload.any? { |i| !i[:is_available] }
+
         {
           id: cart.id,
-          items: cart.cart_items.includes(:product, :product_variant).map do |item|
-            {
-              id: item.id,
-              product_id: item.product_id,
-              product_variant_id: item.product_variant_id,   # 🔥 THIS MUST EXIST
-              product_name: item.product&.name,
-              variant_name: item.product_variant&.name,
-              quantity: item.quantity,
-              price: item.price.to_f,
-              total: item.total.to_f,
-              image: (
-                if item.product&.images&.attached?
-                  rails_blob_path(item.product.images.first, only_path: true)
-                end
-              )
-            }
-          end
+          has_price_changes: has_price_changes,
+          has_unavailable_items: has_unavailable_items,
+          items: items_payload
         }
       end
     end

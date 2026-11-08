@@ -82,7 +82,11 @@ export default function ProductCard({
       });
       toast.success('Product successfully added to cart');
     } catch (error: any) {
-      toast.error(error?.message || 'Failed to add to cart. Please try again.');
+      const rawMsg = error?.message || 'Failed to add to cart. Please try again.';
+      const msg = (/only \d+ items? available/i.test(rawMsg) || /exceeds available stock/i.test(rawMsg))
+        ? 'Limited stock available. The requested quantity exceeds currently available inventory.'
+        : rawMsg;
+      toast.error(msg);
     } finally {
       setIsAdding(false);
     }

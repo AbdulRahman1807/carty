@@ -31,13 +31,17 @@ export const TokenManager = {
      * Sets the active authentication token in memory and records session existence hint.
      * Purges any legacy tokens from localStorage to prevent credential leakage.
      */
-    setToken: async (token: string): Promise<void> => {
+    setToken: async (token: string, isAdmin: boolean = false): Promise<void> => {
         inMemoryToken = token;
         if (typeof window !== 'undefined') {
             try {
-                // Record non-sensitive presence hint (contains NO secrets, tokens, or PII)
-                localStorage.setItem(LOGGED_IN_HINT_KEY, 'true');
-                // Defensively wipe legacy raw token key from localStorage if previously stored
+                if (isAdmin) {
+                    localStorage.removeItem(LOGGED_IN_HINT_KEY);
+                    sessionStorage.setItem('carty_admin_active', 'true');
+                } else {
+                    localStorage.setItem(LOGGED_IN_HINT_KEY, 'true');
+                    sessionStorage.removeItem('carty_admin_active');
+                }
                 localStorage.removeItem(LEGACY_STORAGE_KEY);
             } catch {
                 // Storage quota or disabled in private browsing
@@ -54,7 +58,10 @@ export const TokenManager = {
             try {
                 localStorage.removeItem(LOGGED_IN_HINT_KEY);
                 localStorage.removeItem(LEGACY_STORAGE_KEY);
+                localStorage.removeItem('shophub_current_user');
                 sessionStorage.removeItem('carty_session_active');
+                sessionStorage.removeItem('carty_admin_active');
+                sessionStorage.removeItem('shophub_current_user');
             } catch {
                 // Silently ignore
             }
@@ -102,7 +109,7 @@ export const TokenManager = {
         if (inMemoryToken) return true;
         if (typeof window !== 'undefined') {
             try {
-                return localStorage.getItem(LOGGED_IN_HINT_KEY) === 'true';
+                return localStorage.getItem(LOGGED_IN_HINT_KEY) === 'true' || sessionStorage.getItem('carty_admin_active') === 'true';
             } catch {
                 return false;
             }

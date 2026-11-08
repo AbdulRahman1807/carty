@@ -6,7 +6,7 @@ class Product < ApplicationRecord
   has_many :variants, class_name: 'ProductVariant', dependent: :destroy
   has_many :product_attributes, class_name: 'ProductAttribute', dependent: :destroy
   has_many :cart_items, dependent: :destroy
-  has_many :order_items, dependent: :destroy
+  has_many :order_items, dependent: :restrict_with_error
   has_many :reviews, dependent: :destroy
   has_many_attached :images
 
@@ -51,10 +51,12 @@ class Product < ApplicationRecord
   accepts_nested_attributes_for :variants, allow_destroy: true,reject_if: :all_blank
   accepts_nested_attributes_for :product_attributes, allow_destroy: true,reject_if: :all_blank
 
+  STATUSES = %w[active inactive archived draft].freeze
+
   validates :name, presence: true
   validates :org_id, presence: true
   validates :category_id, presence: true
-  validates :status, inclusion: { in: %w[active inactive archived], message: "%{value} is not a valid status" }
+  validates :status, inclusion: { in: STATUSES, message: "%{value} is not a valid status" }
 
   attr_accessor :remove_image
   before_validation :sanitize_description

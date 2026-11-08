@@ -92,23 +92,23 @@ class ProductSearchQuery
   end
 
   def apply_status_filter(scope)
+    is_admin = current_user.present? && current_user.respond_to?(:admin?) && current_user.admin?
     status_param = params[:status].to_s.strip.downcase
 
-    if status_param.present?
+    if is_admin && status_param.present?
       case status_param
       when "all"
         scope
-      when "active", "inactive", "archived"
+      when "active", "inactive", "archived", "draft"
         scope.where(status: status_param)
       else
-        # Unknown status: default to active for safety
         scope.where(status: "active")
       end
-    elsif current_user.nil?
-      # Public storefront defaults to active products only
-      scope.where(status: "active")
-    else
+    elsif is_admin
       scope
+    else
+      # Public storefront / customer browsing: strictly active products only
+      scope.where(status: "active")
     end
   end
 
@@ -118,7 +118,28 @@ class ProductSearchQuery
 
     sanitized = ActiveRecord::Base.sanitize_sql_like(query_str)
     term = "%#{sanitized}%"
-    scope.where("products.name ILIKE :term OR products.description ILIKE :term", term: term)
+
+    scope.where(
+      "products.name ILIKE :term OR products.description ILIKE :term OR word_similarity(:raw, products.name) >= 0.42",
+      term: term,
+      raw: query_str
+    ).order(
+      Arel.sql(
+        ActiveRecord::Base.sanitize_sql_array([
+          "CASE " \
+          "WHEN LOWER(products.name) = LOWER(?) THEN 1 " \
+          "WHEN LOWER(products.name) ILIKE LOWER(?) THEN 2 " \
+          "WHEN products.name ILIKE ? THEN 3 " \
+          "WHEN word_similarity(?, products.name) >= 0.42 THEN 4 " \
+          "ELSE 5 END ASC, word_similarity(?, products.name) DESC",
+          query_str,
+          "#{sanitized}%",
+          term,
+          query_str,
+          query_str
+        ])
+      )
+    )
   end
 
   def apply_category_filter(scope)

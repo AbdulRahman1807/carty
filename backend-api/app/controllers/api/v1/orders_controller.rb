@@ -59,6 +59,8 @@ module Api
       def show
         return unless authorize_order_access!
 
+        @order.expire! if @order.expired?
+
         view_mode = current_user&.admin? ? :admin : :default
         render_success(OrderBlueprint.render_as_json(@order, view: view_mode))
       end
@@ -107,10 +109,23 @@ module Api
             return render_error("common.not_found", "Product not found in this store", :not_found)
           end
 
-          if pv_id.present?
+          unless product.status == "active"
+            return render_error("common.operation_failed", "#{product.name} is no longer available for purchase", :unprocessable_entity)
+          end
+
+          if pv_id.present? && pv_id.to_i > 0
             variant = product.variants.find_by(id: pv_id)
             unless variant
               return render_error("common.not_found", "Product variant not found in this store", :not_found)
+            end
+
+            unless variant.is_active?
+              return render_error("common.operation_failed", "#{variant.name.presence || product.name} is no longer available", :unprocessable_entity)
+            end
+          elsif product.variants.count == 1
+            variant = product.variants.first
+            unless variant.is_active?
+              return render_error("common.operation_failed", "#{variant.name.presence || product.name} is no longer available", :unprocessable_entity)
             end
           end
         end
@@ -130,7 +145,7 @@ module Api
       end
 
       def create
-        @order = Order.new(order_params)
+        @order = Order.new(order_params.except(:expected_total))
         assign_order_owner!
 
         unless @order.user && @order.organization
@@ -156,13 +171,22 @@ module Api
           shipping_addr = saved_addr&.to_order_snapshot
         end
         shipping_addr ||= guest_shipping_address
-        if shipping_addr.blank? || shipping_addr["address"].blank? || shipping_addr["zip_code"].blank?
+        country = shipping_addr["country"].to_s.strip.upcase.presence || "IN"
+        meta = AddressMetadata.for_country(country)
+        postal_val = shipping_addr["zip_code"].presence || shipping_addr["postal_code"].presence
+        if shipping_addr.blank? || shipping_addr["address"].blank? || (meta[:postal_required] && postal_val.blank?)
           @order.errors.add(:base, "Delivery address with street address and zip code is required to place an order")
           return handle_response(@order)
         end
 
+        addr_errors = validate_shipping_address(shipping_addr)
+        if addr_errors.any?
+          addr_errors.each { |err| @order.errors.add(:base, err) }
+          return handle_response(@order)
+        end
+
         # Serviceability check for physical delivery
-        svc = ShippingCalculator.serviceability(shipping_addr)
+        svc = ShippingCalculator.serviceability(shipping_addr, Current.store)
         unless svc[:serviceable]
           @order.errors.add(:base, svc[:error_message] || "Delivery is not available to this address")
           return handle_response(@order)
@@ -187,14 +211,30 @@ module Api
               raise ActiveRecord::Rollback
             end
 
+            unless product.status == "active"
+              @order.errors.add(:base, "#{product.name} is no longer available for purchase")
+              raise ActiveRecord::Rollback
+            end
+
             if product.org_id != @order.org_id
               @order.errors.add(:base, "All items must belong to the same store")
               raise ActiveRecord::Rollback
             end
 
-            variant = product.variants.find_by(id: item[:product_variant_id] || item["product_variant_id"])
+            variant_id = item[:product_variant_id] || item["product_variant_id"]
+            variant = if variant_id.present? && variant_id.to_i > 0
+              product.variants.find_by(id: variant_id)
+            elsif product.variants.count == 1
+              product.variants.first
+            end
+
             unless variant
               @order.errors.add(:base, "Variant not found")
+              raise ActiveRecord::Rollback
+            end
+
+            unless variant.is_active?
+              @order.errors.add(:base, "#{variant.name.presence || product.name} is no longer available for purchase")
               raise ActiveRecord::Rollback
             end
 
@@ -229,7 +269,7 @@ module Api
               product_id: product.id,
               product_variant_id: variant.id,
               product_name: product.name,
-              quantity: qty
+              quantity: qty,
             }
           end
 
@@ -263,6 +303,24 @@ module Api
           unless pricing[:serviceable]
             @order.errors.add(:base, pricing[:error_message] || "Shipping serviceability check failed")
             raise ActiveRecord::Rollback
+          end
+
+          if pricing[:total].to_d <= 0 && pricing[:subtotal].to_d > 0 && pricing[:discount].to_d < pricing[:subtotal].to_d
+            @order.errors.add(:base, "Invalid order total calculated by store pricing engine")
+            raise ActiveRecord::Rollback
+          end
+
+          expected_total = order_params[:expected_total].presence || params[:expected_total].presence
+          if expected_total.present?
+            expected_total_bd = BigDecimal(expected_total.to_s).round(2, BigDecimal::ROUND_HALF_UP)
+            actual_total_bd = BigDecimal(pricing[:total].to_s).round(2, BigDecimal::ROUND_HALF_UP)
+            if expected_total_bd != actual_total_bd
+              @order.errors.add(
+                :base,
+                "Price update detected: The total amount has changed from ₹#{expected_total_bd.to_f} to ₹#{actual_total_bd.to_f}. Please review the updated amount before completing payment."
+              )
+              raise ActiveRecord::Rollback
+            end
           end
 
           @order.coupon = coupon
@@ -488,11 +546,12 @@ module Api
 
         scope = Order.where(org_id: target_org.id)
         id_param = params[:id].to_s.strip
-        @order = if id_param.match?(/\A\d+\z/)
-                   scope.find_by(id: id_param) || scope.find_by(order_number: id_param)
-                 else
-                   scope.find_by(order_number: id_param)
-                 end
+        @order =
+          if id_param.match?(/\A\d+\z/)
+            scope.find_by(id: id_param) || scope.find_by(order_number: id_param)
+          else
+            scope.find_by(order_number: id_param)
+          end
         return render_error("common.not_found", "Order not found", :not_found) unless @order
       end
 
@@ -534,11 +593,64 @@ module Api
           params.require(:order).permit(
             :coupon_code,
             :address_id,
-            shipping_address: %i[full_name email phone address city state zip_code]
+            :expected_total,
+            shipping_address: %i[full_name email phone address address_line_1 address_line_2 landmark city state zip_code postal_code country]
           )
         else
           ActionController::Parameters.new
         end
+      end
+
+      def validate_shipping_address(addr)
+        errs = []
+        return errs if addr.blank?
+
+        country = addr["country"].to_s.strip.upcase.presence || "IN"
+        meta = AddressMetadata.for_country(country)
+
+        zip = (addr["zip_code"] || addr["postal_code"]).to_s.strip
+        if zip.present?
+          unless AddressMetadata.postal_valid?(country, zip)
+            if country == "IN"
+              errs << "Invalid 6-digit postal code format. PIN code must be a valid 6-digit Indian postal code"
+            else
+              errs << "Invalid #{meta[:postal_label] || 'postal code'} format for #{meta[:name] || country}"
+            end
+          end
+        end
+
+        raw_phone = (addr["phone"] || addr["phone_number"]).to_s.strip
+        if raw_phone.present?
+          unless AddressMetadata.phone_valid?(country, raw_phone)
+            if country == "IN"
+              errs << "Phone number must be a valid 10-digit Indian mobile number"
+            else
+              errs << "Phone number is invalid for #{meta[:name] || country}"
+            end
+          end
+        end
+
+        email = addr["email"].to_s.strip
+        if email.present? && !email.match?(URI::MailTo::EMAIL_REGEXP)
+          errs << "Email address is invalid"
+        end
+
+        street = addr["address"].to_s.strip
+        if street.present? && street.length < 3
+          errs << "Street address must be at least 3 characters"
+        end
+
+        city = addr["city"].to_s.strip
+        if city.present? && city.length < 2
+          errs << "City is required"
+        end
+
+        state = addr["state"].to_s.strip
+        if meta[:subdivision_required] && state.present? && state.length < 2
+          errs << "#{meta[:subdivision_label] || 'State'} is required"
+        end
+
+        errs
       end
 
       def update_params
@@ -614,7 +726,7 @@ module Api
 
       def guest_shipping_address
         shipping_address = order_params[:shipping_address]
-        if shipping_address.respond_to?(:to_unsafe_h)
+        addr = if shipping_address.respond_to?(:to_unsafe_h)
           shipping_address.to_unsafe_h.stringify_keys
         elsif shipping_address.respond_to?(:to_h)
           shipping_address.to_h.stringify_keys
@@ -623,6 +735,11 @@ module Api
         else
           {}
         end
+        if addr.present?
+          addr["country"] = addr["country"].to_s.strip.upcase.presence || "IN"
+          addr["zip_code"] = addr["zip_code"].presence || addr["postal_code"].presence
+        end
+        addr
       end
 
       def serialize_address(address)

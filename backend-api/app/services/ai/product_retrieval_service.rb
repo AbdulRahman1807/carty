@@ -227,7 +227,12 @@ module Ai
       scope = apply_category_constraints(scope)
 
       # Vector distance expression using pgvector cosine distance operator <=>
-      serialized_vec = Product.type_for_attribute("embedding").serialize(vector)
+      serialized_vec =
+        if vector.is_a?(Array)
+          "[#{vector.map(&:to_f).join(',')}]"
+        else
+          vector.to_s
+        end
       quoted_vec = ActiveRecord::Base.connection.quote(serialized_vec)
       distance_sql = "(products.embedding <=> #{quoted_vec}::vector)"
 

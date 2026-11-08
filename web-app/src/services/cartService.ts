@@ -10,11 +10,17 @@ export interface CartItem {
     price: number;
     total: number;
     image?: string;
+    price_changed?: boolean;
+    previous_price?: number;
+    is_available?: boolean;
+    unavailable_reason?: string;
 }
 
 export interface CartResponse {
     id: number;
     items: CartItem[];
+    has_price_changes?: boolean;
+    has_unavailable_items?: boolean;
 }
 
 export interface CartMergePayloadItem {
@@ -72,4 +78,7 @@ export const cartService = {
             migration_id: migrationId,
             items,
         }),
+
+    acknowledgePrices: () =>
+        apiService.post<CartResponse>('/cart/acknowledge_prices'),
 };

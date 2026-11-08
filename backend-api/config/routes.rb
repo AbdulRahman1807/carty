@@ -28,6 +28,15 @@ Rails.application.routes.draw do
         end
       end
 
+      # Address Metadata & International Standards
+      resources :address_metadata, only: [:index, :show] do
+        collection do
+          get :cities
+          get :autocomplete
+          post :validate
+        end
+      end
+
       # Email Verification
       post "email_verification/verify", to: "email_verifications#verify"
       post "email_verification/resend", to: "email_verifications#resend"
@@ -44,6 +53,7 @@ Rails.application.routes.draw do
           put    "update", to: "carts#update_item"
           delete "remove", to: "carts#remove_item"
           post   "merge",  to: "carts#merge"
+          post   "acknowledge_prices", to: "carts#acknowledge_prices"
         end
 
         post   :add_item

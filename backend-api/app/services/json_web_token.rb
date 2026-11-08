@@ -36,7 +36,7 @@ class JsonWebToken
 
   def self.encode(payload, exp = 24.hours.from_now)
     payload = ActiveSupport::HashWithIndifferentAccess.new(payload)
-    payload[:exp] = exp.to_i
+    payload[:exp] = payload[:exp].presence&.to_i || exp.to_i
     payload[:auth_time] = Time.current.to_i if payload[:auth_time].nil? && !payload.key?(:auth_time)
     JWT.encode(payload, secret_key)
   end

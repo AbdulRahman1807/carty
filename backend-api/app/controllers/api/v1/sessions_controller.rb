@@ -39,6 +39,11 @@ module Api
           return render_unauthorized("Session expired, please log in again")
         end
 
+        if @user.admin? && Time.current.to_i > (auth_time.to_i + 4.hours.to_i)
+          clear_auth_cookie
+          return render_unauthorized("Admin session expired, please log in again")
+        end
+
         # Invalidate if role has changed
         if decoded[:role].present? && decoded[:role].to_s != @user.role.to_s
           clear_auth_cookie
@@ -88,6 +93,7 @@ module Api
       end
 
       def token_payload(auth_time: Time.current.to_i)
+        is_admin = @user.admin?
         payload = {
           user_id: @user.id,
           org_id: @user.org_id,
@@ -95,15 +101,18 @@ module Api
           name: @user.name,
           email: @user.email_address,
           auth_time: auth_time.to_i,
-          exp: 24.hours.from_now.to_i,
+          exp: (is_admin ? 4.hours.from_now.to_i : 24.hours.from_now.to_i),
         }
         payload[:hospital_id] = @hospital_id if @hospital_id.present?
         payload
       end
 
       def generate_token_response(auth_time: Time.current.to_i)
-        token = JsonWebToken.encode(token_payload(auth_time: auth_time))
-        set_auth_cookie(token)
+        is_admin = @user.admin?
+        exp_duration = is_admin ? 4.hours : 24.hours
+        token = JsonWebToken.encode(token_payload(auth_time: auth_time), exp_duration.from_now)
+        cookie_exp = is_admin ? nil : 24.hours.from_now
+        set_auth_cookie(token, expires: cookie_exp)
         handle_response(success: true, data: {
           token: token,
           user: {

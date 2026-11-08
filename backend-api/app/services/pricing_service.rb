@@ -42,7 +42,8 @@ class PricingService
           product_id: item[:product_id] || item["product_id"] || variant&.product_id,
           product_variant_id: variant&.id,
           product_name: item[:product_name] || item["product_name"] || variant&.product&.name || "Product",
-          variant_name: variant&.name,
+          variant_name: item[:variant_name] || item["variant_name"] || variant&.name,
+          product_description: item[:product_description] || item["product_description"] || variant&.product&.description,
           price: price_bd.to_f,
           quantity: qty,
           total: line_total_bd.to_f
@@ -155,8 +156,12 @@ class PricingService
         shipping_details: (shipping_result.details || {}).merge(
           rule_applied: shipping_result.rule_applied,
           free_shipping: shipping_result.free_shipping,
-          serviceable: shipping_result.serviceable
-        )
+          serviceable: shipping_result.serviceable,
+          logistics_tier: shipping_result.logistics_tier,
+          estimated_delivery_days: shipping_result.estimated_delivery_days,
+          estimated_delivery_label: shipping_result.estimated_delivery_label,
+        ),
+        items: items_breakdown,
       }
 
       {
@@ -171,8 +176,11 @@ class PricingService
         currency: "INR",
         serviceable: shipping_result.serviceable,
         error_message: shipping_result.error_message,
+        logistics_tier: shipping_result.logistics_tier,
+        estimated_delivery_days: shipping_result.estimated_delivery_days,
+        estimated_delivery_label: shipping_result.estimated_delivery_label,
         items: items_breakdown,
-        pricing_details: pricing_details
+        pricing_details: pricing_details,
       }
     end
 
@@ -197,6 +205,8 @@ class PricingService
           product_id: item.product_id,
           product_variant_id: item.product_variant_id,
           product_name: item.product_name,
+          variant_name: item.variant_name,
+          product_description: (item.respond_to?(:product_description) ? item.product_description : nil),
           price: item.price,
           quantity: item.quantity
         }

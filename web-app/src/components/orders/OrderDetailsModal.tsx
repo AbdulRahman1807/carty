@@ -72,26 +72,59 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayme
             )}
 
             {/* Header Info */}
-            <div className="grid grid-cols-2 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 bg-white p-6 rounded-2xl border border-neutral-100 shadow-sm">
                 <div>
                     <h3 className="text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-2">
-                        Customer Details
+                        Recipient & Customer
                     </h3>
                     <p className="font-bold text-neutral-900">
-                        {order?.user?.name ?? "Guest"}
+                        {order?.shipping_address?.full_name || order?.user?.name || "Customer"}
                     </p>
                     <p className="text-sm text-neutral-600">
-                        {order?.user?.email_address ?? "N/A"}
+                        {order?.shipping_address?.email || order?.user?.email_address || "N/A"}
                     </p>
+                    {order?.shipping_address?.phone && (
+                        <p className="text-sm text-neutral-600">
+                            📞 {order.shipping_address.phone}
+                        </p>
+                    )}
                 </div>
+
                 <div>
                     <h3 className="text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-2">
-                        Order Date
+                        Delivery Address
                     </h3>
-                    <p className="font-bold text-neutral-900">
+                    {order?.shipping_address?.address ? (
+                        <div className="text-sm text-neutral-700 leading-relaxed">
+                            <p className="font-medium text-neutral-900">{order.shipping_address.address}</p>
+                            <p>{[order.shipping_address.city, order.shipping_address.state].filter(Boolean).join(", ")}</p>
+                            <p className="font-mono text-xs text-neutral-500">PIN: {order.shipping_address.zip_code}</p>
+                        </div>
+                    ) : (
+                        <p className="text-sm text-neutral-400 italic">No delivery address recorded</p>
+                    )}
+                </div>
+
+                <div>
+                    <h3 className="text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-2">
+                        Order Details
+                    </h3>
+                    <p className="font-mono font-bold text-sm text-neutral-900">
+                        #{order?.order_number}
+                    </p>
+                    <p className="text-sm text-neutral-600 mt-1">
                         {order?.created_at
-                            ? new Date(order.created_at).toLocaleString()
+                            ? new Date(order.created_at).toLocaleString("en-IN", {
+                                  day: "numeric",
+                                  month: "short",
+                                  year: "numeric",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                              })
                             : "N/A"}
+                    </p>
+                    <p className="text-xs text-neutral-500 capitalize mt-1">
+                        Status: <span className="font-semibold text-neutral-800">{order?.status}</span> · Payment: <span className="font-semibold text-neutral-800">{order?.payment_status}</span>
                     </p>
                 </div>
             </div>
@@ -147,7 +180,12 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayme
                             {order?.order_items?.map((item) => (
                                 <tr key={item.id}>
                                     <td className="px-4 py-4 font-medium text-neutral-900">
-                                        {item.product_name ?? "Unknown Product"}
+                                        <p>{item.product_name ?? "Unknown Product"}</p>
+                                        {item.variant_name && (
+                                            <p className="text-xs text-neutral-500 font-normal mt-0.5">
+                                                Variant: {item.variant_name}
+                                            </p>
+                                        )}
                                     </td>
 
                                     <td className="px-4 py-4 text-right text-neutral-600">
@@ -165,9 +203,47 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayme
                             ))}
                         </tbody>
 
-                        <tfoot className="bg-neutral-50 font-bold">
-                            <tr className="text-neutral-900">
-                                <td colSpan={3} className="px-4 py-3 text-right">
+                        <tfoot className="bg-neutral-50 border-t border-neutral-200">
+                            <tr>
+                                <td colSpan={3} className="px-4 py-2 text-right text-xs text-neutral-500">
+                                    Subtotal
+                                </td>
+                                <td className="px-4 py-2 text-right text-xs font-semibold text-neutral-900">
+                                    ₹{(Number(order?.subtotal) || 0).toFixed(2)}
+                                </td>
+                            </tr>
+                            {Number(order?.shipping_fee) > 0 && (
+                                <tr>
+                                    <td colSpan={3} className="px-4 py-1.5 text-right text-xs text-neutral-500">
+                                        Shipping Fee
+                                    </td>
+                                    <td className="px-4 py-1.5 text-right text-xs font-semibold text-neutral-900">
+                                        ₹{(Number(order?.shipping_fee) || 0).toFixed(2)}
+                                    </td>
+                                </tr>
+                            )}
+                            {Number(order?.discount) > 0 && (
+                                <tr>
+                                    <td colSpan={3} className="px-4 py-1.5 text-right text-xs text-emerald-600">
+                                        Discount {order?.coupon_code ? `(${order.coupon_code})` : ""}
+                                    </td>
+                                    <td className="px-4 py-1.5 text-right text-xs font-semibold text-emerald-600">
+                                        -₹{(Number(order?.discount) || 0).toFixed(2)}
+                                    </td>
+                                </tr>
+                            )}
+                            {Number(order?.tax) > 0 && (
+                                <tr>
+                                    <td colSpan={3} className="px-4 py-1.5 text-right text-xs text-neutral-500">
+                                        Tax
+                                    </td>
+                                    <td className="px-4 py-1.5 text-right text-xs font-semibold text-neutral-900">
+                                        ₹{(Number(order?.tax) || 0).toFixed(2)}
+                                    </td>
+                                </tr>
+                            )}
+                            <tr className="border-t border-neutral-200 font-bold">
+                                <td colSpan={3} className="px-4 py-3 text-right text-neutral-900">
                                     Total Amount
                                 </td>
                                 <td className="px-4 py-3 text-right text-lg text-primary-600">

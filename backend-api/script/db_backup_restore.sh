@@ -634,6 +634,13 @@ acquire_cutover_lock() {
     ACTIVE_CUTOVER_LOCK_TYPE="flock"
     ACTIVE_CUTOVER_LOCK_TARGET="${lock_file}"
     return 0
+  elif [ -f "${lock_file}" ] && command -v python3 >/dev/null 2>&1; then
+    if ! python3 -c "import fcntl, sys; f = open(sys.argv[1], 'r+'); fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)" "${lock_file}" 2>/dev/null; then
+      local holder_pid
+      holder_pid="$(cat "${lock_file}" 2>/dev/null || echo "unknown")"
+      echo "❌ ERROR: Concurrency lock failed: Another restore or rollback operation is currently active for target '${tgt}' (PID ${holder_pid})." >&2
+      return 1
+    fi
   fi
 
   # Fallback for systems without flock (e.g. macOS developer environments)

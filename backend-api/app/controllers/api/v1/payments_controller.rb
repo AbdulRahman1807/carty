@@ -30,6 +30,14 @@ module Api
             return render_error("payments.order_cancelled", "Order has been cancelled", :unprocessable_entity)
           end
 
+          unless order.status == "pending" && order.payment_status == "unpaid"
+            return render_error(
+              "payments.order_not_payable",
+              "Order is not eligible for payment in its current status (#{order.status}/#{order.payment_status})",
+              :unprocessable_entity
+            )
+          end
+
           if order.expired?
             order.expire!
             return render_error("payments.order_expired", "Order has expired and inventory has been released", :unprocessable_entity)

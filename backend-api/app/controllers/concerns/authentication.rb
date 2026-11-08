@@ -28,15 +28,16 @@ module Authentication
 
   # ---- Helpers ----
 
-  def set_auth_cookie(token)
-    cookies[AUTH_COOKIE_NAME] = {
+  def set_auth_cookie(token, expires: 24.hours.from_now)
+    cookie_options = {
       value: token,
       httponly: true,
       secure: Rails.env.production?,
       same_site: :lax,
       path: "/",
-      expires: 24.hours.from_now
     }
+    cookie_options[:expires] = expires if expires.present?
+    cookies[AUTH_COOKIE_NAME] = cookie_options
   end
 
   def clear_auth_cookie

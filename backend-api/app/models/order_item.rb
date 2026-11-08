@@ -17,6 +17,34 @@ class OrderItem < ApplicationRecord
   after_save :update_order_totals
   after_destroy :update_order_totals
 
+  def variant_name
+    if order&.pricing_details.present?
+      pd = order.pricing_details.is_a?(Hash) ? order.pricing_details : (JSON.parse(order.pricing_details) rescue nil)
+      items_list = pd&.dig("items") || pd&.dig(:items)
+      if items_list.is_a?(Array)
+        item_snap = items_list.find { |i| (i["product_variant_id"] || i[:product_variant_id]) == product_variant_id }
+        snap_name = item_snap&.dig("variant_name") || item_snap&.dig(:variant_name)
+        return snap_name if snap_name.present?
+      end
+    end
+
+    product_variant&.name
+  end
+
+  def product_description
+    if order&.pricing_details.present?
+      pd = order.pricing_details.is_a?(Hash) ? order.pricing_details : (JSON.parse(order.pricing_details) rescue nil)
+      items_list = pd&.dig("items") || pd&.dig(:items)
+      if items_list.is_a?(Array)
+        item_snap = items_list.find { |i| (i["product_variant_id"] || i[:product_variant_id]) == product_variant_id }
+        snap_desc = item_snap&.dig("product_description") || item_snap&.dig(:product_description)
+        return snap_desc if snap_desc.present?
+      end
+    end
+
+    product&.description
+  end
+
   private
 
   def prevent_item_addition_when_locked

@@ -157,6 +157,7 @@ export default function Products() {
   const categoryParam = query.get("categories") ?? "";
   const selectedCategories = categoryParam ? categoryParam.split(",") : [];
   const searchParam = query.get("search") ?? "";
+  const sortParam = query.get("sort") || "newest";
   const previewStoreSlugParam = query.get("preview_store_slug") ?? query.get("preview_tenant_slug") ?? "";
 
   useEffect(() => {
@@ -167,6 +168,7 @@ export default function Products() {
 
         const res = await productService.getProducts({
           search,
+          sort: sortParam,
           per_page: 100,
           ...(previewStoreSlugParam ? { preview_store_slug: previewStoreSlugParam, preview_tenant_slug: previewStoreSlugParam } : {})
         });
@@ -180,7 +182,7 @@ export default function Products() {
     };
 
     fetchProducts();
-  }, [searchParam, categoryParam]);
+  }, [searchParam, categoryParam, sortParam]);
 
   const displayed = useMemo(() => {
     let list = [...products];
@@ -212,6 +214,16 @@ export default function Products() {
       params.set("categories", newCats.join(","));
     }
 
+    navigate(`/products?${params.toString()}`);
+  };
+
+  const handleSortChange = (newSort: string) => {
+    const params = new URLSearchParams(location.search);
+    if (!newSort || newSort === "newest") {
+      params.delete("sort");
+    } else {
+      params.set("sort", newSort);
+    }
     navigate(`/products?${params.toString()}`);
   };
 
@@ -323,6 +335,29 @@ export default function Products() {
 
           {/* Grid */}
           <div className="flex-1 min-w-0">
+            {/* Sorting and Count Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-6 bg-white p-4 rounded-2xl border border-neutral-100 shadow-sm">
+              <span className="text-sm font-semibold text-neutral-600">
+                Showing <span className="font-bold text-neutral-900">{displayed.length}</span> {displayed.length === 1 ? 'product' : 'products'}
+              </span>
+              <div className="flex items-center gap-2.5">
+                <label htmlFor="product-sort" className="text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                  Sort:
+                </label>
+                <select
+                  id="product-sort"
+                  value={sortParam}
+                  onChange={(e) => handleSortChange(e.target.value)}
+                  className="text-xs sm:text-sm font-semibold text-neutral-800 bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500 hover:bg-neutral-100 transition-colors cursor-pointer"
+                >
+                  <option value="newest">Newest</option>
+                  <option value="price_low_to_high">Price: Low to High</option>
+                  <option value="price_high_to_low">Price: High to Low</option>
+                  <option value="name_asc">Name: A to Z</option>
+                </select>
+              </div>
+            </div>
+
             {loading ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
                 {Array.from({ length: 8 }).map((_, i) => (
