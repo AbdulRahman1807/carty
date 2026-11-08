@@ -40,7 +40,7 @@ module Api
             user_id: current_user.id,
             auth_time: Time.current.to_i
           )
-          set_auth_cookie(new_token)
+          set_auth_cookie(new_token, expires: current_user.admin? ? nil : 24.hours.from_now)
 
           render_success(
             { token: new_token },

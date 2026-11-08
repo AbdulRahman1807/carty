@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  User, Package, Heart, ChevronDown, ChevronUp, Mail, Pencil, Check, X, Image as ImageIcon
+  User, Package, Heart, ChevronDown, ChevronUp, Mail, Pencil, Check, X, Image as ImageIcon, CreditCard, MapPin,
+  Trash2, Plus
 } from 'lucide-react';
 
 import { useAuth } from '../contexts/AuthContext';
+import { useStorefront } from '../contexts/StorefrontContext';
 import { ROUTES } from '../config/routes.constants';
 import { toast } from 'react-toastify';
 import { orderService } from '../services/orderService';
@@ -16,13 +18,18 @@ import { addWishlistListener, getWishlist } from '../utils/wishlist';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import Input from '../components/ui/Input';
 import UserAPI from '../api/users';
+import PaymentAPI, { loadRazorpayScript } from '../api/payment';
+import { addressService, Address, AddressPayload } from '../services/addressService';
+import AddressFormModal from '../components/address/AddressFormModal';
+import { getFlagEmoji } from '../components/ui/CountrySelector';
 
-type Tab = 'profile' | 'orders' | 'wishlist';
+type Tab = 'profile' | 'orders' | 'wishlist' | 'addresses';
 
 const TAB_META: Record<Tab, { icon: typeof User; label: string }> = {
   profile: { icon: User, label: 'Profile' },
   orders: { icon: Package, label: 'Orders' },
   wishlist: { icon: Heart, label: 'Wishlist' },
+  addresses: { icon: MapPin, label: 'Addresses' },
 };
 
 const ORDER_STATUS_COLORS: Record<string, string> = {
@@ -42,8 +49,8 @@ const getOrderItemImage = (item: any) => {
 };
 
 export default function Profile() {
-
   const { user, updateUser } = useAuth();
+  const { config: storefront } = useStorefront();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const getTabFromSearchParams = (): Tab => {
@@ -61,12 +68,19 @@ export default function Profile() {
   const [expandedOrders, setExpandedOrders] = useState<number[]>([]);
 
   const [cancellingId, setCancellingId] = useState<number | null>(null);
+  const [payingOrderId, setPayingOrderId] = useState<number | null>(null);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [orderToCancel, setOrderToCancel] = useState<number | null>(null);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState({ name: '', email: '' });
   const [profileErrors, setProfileErrors] = useState<{ name?: string; email?: string }>({});
+
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [addressesLoading, setAddressesLoading] = useState(false);
+  const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
+  const [editingAddress, setEditingAddress] = useState<Address | null>(null);
+  const [deletingAddressId, setDeletingAddressId] = useState<number | null>(null);
 
   useEffect(() => {
     setSearchParams({ tab: activeTab });
@@ -95,6 +109,20 @@ export default function Profile() {
     }
   };
 
+  const fetchAddresses = async () => {
+    setAddressesLoading(true);
+    try {
+      const res = await addressService.getAddresses();
+      if (res.success && res.data) {
+        setAddresses(res.data);
+      }
+    } catch {
+      toast.error("Failed to load saved addresses");
+    } finally {
+      setAddressesLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (activeTab === "orders") {
       fetchOrders();
@@ -102,7 +130,61 @@ export default function Profile() {
     if (activeTab === "wishlist") {
       fetchWishlist();
     }
+    if (activeTab === "addresses") {
+      fetchAddresses();
+    }
   }, [activeTab]);
+
+  const handleSaveAddress = async (payload: AddressPayload) => {
+    try {
+      if (editingAddress) {
+        const res = await addressService.updateAddress(editingAddress.id, payload);
+        if (res.success) {
+          toast.success("Address updated successfully");
+          fetchAddresses();
+          return true;
+        }
+      } else {
+        const res = await addressService.createAddress(payload);
+        if (res.success) {
+          toast.success("Address added successfully");
+          fetchAddresses();
+          return true;
+        }
+      }
+    } catch (err: any) {
+      toast.error(err?.error?.message || err?.message || "Failed to save address");
+      return false;
+    }
+  };
+
+  const handleSetDefaultAddress = async (id: number) => {
+    try {
+      const res = await addressService.setDefaultAddress(id);
+      if (res.success) {
+        toast.success("Default address updated");
+        fetchAddresses();
+      }
+    } catch {
+      toast.error("Failed to set default address");
+    }
+  };
+
+  const handleDeleteAddress = async (id: number) => {
+    if (!window.confirm("Are you sure you want to delete this address?")) return;
+    setDeletingAddressId(id);
+    try {
+      const res = await addressService.deleteAddress(id);
+      if (res.success) {
+        toast.success("Address deleted");
+        fetchAddresses();
+      }
+    } catch {
+      toast.error("Failed to delete address");
+    } finally {
+      setDeletingAddressId(null);
+    }
+  };
 
   const fetchWishlist = async () => {
     setWishlistLoading(true);
@@ -124,6 +206,76 @@ export default function Profile() {
       toast.error("Failed to load wishlist");
     } finally {
       setWishlistLoading(false);
+    }
+  };
+
+  const handleResumePayment = async (orderToPay: any) => {
+    if (!orderToPay || payingOrderId === orderToPay.id) return;
+    setPayingOrderId(orderToPay.id);
+
+    try {
+      const paymentRes = await PaymentAPI.createOrder(orderToPay.id);
+      if (!paymentRes.success || !paymentRes.data) {
+        toast.error((paymentRes as any)?.error || "Failed to initialize payment gateway. Please try again.");
+        fetchOrders();
+        return;
+      }
+
+      const paymentData = paymentRes.data;
+
+      const isLoaded = await loadRazorpayScript();
+      if (!isLoaded || !(window as any).Razorpay) {
+        toast.error("Unable to load payment gateway script. Please check your connection.");
+        return;
+      }
+
+      const rzp = new (window as any).Razorpay({
+        key: paymentData.key_id,
+        amount: paymentData.amount,
+        currency: paymentData.currency,
+        name: storefront?.store_name || "Carty Store",
+        description: `Order #${paymentData.order_number}`,
+        order_id: paymentData.razorpay_order_id,
+        prefill: {
+          name: orderToPay.shipping_address?.full_name || user?.name || "",
+          email: orderToPay.shipping_address?.email || user?.email || "",
+          contact: orderToPay.shipping_address?.phone || "",
+        },
+        theme: {
+          color: storefront?.colors?.primary || "#4f46e5",
+        },
+        handler: async (response: any) => {
+          try {
+            const verifyRes = await PaymentAPI.verify({
+              order_id: paymentData.order_id,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+            });
+
+            if (verifyRes.success) {
+              toast.success("🎉 Payment verified successfully and order confirmed!");
+            } else {
+              toast.warning("Payment is being reviewed by the merchant.");
+            }
+            await fetchOrders();
+          } catch {
+            toast.error("Payment verification failed. Please refresh order status.");
+            await fetchOrders();
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            toast.info("Payment window was dismissed.");
+          },
+        },
+      });
+
+      rzp.open();
+    } catch (err: any) {
+      toast.error(err?.message || "Could not initiate payment.");
+    } finally {
+      setPayingOrderId(null);
     }
   };
 
@@ -482,43 +634,123 @@ export default function Profile() {
                                   )}
                                 </div>
 
-                                {order.status === "pending" && (
-                                  <button
-                                    disabled={cancellingId === order.id}
-                                    onClick={() => handleCancelOrder(order.id)}
-                                    className="text-xs font-bold text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 px-4 py-2 rounded-xl transition-colors disabled:opacity-50"
-                                  >
-                                    {cancellingId === order.id
-                                      ? "Cancelling..."
-                                      : "Cancel Order"}
-                                  </button>
-                                )}
+                                <div className="flex items-center gap-2">
+                                  {/* Payment Resumption Button: strictly for non-expired pending & unpaid orders */}
+                                  {(() => {
+                                    const isExpired = Boolean(
+                                      order.is_expired ||
+                                      (order.expires_at && new Date(order.expires_at) <= new Date())
+                                    );
+                                    if (order.status === "pending" && order.payment_status === "unpaid") {
+                                      if (isExpired) {
+                                        return (
+                                          <span className="inline-flex items-center text-xs font-semibold text-neutral-500 bg-neutral-100 px-3 py-1.5 rounded-xl">
+                                            Expired
+                                          </span>
+                                        );
+                                      }
+                                      return (
+                                        <button
+                                          type="button"
+                                          disabled={payingOrderId === order.id}
+                                          onClick={() => handleResumePayment(order)}
+                                          className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-xl transition-colors shadow-sm disabled:opacity-50"
+                                        >
+                                          <CreditCard className="w-3.5 h-3.5" />
+                                          {payingOrderId === order.id ? "Launching..." : "Complete Payment Now"}
+                                        </button>
+                                      );
+                                    }
+                                    return null;
+                                  })()}
+
+                                  {order.status === "pending" && !(order.is_expired || (order.expires_at && new Date(order.expires_at) <= new Date())) && (
+                                    <button
+                                      disabled={cancellingId === order.id}
+                                      onClick={() => handleCancelOrder(order.id)}
+                                      className="text-xs font-bold text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 px-4 py-2 rounded-xl transition-colors disabled:opacity-50"
+                                    >
+                                      {cancellingId === order.id
+                                        ? "Cancelling..."
+                                        : "Cancel Order"}
+                                    </button>
+                                  )}
+                                </div>
                               </div>
 
                               {isExpanded && (
-                                <div className="mt-5 border-t border-neutral-100 pt-5 animate-fade-in">
-                                  <p className="text-xs font-bold uppercase tracking-widest text-neutral-400 mb-4 px-2">
-                                    Items Shipped
-                                  </p>
-                                  <div className="space-y-3">
-                                    {(order.order_items || []).map((item: any) => (
-                                      <div
-                                        key={item.id}
-                                        className="flex items-center justify-between gap-4 rounded-2xl bg-neutral-50 border border-neutral-100 px-5 py-4"
-                                      >
-                                        <div className="min-w-0">
-                                          <p className="text-sm font-bold text-neutral-900">
-                                            {item.product_name}
-                                          </p>
-                                          <p className="text-xs font-medium text-neutral-500 mt-1">
-                                            Qty: {item.quantity} · Rate: ₹{Number(item.price).toLocaleString("en-IN")}
+                                <div className="mt-5 border-t border-neutral-100 pt-5 space-y-4 animate-fade-in">
+                                  {order.shipping_address && (
+                                    <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-100 text-xs text-neutral-600">
+                                      <p className="font-bold text-neutral-900 flex items-center gap-1.5 mb-1">
+                                        <MapPin className="w-3.5 h-3.5 text-primary-600" /> Delivery Address
+                                      </p>
+                                      <p className="font-semibold text-neutral-800">{order.shipping_address.full_name}</p>
+                                      {order.shipping_address.phone && <p>📞 {order.shipping_address.phone}</p>}
+                                      <p>{order.shipping_address.address}</p>
+                                      <p>{[order.shipping_address.city, order.shipping_address.state].filter(Boolean).join(", ")} - {order.shipping_address.zip_code}</p>
+                                    </div>
+                                  )}
+
+                                  <div>
+                                    <p className="text-xs font-bold uppercase tracking-widest text-neutral-400 mb-3 px-1">
+                                      Ordered Items
+                                    </p>
+                                    <div className="space-y-2.5">
+                                      {(order.order_items || []).map((item: any) => (
+                                        <div
+                                          key={item.id}
+                                          className="flex items-center justify-between gap-4 rounded-2xl bg-neutral-50 border border-neutral-100 px-5 py-3.5"
+                                        >
+                                          <div className="min-w-0">
+                                            <p className="text-sm font-bold text-neutral-900">
+                                              {item.product_name}
+                                            </p>
+                                            {item.variant_name && (
+                                              <p className="text-xs text-neutral-500 font-normal">
+                                                Variant: {item.variant_name}
+                                              </p>
+                                            )}
+                                            <p className="text-xs font-medium text-neutral-500 mt-0.5">
+                                              Qty: {item.quantity} · Rate: ₹{Number(item.price).toLocaleString("en-IN")}
+                                            </p>
+                                          </div>
+                                          <p className="text-base font-bold text-neutral-900 whitespace-nowrap">
+                                            ₹{Number(item.total).toLocaleString("en-IN")}
                                           </p>
                                         </div>
-                                        <p className="text-lg font-bold text-neutral-900 whitespace-nowrap">
-                                          ₹{Number(item.total).toLocaleString("en-IN")}
-                                        </p>
+                                      ))}
+                                    </div>
+                                  </div>
+
+                                  {/* Itemized Pricing Breakdown */}
+                                  <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-100 text-xs space-y-1.5">
+                                    <div className="flex justify-between text-neutral-600">
+                                      <span>Subtotal</span>
+                                      <span className="font-semibold text-neutral-800">₹{Number(order.subtotal || 0).toLocaleString("en-IN")}</span>
+                                    </div>
+                                    {Number(order.shipping_fee) > 0 && (
+                                      <div className="flex justify-between text-neutral-600">
+                                        <span>Shipping Fee</span>
+                                        <span className="font-semibold text-neutral-800">₹{Number(order.shipping_fee).toLocaleString("en-IN")}</span>
                                       </div>
-                                    ))}
+                                    )}
+                                    {Number(order.discount) > 0 && (
+                                      <div className="flex justify-between text-emerald-600 font-medium">
+                                        <span>Discount {order.coupon_code ? `(${order.coupon_code})` : ""}</span>
+                                        <span>-₹{Number(order.discount).toLocaleString("en-IN")}</span>
+                                      </div>
+                                    )}
+                                    {Number(order.tax) > 0 && (
+                                      <div className="flex justify-between text-neutral-600">
+                                        <span>Tax</span>
+                                        <span className="font-semibold text-neutral-800">₹{Number(order.tax).toLocaleString("en-IN")}</span>
+                                      </div>
+                                    )}
+                                    <div className="flex justify-between text-sm font-bold text-neutral-900 pt-1.5 border-t border-neutral-200">
+                                      <span>Total</span>
+                                      <span className="text-primary-600">₹{parseFloat(order.total).toLocaleString("en-IN")}</span>
+                                    </div>
                                   </div>
                                 </div>
                               )}
@@ -581,11 +813,155 @@ export default function Profile() {
               </div>
             )}
 
+            {activeTab === "addresses" && (
+              <div className="bg-white border border-neutral-100 rounded-3xl shadow-lg shadow-neutral-200/40 overflow-hidden animate-fade-in">
+                <div className="px-6 sm:px-8 py-8 border-b border-neutral-100 bg-neutral-50/50 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h2 className="text-2xl font-display font-bold text-neutral-900">Saved Addresses</h2>
+                    <p className="text-sm text-neutral-500 mt-1">
+                      Manage your domestic and international delivery addresses
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingAddress(null);
+                      setIsAddressModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded-2xl transition-all shadow-sm shadow-indigo-200"
+                  >
+                    <Plus className="w-4 h-4" /> Add New Address
+                  </button>
+                </div>
+
+                <div className="p-6 sm:p-8">
+                  {addressesLoading ? (
+                    <div className="grid sm:grid-cols-2 gap-6">
+                      {[1, 2].map((i) => (
+                        <div key={i} className="h-44 bg-neutral-100 rounded-2xl animate-pulse" />
+                      ))}
+                    </div>
+                  ) : addresses.length === 0 ? (
+                    <div className="text-center py-12">
+                      <div className="w-16 h-16 bg-neutral-100 text-neutral-400 rounded-3xl flex items-center justify-center mx-auto mb-4">
+                        <MapPin className="w-8 h-8" />
+                      </div>
+                      <h3 className="text-lg font-bold text-neutral-900 mb-1">No Saved Addresses</h3>
+                      <p className="text-sm text-neutral-500 max-w-sm mx-auto mb-6">
+                        You have not saved any delivery addresses yet. Add an address to speed up future checkout!
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingAddress(null);
+                          setIsAddressModalOpen(true);
+                        }}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded-2xl transition-all shadow-sm shadow-indigo-200"
+                      >
+                        <Plus className="w-4 h-4" /> Add Address
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid sm:grid-cols-2 gap-6">
+                      {addresses.map((addr) => {
+                        const isIndia = (addr.country || 'IN').toUpperCase() === 'IN';
+                        return (
+                          <div
+                            key={addr.id}
+                            className={`rounded-2xl border p-5 flex flex-col justify-between transition-all ${
+                              addr.is_default
+                                ? 'border-indigo-600 bg-indigo-50/20 shadow-sm'
+                                : 'border-neutral-200 hover:border-neutral-300 bg-white'
+                            }`}
+                          >
+                            <div>
+                              <div className="flex items-start justify-between gap-2 mb-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-lg" role="img" aria-label={addr.country}>
+                                    {getFlagEmoji(addr.country)}
+                                  </span>
+                                  <h4 className="font-bold text-base text-neutral-900">{addr.full_name}</h4>
+                                </div>
+                                {addr.is_default && (
+                                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700">
+                                    Default
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="space-y-1 text-xs text-neutral-600 mt-2">
+                                <p className="font-medium text-neutral-800">{addr.address_line_1}</p>
+                                {addr.address_line_2 && <p>{addr.address_line_2}</p>}
+                                <p>
+                                  {[addr.city, addr.state].filter(Boolean).join(', ')}{' '}
+                                  <span className="font-mono">{addr.postal_code}</span>
+                                </p>
+                                <p className="font-medium text-neutral-700">
+                                  {addr.country} {isIndia ? '· Domestic' : '· International'}
+                                </p>
+                                <p className="text-neutral-500 font-mono pt-1">📞 {addr.phone_number}</p>
+                              </div>
+                            </div>
+
+                            <div className="pt-4 mt-4 border-t border-neutral-100 flex items-center justify-between gap-2">
+                              <div>
+                                {!addr.is_default && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSetDefaultAddress(addr.id)}
+                                    className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 transition-colors"
+                                  >
+                                    Set as default
+                                  </button>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingAddress(addr);
+                                    setIsAddressModalOpen(true);
+                                  }}
+                                  className="p-1.5 text-neutral-500 hover:text-indigo-600 rounded-lg hover:bg-neutral-100 transition-colors"
+                                  title="Edit address"
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={deletingAddressId === addr.id}
+                                  onClick={() => handleDeleteAddress(addr.id)}
+                                  className="p-1.5 text-neutral-500 hover:text-red-600 rounded-lg hover:bg-neutral-100 transition-colors disabled:opacity-50"
+                                  title="Delete address"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
           </div>
 
         </div>
 
       </div>
+
+      <AddressFormModal
+        isOpen={isAddressModalOpen}
+        onClose={() => {
+          setIsAddressModalOpen(false);
+          setEditingAddress(null);
+        }}
+        onSave={handleSaveAddress}
+        initialAddress={editingAddress}
+      />
 
       <ConfirmDialog
         isOpen={isConfirmModalOpen}
