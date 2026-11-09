@@ -32,6 +32,7 @@ Rails.application.routes.draw do
       resources :address_metadata, only: [:index, :show] do
         collection do
           get :cities
+          get :pin_check
           get :autocomplete
           post :validate
         end

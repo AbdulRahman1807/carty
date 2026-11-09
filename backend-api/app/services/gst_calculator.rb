@@ -227,6 +227,7 @@ class GstCalculator
           taxable_value: ship_taxable.to_f, tax: ship_tax.to_f, parts: ship_parts
         },
         warnings: warnings(seller, buyer, destination_country),
+        pin_state_check: pin_check(buyer, destination_country)&.then { |c| c.mismatch? ? { pin: c.pin, listed_states: c.expected_states } : nil },
         rounding: "ROUND_HALF_UP per line",
         currency: "INR"
       }
@@ -242,7 +243,16 @@ class GstCalculator
     list << "seller_state_unknown" if seller.nil?
     list << "place_of_supply_unknown" if destination_country == "IN" && buyer.nil?
     list << "export_check_lut_zero_rating" if destination_country != "IN"
+    list << "place_of_supply_pin_mismatch" if pin_check(buyer, destination_country)&.mismatch?
     list
+  end
+
+  # Advisory only: the selected state stays the place of supply even when India Post lists the
+  # PIN elsewhere. The mismatch is recorded so the order can be reviewed, never auto-corrected.
+  def pin_check(buyer, destination_country)
+    return nil unless destination_country == "IN" && buyer
+
+    @pin_check ||= PinStateLookup.check(pin: @address["zip_code"].presence || @address["postal_code"], state: buyer)
   end
 
   # Returns [taxable, tax, parts] for the shipping charge.

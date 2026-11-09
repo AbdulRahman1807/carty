@@ -16,7 +16,7 @@ import Input from '../components/ui/Input';
 import PaymentAPI, { loadRazorpayScript } from '../api/payment';
 import CountrySelector, { getFlagEmoji } from '../components/ui/CountrySelector';
 import CityAutocomplete from '../components/ui/CityAutocomplete';
-import { addressMetadataService, CountryDetails } from '../services/addressMetadataService';
+import { addressMetadataService, CountryDetails, PinStateCheck } from '../services/addressMetadataService';
 import { addressService, Address } from '../services/addressService';
 
 type CheckoutStep = 'shipping' | 'review';
@@ -38,6 +38,7 @@ export default function Checkout() {
   const [useNewAddress, setUseNewAddress] = useState(false);
   const [countryDetails, setCountryDetails] = useState<CountryDetails | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [pinStateCheck, setPinStateCheck] = useState<PinStateCheck | null>(null);
   const [validatingQuote, setValidatingQuote] = useState(false);
   const [placingOrder, setPlacingOrder] = useState(false);
   const [authoritativeQuote, setAuthoritativeQuote] = useState<{
@@ -110,6 +111,43 @@ export default function Checkout() {
       mounted = false;
     };
   }, [shippingInfo.country]);
+
+  // Advisory PIN-to-state check: tells the customer when India Post lists their PIN under a
+  // different state. It never blocks checkout or changes the state they selected (that state is
+  // the GST place of supply on their invoice).
+  useEffect(() => {
+    setPinStateCheck(null);
+    const country = (shippingInfo.country || 'IN').toUpperCase();
+    const pin = shippingInfo.zipCode.replace(/\s+/g, '');
+    const state = shippingInfo.state.trim();
+    if (country !== 'IN' || !/^[1-9]\d{5}$/.test(pin) || !state) return;
+
+    let active = true;
+    const timer = setTimeout(() => {
+      addressMetadataService.checkPinState(country, pin, state).then((result) => {
+        if (active) setPinStateCheck(result);
+      });
+    }, 400);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [shippingInfo.country, shippingInfo.zipCode, shippingInfo.state]);
+
+  const pinStateNotice = pinStateCheck?.status === 'mismatch' ? (
+    <div
+      role="status"
+      data-testid="pin-state-notice"
+      className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+    >
+      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+      <span>
+        India Post lists PIN {pinStateCheck.pin} under {pinStateCheck.expected_states.join(' / ')}, but you selected{' '}
+        {pinStateCheck.selected_state || shippingInfo.state}. Please check your state: it decides the GST shown on
+        your invoice. If it&apos;s correct, you can continue.
+      </span>
+    </div>
+  ) : null;
 
   // Load saved addresses for authenticated users
   useEffect(() => {
@@ -960,6 +998,7 @@ export default function Checkout() {
                           )}
                         </div>
                       </div>
+                      {pinStateNotice}
 
                       <div className="lg:hidden">
                         {renderStepActions()}
@@ -1053,6 +1092,7 @@ export default function Checkout() {
                         <p>{shippingInfo.address}</p>
                         <p>{[shippingInfo.city, shippingInfo.state].filter(Boolean).join(', ')} {shippingInfo.zipCode}</p>
                         <p>{shippingInfo.email} · {shippingInfo.phone}</p>
+                        {pinStateNotice}
                         {countryDetails && !countryDetails.delivery_supported && (
                           <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
                             <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />

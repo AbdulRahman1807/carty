@@ -58,6 +58,13 @@ export interface AddressValidationResult {
   messages?: string[];
 }
 
+export interface PinStateCheck {
+  status: 'match' | 'mismatch' | 'unknown';
+  pin: string;
+  selected_state: string | null;
+  expected_states: string[];
+}
+
 // Built-in offline fallback data conforming to Google libaddressinput / ISO 3166
 const DEFAULT_COUNTRIES: CountrySummary[] = [
   {
@@ -282,6 +289,22 @@ class AddressMetadataService {
       // Return empty suggestions on network error (manual input continues to work seamlessly)
     }
     return [];
+  }
+
+  /**
+   * Advisory PIN-to-state check (India Post directory). Never blocks checkout and never changes
+   * the selected state; resolves to null on any error so the form keeps working offline.
+   */
+  async checkPinState(countryCode: string, pin: string, state: string): Promise<PinStateCheck | null> {
+    try {
+      const res = await apiClient.get('/address_metadata/pin_check', {
+        params: { country: countryCode || 'IN', pin, state },
+      });
+      if (res.data?.success && res.data.data) return res.data.data as PinStateCheck;
+    } catch {
+      // Advisory only: ignore failures
+    }
+    return null;
   }
 
   validatePhone(countryCode: string, phone: string): { valid: boolean; error?: string } {
