@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, ShoppingBag, Users, ChevronLeft, ChevronRight, Tags, Store, CreditCard } from 'lucide-react';
+import { LayoutDashboard, Package, ShoppingBag, Users, ChevronLeft, ChevronRight, Tags, Settings } from 'lucide-react';
 import { ROUTES, ADMIN_NAV_ITEMS } from '../../config/routes.constants';
 
 interface AdminSidebarProps {
@@ -13,8 +13,7 @@ const iconMap = {
     Package,
     ShoppingBag,
     Users,
-    Store,
-    CreditCard,
+    Settings,
 };
 
 export default function AdminSidebar({ isCollapsed, onToggle }: AdminSidebarProps) {

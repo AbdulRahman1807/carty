@@ -14,8 +14,7 @@ import ResetPassword from './pages/Auth/ResetPassword';
 import EmailVerification from './pages/Auth/EmailVerification';
 import Profile from './pages/Profile';
 import Dashboard from './pages/admin/Dashboard';
-import AdminStorefrontSettings from './pages/admin/AdminStorefrontSettings';
-import AdminPaymentSettings from './pages/admin/AdminPaymentSettings';
+import AdminSettings from './pages/admin/AdminSettings';
 import AdminProducts from './pages/admin/AdminProducts';
 import AdminOrders from './pages/admin/AdminOrders';
 import AdminUsers from './pages/admin/AdminUsers';
@@ -93,16 +92,13 @@ function App() {
                       <AdminLayout><Dashboard /></AdminLayout>
                     </ProtectedRoute>
                   } />
-                  <Route path={ROUTES.ADMIN_STOREFRONT} element={
+                  <Route path={ROUTES.ADMIN_SETTINGS} element={
                     <ProtectedRoute requireAdmin>
-                      <AdminLayout><AdminStorefrontSettings /></AdminLayout>
+                      <AdminLayout><AdminSettings /></AdminLayout>
                     </ProtectedRoute>
                   } />
-                  <Route path={ROUTES.ADMIN_PAYMENTS} element={
-                    <ProtectedRoute requireAdmin>
-                      <AdminLayout><AdminPaymentSettings /></AdminLayout>
-                    </ProtectedRoute>
-                  } />
+                  <Route path={ROUTES.ADMIN_STOREFRONT} element={<Navigate to={ROUTES.ADMIN_SETTINGS} replace />} />
+                  <Route path={ROUTES.ADMIN_PAYMENTS} element={<Navigate to={`${ROUTES.ADMIN_SETTINGS}?tab=payments`} replace />} />
                   <Route path={ROUTES.ADMIN_PRODUCTS} element={
                     <ProtectedRoute requireAdmin>
                       <AdminLayout><AdminProducts /></AdminLayout>

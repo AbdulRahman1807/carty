@@ -19,7 +19,7 @@ import { PaymentStatus } from '../../types/storefront';
  * as environment variables on the store's server by whoever runs the deployment, never typed
  * into or shown by the admin panel, so a stolen admin login cannot redirect customer payments.
  */
-export default function AdminPaymentSettings() {
+export default function AdminPaymentSettings({ embedded = false }: { embedded?: boolean }) {
   const [status, setStatus] = useState<PaymentStatus | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -55,9 +55,9 @@ export default function AdminPaymentSettings() {
     : null;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8">
-      {/* ── Page Header ── */}
-      <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 flex items-start justify-between gap-4">
+    <div className={embedded ? 'space-y-8' : 'max-w-4xl mx-auto space-y-8'}>
+      {/* ── Page Header (omitted inside Settings, which has its own) ── */}
+      <div className={`${embedded ? 'hidden' : ''} bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 flex items-start justify-between gap-4`}>
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-indigo-50 border border-indigo-100 rounded-xl flex items-center justify-center text-indigo-600">
             <CreditCard className="w-5 h-5" />

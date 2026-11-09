@@ -128,7 +128,6 @@ class Organization < ApplicationRecord
     "free_shipping_threshold" => 999.00,
     "remote_surcharge" => 100.00,
     "tax_rate" => 0.18,
-    "tax_name" => "GST (18%)",
     "prices_include_tax" => true,
     "gst_state" => nil,
     "shipping_tax_method" => "highest_rate",
@@ -276,7 +275,6 @@ class Organization < ApplicationRecord
         free_shipping_threshold: eff_biz["free_shipping_threshold"].to_f,
         shipping_flat_rate: eff_biz["shipping_flat_rate"].to_f,
         tax_rate: eff_biz["tax_rate"].to_f,
-        tax_name: eff_biz["tax_name"].to_s,
         prices_include_tax: eff_biz["prices_include_tax"].nil? ? true : ActiveModel::Type::Boolean.new.cast(eff_biz["prices_include_tax"]),
         return_window_days: eff_biz["return_window_days"].to_i
       }
@@ -544,6 +542,19 @@ class Organization < ApplicationRecord
     end
     if InvoiceSequence.prefix_for(self, "invoice") == InvoiceSequence.prefix_for(self, "credit_note")
       errors.add(:business_settings, "credit_note_prefix must differ from invoice_prefix")
+    end
+
+    # GST requires one consistent series per financial year: once a document has been numbered
+    # this financial year, its prefix can only change from the next one (1 April).
+    if persisted? && will_save_change_to_business_settings?
+      previous = Organization.new(business_settings: business_settings_in_database)
+      fiscal_year = InvoiceSequence.fiscal_year_for(Time.current)
+      InvoiceSequence::DOCUMENT_TYPES.each do |document_type, config|
+        next if InvoiceSequence.prefix_for(previous, document_type) == InvoiceSequence.prefix_for(self, document_type)
+        next unless InvoiceSequence.where(org_id: id, document_type: document_type, fiscal_year: fiscal_year).where("last_number > 0").exists?
+
+        errors.add(:business_settings, "#{config[:setting]} can't change during financial year #{fiscal_year} because documents have already been issued in this series; it can be changed from 1 April")
+      end
     end
 
     if business_settings.key?("return_window_days")

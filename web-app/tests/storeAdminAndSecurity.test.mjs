@@ -5,22 +5,24 @@ import { ROUTES, ADMIN_NAV_ITEMS } from '../src/config/routes.constants.ts';
 import { storefrontApi } from '../src/api/storefront.ts';
 
 describe('Store Administration Routes & Navigation Constants', () => {
-  test('ROUTES contains admin storefront and payments management routes', () => {
+  test('ROUTES has the Settings page; the old Storefront and Payments addresses are kept for redirects', () => {
+    assert.equal(ROUTES.ADMIN_SETTINGS, '/admin/settings');
     assert.equal(ROUTES.ADMIN_STOREFRONT, '/admin/storefront');
     assert.equal(ROUTES.ADMIN_PAYMENTS, '/admin/payments');
     assert.equal(ROUTES.ADMIN_DASHBOARD, '/admin/dashboard');
   });
 
-  test('ADMIN_NAV_ITEMS includes Storefront and Payments navigation links', () => {
-    const storefrontNav = ADMIN_NAV_ITEMS.find((item) => item.path === ROUTES.ADMIN_STOREFRONT);
-    assert.ok(storefrontNav, 'Storefront nav item should be present');
-    assert.equal(storefrontNav.label, 'Storefront');
-    assert.equal(storefrontNav.icon, 'Store');
+  test('ADMIN_NAV_ITEMS has one Settings link instead of separate Storefront and Payments links', () => {
+    const settingsNav = ADMIN_NAV_ITEMS.find((item) => item.path === ROUTES.ADMIN_SETTINGS);
+    assert.ok(settingsNav, 'Settings nav item should be present');
+    assert.equal(settingsNav.label, 'Settings');
+    assert.equal(settingsNav.icon, 'Settings');
+    assert.equal(ADMIN_NAV_ITEMS.find((item) => item.path === ROUTES.ADMIN_STOREFRONT), undefined);
+    assert.equal(ADMIN_NAV_ITEMS.find((item) => item.path === ROUTES.ADMIN_PAYMENTS), undefined);
+  });
 
-    const paymentsNav = ADMIN_NAV_ITEMS.find((item) => item.path === ROUTES.ADMIN_PAYMENTS);
-    assert.ok(paymentsNav, 'Payments nav item should be present');
-    assert.equal(paymentsNav.label, 'Payments');
-    assert.equal(paymentsNav.icon, 'CreditCard');
+  test('storefrontApi exposes the launch checklist', () => {
+    assert.equal(typeof storefrontApi.getLaunchChecklist, 'function');
   });
 });
 

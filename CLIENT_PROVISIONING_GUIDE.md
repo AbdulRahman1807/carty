@@ -102,42 +102,22 @@ docker compose -f docker-compose.prod.yml exec -e ADMIN_EMAIL="admin@clientdomai
   -e ADMIN_NAME="Jane Doe" backend bin/rails store:bootstrap_admin
 ```
 
-### Step 5: Configure Storefront Identity & Theme Tokens
-The administrator can configure storefront branding, layout, and theme tokens via the Admin Dashboard (`/admin/storefront`) or via API (`PATCH /api/v1/admin/storefront/config`):
+### Step 5: Store Identity, Theme & Settings
+**Theme (you, in the repo).** Colours, fonts and homepage layout are maintained by the developer, not the client. Each client has a theme file in `backend-api/config/themes/<client>.json` (copy `carty.json` as a starting point), committed to the repo and applied to the store with:
 
-```json
-{
-  "storefront_config": {
-    "store_name": "Client Brand Name",
-    "tagline": "Modern Artisanal Goods",
-    "description": "Handcrafted products made with sustainable materials.",
-    "theme": "modern",
-    "colors": {
-      "primary": "#1A365D",
-      "secondary": "#2B6CB0",
-      "accent": "#D69E2E",
-      "neutral": "#1A202C"
-    },
-    "typography": {
-      "font_family": "Inter",
-      "heading_font": "Outfit"
-    },
-    "layout": {
-      "product_grid_columns": 4,
-      "show_featured_products": true,
-      "show_categories": true,
-      "show_promotions": true
-    },
-    "policies": {
-      "free_shipping_threshold": 999.00,
-      "shipping_flat_rate": 50.00,
-      "tax_rate": 0.18,
-      "tax_name": "GST (18%)",
-      "return_window_days": 14
-    }
-  }
-}
+```bash
+bin/rails "store:apply_theme[acme]"      # applies config/themes/acme.json
+bin/rails "store:export_theme[acme]"     # writes the store's current theme to that file
 ```
+
+A theme file may contain only `theme`, `colors`, `typography` and `layout`; invalid colours or fonts are rejected without changing the store. The admin API refuses theme changes.
+
+**Settings (the client, in the admin).** **Admin › Settings** has tabs for:
+- **Store details:** name, tagline, description, logo, favicon and public contact details. The support email set here is used in every customer email.
+- **Legal & tax:** legal entity, GSTIN, grievance officer, GST state (shown read-only when the GSTIN decides it), default GST rate, and invoice and credit-note prefixes (locked once that financial year's series has started).
+- **Shipping & returns:** flat rate, free-shipping threshold and return window.
+- **Payments:** read-only Razorpay status (see Step 7).
+- **Store status:** publish or return to draft, plus the launch checklist.
 
 ### Step 6: Catalog Setup & Media Upload
 1. Log in to the Admin Dashboard at `https://store.clientdomain.com/login` with the bootstrapped administrator credentials.
@@ -156,7 +136,13 @@ The administrator can configure storefront branding, layout, and theme tokens vi
 4. Optional: `bin/rails razorpay:smoke` exercises the gateway against Razorpay test mode (it refuses live keys).
 
 ### Step 8: Pre-Launch Smoke Testing
-Verify all critical paths before opening the storefront to public traffic:
+First run the launch checklist. It fails (non-zero exit) on anything that blocks real orders or compliance: legal details, GST registration (including the demo GSTIN), the support email, Razorpay keys and webhook secret, and products in stock. The same checklist is on the admin dashboard.
+
+```bash
+bin/rails store:launch_check
+```
+
+Then verify the critical paths:
 1. **Health Check:** `curl -f https://store.clientdomain.com/api/v1/health` (returns 200 OK).
 2. **Storefront Config:** `curl -f https://store.clientdomain.com/api/v1/storefront/config`.
 3. **Cart & Test Checkout:** Place a test order using Razorpay Test Mode card numbers.

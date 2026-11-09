@@ -48,7 +48,8 @@ module Api
               is_active: org.is_active
             },
             storefront_config: org.effective_storefront_config,
-            business_settings: org.effective_business_settings
+            business_settings: org.effective_business_settings,
+            tax_registration: tax_registration_for(org)
           }
         }, status: :ok
       end
@@ -56,6 +57,16 @@ module Api
       # PATCH/PUT /api/v1/admin/storefront/config
       def update
         org = Current.store || Organization.current_store
+
+        # The visual theme is maintained in the repo (config/themes, store:apply_theme), not
+        # from the admin panel, so a client can't break the store's design by accident.
+        theme_keys = params[:storefront_config].respond_to?(:keys) ? (params[:storefront_config].keys.map(&:to_s) & StoreTheme::KEYS) : []
+        if theme_keys.any?
+          return render json: {
+            success: false,
+            error: "The store's theme (#{theme_keys.join(', ')}) is managed by its developer and can't be changed here.",
+          }, status: :unprocessable_entity
+        end
 
         if params[:storefront_config].present?
           new_config = org.storefront_config.is_a?(Hash) ? org.storefront_config.deep_dup : {}
@@ -98,7 +109,8 @@ module Api
                 is_active: org.is_active
               },
               storefront_config: org.effective_storefront_config,
-              business_settings: org.effective_business_settings
+              business_settings: org.effective_business_settings,
+              tax_registration: tax_registration_for(org)
             }
           }, status: :ok
         else
@@ -180,6 +192,22 @@ module Api
         end
       end
 
+      # Where the GST state comes from (so the admin can show it read-only when the GSTIN decides
+      # it) and which document prefixes are locked for the current financial year.
+      def tax_registration_for(org)
+        configured = org.business_settings.is_a?(Hash) ? org.business_settings["gst_state"].presence : nil
+        fiscal_year = InvoiceSequence.fiscal_year_for(Time.current)
+        locked = InvoiceSequence.where(org_id: org.id, fiscal_year: fiscal_year).where("last_number > 0").pluck(:document_type)
+        {
+          status: GstCalculator.registration_status(org).to_s,
+          seller_state: GstCalculator.seller_state(org),
+          gstin_state: GstCalculator.gstin_state(org),
+          source: if configured then "gst_state" elsif GstCalculator.gstin_state(org) then "gstin" end,
+          fiscal_year: fiscal_year,
+          locked_prefixes: InvoiceSequence::DOCUMENT_TYPES.select { |type, _| locked.include?(type) }.map { |_, c| c[:setting] },
+        }
+      end
+
       def storefront_config_params
         params.require(:storefront_config).permit(
           :store_name,
@@ -187,18 +215,6 @@ module Api
           :description,
           :logo_url,
           :favicon_url,
-          :theme,
-          colors: [:primary, :accent, :secondary, :neutral],
-          typography: [:font_family, :heading_font],
-          layout: [
-            :banner_style,
-            :product_grid_columns,
-            :show_featured_products,
-            :show_new_arrivals,
-            :show_categories,
-            :show_promotions,
-            :show_newsletter
-          ],
           contact: [:email, :phone, :address],
           legal: [
             :legal_entity_name,
@@ -234,7 +250,6 @@ module Api
           :free_shipping_threshold,
           :remote_surcharge,
           :tax_rate,
-          :tax_name,
           :prices_include_tax,
           :gst_state,
           :shipping_tax_method,

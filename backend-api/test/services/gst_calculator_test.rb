@@ -232,6 +232,24 @@ class InvoiceSequenceTest < ActiveSupport::TestCase
     numbers = Array.new(5) { InvoiceSequence.next_number!(@org) }
     assert_equal numbers.uniq.size, 5
   end
+
+  test "a prefix is locked once its series has a document this financial year, and free otherwise" do
+    @org.update!(business_settings: (@org.business_settings || {}).merge("invoice_prefix" => "INV", "credit_note_prefix" => "CN"))
+    assert @org.update(business_settings: @org.business_settings.merge("invoice_prefix" => "ACM")), "no invoice yet: may change"
+
+    InvoiceSequence.next_number!(@org.reload, at: Time.current)
+    assert_not @org.update(business_settings: @org.business_settings.merge("invoice_prefix" => "XYZ"))
+    assert_match(/invoice_prefix can't change during financial year/, @org.errors.full_messages.join)
+
+    @org.reload
+    assert @org.update(business_settings: @org.business_settings.merge("credit_note_prefix" => "CRN")), "no credit note yet: may change"
+    assert @org.update(business_settings: @org.business_settings.merge("shipping_flat_rate" => 75)), "other settings stay editable"
+  end
+
+  test "last year's documents don't lock the prefix for a new financial year" do
+    InvoiceSequence.create!(org_id: @org.id, document_type: "invoice", fiscal_year: "2019-20", last_number: 42)
+    assert @org.update(business_settings: (@org.business_settings || {}).merge("invoice_prefix" => "NEW"))
+  end
 end
 
 class InvoiceSequenceConcurrencyTest < ActiveSupport::TestCase

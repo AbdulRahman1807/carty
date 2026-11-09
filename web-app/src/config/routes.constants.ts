@@ -29,6 +29,8 @@ export const ROUTES = {
     // Admin Routes
     ADMIN: '/admin',
     ADMIN_DASHBOARD: '/admin/dashboard',
+    ADMIN_SETTINGS: '/admin/settings',
+    // Old addresses, redirected to Settings
     ADMIN_STOREFRONT: '/admin/storefront',
     ADMIN_PAYMENTS: '/admin/payments',
     ADMIN_CATEGORY: '/admin/category',
@@ -51,14 +53,9 @@ export const ADMIN_NAV_ITEMS = [
         icon: 'LayoutDashboard',
     },
     {
-        label: 'Storefront',
-        path: ROUTES.ADMIN_STOREFRONT,
-        icon: 'Store',
-    },
-    {
-        label: 'Payments',
-        path: ROUTES.ADMIN_PAYMENTS,
-        icon: 'CreditCard',
+        label: 'Settings',
+        path: ROUTES.ADMIN_SETTINGS,
+        icon: 'Settings',
     },
     {
         label: 'Categories',
