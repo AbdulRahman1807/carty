@@ -22,7 +22,7 @@ import PaymentAPI, { loadRazorpayScript } from '../api/payment';
 import { addressService, Address, AddressPayload } from '../services/addressService';
 import AddressFormModal from '../components/address/AddressFormModal';
 import { getFlagEmoji } from '../components/ui/CountrySelector';
-import { taxLineLabel } from '../utils/tax';
+import { includedGstNote, isTaxInclusive } from '../utils/tax';
 
 type Tab = 'profile' | 'orders' | 'wishlist' | 'addresses';
 
@@ -742,9 +742,9 @@ export default function Profile() {
                                         <span>-₹{Number(order.discount).toLocaleString("en-IN")}</span>
                                       </div>
                                     )}
-                                    {Number(order.tax) > 0 && (
+                                    {Number(order.tax) > 0 && !isTaxInclusive(order) && (
                                       <div className="flex justify-between text-neutral-600">
-                                        <span>{taxLineLabel(order)}</span>
+                                        <span>GST</span>
                                         <span className="font-semibold text-neutral-800">₹{Number(order.tax).toLocaleString("en-IN")}</span>
                                       </div>
                                     )}
@@ -752,6 +752,9 @@ export default function Profile() {
                                       <span>Total</span>
                                       <span className="text-primary-600">₹{parseFloat(order.total).toLocaleString("en-IN")}</span>
                                     </div>
+                                    {Number(order.tax) > 0 && isTaxInclusive(order) && (
+                                      <p className="text-right text-xs text-neutral-500">{includedGstNote(order.tax)}</p>
+                                    )}
                                   </div>
                                 </div>
                               )}

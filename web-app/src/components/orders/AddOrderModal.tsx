@@ -14,6 +14,7 @@ import {
 import { z } from "zod";
 import { useUsers } from "../../hooks/useUsers";
 import { useProducts } from "../../hooks/useProduct";
+import { includedGstNote } from "../../utils/tax";
 
 /* ─── Schemas ───────────────────────────────────── */
 const orderItemSchema = z.object({
@@ -473,13 +474,6 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
                     </div>
                     <FieldError error={errors.shipping_fee} />
 
-                    {/* Tax */}
-                    <div className="flex items-center justify-between text-slate-600">
-                      <span>GST (included, est. 18%)</span>
-                      <span className="font-semibold text-slate-900">
-                        ₹{taxAmount.toFixed(2)}
-                      </span>
-                    </div>
                   </div>
 
                   {/* Total */}
@@ -489,6 +483,11 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
                       ₹{total.toFixed(2)}
                     </span>
                   </div>
+                  {taxAmount > 0 && (
+                    <p className="mt-1 text-right text-xs text-slate-500">
+                      {includedGstNote(taxAmount)} (estimated at 18%)
+                    </p>
+                  )}
                 </div>
               </div>
             </section>

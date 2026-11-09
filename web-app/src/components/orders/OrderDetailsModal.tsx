@@ -14,7 +14,7 @@ import {
     ArrowDownCircle,
 } from "lucide-react";
 import { toast } from "react-toastify";
-import { taxLineLabel } from "../../utils/tax";
+import { includedGstNote, isTaxInclusive } from "../../utils/tax";
 import OrderGstDetails from "./OrderGstDetails";
 
 interface Props {
@@ -234,10 +234,10 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayme
                                     </td>
                                 </tr>
                             )}
-                            {Number(order?.tax) > 0 && (
+                            {Number(order?.tax) > 0 && !isTaxInclusive(order) && (
                                 <tr>
                                     <td colSpan={3} className="px-4 py-1.5 text-right text-xs text-neutral-500">
-                                        {taxLineLabel(order)}
+                                        GST
                                     </td>
                                     <td className="px-4 py-1.5 text-right text-xs font-semibold text-neutral-900">
                                         ₹{(Number(order?.tax) || 0).toFixed(2)}
@@ -252,6 +252,13 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayme
                                     ₹{(Number(order?.total) || 0).toFixed(2)}
                                 </td>
                             </tr>
+                            {Number(order?.tax) > 0 && isTaxInclusive(order) && (
+                                <tr>
+                                    <td colSpan={4} className="px-4 pb-3 -mt-1 text-right text-xs text-neutral-500">
+                                        {includedGstNote(order?.tax)}
+                                    </td>
+                                </tr>
+                            )}
                         </tfoot>
                     </table>
                 </div>
