@@ -510,43 +510,37 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
-  test "unverified store admin can read payment config status but cannot create or rotate credentials" do
-    unverified_admin = User.create!(
-      name: "Unverified Admin 2",
-      email_address: "unverified_admin2_#{SecureRandom.hex(4)}@store.test",
+  test "admin sees read-only payment status; credentials cannot be set through the API" do
+    admin = User.create!(
+      name: "Payments Admin",
+      email_address: "payments_admin_#{SecureRandom.hex(4)}@store.test",
       password: "Password123!",
       password_confirmation: "Password123!",
       role: :admin,
       organization: @store,
-      email_verified_at: nil
+      email_verified_at: Time.current
     )
 
-    # 1. Read payment config status succeeds (returns 200 without leaking secrets)
-    get "/api/v1/payment_config", headers: token_headers_for(unverified_admin)
+    get "/api/v1/admin/payment_status", headers: token_headers_for(admin)
     assert_response :ok
-    json = JSON.parse(response.body)["data"]
-    assert_equal "razorpay", json["provider"]
+    data = JSON.parse(response.body)["data"]
+    assert_equal true, data["configured"]
+    assert_equal "test", data["mode"]
+    assert_equal FakeRazorpayGateway::KEY_ID[-4..], data["key_id_hint"]
+    assert_not_includes response.body, FakeRazorpayGateway::KEY_SECRET
+    assert_not_includes response.body, FakeRazorpayGateway::WEBHOOK_SECRET
+    assert_not_includes response.body, FakeRazorpayGateway::KEY_ID, "only the last 4 characters of the key ID"
 
-    # 2. Creating payment config is forbidden without email verification
-    post "/api/v1/payment_config",
-         params: { key_id: "rzp_test_123", key_secret: "secret123", webhook_secret: "wh_sec_123" }.to_json,
-         headers: token_headers_for(unverified_admin)
+    customer = User.create!(name: "Shopper", email_address: "shopper_#{SecureRandom.hex(4)}@store.test", password: "Password123!",
+                            password_confirmation: "Password123!", role: :customer, organization: @store)
+    get "/api/v1/admin/payment_status", headers: token_headers_for(customer)
     assert_response :forbidden
-    assert_match(/email verification required/i, JSON.parse(response.body)["error"])
 
-    # 3. Once email is verified, test-mode payment credentials can be configured
-    unverified_admin.update!(email_verified_at: Time.current)
+    # The old credential-writing endpoint no longer exists.
     post "/api/v1/payment_config",
-         params: { key_id: "rzp_test_valid123", key_secret: "secret123", webhook_secret: "wh_sec_123" }.to_json,
-         headers: token_headers_for(unverified_admin)
-    assert_response :created
-
-    # 4. Enabling live production credentials fails if statutory legal disclosures are missing
-    post "/api/v1/payment_config",
-         params: { key_id: "rzp_live_production999", key_secret: "secret123", webhook_secret: "wh_sec_123", environment: "production" }.to_json,
-         headers: token_headers_for(unverified_admin)
-    assert_response :unprocessable_entity
-    assert_match(/merchant legal disclosures/i, JSON.parse(response.body)["error"].to_s)
+         params: { key_id: "rzp_live_attacker", key_secret: "s", webhook_secret: "w" }.to_json,
+         headers: token_headers_for(admin)
+    assert_response :not_found
   end
 
   test "foreign store admin cannot access or manage another store's storefront, orders, or payment configs" do

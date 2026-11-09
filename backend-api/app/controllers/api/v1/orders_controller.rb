@@ -173,8 +173,9 @@ module Api
         end
 
         gateway = RazorpayGateway.for_store(@order.organization)
-        if Rails.env.production? && !gateway&.configured?
-          @order.errors.add(:base, "Payment gateway is not configured for this store")
+        unless gateway&.configured?
+          Rails.logger.error("[orders#create] refused: Razorpay keys are not set (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET)")
+          @order.errors.add(:base, "This store can't accept payments right now. Please try again later.")
           return handle_response(@order)
         end
 

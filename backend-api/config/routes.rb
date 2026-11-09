@@ -94,11 +94,7 @@ Rails.application.routes.draw do
       post "payments/create_order", to: "payments#create_order"
       post "payments/verify", to: "payments#verify"
       post "payments/webhook", to: "payments#webhook"
-      post "payments/webhook/:store_slug", to: "payments#webhook"
-      # Legacy webhook route compatibility
-      post "payments/webhook/:tenant_slug", to: "payments#webhook"
       post "payments/refund", to: "payments#refund"
-      resource :payment_config, only: [:show, :create, :destroy]
 
       # Catalog
       resources :categories
@@ -138,6 +134,7 @@ Rails.application.routes.draw do
       # Admin Refunds & Reconciliation
       namespace :admin do
         resources :payment_reviews, only: [:index]
+        resource :payment_status, only: [:show], controller: "payment_status"
         resources :refunds, only: [:index] do
           member do
             post :reconcile

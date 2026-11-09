@@ -124,28 +124,21 @@ class RefundService
     refund_resp = nil
 
     begin
-      gateway = RazorpayGateway.for_store(order.organization) || RazorpayGateway.for_standalone
+      gateway = RazorpayGateway.for_store(order.organization)
+      # Nothing has been sent to Razorpay yet, so a missing configuration is a definite failure.
+      raise RazorpayGateway::ConfigurationError.new("Payment gateway is not configured", http_code: 422) if gateway.nil?
       refund_notes = {
         "refund_reason" => reason || "Refund initiated",
         "idempotency_key" => refund_op.idempotency_key,
       }
 
-      refund_resp = if gateway
-        gateway.refund_payment(
-          payment_id: payment.gateway_payment_id || payment.payment_reference,
-          amount_paise: amount_paise,
-          notes: refund_notes,
-          idempotency_key: refund_op.idempotency_key
-        )
-      else
-        RazorpayService.refund_payment(
-          payment_id: payment.gateway_payment_id || payment.payment_reference,
-          amount_paise: amount_paise,
-          notes: refund_notes,
-          idempotency_key: refund_op.idempotency_key
-        )
-      end
-    rescue RazorpayGateway::RateLimitedError, RazorpayService::RateLimitedError => e
+      refund_resp = gateway.refund_payment(
+        payment_id: payment.gateway_payment_id || payment.payment_reference,
+        amount_paise: amount_paise,
+        notes: refund_notes,
+        idempotency_key: refund_op.idempotency_key
+      )
+    rescue RazorpayGateway::RateLimitedError => e
       # HTTP 429: Transient rate limit throttling.
       # DO NOT mark failed! Preserve intent and allow controlled retry with the same key.
       refund_op.mark_rate_limited!(e.message)
@@ -156,7 +149,7 @@ class RefundService
         status_code: :too_many_requests,
         retryable: true,
       }
-    rescue RazorpayGateway::ClientError, RazorpayService::ClientError => e
+    rescue RazorpayGateway::ClientError => e
       # Definitive 4xx client rejection (400, 401, 403, 404, 422): non-execution is established.
       # Mark failed and release reservation.
       refund_op.mark_failed!(e.message, e.respond_to?(:error_data) ? (e.error_data || {}) : {})
@@ -165,11 +158,11 @@ class RefundService
         error: e.message,
         status_code: :unprocessable_entity,
       }
-    rescue RazorpayGateway::GatewayTimeoutError, RazorpayService::GatewayTimeoutError,
-           RazorpayGateway::ConflictError, RazorpayService::ConflictError,
-           RazorpayGateway::ServerError, RazorpayService::ServerError,
-           RazorpayGateway::NetworkTimeoutError, RazorpayService::NetworkTimeoutError,
-           RazorpayGateway::MalformedResponseError, RazorpayService::MalformedResponseError,
+    rescue RazorpayGateway::GatewayTimeoutError,
+           RazorpayGateway::ConflictError,
+           RazorpayGateway::ServerError,
+           RazorpayGateway::NetworkTimeoutError,
+           RazorpayGateway::MalformedResponseError,
            Timeout::Error, Errno::ECONNRESET, Errno::ECONNREFUSED, SocketError => e
       # Ambiguous gateway outcome (408 timeout, 409 conflict, 5xx server error, network drop, malformed 2xx body).
       # PRESERVE reservation via reconciliation_needed. Never release reservation on ambiguous response.
@@ -180,7 +173,7 @@ class RefundService
         error: "Refund request encountered gateway uncertainty. Status is marked for reconciliation; do not retry blindly.",
         status_code: :service_unavailable,
       }
-    rescue RazorpayGateway::GatewayError, RazorpayService::PaymentError => e
+    rescue RazorpayGateway::GatewayError => e
       if e.respond_to?(:http_code) && [400, 401, 403, 404, 422].include?(e.http_code)
         refund_op.mark_failed!(e.message, e.respond_to?(:error_data) ? (e.error_data || {}) : {})
         return {

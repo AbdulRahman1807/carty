@@ -20,13 +20,10 @@ module Api
         @calls = []
       end
 
-      # Strict (non-mock) gateway whose HTTP calls are replaced. `fetch` may be a single
+      # Real gateway whose HTTP calls are replaced. `fetch` may be a single
       # response or an array returned in sequence; `capture` may be a response or an exception.
       def fake_gateway(fetch: nil, capture: nil, fetch_error: nil)
-        # A non-placeholder key: with the placeholder key (CI has no RAZORPAY_* env) the gateway
-        # reports mock mode, which would relax the strict field checks this test relies on.
-        gw = RazorpayGateway.new(key_id: "rzp_test_strict_capture_check", key_secret: RazorpayService.key_secret, webhook_secret: RazorpayService.webhook_secret, environment: "test")
-        gw.test_http = true # disables canned responses => strict field checks apply
+        gw = RazorpayGateway.new(key_id: FakeRazorpayGateway::KEY_ID, key_secret: FakeRazorpayGateway::KEY_SECRET, webhook_secret: FakeRazorpayGateway::WEBHOOK_SECRET)
         calls = @calls
         fetches = Array.wrap(fetch).dup
         gw.define_singleton_method(:fetch_payment) do |id|
@@ -53,12 +50,12 @@ module Api
           "event" => "payment.captured", "event_id" => event_id,
           "payload" => { "payment" => { "entity" => { "id" => payment_id, "order_id" => order_id, "amount" => amount, "currency" => "INR", "status" => "captured" } } }
         }.to_json
-        sig = OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.webhook_secret, raw)
+        sig = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, raw)
         post "/api/v1/payments/webhook", params: raw, headers: { "X-Razorpay-Signature" => sig, "Content-Type" => "application/json" }
       end
 
       def verify!(gateway)
-        sig = OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.key_secret, "order_cap_1|pay_cap_1")
+        sig = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::KEY_SECRET, "order_cap_1|pay_cap_1")
         RazorpayGateway.stub(:for_store, gateway) do
           post "/api/v1/payments/verify",
                params: { razorpay_order_id: "order_cap_1", razorpay_payment_id: "pay_cap_1", razorpay_signature: sig },
@@ -205,7 +202,7 @@ module Api
         %w[payment.authorized payment.captured order.paid].each_with_index do |ev, i|
           body = raw.call(ev, "evt_seq_#{i}")
           post "/api/v1/payments/webhook", params: body,
-               headers: { "X-Razorpay-Signature" => OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.webhook_secret, body), "Content-Type" => "application/json" }
+               headers: { "X-Razorpay-Signature" => OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, body), "Content-Type" => "application/json" }
           assert_response :success
         end
 
@@ -260,7 +257,7 @@ module Api
           "event" => "payment.authorized", "event_id" => "evt_auth_1",
           "payload" => { "payment" => { "entity" => { "id" => "pay_cap_1", "order_id" => "order_cap_1", "amount" => paise, "currency" => "INR", "status" => "authorized" } } }
         }.to_json
-        sig = OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.webhook_secret, raw)
+        sig = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, raw)
 
         assert_enqueued_with(job: CapturePaymentJob, args: [@payment.id, "pay_cap_1"]) do
           post "/api/v1/payments/webhook", params: raw, headers: { "X-Razorpay-Signature" => sig, "Content-Type" => "application/json" }

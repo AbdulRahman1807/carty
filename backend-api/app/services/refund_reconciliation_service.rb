@@ -94,7 +94,7 @@ class RefundReconciliationService
   # Phase 2 & 3: Network GET outside locks, then converge under canonical locks
   def self.process_claimed_operation!(refund_op, claim_token, captured_generation)
     # Phase 2: Gateway read outside database transactions and row locks
-    gateway = RazorpayGateway.for_store(refund_op.payment.order.organization) || RazorpayGateway.for_standalone
+    gateway = RazorpayGateway.for_store(refund_op.payment.order.organization)
     unless gateway&.configured?
       release_claim!(refund_op, claim_token, retry_delay: 15.minutes)
       return :gateway_unconfigured

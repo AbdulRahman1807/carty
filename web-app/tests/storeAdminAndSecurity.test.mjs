@@ -31,9 +31,10 @@ describe('Storefront API Client Interface', () => {
     assert.equal(typeof storefrontApi.updateAdminConfig, 'function');
     assert.equal(typeof storefrontApi.publishStore, 'function');
     assert.equal(typeof storefrontApi.unpublishStore, 'function');
-    assert.equal(typeof storefrontApi.getPaymentConfig, 'function');
-    assert.equal(typeof storefrontApi.savePaymentConfig, 'function');
-    assert.equal(typeof storefrontApi.revokePaymentConfig, 'function');
+    assert.equal(typeof storefrontApi.getPaymentStatus, 'function');
+    // Payment credentials are deployment configuration: the admin API cannot write them.
+    assert.equal(storefrontApi.savePaymentConfig, undefined);
+    assert.equal(storefrontApi.revokePaymentConfig, undefined);
   });
 });
 

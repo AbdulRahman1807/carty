@@ -276,8 +276,6 @@ GEM
       zeitwerk (~> 2.6)
     rainbow (3.1.1)
     rake (13.2.1)
-    razorpay (3.2.4)
-      httparty (~> 0.14)
     rdoc (6.10.0)
       psych (>= 4.0.0)
     regexp_parser (2.9.3)
@@ -396,6 +394,7 @@ DEPENDENCIES
   brakeman
   cancancan
   debug
+  httparty (~> 0.24)
   jwt
   kamal
   pg (~> 1.6)
@@ -405,7 +404,6 @@ DEPENDENCIES
   rack-attack
   rack-cors
   rails (~> 8.0.1)
-  razorpay
   rswag
   rubocop-rails-omakase
   solid_cable

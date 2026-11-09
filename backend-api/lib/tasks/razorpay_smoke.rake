@@ -9,10 +9,9 @@
 namespace :razorpay do
   desc "Smoke-test the Razorpay integration against test mode (refuses live keys)"
   task smoke: :environment do
-    gateway = RazorpayGateway.for_store(Organization.current_store)
-    abort("No Razorpay credentials configured") unless gateway&.key_id.present? && gateway.key_secret.present?
-    abort("Refusing to run: key is not a test-mode key (rzp_test_...)") unless gateway.key_id.start_with?("rzp_test_")
-    abort("Refusing to run: gateway is in mock mode") if gateway.mock_mode?
+    gateway = RazorpayGateway.from_env
+    abort("No Razorpay credentials configured (set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET)") unless gateway&.configured?
+    abort("Refusing to run: key is not a test-mode key (rzp_test_...)") unless gateway.test_mode?
 
     results = []
     check = lambda do |name, &blk|

@@ -40,11 +40,11 @@ module Api
       end
 
       def checkout_signature(order_id, payment_id)
-        OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.key_secret, "#{order_id}|#{payment_id}")
+        OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::KEY_SECRET, "#{order_id}|#{payment_id}")
       end
 
       def webhook_signature(raw_body)
-        OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.webhook_secret, raw_body)
+        OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, raw_body)
       end
 
       def webhook_payload(event:, order_id:, payment_id: "pay_test_999", amount: nil, currency: "INR", event_id: nil)
@@ -70,18 +70,16 @@ module Api
       # =============================================================
       # Step 2.1: Razorpay Configuration & Credentials
       # =============================================================
-      test "Step 2.1: RazorpayService configured? behaves correctly across environments" do
-        assert RazorpayService.configured?
-        assert RazorpayService.test_mode?
+      test "Step 2.1: gateway is configured from the environment in test mode" do
+        gateway = RazorpayGateway.for_store(@org)
+        assert gateway.configured?
+        assert gateway.test_mode?
       end
 
-      test "Step 2.1: RazorpayService raises safe PaymentError when missing production credentials" do
-        RazorpayService.stub(:configured?, false) do
-          error = assert_raises(RazorpayService::PaymentError) do
-            RazorpayService.create_order(amount_paise: 5000, receipt: "TEST")
-          end
-          assert_equal "Payment gateway is not configured", error.message
-        end
+      test "Step 2.1: no gateway when Razorpay keys are not set" do
+        ENV.delete("RAZORPAY_KEY_ID")
+        ENV.delete("RAZORPAY_KEY_SECRET")
+        assert_nil RazorpayGateway.for_store(@org)
       end
 
       test "Step 2.1: filter_parameters masks payment secrets and signatures in logs" do
@@ -100,18 +98,18 @@ module Api
         assert_equal 123, filtered["order_id"]
       end
 
-      test "Step 2.1: RazorpayService signature verification validates HMAC accurately" do
+      test "Step 2.1: gateway signature verification validates HMAC accurately" do
         order_id = "order_12345"
         payment_id = "pay_67890"
         valid_sig = checkout_signature(order_id, payment_id)
 
-        assert RazorpayService.verify_payment_signature(
+        assert RazorpayGateway.for_store(@org).verify_payment_signature(
           razorpay_order_id: order_id,
           razorpay_payment_id: payment_id,
           razorpay_signature: valid_sig
         )
 
-        assert_not RazorpayService.verify_payment_signature(
+        assert_not RazorpayGateway.for_store(@org).verify_payment_signature(
           razorpay_order_id: order_id,
           razorpay_payment_id: payment_id,
           razorpay_signature: "tampered_signature"
@@ -1081,8 +1079,8 @@ module Api
              headers: { "X-Razorpay-Signature" => "bad_sig", "CONTENT_TYPE" => "application/json" }
 
         assert_response :unauthorized
-        assert_not_includes response.body, RazorpayService.key_secret
-        assert_not_includes response.body, RazorpayService.webhook_secret
+        assert_not_includes response.body, FakeRazorpayGateway::KEY_SECRET
+        assert_not_includes response.body, FakeRazorpayGateway::WEBHOOK_SECRET
       end
 
       # =============================================================
@@ -1389,7 +1387,7 @@ module Api
           }
         }.to_json
 
-        wh_sig = OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.webhook_secret, wh_payload)
+        wh_sig = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, wh_payload)
         post api_v1_payments_webhook_url,
              params: wh_payload,
              headers: { "X-Razorpay-Signature" => wh_sig, "CONTENT_TYPE" => "application/json" }
@@ -1428,7 +1426,7 @@ module Api
           }
         }.to_json
 
-        wh_sig = OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.webhook_secret, wh_payload)
+        wh_sig = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, wh_payload)
         post api_v1_payments_webhook_url,
              params: wh_payload,
              headers: { "X-Razorpay-Signature" => wh_sig, "CONTENT_TYPE" => "application/json" }
@@ -1477,7 +1475,7 @@ module Api
           }
         }.to_json
 
-        wh_sig = OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.webhook_secret, wh_payload)
+        wh_sig = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, wh_payload)
         post api_v1_payments_webhook_url,
              params: wh_payload,
              headers: { "X-Razorpay-Signature" => wh_sig, "CONTENT_TYPE" => "application/json" }
@@ -1492,10 +1490,8 @@ module Api
         gw = RazorpayGateway.new(
           key_id: "rzp_live_fake123",
           key_secret: "secret123",
-          webhook_secret: "whsec123",
-          environment: "production"
+          webhook_secret: "whsec123"
         )
-        gw.test_http = true
 
         captured_headers = nil
         mock_response = OpenStruct.new(

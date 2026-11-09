@@ -24,7 +24,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import {
   StorefrontAdminResponse,
   StorefrontTheme,
-  PaymentConfigData,
+  PaymentStatus,
   StorefrontLegal,
   StorefrontConfig
 } from '../../types/storefront';
@@ -50,7 +50,7 @@ export default function AdminStorefrontSettings() {
 
   const [orgData, setOrgData] = useState<StorefrontAdminResponse['organization'] | null>(null);
   const [storefrontConfig, setStorefrontConfig] = useState<StorefrontConfig | null>(null);
-  const [paymentConfig, setPaymentConfig] = useState<PaymentConfigData | null>(null);
+  const [paymentConfig, setPaymentConfig] = useState<PaymentStatus | null>(null);
 
   // Form states
   const [storeName, setStoreName] = useState('');
@@ -114,7 +114,7 @@ export default function AdminStorefrontSettings() {
     try {
       const [adminConfig, paymentRes] = await Promise.all([
         storefrontApi.getAdminConfig(),
-        storefrontApi.getPaymentConfig().catch(() => null),
+        storefrontApi.getPaymentStatus().catch(() => null),
       ]);
 
       if (adminConfig) {
@@ -312,7 +312,7 @@ export default function AdminStorefrontSettings() {
   };
 
   const isEmailVerified = Boolean(user?.emailVerified);
-  const isPaymentConfigured = Boolean(paymentConfig?.configured || paymentConfig?.is_active);
+  const isPaymentConfigured = Boolean(paymentConfig?.configured);
   const isPublished = orgData?.status === 'published';
 
   if (loading) {
@@ -423,7 +423,7 @@ export default function AdminStorefrontSettings() {
                     <span className="w-4 h-4 rounded-full border border-amber-600 text-[10px] flex items-center justify-center font-bold">!</span>
                   )}
                   <span className={isPaymentConfigured ? 'text-emerald-800 font-medium' : 'text-amber-900 font-medium'}>
-                    Razorpay Credentials Configured {isPaymentConfigured ? '✓' : '(Recommended for direct checkout)'}
+                    Razorpay Connected {isPaymentConfigured ? '✓' : '(Set on the server; checkout is blocked until then)'}
                   </span>
                 </div>
 

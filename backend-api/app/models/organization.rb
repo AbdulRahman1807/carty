@@ -9,9 +9,6 @@ class Organization < ApplicationRecord
   has_many :coupons, foreign_key: :org_id, dependent: :destroy
   has_many :reviews, foreign_key: :org_id, dependent: :destroy
   has_many :addresses, foreign_key: :org_id, dependent: :destroy
-  has_many :merchant_payment_configs, foreign_key: :org_id, dependent: :destroy
-  has_many :payment_configs, foreign_key: :org_id, class_name: "MerchantPaymentConfig", dependent: :destroy
-  has_one :active_payment_config, -> { where(is_active: true, provider: "razorpay") }, class_name: "MerchantPaymentConfig", foreign_key: :org_id
 
   def self.current_store
     slug = ENV["STORE_SLUG"].presence

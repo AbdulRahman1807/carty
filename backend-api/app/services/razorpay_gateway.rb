@@ -57,87 +57,56 @@ class RazorpayGateway
     end
   end
 
-  attr_reader :key_id, :key_secret, :webhook_secret, :environment
-  attr_accessor :test_http
+  ENV_KEYS = %w[RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET].freeze
 
-  def initialize(key_id:, key_secret:, webhook_secret:, environment: "production")
+  attr_reader :key_id, :key_secret, :webhook_secret
+
+  def initialize(key_id:, key_secret:, webhook_secret:)
     @key_id = key_id
     @key_secret = key_secret
     @webhook_secret = webhook_secret
-    @environment = environment
   end
 
-  def self.operating_mode
-    "standalone"
+  # Razorpay credentials are DEPLOYMENT configuration: they come only from the environment
+  # (RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET) and are never stored in
+  # or editable through the app. Each client deployment is one store with the client's own
+  # Razorpay account. Returns nil when the keys are not set: there are no placeholder keys
+  # and no canned responses, so an unconfigured store fails loudly instead of faking success.
+  def self.from_env
+    key_id = ENV["RAZORPAY_KEY_ID"].to_s.strip.presence
+    key_secret = ENV["RAZORPAY_KEY_SECRET"].to_s.strip.presence
+    return nil if key_id.nil? || key_secret.nil?
+
+    new(key_id: key_id, key_secret: key_secret, webhook_secret: ENV["RAZORPAY_WEBHOOK_SECRET"].to_s.strip.presence)
   end
 
-  def self.validate_operating_mode!
-    true
-  end
-
-  def self.standalone_mode?
-    true
-  end
-
-  def self.multi_tenant_mode?
-    false
-  end
-
-  # Resolves the gateway for the store:
-  # Checks database-backed store payment config first, falling back to environment credentials.
-  def self.for_store(store = nil)
-    target_store = store || (defined?(Organization) ? Organization.current_store : nil)
-    config = target_store&.active_payment_config ||
-             target_store&.merchant_payment_configs&.find_by(provider: "razorpay", is_active: true)
-
-    if config.present?
-      new(
-        key_id: config.key_id,
-        key_secret: config.key_secret,
-        webhook_secret: config.webhook_secret,
-        environment: config.environment
-      )
-    else
-      for_standalone
-    end
-  end
-
-  class << self
-    alias_method :for_organization, :for_store
-  end
-
-  # Standalone gateway instance backed by platform environment variables
-  def self.for_standalone
-    key_id = ENV["RAZORPAY_KEY_ID"].presence || (Rails.env.production? ? nil : "rzp_test_placeholder_key")
-    key_secret = ENV["RAZORPAY_KEY_SECRET"].presence || (Rails.env.production? ? nil : "test_placeholder_secret")
-    webhook_secret = ENV["RAZORPAY_WEBHOOK_SECRET"].presence || (Rails.env.production? ? nil : "test_webhook_secret")
-
-    return nil if key_id.blank? || key_secret.blank?
-
-    new(
-      key_id: key_id,
-      key_secret: key_secret,
-      webhook_secret: webhook_secret,
-      environment: Rails.env.production? ? "production" : "test"
-    )
+  # Kept for call sites that pass the store; every store in a deployment shares the
+  # deployment's credentials.
+  def self.for_store(_store = nil)
+    from_env
   end
 
   def configured?
-    if Rails.env.production?
-      key_id.present? && key_secret.present? && key_id.to_s.exclude?("placeholder")
-    else
-      key_id.present? && key_secret.present?
-    end
+    key_id.present? && key_secret.present?
   end
 
-  # True when this gateway returns canned responses instead of calling Razorpay
-  # (test environment without an injected HTTP stub, or the placeholder dev key).
-  def mock_mode?
-    (Rails.env.test? && !test_http) || key_id == "rzp_test_placeholder_key"
+  def webhook_configured?
+    webhook_secret.present?
+  end
+
+  # "live" for rzp_live_ keys, otherwise "test". Derived from the key itself, never from
+  # the Rails environment, so a staging server with live keys still reports "live".
+  def mode
+    key_id.to_s.start_with?("rzp_live_") ? "live" : "test"
   end
 
   def test_mode?
-    key_id.to_s.start_with?("rzp_test_") || environment != "production"
+    mode == "test"
+  end
+
+  # Last 4 characters of the key ID, for display. Never expose the secret or webhook secret.
+  def key_id_hint
+    key_id.to_s[-4..]
   end
 
   # Creates a Razorpay gateway order
@@ -145,24 +114,6 @@ class RazorpayGateway
   def create_order(amount_paise:, currency: "INR", receipt:)
     raise GatewayError, "Amount must be a positive integer in paise" if amount_paise.to_i < 100
 
-    # In test environment or placeholder mode, return a deterministic mock entity
-    if (Rails.env.test? && !test_http) || key_id == "rzp_test_placeholder_key"
-      mock_id = "order_test_#{SecureRandom.hex(8)}"
-      return OpenStruct.new(
-        id: mock_id,
-        amount: amount_paise,
-        currency: currency,
-        receipt: receipt,
-        status: "created",
-        to_h: {
-          "id" => mock_id,
-          "amount" => amount_paise,
-          "currency" => currency,
-          "receipt" => receipt,
-          "status" => "created",
-        }
-      )
-    end
 
     response = HTTParty.post(
       "https://api.razorpay.com/v1/orders",
@@ -203,22 +154,6 @@ class RazorpayGateway
   def refund_payment(payment_id:, amount_paise: nil, notes: {}, idempotency_key: nil)
     raise GatewayError, "Payment ID is required" if payment_id.blank?
 
-    if (Rails.env.test? && !test_http) || key_id == "rzp_test_placeholder_key"
-      mock_refund_id = "rfnd_test_#{SecureRandom.hex(8)}"
-      return OpenStruct.new(
-        id: mock_refund_id,
-        payment_id: payment_id,
-        amount: amount_paise,
-        status: "processed",
-        to_h: {
-          "id" => mock_refund_id,
-          "payment_id" => payment_id,
-          "amount" => amount_paise,
-          "status" => "processed",
-          "notes" => notes,
-        }
-      )
-    end
 
     body_params = {}
     body_params[:amount] = amount_paise if amount_paise.present?
@@ -252,24 +187,6 @@ class RazorpayGateway
   def fetch_refund(refund_id)
     raise GatewayError, "Refund ID is required" if refund_id.blank?
 
-    if (Rails.env.test? && !test_http) || key_id == "rzp_test_placeholder_key"
-      return OpenStruct.new(
-        id: refund_id,
-        payment_id: "pay_test_#{SecureRandom.hex(8)}",
-        amount: 1000,
-        currency: "INR",
-        status: "processed",
-        created_at: Time.current.to_i,
-        to_h: {
-          "id" => refund_id,
-          "payment_id" => "pay_test_placeholder",
-          "amount" => 1000,
-          "currency" => "INR",
-          "status" => "processed",
-          "created_at" => Time.current.to_i,
-        }
-      )
-    end
 
     response = HTTParty.get(
       "https://api.razorpay.com/v1/refunds/#{refund_id}",
@@ -295,9 +212,6 @@ class RazorpayGateway
   def fetch_payment(payment_id)
     raise GatewayError, "Payment ID is required" if payment_id.blank?
 
-    if (Rails.env.test? && !test_http) || key_id == "rzp_test_placeholder_key"
-      return OpenStruct.new(id: payment_id, status: "captured", to_h: { "id" => payment_id, "status" => "captured" })
-    end
 
     response = HTTParty.get(
       "https://api.razorpay.com/v1/payments/#{payment_id}",
@@ -321,10 +235,6 @@ class RazorpayGateway
   def capture_payment(payment_id:, amount_paise:, currency: "INR")
     raise GatewayError, "Payment ID is required" if payment_id.blank?
 
-    if (Rails.env.test? && !test_http) || key_id == "rzp_test_placeholder_key"
-      return OpenStruct.new(id: payment_id, status: "captured", amount: amount_paise, currency: currency,
-                            to_h: { "id" => payment_id, "status" => "captured", "amount" => amount_paise, "currency" => currency })
-    end
 
     response = HTTParty.post(
       "https://api.razorpay.com/v1/payments/#{payment_id}/capture",
@@ -349,17 +259,6 @@ class RazorpayGateway
   def fetch_all_payment_refunds(payment_id:, anchor_to: nil, max_pages: 5, limit: 100)
     raise GatewayError, "Payment ID is required" if payment_id.blank?
 
-    if (Rails.env.test? && !test_http) || key_id == "rzp_test_placeholder_key"
-      return PaginationResult.new(
-        items: [],
-        complete: true,
-        item_count: 0,
-        page_count: 1,
-        safety_cap_reached: false,
-        failure_reason: nil
-      )
-    end
-
     seen_ids = Set.new
     deduped_items = []
     skip = 0
@@ -368,21 +267,10 @@ class RazorpayGateway
 
     max_pages.times do |page_index|
       actual_pages = page_index + 1
-      url = "https://api.razorpay.com/v1/payments/#{payment_id}/refunds?count=#{limit}&skip=#{skip}&to=#{anchor_timestamp}"
+      items = fetch_payment_refunds_page(payment_id: payment_id, count: limit, skip: skip, to: anchor_timestamp)
 
-      response = HTTParty.get(
-        url,
-        basic_auth: { username: key_id, password: key_secret },
-        headers: { "Content-Type" => "application/json", "User-Agent" => "Carty-Gateway/1.0" },
-        timeout: 15
-      )
-
-      result = handle_http_response(response, "list payment refunds")
-      items = result.items || result[:items] || result["items"] || []
-
-      items.each do |item|
-        item_h = item.respond_to?(:to_h) ? item.to_h : item
-        item_id = item_h["id"] || item_h[:id]
+      items.each do |item_h|
+        item_id = item_h["id"]
         if item_id.present? && seen_ids.add?(item_id)
           deduped_items << item_h
         end
@@ -419,6 +307,22 @@ class RazorpayGateway
       safety_cap_reached: false,
       failure_reason: e.message
     )
+  end
+
+  # One page of a payment's refunds (newest first, created at or before `to`), as an array
+  # of string-keyed hashes. Raises GatewayError on an HTTP error, or the underlying network
+  # error (Timeout::Error, SocketError, ...) on a transport failure.
+  def fetch_payment_refunds_page(payment_id:, count:, skip:, to:)
+    raise GatewayError, "Payment ID is required" if payment_id.blank?
+
+    response = HTTParty.get(
+      "https://api.razorpay.com/v1/payments/#{payment_id}/refunds?count=#{count}&skip=#{skip}&to=#{to}",
+      basic_auth: { username: key_id, password: key_secret },
+      headers: { "Content-Type" => "application/json", "User-Agent" => "Carty-Gateway/1.0" },
+      timeout: 15
+    )
+    result = handle_http_response(response, "list payment refunds")
+    Array(result["items"]).map { |item| item.respond_to?(:to_h) ? item.to_h.stringify_keys : item }
   end
 
   private

@@ -233,7 +233,7 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
     razorpay_payment_id = "pay_dup_#{SecureRandom.hex(6)}"
     valid_signature = OpenSSL::HMAC.hexdigest(
       "SHA256",
-      RazorpayService.key_secret,
+      FakeRazorpayGateway::KEY_SECRET,
       "#{payment.payment_reference}|#{razorpay_payment_id}"
     )
 
@@ -292,7 +292,7 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
         }
       }
     }.to_json
-    sig1 = OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.webhook_secret, captured_payload)
+    sig1 = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, captured_payload)
 
     post "/api/v1/payments/webhook", params: captured_payload, headers: { "CONTENT_TYPE" => "application/json", "X-Razorpay-Signature" => sig1 }
     assert_response :ok
@@ -316,7 +316,7 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
         }
       }
     }.to_json
-    sig2 = OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.webhook_secret, failed_payload)
+    sig2 = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, failed_payload)
 
     post "/api/v1/payments/webhook", params: failed_payload, headers: { "CONTENT_TYPE" => "application/json", "X-Razorpay-Signature" => sig2 }
     assert_response :ok
@@ -373,7 +373,7 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
     razorpay_payment_id = "pay_late_#{SecureRandom.hex(6)}"
     valid_signature = OpenSSL::HMAC.hexdigest(
       "SHA256",
-      RazorpayService.key_secret,
+      FakeRazorpayGateway::KEY_SECRET,
       "#{payment.payment_reference}|#{razorpay_payment_id}"
     )
 
@@ -440,7 +440,7 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
     razorpay_payment_id = "pay_deact_#{SecureRandom.hex(6)}"
     valid_signature = OpenSSL::HMAC.hexdigest(
       "SHA256",
-      RazorpayService.key_secret,
+      FakeRazorpayGateway::KEY_SECRET,
       "#{payment.payment_reference}|#{razorpay_payment_id}"
     )
 
@@ -528,7 +528,7 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
 
     # Payment 2 succeeds
     razorpay_payment_id = "pay_r2_#{SecureRandom.hex(6)}"
-    sig = OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.key_secret, "#{new_gateway_order_id}|#{razorpay_payment_id}")
+    sig = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::KEY_SECRET, "#{new_gateway_order_id}|#{razorpay_payment_id}")
 
     post "/api/v1/payments/verify",
       params: {
