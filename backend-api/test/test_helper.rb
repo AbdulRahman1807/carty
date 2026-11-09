@@ -16,6 +16,29 @@ end
 require_relative "../config/environment"
 require "rails/test_help"
 require "minitest/mock"
+require_relative "support/fake_razorpay_gateway"
+
+# Every test talks to the in-memory FakeRazorpayGateway, never to Razorpay. The real keys
+# that docker compose injects from .env are replaced with fake ones; deleting these ENV keys
+# in a test makes from_env return nil, exactly like an unconfigured production server.
+RAZORPAY_TEST_ENV = {
+  "RAZORPAY_KEY_ID" => FakeRazorpayGateway::KEY_ID,
+  "RAZORPAY_KEY_SECRET" => FakeRazorpayGateway::KEY_SECRET,
+  "RAZORPAY_WEBHOOK_SECRET" => FakeRazorpayGateway::WEBHOOK_SECRET,
+}.freeze
+RAZORPAY_TEST_ENV.each { |k, v| ENV[k] = v }
+
+class << RazorpayGateway
+  # The real implementation, for tests of the ENV handling itself.
+  alias_method :real_from_env, :from_env
+
+  def from_env
+    return nil if ENV["RAZORPAY_KEY_ID"].blank? || ENV["RAZORPAY_KEY_SECRET"].blank?
+
+    FakeRazorpayGateway.new(key_id: ENV["RAZORPAY_KEY_ID"], key_secret: ENV["RAZORPAY_KEY_SECRET"],
+                            webhook_secret: ENV["RAZORPAY_WEBHOOK_SECRET"].presence)
+  end
+end
 
 module ActiveSupport
   class TestCase
@@ -32,6 +55,8 @@ module ActiveSupport
     fixtures :all
 
     teardown do
+      FakeRazorpayGateway.reset!
+      RAZORPAY_TEST_ENV.each { |k, v| ENV[k] = v }
       if defined?(::Ai)
         ENV["AI_ENABLED"] ||= "true"
         ENV["LLM_PROVIDER"] = "dev"

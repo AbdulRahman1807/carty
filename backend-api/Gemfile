@@ -32,7 +32,8 @@ gem "cancancan"
 gem "jwt"
 gem "rack-cors"
 gem "rack-attack"
-gem "razorpay"
+# Razorpay REST API client transport (RazorpayGateway calls the API directly)
+gem "httparty", "~> 0.24"
 gem "aws-sdk-s3", require: false
 
 

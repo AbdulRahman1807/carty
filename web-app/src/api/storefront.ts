@@ -2,8 +2,7 @@ import { apiClient } from './apiService';
 import {
   StorefrontPublicResponse,
   StorefrontAdminResponse,
-  PaymentConfigData,
-  SavePaymentConfigPayload
+  PaymentStatus
 } from '../types/storefront';
 
 export const storefrontApi = {
@@ -65,32 +64,11 @@ export const storefrontApi = {
   },
 
   /**
-   * Retrieves store payment credentials status (masked, never raw secrets).
+   * Read-only payment gateway status (mode, key hint, webhook health). Never returns secrets.
    */
-  async getPaymentConfig(): Promise<PaymentConfigData> {
-    const response = await apiClient.get<{ success: boolean; data: PaymentConfigData }>(
-      '/payment_config'
-    );
-    return response.data.data;
-  },
-
-  /**
-   * Saves or atomically rotates store payment credentials.
-   */
-  async savePaymentConfig(payload: SavePaymentConfigPayload): Promise<PaymentConfigData> {
-    const response = await apiClient.post<{ success: boolean; data: PaymentConfigData }>(
-      '/payment_config',
-      payload
-    );
-    return response.data.data;
-  },
-
-  /**
-   * Immediately revokes active credentials, disabling checkout for this store.
-   */
-  async revokePaymentConfig(): Promise<{ revoked: boolean }> {
-    const response = await apiClient.delete<{ success: boolean; data: { revoked: boolean } }>(
-      '/payment_config'
+  async getPaymentStatus(): Promise<PaymentStatus> {
+    const response = await apiClient.get<{ success: boolean; data: PaymentStatus }>(
+      '/admin/payment_status'
     );
     return response.data.data;
   },

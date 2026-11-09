@@ -52,8 +52,8 @@ class CreditNoteIdempotencyTest < ActionDispatch::IntegrationTest
   end
 
   def gateway_returning(entity)
-    gw = RazorpayGateway.new(key_id: RazorpayService.key_id, key_secret: RazorpayService.key_secret,
-                             webhook_secret: RazorpayService.webhook_secret, environment: "test")
+    gw = RazorpayGateway.new(key_id: FakeRazorpayGateway::KEY_ID, key_secret: FakeRazorpayGateway::KEY_SECRET,
+                             webhook_secret: FakeRazorpayGateway::WEBHOOK_SECRET)
     gw.define_singleton_method(:fetch_refund) { |_id| OpenStruct.new(entity.merge(to_h: entity)) }
     gw
   end
@@ -61,7 +61,7 @@ class CreditNoteIdempotencyTest < ActionDispatch::IntegrationTest
   def post_refund_webhook!(event_id)
     raw = { "event" => "refund.processed", "event_id" => event_id,
             "payload" => { "refund" => { "entity" => @entity }, "payment" => { "entity" => { "id" => @payment.gateway_payment_id } } } }.to_json
-    sig = OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.webhook_secret, raw)
+    sig = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, raw)
     post "/api/v1/payments/webhook", params: raw, headers: { "X-Razorpay-Signature" => sig, "Content-Type" => "application/json", "X-Store-Slug" => @org.slug }
   end
 

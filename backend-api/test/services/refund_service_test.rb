@@ -269,10 +269,8 @@ class RefundServiceTest < ActiveSupport::TestCase
     gw = RazorpayGateway.new(
       key_id: "rzp_live_fake",
       key_secret: "sec_fake",
-      webhook_secret: "wh_fake",
-      environment: "production"
+      webhook_secret: "wh_fake"
     )
-    gw.test_http = true
 
     # Mock response with 200 OK but empty/invalid JSON body
     empty_response = OpenStruct.new(code: 200, body: "")

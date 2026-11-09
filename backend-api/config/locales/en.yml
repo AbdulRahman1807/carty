@@ -131,19 +131,6 @@ en:
       merchant_gateway_not_configured:
         message: "Payment gateway is not configured for this store"
         status: :unprocessable_entity
-    payment_configs:
-      updated:
-        message: "Payment configuration updated successfully"
-        status: :ok
-      revoked:
-        message: "Payment configuration revoked successfully"
-        status: :ok
-      validation_error:
-        message: "Payment configuration validation failed"
-        status: :unprocessable_entity
-      legal_disclosures_required:
-        message: "Merchant legal disclosures must be configured before enabling live payment processing"
-        status: :unprocessable_entity
     coupons:
       valid:
         message: "Coupon is valid"

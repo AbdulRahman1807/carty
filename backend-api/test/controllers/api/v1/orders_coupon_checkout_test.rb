@@ -329,7 +329,7 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
     razorpay_payment_id = "pay_test_#{SecureRandom.hex(6)}"
     valid_signature = OpenSSL::HMAC.hexdigest(
       "SHA256",
-      RazorpayService.key_secret,
+      FakeRazorpayGateway::KEY_SECRET,
       "#{payment.payment_reference}|#{razorpay_payment_id}"
     )
 
@@ -401,7 +401,7 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
       }
     }.to_json
 
-    signature = OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.webhook_secret, payload)
+    signature = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, payload)
 
     # First webhook event
     post "/api/v1/payments/webhook",

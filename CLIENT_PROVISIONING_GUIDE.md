@@ -148,9 +148,12 @@ The administrator can configure storefront branding, layout, and theme tokens vi
 ### Step 7: Payment & Webhook Configuration
 1. In the Razorpay Merchant Dashboard:
    - Generate API keys in Test mode (for pre-launch testing) or Live mode (for production).
-   - Configure the Webhook URL: `https://store.clientdomain.com/api/v1/payments/webhook`.
-   - Subscribe to events: `payment.captured`, `payment.failed`, `refund.processed`.
-2. Configure Razorpay credentials either in `.env` (`RAZORPAY_KEY_ID`, etc.) or through **Admin Dashboard > Settings > Payments**.
+   - Configure the Webhook URL: `https://store.clientdomain.com/api/v1/payments/webhook`, with a webhook secret you generate.
+   - Subscribe to events: `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, `refund.failed`.
+   - The client should own the Razorpay account (their KYC, their payouts) and send you the keys through a secure channel (a password-manager share or one-time secret link, not chat or email).
+2. Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in the deployment's environment and restart the backend. Credentials are deployment configuration only: they cannot be entered or viewed in the admin panel, so a compromised admin login cannot redirect payments.
+3. Check **Admin Dashboard > Payments**: it should show *Connected*, the expected mode (Test or Live), the last 4 characters of the key ID, and *Webhook secret: Set*. After a test payment, *Last webhook processed* should update.
+4. Optional: `bin/rails razorpay:smoke` exercises the gateway against Razorpay test mode (it refuses live keys).
 
 ### Step 8: Pre-Launch Smoke Testing
 Verify all critical paths before opening the storefront to public traffic:

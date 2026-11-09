@@ -105,7 +105,7 @@ module Api
               razorpay_order_id: existing_payment.payment_reference,
               amount: (order.total.to_d * 100).round.to_i,
               currency: existing_payment.currency || "INR",
-              key_id: gateway&.key_id || RazorpayService.key_id,
+              key_id: gateway.key_id,
               order_id: order.id,
               order_number: order.order_number,
               is_reused: true,
@@ -115,7 +115,7 @@ module Api
         else
           render_error("payments.concurrency_conflict", "Concurrent payment attempt conflict. Please retry.", :conflict)
         end
-      rescue RazorpayGateway::GatewayError, RazorpayService::PaymentError => e
+      rescue RazorpayGateway::GatewayError => e
         render_error("payments.gateway_error", e.message, :service_unavailable)
       end
 
@@ -276,10 +276,8 @@ module Api
           return render json: { error: "Invalid webhook signature" }, status: :unauthorized
         end
 
-        target_slug = params[:store_slug].presence || params[:tenant_slug].presence
-        target_store = target_slug ? Organization.find_by(slug: target_slug) : nil
-        store = target_store || Organization.current_store
-        gateway = RazorpayGateway.for_store(store) || RazorpayGateway.for_standalone
+        store = Organization.current_store
+        gateway = RazorpayGateway.for_store(store)
         unless gateway&.verify_webhook_signature(raw_body: raw_body, signature: signature)
           return render json: { error: "Invalid webhook signature" }, status: :unauthorized
         end
@@ -303,10 +301,6 @@ module Api
         payment ||= Payment.find_by(gateway_payment_id: gateway_payment_id) if gateway_payment_id.present?
         unless payment
           return render json: { status: "order_not_found" }, status: :ok
-        end
-
-        if target_slug.present? && target_store.present? && payment.order.org_id != target_store.id
-          return render json: { error: "Cross-store webhook event rejected: Order belongs to store #{payment.order.org_id}, not #{target_store.id}" }, status: :forbidden
         end
 
         # ATOMIC WEBHOOK PROCESSING: Everything occurs inside a single database transaction.

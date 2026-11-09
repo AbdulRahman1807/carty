@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_09_130000) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_10_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -207,24 +207,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_09_130000) do
     t.index ["org_id", "document_type", "fiscal_year"], name: "index_invoice_sequences_unique_series", unique: true
   end
 
-  create_table "merchant_payment_configs", force: :cascade do |t|
-    t.bigint "org_id", null: false
-    t.string "provider", default: "razorpay", null: false
-    t.string "key_id", null: false
-    t.text "key_secret", null: false
-    t.text "webhook_secret", null: false
-    t.boolean "is_active", default: true, null: false
-    t.string "environment", default: "production", null: false
-    t.integer "version", default: 1, null: false
-    t.datetime "archived_at"
-    t.datetime "revoked_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["org_id", "provider", "version"], name: "index_merchant_payment_configs_version_unique", unique: true
-    t.index ["org_id", "provider"], name: "index_merchant_payment_configs_active_unique", unique: true, where: "(is_active = true)"
-    t.index ["org_id"], name: "index_merchant_payment_configs_on_org_id"
-  end
-
   create_table "notification_deliveries", force: :cascade do |t|
     t.string "notification_type", null: false
     t.string "record_type", null: false
@@ -412,7 +394,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_09_130000) do
     t.index ["order_id"], name: "index_unique_pending_payment_per_order", unique: true, where: "((status)::text = 'pending'::text)"
     t.index ["payment_reference"], name: "index_payments_on_payment_reference", unique: true
     t.index ["requires_manual_review"], name: "index_payments_on_requires_manual_review", where: "(requires_manual_review = true)"
-    t.index ["status", "last_refund_audited_at"], name: "index_payments_on_refund_audit_rotation", where: "((status)::text = ANY ((ARRAY['completed'::character varying, 'partially_refunded'::character varying, 'refunded'::character varying])::text[]))"
+    t.index ["status", "last_refund_audited_at"], name: "index_payments_on_refund_audit_rotation", where: "((status)::text = ANY (ARRAY[('completed'::character varying)::text, ('partially_refunded'::character varying)::text, ('refunded'::character varying)::text]))"
     t.check_constraint "amount > 0::numeric", name: "check_payments_amount_positive"
   end
 
@@ -528,7 +510,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_09_130000) do
     t.index ["payment_id"], name: "index_refund_operations_on_payment_id"
     t.index ["requested_by_id"], name: "index_refund_operations_on_requested_by_id"
     t.index ["requires_manual_review"], name: "index_refund_operations_on_manual_review", where: "(requires_manual_review = true)"
-    t.index ["status", "claim_expires_at", "next_reconciliation_at"], name: "index_refund_operations_on_claim_poll", where: "((status)::text = ANY ((ARRAY['submitted'::character varying, 'reconciliation_needed'::character varying, 'rate_limited'::character varying])::text[]))"
+    t.index ["status", "claim_expires_at", "next_reconciliation_at"], name: "index_refund_operations_on_claim_poll", where: "((status)::text = ANY (ARRAY[('submitted'::character varying)::text, ('reconciliation_needed'::character varying)::text, ('rate_limited'::character varying)::text]))"
     t.index ["status"], name: "index_refund_operations_on_status"
   end
 
@@ -746,7 +728,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_09_130000) do
   add_foreign_key "credit_notes", "payments"
   add_foreign_key "credit_notes", "refund_operations"
   add_foreign_key "invoice_sequences", "organizations", column: "org_id"
-  add_foreign_key "merchant_payment_configs", "organizations", column: "org_id", on_delete: :cascade
   add_foreign_key "order_fulfillment_events", "orders"
   add_foreign_key "order_fulfillment_events", "organizations", column: "org_id"
   add_foreign_key "order_fulfillment_events", "users"

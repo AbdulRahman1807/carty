@@ -772,7 +772,7 @@ module Api
           }
         }.to_json
 
-        signature = OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.webhook_secret, raw_webhook_payload)
+        signature = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, raw_webhook_payload)
 
         post api_v1_payments_webhook_url,
              params: raw_webhook_payload,
@@ -988,7 +988,7 @@ module Api
           }
         }
         raw_body1 = fail_payload.to_json
-        sig1 = OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.webhook_secret, raw_body1)
+        sig1 = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, raw_body1)
 
         post "/api/v1/payments/webhook", params: raw_body1, headers: {
           "CONTENT_TYPE" => "application/json",
@@ -1019,7 +1019,7 @@ module Api
           }
         }
         raw_body2 = refund_fail_payload.to_json
-        sig2 = OpenSSL::HMAC.hexdigest("SHA256", RazorpayService.webhook_secret, raw_body2)
+        sig2 = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, raw_body2)
 
         post "/api/v1/payments/webhook", params: raw_body2, headers: {
           "CONTENT_TYPE" => "application/json",

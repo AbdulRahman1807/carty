@@ -37,7 +37,7 @@ class PaymentRefundAuditService
 
   # Audits a single payment against Razorpay refunds list endpoint with atomic token budgeting
   def self.audit_payment!(payment:, anchor_to: nil, max_pages: 5, limit: 100)
-    gateway = RazorpayGateway.for_store(payment.order&.organization) || RazorpayGateway.for_standalone
+    gateway = RazorpayGateway.for_store(payment.order&.organization)
     unless gateway&.configured?
       return RazorpayGateway::PaginationResult.new(
         items: [],
@@ -80,17 +80,10 @@ class PaymentRefundAuditService
       end
 
       actual_pages = page_index + 1
-      url = "https://api.razorpay.com/v1/payments/#{payment.gateway_payment_id}/refunds?count=#{limit}&skip=#{skip}&to=#{anchor_timestamp}"
-
       begin
-        response = HTTParty.get(
-          url,
-          basic_auth: { username: gateway.key_id, password: gateway.key_secret },
-          headers: { "Content-Type" => "application/json", "User-Agent" => "Carty-Gateway/1.0" },
-          timeout: 15
-        )
+        items = gateway.fetch_payment_refunds_page(payment_id: payment.gateway_payment_id, count: limit, skip: skip, to: anchor_timestamp)
       rescue StandardError => e
-        # Network transport failure - token remains consumed
+        # Transport failure or gateway error response - the token stays consumed
         return RazorpayGateway::PaginationResult.new(
           items: deduped_items,
           complete: false,
@@ -99,25 +92,6 @@ class PaymentRefundAuditService
           safety_cap_reached: false,
           failure_reason: e.message
         )
-      end
-
-      # In test environment with placeholder, handle mock items
-      if (Rails.env.test? && !gateway.test_http) || gateway.key_id == "rzp_test_placeholder_key"
-        items = []
-      else
-        begin
-          result = gateway.send(:handle_http_response, response, "list payment refunds")
-          items = result.items || result[:items] || result["items"] || []
-        rescue StandardError => e
-          return RazorpayGateway::PaginationResult.new(
-            items: deduped_items,
-            complete: false,
-            item_count: deduped_items.size,
-            page_count: actual_pages,
-            safety_cap_reached: false,
-            failure_reason: e.message
-          )
-        end
       end
 
       items.each do |item|

@@ -49,11 +49,12 @@ To avoid operational confusion during incidents, the following recovery concepts
 ### 2.2 Required Key Set
 Every Carty instance relies on the following secrets, which must be vaulted independently:
 1. `BACKUP_ENCRYPTION_KEY`: Master symmetric key (32 bytes hex) used to encrypt database dumps, file archives, and manifests.
-2. `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`: Rails Active Record Encryption key for encrypting merchant credentials (`merchant_payment_configs`).
+2. `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`: Rails Active Record Encryption key (no columns are encrypted at present; payment credentials live only in the environment, see item 7).
 3. `ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY`: Rails deterministic encryption key.
 4. `ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT`: Rails key derivation salt.
 5. `SECRET_KEY_BASE` & `JWT_SECRET_KEY`: Web application session and authentication signing keys.
 6. `POSTGRES_PASSWORD`: Database superuser password.
+7. `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`: the client's Razorpay credentials. They exist only in the deployment environment (never in the database), so they must be vaulted here to restore payments.
 
 ### 2.3 Key Escrow & Break-Glass Procedure
 1. **Primary Escrow:** All keys must be saved in an organization-level secrets manager (e.g. 1Password for Teams, Bitwarden Secrets Manager, AWS Secrets Manager, or HashiCorp Vault).

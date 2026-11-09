@@ -138,23 +138,21 @@ export interface StorefrontAdminResponse {
   };
 }
 
-export interface PaymentConfigData {
-  configured: boolean;
+/**
+ * Read-only payment gateway status. Razorpay keys are deployment configuration (server
+ * environment variables), never entered or shown in the admin panel.
+ */
+export interface PaymentStatus {
   provider: 'razorpay';
-  id?: number;
-  org_id?: number;
-  key_id?: string;
-  masked_key_id?: string;
-  environment?: 'production' | 'test' | 'development';
-  version?: number;
-  is_active?: boolean;
-}
-
-export interface SavePaymentConfigPayload {
-  key_id: string;
-  key_secret: string;
-  webhook_secret: string;
-  environment?: 'production' | 'test';
+  configured: boolean;
+  mode: 'test' | 'live' | null;
+  key_id_hint: string | null;
+  webhook_secret_configured: boolean;
+  webhook_path: string;
+  webhook_events: string[];
+  last_webhook: { received_at: string; event_type: string; status: string } | null;
+  env_vars: string[];
+  warnings: { code: string; message: string }[];
 }
 
 

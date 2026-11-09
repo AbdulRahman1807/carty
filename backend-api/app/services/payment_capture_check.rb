@@ -57,21 +57,18 @@ class PaymentCaptureCheck
     (@payment.amount.to_d * 100).round.to_i
   end
 
-  # Strict: id, order_id, amount and currency must all be present and match. The canned
-  # responses of a mock-mode gateway (test env / placeholder key) carry only id + status.
+  # Strict: id, order_id, amount and currency must all be present and match.
   def detect_mismatch(data)
-    strict = !@gateway.mock_mode?
-
-    if (strict || data.key?("id")) && data["id"].to_s != @gateway_payment_id.to_s
+    if data["id"].to_s != @gateway_payment_id.to_s
       return "Gateway returned payment #{data['id'].inspect}, expected #{@gateway_payment_id}"
     end
-    if (strict || data.key?("order_id")) && data["order_id"].to_s != @payment.payment_reference.to_s
+    if data["order_id"].to_s != @payment.payment_reference.to_s
       return "Gateway payment belongs to a different order (#{data['order_id'].inspect})"
     end
-    if (strict || data.key?("amount")) && (data["amount"].nil? || data["amount"].to_i != expected_paise)
+    if data["amount"].nil? || data["amount"].to_i != expected_paise
       return "Amount mismatch: expected #{expected_paise}, got #{data['amount'].inspect}"
     end
-    if (strict || data.key?("currency")) && data["currency"].to_s.upcase != @payment.currency.to_s.upcase
+    if data["currency"].to_s.upcase != @payment.currency.to_s.upcase
       return "Currency mismatch: expected #{@payment.currency}, got #{data['currency'].inspect}"
     end
     nil
