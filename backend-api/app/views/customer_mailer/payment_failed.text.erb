@@ -16,6 +16,8 @@ The checkout reservation window for this order has expired. You can restart chec
 <% end -%>
 
 To complete your payment, please return to checkout:
-https://cartyshop.store/checkout
+<%= @store_url %>/checkout
 
-Need assistance? Contact our support team at support@cartyshop.store.
+<% if @support_email.present? -%>
+Need assistance? Contact our support team at <%= @support_email %>.
+<% end -%>

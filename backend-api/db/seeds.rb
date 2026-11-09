@@ -119,7 +119,11 @@ end
 
 
 # 4. Create Admin User (Strictly requires ADMIN_INITIAL_PASSWORD in production)
-admin_email = ENV.fetch("ADMIN_INITIAL_EMAIL", "admin@cartyshop.store")
+admin_email = if Rails.env.production?
+  ENV.fetch("ADMIN_INITIAL_EMAIL") { abort "❌ ERROR: ADMIN_INITIAL_EMAIL must be set in production to seed the store admin." }
+else
+  ENV.fetch("ADMIN_INITIAL_EMAIL", "admin@cartyshop.store")
+end
 admin_password = if Rails.env.production?
   ENV.fetch("ADMIN_INITIAL_PASSWORD") do
     abort "❌ ERROR: ADMIN_INITIAL_PASSWORD environment variable must be set in production to seed the admin user."

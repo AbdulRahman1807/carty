@@ -40,6 +40,7 @@ class PaymentConfirmation
       order.update!(payment_status: "paid") unless order.payment_status == "paid"
       payment.mark_completed!(gateway_data.merge("review_reason" => reason))
       record_event!(order, from_status, payment, source, reason)
+      remove_purchased_from_cart(order)
       CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id, "reason" => reason })
       return :requires_review
     end
@@ -48,8 +49,22 @@ class PaymentConfirmation
     order.confirm_coupon_redemption!
     payment.mark_completed!(gateway_data)
     record_event!(order, from_status, payment, source, nil)
+    remove_purchased_from_cart(order)
     CustomerNotificationJob.perform_later("order_confirmation", "Order", order.id)
     :confirmed
+  end
+
+  # The cart is kept until the order is paid (an abandoned or failed payment must not cost
+  # the customer their cart); now it drops what this order bought. Runs once per order,
+  # because a replayed confirmation returns :already_completed before reaching here. A cart
+  # problem never blocks the payment: it runs in a savepoint and is only logged.
+  def self.remove_purchased_from_cart(order)
+    cart = order.user&.cart
+    return unless cart
+
+    Cart.transaction(requires_new: true) { cart.remove_purchased!(order) }
+  rescue StandardError => e
+    Rails.logger.error("[PaymentConfirmation] Could not update cart for order #{order.id}: #{e.message}")
   end
 
   # Order timeline entry for the payment-driven status change.

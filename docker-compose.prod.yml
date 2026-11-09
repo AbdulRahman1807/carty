@@ -31,8 +31,8 @@ services:
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET}
       RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://cartyshop.store,https://www.cartyshop.store}
-      APP_HOST: ${APP_HOST:-cartyshop.store}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://${APP_HOST}}
+      APP_HOST: ${APP_HOST:?Set APP_HOST to this store's domain, e.g. shop.example.com}
       BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY}
       BACKUP_OFFSITE_DESTINATION: ${BACKUP_OFFSITE_DESTINATION:-}
       BACKUP_OFFSITE_COMMAND: ${BACKUP_OFFSITE_COMMAND:-}
@@ -86,8 +86,8 @@ services:
       context: ./web-app
       dockerfile: Dockerfile.prod
     environment:
-      APP_HOST: ${APP_HOST:-cartyshop.store}
-      CERT_NAME: ${CERT_NAME:-${APP_HOST:-cartyshop.store}}
+      APP_HOST: ${APP_HOST:?Set APP_HOST to this store's domain, e.g. shop.example.com}
+      CERT_NAME: ${CERT_NAME:-${APP_HOST}}
       ENABLE_WWW_ALIAS: ${ENABLE_WWW_ALIAS:-false}
     depends_on:
       backend:

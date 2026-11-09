@@ -30,6 +30,7 @@ interface CartContextType {
     removeFromCart: (itemId: number) => Promise<void>;
     refreshCart: () => Promise<void>;
     clearCart: () => void;
+    removePurchasedItems: (orderNumber: string, purchased: { product_variant_id?: number | null; quantity: number }[]) => Promise<void>;
     dismissMigrationNotice: () => void;
     retryMigration: () => Promise<void>;
     clearRejectedGuestItems: () => void;
@@ -52,6 +53,21 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         if (!isAuthenticated) {
             guestCart.clear(tenantSlug);
             setIsMigrationPending(false);
+        }
+    }, [isAuthenticated, tenantSlug]);
+
+    // After an order is PAID: signed-in carts were already updated by the server when the payment
+    // was confirmed, so just reload; guest carts live in this browser and drop the purchased items.
+    const removePurchasedItems = useCallback(async (orderNumber: string, purchased: { product_variant_id?: number | null; quantity: number }[]) => {
+        if (!isAuthenticated) {
+            setCart(guestCart.removePurchased(orderNumber, purchased, tenantSlug));
+            return;
+        }
+        try {
+            const response = await cartService.getCart();
+            if (response.success && response.data) setCart(response.data);
+        } catch {
+            // The cart reloads on the next visit; nothing to do here.
         }
     }, [isAuthenticated, tenantSlug]);
 
@@ -417,6 +433,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 removeFromCart,
                 refreshCart,
                 clearCart,
+                removePurchasedItems,
                 dismissMigrationNotice,
                 retryMigration,
                 clearRejectedGuestItems,

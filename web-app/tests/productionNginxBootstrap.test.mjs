@@ -46,8 +46,10 @@ describe('Production Nginx ACME / TLS Bootstrap & Domain Consistency (OPS-02)', 
     const content = fs.readFileSync(composePath, 'utf8');
 
     // Verify frontend environment variables
-    assert.match(content, /APP_HOST:\s+\$\{APP_HOST:-cartyshop\.store\}/, 'Configures APP_HOST');
-    assert.match(content, /CERT_NAME:\s+\$\{CERT_NAME:-\$\{APP_HOST:-cartyshop\.store\}\}/, 'Defaults CERT_NAME to APP_HOST');
+    // APP_HOST is required (no platform default), so a client deployment can't silently run as another store's domain.
+    assert.match(content, /APP_HOST:\s+\$\{APP_HOST:\?[^}]+\}/, 'Requires APP_HOST');
+    assert.doesNotMatch(content, /cartyshop\.store/, 'No platform domain defaults');
+    assert.match(content, /CERT_NAME:\s+\$\{CERT_NAME:-\$\{APP_HOST\}\}/, 'Defaults CERT_NAME to APP_HOST');
     assert.match(content, /ENABLE_WWW_ALIAS:\s+\$\{ENABLE_WWW_ALIAS:-false\}/, 'Configures ENABLE_WWW_ALIAS');
 
     // Verify frontend volume mounts

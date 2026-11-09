@@ -4,6 +4,7 @@
 module Api
   module V1
     class ReviewsController < ApplicationController
+      include Paginatable
       include Authorization
       include ResponseRenderingConcern
 
@@ -18,7 +19,7 @@ module Api
           reviews = @product.reviews
                             .approved
                             .recent
-                            .paginate(page: params[:page] || 1, per_page: params[:per_page] || 10)
+          reviews = paginate(reviews)
 
           aggregates = ProductRatingService.aggregates_for(@product)
 
@@ -43,7 +44,7 @@ module Api
           scope = Review.where(org_id: current_user.org_id).recent
           scope = scope.where(status: params[:status]) if params[:status].present?
 
-          reviews = scope.paginate(page: params[:page] || 1, per_page: params[:per_page] || 10)
+          reviews = paginate(scope)
 
           render_success(
             {

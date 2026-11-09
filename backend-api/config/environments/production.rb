@@ -15,7 +15,8 @@ Rails.application.configure do
   config.assume_ssl = ENV.fetch("ASSUME_SSL", "true") == "true"
 
   # Host Authorization
-  production_host = ENV.fetch("APP_HOST", "cartyshop.store")
+  # Each client deployment must set its own domain; there is deliberately no default.
+  production_host = ENV.fetch("APP_HOST") { raise KeyError, "APP_HOST must be set to this store's domain (e.g. shop.example.com)" }
   config.hosts << production_host
   config.hosts << ".#{production_host}"
   config.hosts << "localhost" if ENV["ALLOW_LOCAL_HOST"] == "true"
@@ -70,7 +71,7 @@ Rails.application.configure do
 
   # Mailer URL configuration
   config.action_mailer.default_url_options = {
-    host: ENV.fetch("APP_HOST", "cartyshop.store"),
+    host: production_host,
     protocol: ENV.fetch("APP_PROTOCOL", "https")
   }
 
@@ -81,7 +82,7 @@ Rails.application.configure do
     config.action_mailer.smtp_settings = {
       address: ENV.fetch("SMTP_ADDRESS", "smtp.resend.com"),
       port: ENV.fetch("SMTP_PORT", 587).to_i,
-      domain: ENV.fetch("APP_HOST", "cartyshop.store"),
+      domain: production_host,
       user_name: ENV.fetch("SMTP_USERNAME", "resend"),
       password: ENV["RESEND_API_KEY"] || ENV["SMTP_PASSWORD"],
       authentication: :plain,

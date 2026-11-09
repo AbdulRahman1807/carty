@@ -31,9 +31,9 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
     show_newsletter: true,
   },
   contact: {
-    email: 'support@cartyshop.store',
-    phone: '+91 7558176281',
-    address: 'Machine Street, Pullambadi, Lalgudi Taluk, Trichy - 621711',
+    email: '',
+    phone: '',
+    address: '',
   },
   social_links: {
     facebook: 'https://facebook.com',

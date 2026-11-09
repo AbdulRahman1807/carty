@@ -45,27 +45,29 @@ module Api
         assert_equal expected_subtotal, order_data["subtotal"].to_f
       end
 
-      test "coverage 7: placing an order clears the customer's cart" do
+      test "coverage 7: the cart is kept until payment, then only the purchased quantity leaves it" do
+        other_variant = @product.variants.create!(name: "Large", sku: "TEE-L-#{SecureRandom.hex(3)}", price: @variant.price, stock: 10, is_active: true)
         cart = @user.cart || @user.create_cart!(organization: @org)
-        cart.cart_items.find_or_create_by!(
-          product: @product,
-          product_variant: @variant
-        ) do |item|
-          item.price = @variant.price
-          item.quantity = 2
-          item.total = @variant.price * 2
-        end
-        assert cart.cart_items.reload.count > 0
+        cart.cart_items.destroy_all
+        cart.cart_items.create!(product: @product, product_variant: @variant, price: @variant.price, quantity: 3)
+        cart.cart_items.create!(product: @product, product_variant: other_variant, price: @variant.price, quantity: 1)
 
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
-          ]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }]
         }, headers: @headers, as: :json
-
         assert_response :created
-        assert_equal 0, cart.reload.cart_items.count, "Checkout must clear the customer's cart items"
+        assert_equal [3, 1], cart.reload.cart_items.order(:id).pluck(:quantity), "an unpaid order must not empty the cart"
+
+        order = Order.find(response.parsed_body.dig("data", "id"))
+        payment = order.payments.create!(provider: "razorpay", payment_reference: "order_cart_#{SecureRandom.hex(4)}", amount: order.total, currency: "INR", status: "pending")
+        Order.transaction { assert_equal :confirmed, PaymentConfirmation.apply!(order: order, payment: payment, gateway_payment_id: "pay_cart_1") }
+
+        lines = cart.reload.cart_items.order(:id).map { |i| [i.product_variant_id, i.quantity] }
+        assert_equal [[@variant.id, 1], [other_variant.id, 1]], lines, "only the 2 purchased units leave; other items stay"
+
+        Order.transaction { assert_equal :already_completed, PaymentConfirmation.apply!(order: order.reload, payment: payment.reload, gateway_payment_id: "pay_cart_1") }
+        assert_equal 2, cart.reload.cart_items.sum(:quantity), "a replayed confirmation removes nothing more"
       end
 
       test "placing an order with quantity exceeding stock rolls back and does not alter stock" do
@@ -514,6 +516,49 @@ module Api
       # PHASE 1: GUEST-ORDER AUTHORIZATION AND ACCESS SECURITY REGRESSION TESTS
       # =========================================================================
 
+      test "all stock rows are locked in one id-ordered query before any per-item lock (no deadlock between orders)" do
+        second = @product.variants.create!(name: "XL", sku: "TEE-XL-#{SecureRandom.hex(3)}", price: @variant.price, stock: 10, is_active: true)
+        low, high = [@variant, second].sort_by(&:id)
+        locks = []
+        callback = ->(*, payload) { locks << payload[:sql] if payload[:sql].include?("FOR UPDATE") && payload[:sql].include?("product_variants") }
+
+        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+          post api_v1_orders_url, params: {
+            order: { shipping_address: @valid_address },
+            # Listed highest id first: the order a customer happened to add them in.
+            items: [{ product_id: @product.id, product_variant_id: high.id, quantity: 1 },
+                    { product_id: @product.id, product_variant_id: low.id, quantity: 1 }]
+          }, headers: @headers, as: :json
+        end
+        assert_response :created
+
+        first_lock = locks.first
+        assert_match(/ORDER BY "product_variants"\."id" ASC/, first_lock, "the first stock lock must be the id-ordered batch lock")
+        assert_match(/"product_variants"\."id" IN \(/, first_lock)
+      end
+
+      test "guest checkout requires an email; the order then emails that address, never a placeholder" do
+        guest_address = { full_name: "Guest Bob", phone: "9876543210", address: "1 Guest Lane", city: "Bengaluru", state: "Karnataka", zip_code: "560001" }
+        stock = @variant.stock
+
+        assert_no_difference -> { Order.count } do
+          post api_v1_orders_url, params: { order: { shipping_address: guest_address },
+                                            items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }] }, as: :json
+        end
+        assert_response :unprocessable_entity
+        assert_match(/email address/i, response.parsed_body["error"])
+        assert_equal stock, @variant.reload.stock
+
+        post api_v1_orders_url, params: { order: { shipping_address: guest_address.merge(email: "not-an-email") },
+                                          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }] }, as: :json
+        assert_response :unprocessable_entity
+
+        post api_v1_orders_url, params: { order: { shipping_address: guest_address.merge(email: "bob@example.com") },
+                                          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }] }, as: :json
+        assert_response :created
+        assert_equal "bob@example.com", Order.find(response.parsed_body.dig("data", "id")).customer_email
+      end
+
       test "guest checkout creation generates and returns guest_token in body only, persists only digest" do
         post api_v1_orders_url, params: {
           order: {
@@ -945,6 +990,26 @@ module Api
         # GET request with token in query string params[:guest_token] must NOT authorize
         get api_v1_order_url(order_number, guest_token: raw_token), as: :json
         assert_response :unauthorized, "Query-string tokens must be rejected on GET lookups"
+      end
+
+      test "viewing an order past its payment window does not change it (reads are side-effect free)" do
+        post api_v1_orders_url, params: {
+          order: { shipping_address: @valid_address },
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+        }, headers: @headers, as: :json
+        order = Order.find(response.parsed_body.dig("data", "id"))
+        order.update_columns(expires_at: 1.minute.ago)
+        stock = @variant.reload.stock
+
+        get api_v1_order_url(order), headers: @headers, as: :json
+        assert_response :success
+        assert_equal true, response.parsed_body.dig("data", "is_expired")
+        assert_equal "pending", order.reload.status, "a GET must not cancel the order"
+        assert_equal stock, @variant.reload.stock, "a GET must not release stock"
+
+        ExpireUnpaidOrdersJob.perform_now
+        assert_equal "cancelled", order.reload.status, "the scheduled job does the expiring"
+        assert_equal stock + 1, @variant.reload.stock
       end
 
       test "UX-01: authenticated customer can retrieve their own order receipt with user details" do

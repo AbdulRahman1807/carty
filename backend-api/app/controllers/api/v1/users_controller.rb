@@ -1,6 +1,7 @@
 module Api
   module V1
     class UsersController < ApplicationController
+      include Paginatable
       include Authorization
       include Crudable
 
@@ -10,19 +11,12 @@ module Api
       skip_before_action :set_resource, only: [:me]
       skip_load_and_authorize_resource only: [:me]
 
-      DEFAULT_PAGE     = 1
-      DEFAULT_PER_PAGE = 10
 
       # -----------------------------------
       # GET /api/v1/users
       # -----------------------------------
       def index
-        users = scoped_collection
-                  .order(created_at: :desc)
-                  .paginate(
-                    page: page_param,
-                    per_page: per_page_param
-                  )
+        users = paginate(scoped_collection.order(created_at: :desc))
 
         render_success(
           users_response(users),
@@ -77,13 +71,6 @@ module Api
       # --------------------
       # Pagination helpers
       # --------------------
-      def page_param
-        params.fetch(:page, DEFAULT_PAGE)
-      end
-
-      def per_page_param
-        params.fetch(:per_page, DEFAULT_PER_PAGE)
-      end
 
       # --------------------
       # Response helpers

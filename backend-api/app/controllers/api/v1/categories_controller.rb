@@ -1,23 +1,16 @@
 module Api
   module V1
     class CategoriesController < ApplicationController
+      include Paginatable
       include Authorization
       include Crudable
 
       allow_unauthenticated_access only: %i[index show]
       load_and_authorize_resource
 
-      DEFAULT_PAGE     = 1
-      DEFAULT_PER_PAGE = 10
 
       def index
-        categories = scoped_collection
-                       .includes(:products)
-                       .order(updated_at: :desc)
-                       .paginate(
-                         page: page_param,
-                         per_page: per_page_param
-                       )
+        categories = paginate(scoped_collection.includes(:products).order(updated_at: :desc))
 
         render_success(
           categories_response(categories),
@@ -61,13 +54,6 @@ module Api
       # --------------------
       # Pagination helpers
       # --------------------
-      def page_param
-        params.fetch(:page, DEFAULT_PAGE)
-      end
-
-      def per_page_param
-        params.fetch(:per_page, DEFAULT_PER_PAGE)
-      end
 
       # --------------------
       # Response helpers
