@@ -38,6 +38,22 @@ class OrganizationTest < ActiveSupport::TestCase
     assert_equal "contact@acme.test", effective["legal"]["customer_support_email"]
   end
 
+  test "public contact details fall back to the legal customer-care details, and the support email is shared" do
+    @org.update!(storefront_config: {
+      "legal" => { "customer_support_email" => "care@acme.test", "customer_support_phone" => "+91 90000 00000",
+                   "registered_address" => "1 Legal Lane, Pune" },
+    })
+    effective = @org.effective_storefront_config
+    assert_equal "care@acme.test", effective.dig("contact", "email"), "footer and Contact Us read contact.email"
+    assert_equal "+91 90000 00000", effective.dig("contact", "phone")
+    assert_equal "1 Legal Lane, Pune", effective.dig("contact", "address")
+    assert_equal "care@acme.test", @org.public_storefront_config[:contact]["email"]
+    assert_equal "care@acme.test", @org.support_email
+
+    @org.update!(storefront_config: { "contact" => { "email" => "hello@acme.test" }, "legal" => { "customer_support_email" => "care@acme.test" } })
+    assert_equal "hello@acme.test", @org.effective_storefront_config.dig("contact", "email"), "an explicit contact email is kept"
+  end
+
   test "legal_disclosures_configured? returns false when required statutory fields are missing" do
     assert_not @org.legal_disclosures_configured?
     missing = @org.missing_legal_disclosures

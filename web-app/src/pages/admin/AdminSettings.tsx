@@ -39,6 +39,17 @@ const TABS: { id: SettingsTab; label: string; icon: typeof Store }[] = [
 ];
 const EDITABLE_TABS: SettingsTab[] = ['store', 'legal', 'shipping'];
 
+// The official GST rates (the server accepts only these).
+const GST_RATES: [number, string][] = [
+  [0, '0% (nil-rated / exempt goods)'],
+  [0.0025, '0.25% (rough diamonds, special rate)'],
+  [0.015, '1.5% (cut and polished stones, special rate)'],
+  [0.03, '3% (gold, silver, jewellery)'],
+  [0.05, '5%'],
+  [0.18, '18%'],
+  [0.4, '40%'],
+];
+
 /**
  * Store settings for the client. The visual theme (colours, fonts, layout) isn't here on purpose:
  * it's maintained by the store's developer in config/themes and applied with store:apply_theme.
@@ -430,6 +441,7 @@ export default function AdminSettings() {
                 value={contact.email}
                 onChange={(e) => setContact({ ...contact, email: e.target.value })}
                 placeholder="support@yourdomain.com"
+                helperText="Shown in your store's footer and Contact page, and used for customer emails (replies come here). If left empty, the customer-care email under Legal & tax is used."
               />
             </div>
             <div>
@@ -638,7 +650,7 @@ export default function AdminSettings() {
 
             <div>
               <Input
-                label="Registered Office Address *"
+                label="Registered Office Address"
                 value={legal.registered_address || ''}
                 onChange={(e) => setLegal({ ...legal, registered_address: e.target.value })}
                 placeholder="Complete physical address (Street, Building/Suite, City, State, PIN Code, Country)"
@@ -655,7 +667,7 @@ export default function AdminSettings() {
                   value={legal.customer_support_email || ''}
                   onChange={(e) => setLegal({ ...legal, customer_support_email: e.target.value })}
                   placeholder="legal@yourdomain.com or support@yourdomain.com"
-                  helperText="Primary email published for consumer rights and statutory legal communications."
+                  helperText="Published on your legal pages. If left empty, the Customer Support Email under Store details is used."
                 />
               </div>
               <div>
@@ -686,7 +698,7 @@ export default function AdminSettings() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
                 <Input
-                  label="Grievance Officer Full Name *"
+                  label="Grievance Officer Full Name"
                   required
                   value={legal.grievance_officer?.name || ''}
                   onChange={(e) =>
@@ -713,7 +725,7 @@ export default function AdminSettings() {
               </div>
               <div>
                 <Input
-                  label="Grievance Email Address *"
+                  label="Grievance Email Address"
                   type="email"
                   required
                   value={legal.grievance_officer?.email || ''}
@@ -796,18 +808,23 @@ export default function AdminSettings() {
               )}
             </div>
             <div>
-              <Input
-                type="number"
-                label="Default GST rate (e.g. 0.18 for 18%)"
-                value={businessSettings.tax_rate}
-                onChange={(e) =>
-                  setBusinessSettings({ ...businessSettings, tax_rate: parseFloat(e.target.value) || 0 })
-                }
-                min={0}
-                max={0.4}
-                step={0.01}
-              />
-              <p className="text-xs text-neutral-500 mt-1">Used for products without their own GST rate.</p>
+              <label className="block text-sm font-medium text-neutral-700 mb-1.5" htmlFor="default-gst-rate">Default GST rate</label>
+              <select
+                id="default-gst-rate"
+                value={String(businessSettings.tax_rate)}
+                onChange={(e) => setBusinessSettings({ ...businessSettings, tax_rate: Number(e.target.value) })}
+                className="w-full rounded-xl border border-neutral-300 bg-white px-4 py-2.5 text-sm"
+              >
+                {GST_RATES.map(([rate, label]) => (
+                  <option key={rate} value={String(rate)}>{label}</option>
+                ))}
+                {!GST_RATES.some(([rate]) => rate === Number(businessSettings.tax_rate)) && (
+                  <option value={String(businessSettings.tax_rate)}>
+                    {`${Number(businessSettings.tax_rate) * 100}% (current value; no longer an official rate, choose another)`}
+                  </option>
+                )}
+              </select>
+              <p className="text-xs text-neutral-500 mt-1">Used for products without their own GST rate. Each product's rate depends on its HSN code; confirm with your CA.</p>
             </div>
             <div>
               <label className="flex items-center gap-2 text-sm font-medium text-neutral-800 mt-6">
@@ -821,6 +838,12 @@ export default function AdminSettings() {
                 Product prices include GST
               </label>
               <p className="text-xs text-neutral-500 mt-1">Required for Indian consumer (B2C) stores. Untick only for B2B price lists.</p>
+              {!businessSettings.prices_include_tax && (
+                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-2" role="alert">
+                  GST will be added on top of every product price, so customers pay more than the listed price. Prices shown to
+                  consumers in India must include all taxes, so only do this for a business-to-business (B2B) store.
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-sm font-medium text-neutral-800 mb-1">GST on shipping (mixed-rate carts)</label>
