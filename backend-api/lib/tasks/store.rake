@@ -53,4 +53,44 @@ namespace :store do
     puts "  Slug:   #{store.slug}"
     puts "  Status: #{store.status}"
   end
+
+  # Run before handing a store to a client. Exits non-zero when checkout would be refused or
+  # invoices would carry the wrong state. Never picks a state for you.
+  desc "Check the store's GST registration (state, GSTIN, exemption) before launch"
+  task gst_check: :environment do
+    store = Organization.current_store
+    configured = store.business_settings.is_a?(Hash) ? store.business_settings["gst_state"].presence : nil
+    gstin = GstCalculator.gstin(store)
+    problems = []
+
+    puts "GST registration for #{store.name} (#{store.slug}):"
+    if GstCalculator.gst_exempt?(store)
+      puts "  Status:      exempt (not GST-registered; no GST is charged)"
+    else
+      puts "  gst_state:   #{configured || '(not set)'}"
+      puts "  GSTIN:       #{gstin.presence || '(not set)'}"
+      if GstCalculator.demo_gstin?(gstin)
+        problems << "the GSTIN is the demo value #{gstin}; enter the client's own GSTIN"
+      end
+      if configured && GstCalculator.normalize_state(configured).nil?
+        problems << "gst_state '#{configured}' is not a recognised Indian state or union territory"
+      end
+      seller = GstCalculator.seller_state(store)
+      source = configured ? "gst_state" : "GSTIN"
+      puts "  Seller state: #{seller ? "#{seller} (from #{source})" : '(unknown)'}"
+      if seller.nil?
+        problems << "no GST registration state: set business_settings.gst_state or legal.gstin, or mark the store gst_exempt. Checkout refuses orders until then"
+      end
+      gstin_state = GstCalculator.gstin_state(store)
+      if configured && gstin_state && seller && !gstin_state.casecmp?(seller)
+        problems << "gst_state (#{seller}) does not match the GSTIN's state (#{gstin_state})"
+      end
+    end
+
+    if problems.any?
+      problems.each { |p| puts "  PROBLEM: #{p}" }
+      abort("store:gst_check failed")
+    end
+    puts "  OK"
+  end
 end

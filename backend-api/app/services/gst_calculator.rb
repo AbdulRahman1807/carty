@@ -16,9 +16,10 @@
 # - Place of supply for delivered goods is where delivery terminates (IGST Act s.10(1)(a)):
 #   the shipping address state. Same state as seller → CGST + SGST (half each); different
 #   state → IGST; outside India → "export" (IGST, or zero-rated under LUT — see details).
-#   The seller's state comes from business_settings["gst_state"] or the GSTIN's first two digits.
-#   If either state cannot be recognised, supply_type is "unknown" and tax is NOT split
-#   (never guessed). B2B bill-to/ship-to (s.10(1)(b)) is not supported: no buyer GSTIN capture.
+#   The seller's state comes from business_settings["gst_state"] or the GSTIN's first two digits
+#   (the demo GSTIN is ignored outside development/test). There is no fallback state: a
+#   GST-registered store with neither cannot take orders (see registration_status). If either
+#   state cannot be recognised here, supply_type is "unknown" and tax is NOT split (never guessed). B2B bill-to/ship-to (s.10(1)(b)) is not supported: no buyer GSTIN capture.
 # - Rates are restricted to the official GST rate set (ALLOWED_RATES). Which rate applies to a
 #   product depends on its HSN classification and must be set by the merchant / their CA.
 # - Stores marked legal.gst_exempt (unregistered) charge no GST.
@@ -31,6 +32,7 @@ class GstCalculator
   # (0.25% rough diamonds, 1.5% cut/polished diamonds, 3% gold/silver/jewellery).
   ALLOWED_RATES = %w[0 0.0025 0.015 0.03 0.05 0.18 0.40].map { |r| BigDecimal(r) }.freeze
   SHIPPING_TAX_METHODS = %w[highest_rate proportional].freeze
+  DEMO_GSTINS = %w[27AAPFU0955K1ZV].freeze
 
   # GSTIN state codes (first two digits of a GSTIN).
   STATE_CODES = {
@@ -68,10 +70,38 @@ class GstCalculator
       SHIPPING_TAX_METHODS.include?(method) ? method : "highest_rate"
     end
 
-    def gstin_state(organization)
+    def gstin(organization)
       legal = organization&.storefront_config.is_a?(Hash) ? organization.storefront_config["legal"] : nil
-      gstin = legal.is_a?(Hash) ? legal["gstin"].to_s.strip : ""
-      STATE_CODES[gstin[0, 2]] if gstin.length >= 2
+      legal.is_a?(Hash) ? legal["gstin"].to_s.strip.upcase : ""
+    end
+
+    # The example GSTIN shown in the admin UI and docs is never a real registration: outside
+    # development/test it is ignored, so a store carrying it counts as unconfigured.
+    def demo_gstin?(value)
+      DEMO_GSTINS.include?(value.to_s.strip.upcase)
+    end
+
+    def demo_gstin_allowed?
+      Rails.env.local?
+    end
+
+    def gstin_state(organization)
+      value = gstin(organization)
+      return nil if value.length < 2
+      return nil if demo_gstin?(value) && !demo_gstin_allowed?
+
+      STATE_CODES[value[0, 2]]
+    end
+
+    # :exempt     - store is not GST-registered (legal.gst_exempt); no GST charged
+    # :configured - seller state known (business_settings["gst_state"] or a real GSTIN)
+    # :missing    - GST-registered store with no usable registration state. Orders are refused,
+    #               because a tax invoice cannot be split into CGST/SGST/IGST without it and
+    #               the state is never guessed.
+    def registration_status(organization)
+      return :exempt if gst_exempt?(organization)
+
+      seller_state(organization) ? :configured : :missing
     end
 
     def prices_include_tax?(organization)

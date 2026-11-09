@@ -2,3 +2,5 @@ default:
   name: Carty
   slug: carty
   is_active: true
+  # A GST-registered store must have a registration state, or checkout refuses orders.
+  business_settings: <%= { "gst_state" => "Maharashtra" }.to_json %>

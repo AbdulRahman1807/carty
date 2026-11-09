@@ -158,6 +158,12 @@ module Api
           return handle_response(@order)
         end
 
+        if GstCalculator.registration_status(@order.organization) == :missing
+          Rails.logger.error("[orders#create] refused: store #{@order.organization.slug} has no GST registration state (set business_settings.gst_state or legal.gstin, or mark the store gst_exempt)")
+          @order.errors.add(:base, "This store can't accept orders yet because its GST registration isn't set up. Please try again later.")
+          return handle_response(@order)
+        end
+
         unless @order.user.guest?
           open_unpaid = Order.open_unpaid.where(user_id: @order.user_id, org_id: @order.org_id).count
           if open_unpaid >= Order::MAX_OPEN_UNPAID_ORDERS_PER_USER
