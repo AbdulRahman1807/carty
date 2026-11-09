@@ -73,6 +73,14 @@ module Api
         )
       end
 
+      # GET /api/v1/address_metadata/pin_check?country=IN&pin=560001&state=Karnataka
+      # Advisory only: says whether India Post lists the PIN under the selected state. The
+      # customer's selected state is never changed; "unknown" means "nothing to say".
+      def pin_check
+        result = PinStateLookup.check(pin: params[:pin], state: params[:state], country: params[:country].presence || "IN")
+        render_success(result.as_json, nil, "PIN check completed")
+      end
+
       # GET /api/v1/address_metadata/autocomplete?q=Koramangala&country=IN
       def autocomplete
         query = params[:q].presence || params[:query].presence

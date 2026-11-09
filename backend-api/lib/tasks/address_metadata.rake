@@ -76,5 +76,28 @@ namespace :address_metadata do
     AddressMetadata.reload!
     puts "✅ Address metadata reloaded. Total countries: #{AddressMetadata.dataset.count}"
   end
-end
 
+  # Regenerates config/india_pin_states.json (advisory PIN-to-state check) from India Post's
+  # All India Pincode Directory CSV. Download the CSV yourself (no account needed):
+  #   https://www.data.gov.in/catalog/all-india-pincode-directory
+  # then: bin/rails "address_metadata:build_in_pin_states[/path/to/Pincode.csv]"
+  # Optional env: SOURCE_URL, SOURCE_LAST_MODIFIED (recorded in the file's _metadata).
+  desc "Build config/india_pin_states.json from the India Post pincode directory CSV"
+  task :build_in_pin_states, [:csv_path] => :environment do |_t, args|
+    path = args[:csv_path].presence or abort("Usage: bin/rails \"address_metadata:build_in_pin_states[/path/to/Pincode.csv]\"")
+    abort("File not found: #{path}") unless File.exist?(path)
+
+    built = PinStateLookup.build_from_csv(path, source_url: ENV["SOURCE_URL"].presence, source_last_modified: ENV["SOURCE_LAST_MODIFIED"].presence)
+    # One state per line keeps diffs readable when the directory is refreshed.
+    lines = built["states"].map { |state, pins| "    #{state.to_json}: #{pins.to_json}" }
+    body = +"{\n  \"_metadata\": #{JSON.pretty_generate(built['_metadata']).gsub("\n", "\n  ")},\n  \"states\": {\n"
+    body << lines.join(",\n") << "\n  }\n}\n"
+    JSON.parse(body) # sanity check
+    File.write(PinStateLookup::DATA_PATH, body)
+    PinStateLookup.reload!
+
+    meta = built["_metadata"]
+    puts "Wrote #{PinStateLookup::DATA_PATH} (#{File.size(PinStateLookup::DATA_PATH)} bytes)"
+    puts "  #{meta['post_office_rows']} post offices, #{meta['pins']} PINs, #{built['states'].size} states/UTs, #{meta['multi_state_pins']} PINs listed under more than one state"
+  end
+end
