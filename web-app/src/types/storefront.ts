@@ -83,7 +83,6 @@ export interface StorefrontPolicies {
   return_window_days: number;
   shipping_flat_rate?: number;
   tax_rate?: number;
-  tax_name?: string;
   prices_include_tax?: boolean;
 }
 
@@ -129,13 +128,37 @@ export interface StorefrontAdminResponse {
     free_shipping_threshold: number;
     remote_surcharge: number;
     tax_rate: number;
-    tax_name: string;
     prices_include_tax?: boolean;
     gst_state?: string | null;
     shipping_tax_method?: 'highest_rate' | 'proportional';
     invoice_prefix?: string;
+    credit_note_prefix?: string;
     return_window_days: number;
   };
+  tax_registration?: TaxRegistration;
+}
+
+/** Where the store's GST state comes from, and which document prefixes are locked this financial year. */
+export interface TaxRegistration {
+  status: 'configured' | 'missing' | 'exempt';
+  seller_state: string | null;
+  gstin_state: string | null;
+  source: 'gst_state' | 'gstin' | null;
+  fiscal_year: string;
+  locked_prefixes: ('invoice_prefix' | 'credit_note_prefix')[];
+}
+
+export interface LaunchChecklistItem {
+  key: string;
+  label: string;
+  status: 'ok' | 'warn' | 'fail';
+  detail: string;
+  action: string | null;
+}
+
+export interface LaunchChecklist {
+  ready: boolean;
+  items: LaunchChecklistItem[];
 }
 
 /**

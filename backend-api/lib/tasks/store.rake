@@ -93,4 +93,35 @@ namespace :store do
     end
     puts "  OK"
   end
+
+  desc "Apply a theme file (config/themes/<name>.json, or a path) to the store"
+  task :apply_theme, [:name] => :environment do |_t, args|
+    name = args[:name].presence or abort('Usage: bin/rails "store:apply_theme[acme]"')
+    store = Organization.current_store
+    theme = StoreTheme.load(name)
+    StoreTheme.apply!(store, theme)
+    puts "Applied #{StoreTheme.path_for(name)} to #{store.name} (#{store.slug}): #{theme.keys.join(', ')}"
+  rescue StoreTheme::InvalidTheme, ActiveRecord::RecordInvalid => e
+    abort("store:apply_theme failed: #{e.message}")
+  end
+
+  desc "Write the store's current theme to config/themes/<name>.json"
+  task :export_theme, [:name] => :environment do |_t, args|
+    name = args[:name].presence or abort('Usage: bin/rails "store:export_theme[acme]"')
+    path = StoreTheme::THEMES_DIR.join("#{name}.json")
+    FileUtils.mkdir_p(path.dirname)
+    path.write("#{JSON.pretty_generate(StoreTheme.export(Organization.current_store))}\n")
+    puts "Wrote #{path}"
+  end
+
+  desc "Check everything a store needs before taking real orders (exits non-zero on failures)"
+  task launch_check: :environment do
+    store = Organization.current_store
+    items = LaunchChecklist.for(store)
+    puts "Launch checklist for #{store.name} (#{store.slug}):"
+    marks = { "ok" => "OK  ", "warn" => "WARN", "fail" => "FAIL" }
+    items.each { |i| puts "  #{marks[i.status]}  #{i.label}: #{i.detail}" }
+    abort("store:launch_check: #{items.count { |i| i.status == 'fail' }} item(s) must be fixed before launch") unless LaunchChecklist.ready?(items)
+    puts "Ready to launch#{items.any? { |i| i.status == 'warn' } ? ' (review the warnings above)' : ''}."
+  end
 end

@@ -5,6 +5,7 @@ import {
   Clock,
 } from 'lucide-react';
 import Card from '../../components/ui/Card';
+import LaunchChecklistCard from '../../components/admin/LaunchChecklistCard';
 import Badge from '../../components/ui/Badge';
 import { useDashboard } from '../../hooks/useDashboard';
 import { useOrders } from '../../hooks/useOrder';
@@ -231,6 +232,9 @@ export default function Dashboard() {
         <div className="absolute -bottom-8 -right-4 w-24 h-24 rounded-full bg-white/5" />
         <div className="absolute top-4 right-32 w-16 h-16 rounded-full bg-white/5" />
       </div>
+
+      {/* ══ LAUNCH CHECKLIST (only what needs attention) ══ */}
+      <LaunchChecklistCard compact />
 
       {/* ══ STAT CARDS ══ */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">

@@ -180,17 +180,12 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
     config = JSON.parse(response.body)["data"]["storefront_config"]
     assert config["store_name"].present?
 
-    # Admin updates theme and colors without touching application code
+    # Admin updates store details without touching application code (the theme is applied
+    # from config/themes by the developer: see StoreThemeTest)
     update_params = {
       storefront_config: {
         store_name: "Artisan Leather Co.",
-        tagline: "Handcrafted Luxury Goods",
-        theme: "minimal",
-        colors: {
-          primary: "#1A365D",
-          secondary: "#2B6CB0",
-          accent: "#D69E2E"
-        }
+        tagline: "Handcrafted Luxury Goods"
       }
     }
 
@@ -199,7 +194,6 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
     updated = JSON.parse(response.body)["data"]["storefront_config"]
     assert_equal "Artisan Leather Co.", updated["store_name"]
     assert_equal "Handcrafted Luxury Goods", updated["tagline"]
-    assert_equal "#1a365d", updated.dig("colors", "primary")
   end
 
   # =========================================================================

@@ -1,0 +1,22 @@
+{
+  "theme": "modern",
+  "colors": {
+    "primary": "#7c3aed",
+    "accent": "#ec4899",
+    "secondary": "#14b8a6",
+    "neutral": "#171717"
+  },
+  "typography": {
+    "font_family": "Inter",
+    "heading_font": "Outfit"
+  },
+  "layout": {
+    "banner_style": "standard",
+    "product_grid_columns": 4,
+    "show_featured_products": true,
+    "show_new_arrivals": true,
+    "show_categories": true,
+    "show_promotions": true,
+    "show_newsletter": true
+  }
+}

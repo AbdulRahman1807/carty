@@ -2,7 +2,8 @@ import { apiClient } from './apiService';
 import {
   StorefrontPublicResponse,
   StorefrontAdminResponse,
-  PaymentStatus
+  PaymentStatus,
+  LaunchChecklist
 } from '../types/storefront';
 
 export const storefrontApi = {
@@ -70,6 +71,14 @@ export const storefrontApi = {
     const response = await apiClient.get<{ success: boolean; data: PaymentStatus }>(
       '/admin/payment_status'
     );
+    return response.data.data;
+  },
+
+  /**
+   * What the store still needs before taking real orders (read-only).
+   */
+  async getLaunchChecklist(): Promise<LaunchChecklist> {
+    const response = await apiClient.get<{ success: boolean; data: LaunchChecklist }>('/admin/launch_checklist');
     return response.data.data;
   },
 };

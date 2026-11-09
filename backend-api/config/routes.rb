@@ -135,6 +135,7 @@ Rails.application.routes.draw do
       namespace :admin do
         resources :payment_reviews, only: [:index]
         resource :payment_status, only: [:show], controller: "payment_status"
+        resource :launch_checklist, only: [:show], controller: "launch_checklist"
         resources :refunds, only: [:index] do
           member do
             post :reconcile
