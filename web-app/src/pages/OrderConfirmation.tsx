@@ -15,7 +15,7 @@ import Button from '../components/ui/Button';
 import ErrorState from '../components/ui/ErrorState';
 import { Skeleton } from '../components/ui/Skeleton';
 import { toast } from 'react-toastify';
-import { taxLineLabel } from '../utils/tax';
+import { includedGstNote, isTaxInclusive } from '../utils/tax';
 
 export interface OrderItem {
   id: number;
@@ -579,10 +579,12 @@ export default function OrderConfirmation() {
                   </div>
                 )}
 
-                <div className="flex justify-between text-neutral-600">
-                  <span>{taxLineLabel(order)}</span>
-                  <span className="font-medium text-neutral-900">{formatPrice(order.tax)}</span>
-                </div>
+                {!isTaxInclusive(order) && (
+                  <div className="flex justify-between text-neutral-600">
+                    <span>GST</span>
+                    <span className="font-medium text-neutral-900">{formatPrice(order.tax)}</span>
+                  </div>
+                )}
 
                 <div className="flex justify-between text-neutral-600">
                   <span>Shipping & Delivery</span>
@@ -601,6 +603,9 @@ export default function OrderConfirmation() {
                     {formatPrice(order.total)}
                   </span>
                 </div>
+                {Number(order.tax) > 0 && isTaxInclusive(order) && (
+                  <p className="-mt-1 text-right text-xs text-neutral-500">{includedGstNote(order.tax)}</p>
+                )}
               </div>
             </div>
 

@@ -1,7 +1,7 @@
 // web-app/tests/adminOrderGstDetails.test.mjs
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { gstSummary } from '../src/utils/tax.ts';
+import { gstSummary, includedGstNote } from '../src/utils/tax.ts';
 
 const order = (taxDetails) => ({ pricing_details: { tax_details: taxDetails } });
 
@@ -117,5 +117,14 @@ describe('OrderGstDetails component (server-rendered)', async () => {
   test('unpaid order shows that no invoice has been issued yet', () => {
     const html = render({ ...liveOrder, invoice_number: null, invoiced_at: null });
     assert.ok(html.includes('Not issued'));
+  });
+});
+
+describe('Included GST note', () => {
+  test('formats the included amount in rupees with paise', () => {
+    assert.equal(includedGstNote(30.51), 'Includes ₹30.51 GST');
+    assert.equal(includedGstNote('53.4'), 'Includes ₹53.40 GST');
+    assert.equal(includedGstNote(123456.789), 'Includes ₹1,23,456.79 GST');
+    assert.equal(includedGstNote(null), 'Includes ₹0.00 GST');
   });
 });

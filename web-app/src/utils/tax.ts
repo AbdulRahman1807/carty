@@ -14,8 +14,14 @@ export function isTaxInclusive(order: { pricing_details?: unknown } | null | und
   return pd.tax_inclusive === true || pd.tax_details?.inclusive === true;
 }
 
-export function taxLineLabel(order: { pricing_details?: unknown } | null | undefined): string {
-  return isTaxInclusive(order) ? 'GST (included)' : 'GST';
+/**
+ * Text for the muted note under an order total when GST is already inside the prices.
+ * Included GST is never shown as a separate line above the total, where it reads like an
+ * extra charge that the total forgot to add.
+ */
+export function includedGstNote(amount: number | string | null | undefined): string {
+  const value = (Number(amount) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `Includes ₹${value} GST`;
 }
 
 // ---------------------------------------------------------------------------

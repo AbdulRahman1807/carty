@@ -17,6 +17,7 @@ import PaymentAPI, { loadRazorpayScript } from '../api/payment';
 import CountrySelector, { getFlagEmoji } from '../components/ui/CountrySelector';
 import CityAutocomplete from '../components/ui/CityAutocomplete';
 import { addressMetadataService, CountryDetails, PinStateCheck } from '../services/addressMetadataService';
+import { includedGstNote } from '../utils/tax';
 import { addressService, Address } from '../services/addressService';
 
 type CheckoutStep = 'shipping' | 'review';
@@ -1154,10 +1155,12 @@ export default function Checkout() {
                     <span className="font-semibold text-gray-900">₹{effectiveShipping}</span>
                   )}
                 </div>
-                <div className="flex justify-between text-sm text-gray-600">
-                  <span>{taxIsInclusive ? 'GST (included in prices)' : 'GST'}</span>
-                  <span className="font-semibold text-gray-900">₹{effectiveTax.toFixed(2)}</span>
-                </div>
+                {!taxIsInclusive && (
+                  <div className="flex justify-between text-sm text-gray-600">
+                    <span>GST</span>
+                    <span className="font-semibold text-gray-900">₹{effectiveTax.toFixed(2)}</span>
+                  </div>
+                )}
               </div>
 
               <div className="px-6 py-4 border-b border-gray-100">
@@ -1165,6 +1168,9 @@ export default function Checkout() {
                   <span className="text-sm font-bold text-gray-900">Total</span>
                   <span className="text-2xl font-bold text-indigo-600">₹{effectiveTotal.toFixed(2)}</span>
                 </div>
+                {taxIsInclusive && effectiveTax > 0 && (
+                  <p className="mt-1 text-right text-xs text-gray-500">{includedGstNote(effectiveTax)}</p>
+                )}
               </div>
 
               <div className="px-6 py-4 space-y-3">
