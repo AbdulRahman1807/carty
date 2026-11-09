@@ -577,7 +577,7 @@ module Api
         assert_equal "completed", payment.reload.status
       end
 
-      test "Step 2.3: invalid checkout signature fails and marks payment failed" do
+      test "Step 2.3: invalid checkout signature is rejected and leaves the payment untouched" do
         rzp_order_id = "order_test_v2"
         rzp_payment_id = "pay_test_p2"
         payment = create_pending_payment(@order, rzp_order_id)
@@ -592,7 +592,9 @@ module Api
         assert_response :unprocessable_entity
         assert_equal "pending", @order.reload.status
         assert_equal "unpaid", @order.payment_status
-        assert_equal "failed", payment.reload.status
+        # Client input must not change payment state: a forged signature is rejected, but the
+        # genuine pending payment stays payable (the webhook remains authoritative).
+        assert_equal "pending", payment.reload.status
       end
 
       test "Step 2.3: rejects verification if payment belongs to another order" do
@@ -1240,7 +1242,8 @@ module Api
         admin_headers = auth_headers_for(@admin)
         payment = create_pending_payment(@order, "order_test_rf_shipped")
         payment.mark_completed!({ "id" => "pay_test_rf_shipped" })
-        @order.update!(status: "shipped", payment_status: "paid")
+        # Fixture setup: jump straight to a shipped, paid order (bypasses lifecycle validation).
+        @order.update_columns(status: "shipped", payment_status: "paid")
 
         post api_v1_payments_refund_url, params: {
           payment_id: payment.id,

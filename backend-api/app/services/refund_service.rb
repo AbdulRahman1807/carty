@@ -288,6 +288,40 @@ class RefundService
   # Authoritative, idempotent side-effect execution:
   # Guarantees state transition, payment/order status updates, fulfillment audit event,
   # and customer notification happen EXACTLY ONCE.
+  def self.apply_duplicate_refund!(payment, refund_op, gateway_refund_id, gateway_response, actor, reason)
+    order = payment.order
+    total_refunded = payment.total_refunded_amount
+    fully_refunded = total_refunded >= payment.amount
+
+    payment.update!(
+      status: fully_refunded ? "refunded" : "partially_refunded",
+      financial_discrepancy: payment.financial_discrepancy || total_refunded > payment.amount,
+      requires_manual_review: fully_refunded ? false : payment.requires_manual_review,
+      gateway_response: payment.gateway_response.to_h.merge("refund" => gateway_response)
+    )
+
+    order.record_fulfillment_event!(
+      event_type: "note_added",
+      to_status: order.status,
+      actor: actor || refund_op.requested_by,
+      notes: reason || refund_op.reason || "Duplicate payment refunded",
+      metadata: {
+        "duplicate_payment_refund" => true,
+        "payment_id" => payment.id,
+        "refund_id" => gateway_refund_id,
+        "amount" => refund_op.amount.to_s,
+        "fully_refunded" => fully_refunded,
+        "refund_operation_id" => refund_op.id,
+      }
+    )
+
+    refund_op_id = refund_op.id
+    ActiveRecord::Base.connection.current_transaction.after_commit do
+      CustomerNotificationJob.perform_later("refund_processed", "RefundOperation", refund_op_id)
+    end
+    true
+  end
+
   def self.apply_refund_success!(refund_op:, gateway_refund_id:, gateway_response:, actor: nil, reason: nil)
     payment = refund_op.payment
     order = payment.order
@@ -299,6 +333,15 @@ class RefundService
         return false if refund_op.processed?
 
         refund_op.mark_processed!(gateway_refund_id, gateway_response)
+
+        # A duplicate payment was never part of the invoiced order: refunding it settles the
+        # duplicate only. It must not change the order's payment state or issue a credit note.
+        if payment.duplicate?
+          return apply_duplicate_refund!(payment, refund_op, gateway_refund_id, gateway_response, actor, reason)
+        end
+
+        # GST credit note against the order's tax invoice (same transaction, gapless numbering).
+        CreditNoteIssuer.issue_for_refund!(refund_op)
 
         total_refunded = payment.total_refunded_amount
         is_over_refund = total_refunded > payment.amount

@@ -171,8 +171,9 @@ module Api
         data = JSON.parse(response.body)["data"]
         expected_subtotal = (2 * @variant.price).round(2).to_f
         expected_shipping = 50.0 # Subtotal < 999
-        expected_tax = (expected_subtotal * 0.18).round(2).to_f
-        expected_total = (expected_subtotal + expected_shipping + expected_tax).round(2).to_f
+        # Prices are GST-inclusive: GST is extracted from goods and shipping, not added on top.
+        expected_tax = (inclusive_gst(expected_subtotal) + inclusive_gst(expected_shipping)).round(2)
+        expected_total = (expected_subtotal + expected_shipping).round(2).to_f
 
         assert_equal expected_subtotal, data["subtotal"].to_f
         assert_equal expected_shipping, data["shipping_fee"].to_f
@@ -206,8 +207,8 @@ module Api
         # Subtotal: 1000.0 >= 999.0 -> free shipping
         assert_equal 1000.0, data["subtotal"].to_f
         assert_equal 0.0, data["shipping_fee"].to_f
-        assert_equal 180.0, data["tax"].to_f
-        assert_equal 1180.0, data["total"].to_f
+        assert_equal inclusive_gst(1000.0), data["tax"].to_f # GST included in the price
+        assert_equal 1000.0, data["total"].to_f
         assert_equal "free_shipping_threshold", data.dig("pricing_details", "shipping_details", "rule_applied")
       end
 
@@ -233,8 +234,9 @@ module Api
         data = JSON.parse(response.body)["data"]
         expected_subtotal = (2 * @variant.price).round(2).to_f
         expected_shipping = 50.0
-        expected_tax = (expected_subtotal * 0.18).round(2).to_f
-        expected_total = (expected_subtotal + expected_shipping + expected_tax).round(2).to_f
+        # Prices are GST-inclusive: GST is extracted from goods and shipping, not added on top.
+        expected_tax = (inclusive_gst(expected_subtotal) + inclusive_gst(expected_shipping)).round(2)
+        expected_total = (expected_subtotal + expected_shipping).round(2).to_f
 
         # Server overrides all client values
         assert_equal expected_shipping, data["shipping_fee"].to_f
@@ -315,7 +317,7 @@ module Api
         assert_equal true, data["serviceable"]
         assert_equal (2 * @variant.price).round(2).to_f, data["subtotal"]
         assert_equal 50.0, data["shipping_fee"]
-        assert_equal ((2 * @variant.price) * 0.18).round(2).to_f, data["tax"]
+        assert_equal (inclusive_gst(2 * @variant.price) + inclusive_gst(50.0)).round(2), data["tax"]
         assert_equal initial_orders_count, Order.count # No order created
       end
 
@@ -365,8 +367,9 @@ module Api
         data = JSON.parse(response.body)["data"]
         expected_subtotal = (2 * @variant.price).round(2).to_f
         expected_shipping = 50.0
-        expected_tax = (expected_subtotal * 0.18).round(2).to_f
-        expected_total = (expected_subtotal + expected_shipping + expected_tax).round(2).to_f
+        # Prices are GST-inclusive: GST is extracted from goods and shipping, not added on top.
+        expected_tax = (inclusive_gst(expected_subtotal) + inclusive_gst(expected_shipping)).round(2)
+        expected_total = (expected_subtotal + expected_shipping).round(2).to_f
 
         # Client discount was discarded; discount is 0.0 and total is unaffected
         assert_equal 0.0, data["discount"].to_f
@@ -393,8 +396,9 @@ module Api
         data = JSON.parse(response.body)["data"]
         expected_subtotal = (2 * @variant.price).round(2).to_f
         expected_shipping = 50.0
-        expected_tax = (expected_subtotal * 0.18).round(2).to_f
-        expected_total = (expected_subtotal + expected_shipping + expected_tax).round(2).to_f
+        # Prices are GST-inclusive: GST is extracted from goods and shipping, not added on top.
+        expected_tax = (inclusive_gst(expected_subtotal) + inclusive_gst(expected_shipping)).round(2)
+        expected_total = (expected_subtotal + expected_shipping).round(2).to_f
 
         assert_equal expected_subtotal, data["subtotal"].to_f
         assert_equal expected_shipping, data["shipping_fee"].to_f

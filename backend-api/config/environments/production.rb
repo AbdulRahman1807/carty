@@ -25,8 +25,9 @@ Rails.application.configure do
     "cache-control" => "public, max-age=#{1.year.to_i}"
   }
 
-  # Active Storage service
-  config.active_storage.service = :local
+  # Active Storage service. Defaults to local disk (persisted via the rails_storage volume).
+  # Set ACTIVE_STORAGE_SERVICE=amazon (see config/storage.yml) once S3 is provisioned.
+  config.active_storage.service = ENV.fetch("ACTIVE_STORAGE_SERVICE", "local").to_sym
 
   # Cache Store Configuration
   if ENV["REDIS_URL"].present?
@@ -86,9 +87,14 @@ Rails.application.configure do
       authentication: :plain,
       enable_starttls_auto: true
     }
-  else
+  elsif ENV["MAIL_DELIVERY_METHOD"] == "log"
+    # Explicit opt-in only (e.g. local production smoke tests). Emails are written to the log, not sent.
     config.action_mailer.delivery_method = :log
+  else
+    raise "Email delivery is not configured. Set SMTP_ADDRESS (+ SMTP_USERNAME/SMTP_PASSWORD) or " \
+          "RESEND_API_KEY. To deliberately log emails instead of sending them, set MAIL_DELIVERY_METHOD=log."
   end
+  config.action_mailer.raise_delivery_errors = true
 
   # URL helpers (important for ActiveStorage / serializers / Blueprinter)
   Rails.application.routes.default_url_options = {

@@ -71,8 +71,7 @@ class CustomerMailer < ApplicationMailer
     @token = raw_token
     @customer_name = user.name.presence || "Customer"
     @store_name = user.organization&.name || ENV.fetch("STORE_NAME", "Carty")
-    client_url = ENV["FRONTEND_URL"].presence || (Rails.env.production? ? "#{ENV.fetch('APP_PROTOCOL', 'https')}://#{ENV.fetch('APP_HOST', 'cartyshop.store')}" : "http://localhost:5173")
-    @verification_url = "#{client_url}/verify-email/#{raw_token}"
+    @verification_url = "#{Rails.configuration.client_url}/verify-email/#{raw_token}"
 
     mail(
       to: user.email_address,

@@ -21,7 +21,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
   # =========================================================================
 
   test "PATCH /api/v1/account/password successfully changes password and issues fresh token" do
-    old_token = JsonWebToken.encode({ user_id: @user.id, auth_time: 10.minutes.ago.to_i })
+    old_token = session_token_for(@user, auth_time: 10.minutes.ago.to_i)
 
     patch "/api/v1/account/password",
       params: {
@@ -187,7 +187,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
       payment_reference: "PAY-ACCT-001"
     )
 
-    valid_token = JsonWebToken.encode({ user_id: @user.id, auth_time: Time.current.to_i })
+    valid_token = session_token_for(@user)
 
     # Delete account
     delete "/api/v1/account",

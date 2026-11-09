@@ -19,6 +19,7 @@ class OrderFulfillmentEvent < ApplicationRecord
     refund_initiated
     refund_completed
     note_added
+    payment_review_resolved
   ].freeze
 
   validates :event_type, presence: true, inclusion: { in: EVENT_TYPES }

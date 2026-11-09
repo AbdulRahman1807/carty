@@ -570,10 +570,11 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
 
     subtotal = 59.98
     discount = (59.98 * 0.50).round(2) # 29.99
-    taxable = subtotal - discount # 29.99
-    tax = (taxable * 0.18).round(2) # 5.40
+    net_goods = subtotal - discount # 29.99
     shipping = 50.0
-    expected_total = (taxable + shipping + tax).round(2) # 85.39
+    # GST-inclusive: GST is contained in discounted goods and in shipping, not added on top
+    tax = (inclusive_gst(net_goods) + inclusive_gst(shipping)).round(2) # 4.57 + 7.63
+    expected_total = (net_goods + shipping).round(2) # 79.99
 
     assert_equal subtotal, result[:subtotal]
     assert_equal discount, result[:discount]

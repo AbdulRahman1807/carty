@@ -158,6 +158,14 @@ module Api
           return handle_response(@order)
         end
 
+        unless @order.user.guest?
+          open_unpaid = Order.open_unpaid.where(user_id: @order.user_id, org_id: @order.org_id).count
+          if open_unpaid >= Order::MAX_OPEN_UNPAID_ORDERS_PER_USER
+            @order.errors.add(:base, "You have #{open_unpaid} unpaid orders awaiting payment. Please complete or cancel them before placing a new order.")
+            return handle_response(@order, nil, nil, :too_many_requests)
+          end
+        end
+
         gateway = RazorpayGateway.for_store(@order.organization)
         if Rails.env.production? && !gateway&.configured?
           @order.errors.add(:base, "Payment gateway is not configured for this store")
@@ -245,6 +253,11 @@ module Api
               raise ActiveRecord::Rollback
             end
 
+            if qty > Order::MAX_QUANTITY_PER_LINE
+              @order.errors.add(:base, "You can order at most #{Order::MAX_QUANTITY_PER_LINE} units of #{product.name} per order")
+              raise ActiveRecord::Rollback
+            end
+
             variant.lock!
 
             if qty > variant.stock
@@ -262,7 +275,9 @@ module Api
               product_name: product.name,
               price: variant.price,
               quantity: qty,
-              total: line_total
+              total: line_total,
+              gst_rate: product.gst_rate || GstCalculator.store_default_rate(@order.organization),
+              hsn_code: product.hsn_code
             )
 
             items_payload << {
@@ -383,6 +398,12 @@ module Api
         end
 
         begin
+          if @order.payment_requires_review? && new_status != "cancelled"
+            return unless resolve_payment_review!(new_status)
+
+            return render_success(OrderBlueprint.render_as_json(@order.reload, view: :admin), "common.updated")
+          end
+
           case new_status
           when "processing"
             OrderFulfillmentService.mark_processing!(@order, actor: current_user, notes: params[:notes])
@@ -403,17 +424,13 @@ module Api
           when "cancelled"
             OrderCancellationService.cancel!(@order, actor: current_user, reason: params[:notes])
           else
-            @order.with_lock do
-              from = @order.status
-              @order.update!(status: new_status)
-              @order.record_fulfillment_event!(
-                event_type: "status_change",
-                from_status: from,
-                to_status: new_status,
-                actor: current_user,
-                notes: params[:notes]
-              )
-            end
+            # Payment confirmation and return states are owned by the payment and return
+            # workflows; admins must not be able to set them directly.
+            return render_error(
+              "common.operation_failed",
+              "Status '#{new_status}' cannot be set directly. Use the payment, return or cancellation workflow instead.",
+              :unprocessable_entity
+            )
           end
 
           render_success(OrderBlueprint.render_as_json(@order.reload, view: :admin), "common.updated")
@@ -540,6 +557,33 @@ module Api
 
       private
 
+      # Admin resolution of an order flagged "payment_requires_review" (late capture, amount
+      # mismatch, refund discrepancy). Restoring a fulfillment state requires money received.
+      def resolve_payment_review!(new_status)
+        unless Order::ALLOWED_TRANSITIONS["payment_requires_review"].include?(new_status)
+          render_error("common.operation_failed", "Cannot resolve payment review to '#{new_status}'", :unprocessable_entity)
+          return false
+        end
+
+        unless @order.payment_status.in?(%w[paid partially_refunded])
+          render_error("common.operation_failed", "Order has no captured payment; it can only be cancelled", :unprocessable_entity)
+          return false
+        end
+
+        @order.with_lock do
+          from = @order.status
+          @order.update!(status: new_status)
+          @order.record_fulfillment_event!(
+            event_type: "payment_review_resolved",
+            from_status: from,
+            to_status: new_status,
+            actor: current_user,
+            notes: params[:notes]
+          )
+        end
+        true
+      end
+
       def set_order
         target_org = current_user&.organization || Current.store || Organization.current_store
         return render_error("common.not_found", "Order not found", :not_found) unless target_org
@@ -655,43 +699,6 @@ module Api
 
       def update_params
         params.require(:order).permit(:status)
-      end
-
-      def valid_status_transition?(current_status, new_status)
-        @order ? @order.valid_status_transition?(new_status) : Order::ALLOWED_TRANSITIONS[current_status]&.include?(new_status)
-      end
-      def build_items
-        items = params[:items]
-
-        if items.blank?
-          @order.errors.add(:base, "Items required")
-          return false
-        end
-
-        items.each do |item|
-          product = Product.find_by(id: item[:product_id])
-          return false unless product
-
-          variant = product.variants.find_by(id: item[:product_variant_id])
-          return false unless variant
-
-          quantity = item[:quantity].to_i
-          return false if quantity < 1
-
-          if quantity > variant.stock
-            @order.errors.add(:base, "Only #{variant.stock} items available for #{product.name}")
-            return false
-          end
-
-          @order.order_items.build(
-            product_id: product.id,
-            product_variant_id: variant.id,
-            price: variant.price,
-            quantity: quantity
-          )
-        end
-
-        true
       end
 
       def assign_order_owner!

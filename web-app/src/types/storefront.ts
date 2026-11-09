@@ -84,6 +84,7 @@ export interface StorefrontPolicies {
   shipping_flat_rate?: number;
   tax_rate?: number;
   tax_name?: string;
+  prices_include_tax?: boolean;
 }
 
 export interface StorefrontConfig {
@@ -129,6 +130,10 @@ export interface StorefrontAdminResponse {
     remote_surcharge: number;
     tax_rate: number;
     tax_name: string;
+    prices_include_tax?: boolean;
+    gst_state?: string | null;
+    shipping_tax_method?: 'highest_rate' | 'proportional';
+    invoice_prefix?: string;
     return_window_days: number;
   };
 }

@@ -5,6 +5,7 @@ class User < ApplicationRecord
   end
   has_many :addresses, dependent: :destroy
   has_many :sessions, dependent: :destroy
+  has_many :user_sessions, dependent: :delete_all
   has_many :orders, dependent: :restrict_with_error
   has_many :coupon_redemptions, dependent: :destroy
   has_many :reviews, dependent: :destroy
@@ -99,8 +100,7 @@ class User < ApplicationRecord
     self.password_changed_at = Time.current
 
     if save
-      user_sessions = UserSession.where(user_id: id)
-      user_sessions.update_all(revoked_at: Time.current) if user_sessions.exists?
+      UserSession.revoke_all_for!(self)
       true
     else
       false
@@ -126,8 +126,7 @@ class User < ApplicationRecord
       reviews.find_each(&:destroy)
 
       # 2. Revoke active JWT user sessions and scrub identifying telemetry
-      user_sessions = UserSession.where(user_id: id)
-      user_sessions.update_all(revoked_at: Time.current, ip_address: nil, user_agent: nil) if user_sessions.exists?
+      UserSession.revoke_all_for!(self, scrub: true)
 
       # 3. Anonymize personal identifiable information in historical order snapshots
       #    and customer order returns while preserving financial and tax audit fields

@@ -22,6 +22,7 @@ module Api
 
         if user.update(params.permit(:password, :password_confirmation))
           user.update_column(:password_changed_at, Time.current)
+          UserSession.revoke_all_for!(user)
           handle_response(success: true, message: "Password has been reset successfully.")
         else
           handle_response(success: false, error: user.errors.full_messages.join(", "), status: :unprocessable_entity)

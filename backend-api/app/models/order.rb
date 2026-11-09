@@ -8,6 +8,7 @@ class Order < ApplicationRecord
   has_one :coupon_redemption, dependent: :destroy
   has_many :order_fulfillment_events, dependent: :destroy
   has_many :order_returns, dependent: :destroy
+  has_many :credit_notes, dependent: :restrict_with_exception
 
   around_destroy :track_destroying_order, prepend: true
   around_save :track_initial_order_creation, prepend: true
@@ -15,6 +16,11 @@ class Order < ApplicationRecord
   attr_accessor :raw_guest_token, :expected_total
 
   EXPIRES_AFTER = 30.minutes
+  # Anti-hoarding limits: unpaid orders reserve stock until they expire.
+  MAX_QUANTITY_PER_LINE = ENV.fetch("CHECKOUT_MAX_QUANTITY_PER_LINE", 25).to_i
+  MAX_OPEN_UNPAID_ORDERS_PER_USER = ENV.fetch("CHECKOUT_MAX_OPEN_UNPAID_ORDERS", 3).to_i
+
+  scope :open_unpaid, -> { where(status: "pending", payment_status: "unpaid", inventory_released: false).where("expires_at > ?", Time.current) }
   STATUSES = %w[
     pending
     confirmed
@@ -31,18 +37,26 @@ class Order < ApplicationRecord
 
   PAYMENT_STATUSES = %w[unpaid paid refunded partially_refunded].freeze
 
+  # Single source of truth for order lifecycle. Enforced on every update (see
+  # #status_transition_allowed). "payment_requires_review" is a system flag that payment and
+  # refund reconciliation may raise from any live state (late capture, amount mismatch,
+  # refund discrepancy); resolving it goes through ALLOWED_TRANSITIONS["payment_requires_review"].
+  REVIEW_FLAGGABLE = %w[pending confirmed processing shipped delivered return_requested return_approved returned cancelled].freeze
+
   ALLOWED_TRANSITIONS = {
-    "pending" => %w[confirmed cancelled payment_requires_review],
-    "confirmed" => %w[processing shipped cancelled payment_requires_review],
+    "pending" => %w[confirmed cancelled],
+    "confirmed" => %w[processing shipped cancelled],
     "processing" => %w[shipped cancelled],
     "shipped" => %w[delivered],
     "delivered" => %w[return_requested],
-    "return_requested" => %w[return_approved return_rejected],
-    "return_approved" => %w[returned cancelled],
+    "return_requested" => %w[return_approved return_rejected delivered],
+    "return_approved" => %w[returned delivered cancelled],
     "return_rejected" => %w[delivered],
     "returned" => [],
     "cancelled" => [],
-    "payment_requires_review" => %w[confirmed processing cancelled],
+    "payment_requires_review" => %w[confirmed processing shipped delivered cancelled],
+  }.each_with_object({}) { |(from, tos), h|
+    h[from] = (REVIEW_FLAGGABLE.include?(from) ? tos + ["payment_requires_review"] : tos).freeze
   }.freeze
 
   validates :order_number, presence: true, uniqueness: true
@@ -55,6 +69,7 @@ class Order < ApplicationRecord
   validates :discount, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   validates :tracking_url, format: { with: URI::DEFAULT_PARSER.make_regexp(%w[http https]), message: "must be a valid URL" }, allow_blank: true
   validate :prevent_financial_mutation_when_locked, on: :update
+  validate :status_transition_allowed, on: :update, if: :will_save_change_to_status?
 
   scope :requires_review, -> { where(status: "payment_requires_review") }
   scope :processing, -> { where(status: "processing") }
@@ -66,6 +81,7 @@ class Order < ApplicationRecord
   before_validation :set_defaults, on: :create
   before_validation :generate_order_number, on: :create
   before_create :set_guest_token_if_needed
+  before_save :assign_invoice_number, if: -> { will_save_change_to_payment_status?(to: "paid") && invoice_number.blank? }
   after_create :record_initial_event
 
   def valid_status_transition?(new_status)
@@ -344,6 +360,21 @@ class Order < ApplicationRecord
     yield
   ensure
     @initial_order_creation = false
+  end
+
+  # Sequential GST invoice number, issued once when payment is first received.
+  def assign_invoice_number
+    return unless organization
+
+    self.invoiced_at = Time.current
+    self.invoice_number = InvoiceSequence.next_number!(organization, at: invoiced_at)
+  end
+
+  def status_transition_allowed
+    from, to = status_change_to_be_saved
+    return if from.nil? || ALLOWED_TRANSITIONS.fetch(from, []).include?(to)
+
+    errors.add(:status, "cannot transition from '#{from}' to '#{to}'")
   end
 
   def prevent_financial_mutation_when_locked

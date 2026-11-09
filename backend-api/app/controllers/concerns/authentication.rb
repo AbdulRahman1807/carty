@@ -143,9 +143,26 @@ module Authentication
           return nil
         end
 
+        # 3. Token must be backed by a live server-side session (revoked on logout / password change)
+        session = UserSession.find_active_for(payload)
+        return nil unless session
+
+        @current_user_session = session
         user
       end
     end
+  end
+
+  def current_user_session
+    current_user
+    @current_user_session
+  end
+
+  # Issues a new server-side session + access token for `user` and sets the auth cookie.
+  def start_user_session!(user, auth_time: Time.current.to_i)
+    _session, token = UserSession.issue!(user, request: request, auth_time: auth_time)
+    set_auth_cookie(token, expires: user.admin? ? nil : UserSession::CUSTOMER_ACCESS_TTL.from_now)
+    token
   end
 
   def current_store

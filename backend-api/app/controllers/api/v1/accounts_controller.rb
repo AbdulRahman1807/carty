@@ -36,11 +36,7 @@ module Api
           new_password_confirmation: new_confirmation
         )
           # Issue a fresh JWT for the current client with the updated auth_time
-          new_token = JsonWebToken.encode(
-            user_id: current_user.id,
-            auth_time: Time.current.to_i
-          )
-          set_auth_cookie(new_token, expires: current_user.admin? ? nil : 24.hours.from_now)
+          new_token = start_user_session!(current_user)
 
           render_success(
             { token: new_token },

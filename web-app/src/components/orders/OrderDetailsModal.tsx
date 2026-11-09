@@ -14,6 +14,7 @@ import {
     ArrowDownCircle,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { taxLineLabel } from "../../utils/tax";
 
 interface Props {
     order: Order;
@@ -235,7 +236,7 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayme
                             {Number(order?.tax) > 0 && (
                                 <tr>
                                     <td colSpan={3} className="px-4 py-1.5 text-right text-xs text-neutral-500">
-                                        Tax
+                                        {taxLineLabel(order)}
                                     </td>
                                     <td className="px-4 py-1.5 text-right text-xs font-semibold text-neutral-900">
                                         ₹{(Number(order?.tax) || 0).toFixed(2)}

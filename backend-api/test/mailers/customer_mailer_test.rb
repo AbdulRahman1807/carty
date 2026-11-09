@@ -61,7 +61,7 @@ class CustomerMailerTest < ActionMailer::TestCase
   end
 
   test "payment_failed renders retry guidance and reservation countdown" do
-    @order.update!(status: "pending", payment_status: "unpaid", expires_at: 20.minutes.from_now)
+    @order.update_columns(status: "pending", payment_status: "unpaid", expires_at: 20.minutes.from_now)
     @payment.update!(
       status: "failed",
       gateway_response: { "error" => { "description" => "Card declined by issuing bank" } }

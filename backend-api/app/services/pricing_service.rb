@@ -8,7 +8,7 @@ class PricingService
     # Central authoritative price calculation for an array of items and optional address/coupon/discount.
     # use_variant_prices: true enforces authoritative DB lookup on ProductVariant (used during cart, quote, checkout).
     # use_variant_prices: false preserves item snapshot prices (used when recalculating existing historical orders).
-    def calculate(items:, shipping_address: nil, coupon_code: nil, coupon: nil, user: nil, organization: nil, discount: nil, use_variant_prices: true, shipping_fee: nil, shipping_details: nil, tax_rate: nil)
+    def calculate(items:, shipping_address: nil, coupon_code: nil, coupon: nil, user: nil, organization: nil, discount: nil, use_variant_prices: true, shipping_fee: nil, shipping_details: nil, tax_rate: nil, tax_inclusive: nil, tax_shipping: true)
       items_array = normalize_items(items)
 
       items_breakdown = []
@@ -38,8 +38,14 @@ class PricingService
         line_total_bd = (price_bd * qty).round(2, BigDecimal::ROUND_HALF_UP)
         subtotal_bd += line_total_bd
 
+        product_for_tax = variant&.product
+        item_gst_rate = item.key?(:gst_rate) || item.key?("gst_rate") ? (item[:gst_rate] || item["gst_rate"]) : product_for_tax&.gst_rate
+        item_hsn = item[:hsn_code] || item["hsn_code"] || product_for_tax&.hsn_code
+
         items_breakdown << {
           product_id: item[:product_id] || item["product_id"] || variant&.product_id,
+          gst_rate: item_gst_rate&.to_f,
+          hsn_code: item_hsn,
           product_variant_id: variant&.id,
           product_name: item[:product_name] || item["product_name"] || variant&.product&.name || "Product",
           variant_name: item[:variant_name] || item["variant_name"] || variant&.name,
@@ -54,6 +60,7 @@ class PricingService
       applied_coupon = nil
       coupon_details = nil
       discount_bd = BigDecimal("0.00")
+      discount_eligible_indexes = nil
 
       if use_variant_prices && (coupon_code.present? || coupon.present?)
         coupon_target = coupon || coupon_code
@@ -70,6 +77,7 @@ class PricingService
 
         applied_coupon = validation.coupon
         discount_bd = validation.discount_amount
+        discount_eligible_indexes = validation.eligible_item_indexes
         coupon_details = {
           coupon_id: applied_coupon.id,
           code: applied_coupon.code,
@@ -128,19 +136,33 @@ class PricingService
         )
       end
 
-      # 5. Tax Calculation
-      tax_result = TaxCalculator.calculate(
-        taxable_amount: taxable_amount_bd,
-        rate: tax_rate,
-        address: shipping_address,
-        organization: store
+      # 5. GST (inclusive by default: extracted from prices, not added on top)
+      tax_result = GstCalculator.calculate(
+        lines: items_breakdown.each_with_index.map { |it, i|
+          {
+            key: it[:product_variant_id] || it[:product_id],
+            gross: BigDecimal(it[:total].to_s),
+            rate: it[:gst_rate],
+            hsn_code: it[:hsn_code],
+            discount_eligible: discount_eligible_indexes.nil? || discount_eligible_indexes.include?(i)
+          }
+        },
+        discount: discount_bd,
+        shipping_fee: shipping_result.serviceable ? shipping_result.shipping_fee : BigDecimal("0"),
+        address: parse_address(shipping_address),
+        organization: store,
+        default_rate: tax_rate,
+        inclusive: tax_inclusive,
+        tax_shipping: tax_shipping
       )
 
       # 6. Final Authoritative Total
-      total_bd = if shipping_result.serviceable
-        (subtotal_bd - discount_bd + shipping_result.shipping_fee + tax_result.tax_amount).round(2, BigDecimal::ROUND_HALF_UP)
-      else
+      total_bd = if !shipping_result.serviceable
         BigDecimal("0.00")
+      elsif tax_result.inclusive
+        (subtotal_bd - discount_bd + shipping_result.shipping_fee).round(2, BigDecimal::ROUND_HALF_UP)
+      else
+        (subtotal_bd - discount_bd + shipping_result.shipping_fee + tax_result.tax_amount).round(2, BigDecimal::ROUND_HALF_UP)
       end
 
       # 7. Pricing Details Snapshot (stored in order.pricing_details)
@@ -151,6 +173,7 @@ class PricingService
         coupon: coupon_details,
         shipping_fee: shipping_result.shipping_fee.to_f,
         tax: tax_result.tax_amount.to_f,
+        tax_inclusive: tax_result.inclusive,
         total: total_bd.to_f,
         tax_details: tax_result.details,
         shipping_details: (shipping_result.details || {}).merge(
@@ -172,6 +195,8 @@ class PricingService
         coupon_code: applied_coupon&.code,
         shipping_fee: shipping_result.shipping_fee.to_f,
         tax: tax_result.tax_amount.to_f,
+        tax_inclusive: tax_result.inclusive,
+        tax_details: tax_result.details,
         total: total_bd.to_f,
         currency: "INR",
         serviceable: shipping_result.serviceable,
@@ -208,7 +233,9 @@ class PricingService
           variant_name: item.variant_name,
           product_description: (item.respond_to?(:product_description) ? item.product_description : nil),
           price: item.price,
-          quantity: item.quantity
+          quantity: item.quantity,
+          gst_rate: item.gst_rate,
+          hsn_code: item.hsn_code
         }
       end
 
@@ -227,6 +254,14 @@ class PricingService
       historical_shipping = order.shipping_fee if pd.present? && order.shipping_fee.present?
       historical_shipping_details = pd["shipping_details"] || pd[:shipping_details] if pd.present?
       historical_tax_rate = pd.dig("tax_details", "rate") || pd.dig(:tax_details, :rate) if pd.present?
+      # Orders priced before GST-inclusive support carry no "inclusive" flag and were tax-exclusive.
+      historical_inclusive = if pd.present?
+        flag = pd.dig("tax_details", "inclusive")
+        flag = pd.dig(:tax_details, :inclusive) if flag.nil?
+        flag.nil? ? false : flag
+      end
+      # Legacy (pre-GST-engine) snapshots taxed goods only, never shipping.
+      legacy_snapshot = pd.present? && pd.dig("tax_details", "regime").nil? && pd.dig(:tax_details, :regime).nil?
 
       calculate(
         items: items_payload,
@@ -239,7 +274,9 @@ class PricingService
         use_variant_prices: false,
         shipping_fee: historical_shipping,
         shipping_details: historical_shipping_details,
-        tax_rate: historical_tax_rate
+        tax_rate: historical_tax_rate,
+        tax_inclusive: historical_inclusive,
+        tax_shipping: !legacy_snapshot
       )
     end
 
@@ -257,6 +294,14 @@ class PricingService
     end
 
     private
+
+    def parse_address(address)
+      return {} if address.blank?
+      return (JSON.parse(address) rescue {}) if address.is_a?(String)
+      return address.to_unsafe_h if address.respond_to?(:to_unsafe_h)
+
+      address.respond_to?(:to_h) ? address.to_h : {}
+    end
 
     def normalize_items(items)
       return [] if items.blank?

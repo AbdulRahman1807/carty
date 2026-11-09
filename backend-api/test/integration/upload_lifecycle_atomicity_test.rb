@@ -12,7 +12,7 @@ class UploadLifecycleAtomicityTest < ActionDispatch::IntegrationTest
       password: "password123",
       role: :admin
     )
-    @token = JsonWebToken.encode(user_id: @admin.id, org_id: @org.id, role: @admin.role, auth_time: Time.current.to_i)
+    @token = session_token_for(@admin)
     @headers = {
       "Authorization" => "Bearer #{@token}",
       "Accept" => "application/json"

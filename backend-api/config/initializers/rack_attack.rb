@@ -72,6 +72,14 @@ class Rack::Attack
 
   ### 2. Payment Throttles ###
 
+  # Throttle order placement by IP. Each order reserves stock for Order::EXPIRES_AFTER, so
+  # unthrottled (guest) order creation would let a script hold the whole catalog hostage.
+  throttle("orders/create/ip", limit: ENV.fetch("RATE_LIMIT_ORDER_CREATE_IP", 10).to_i, period: ENV.fetch("RATE_LIMIT_ORDER_CREATE_PERIOD", 600).to_i.seconds) do |req|
+    if req.path == "/api/v1/orders" && req.post?
+      req.ip
+    end
+  end
+
   # Throttle POST /api/v1/payments/create_order by IP
   # Allows reasonable checkout retries while mitigating flood abuse
   throttle("payments/create_order/ip", limit: ENV.fetch("RATE_LIMIT_PAYMENT_CREATE_IP", 15).to_i, period: 60.seconds) do |req|

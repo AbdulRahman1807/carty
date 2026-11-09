@@ -44,6 +44,7 @@ export default function Checkout() {
     subtotal: number;
     shipping_fee: number;
     tax: number;
+    tax_inclusive?: boolean;
     total: number;
     discount?: number;
     serviceable?: boolean;
@@ -79,17 +80,22 @@ export default function Checkout() {
   const freeShippingThreshold = storefront?.policies?.free_shipping_threshold ?? 999;
   const shippingFlatRate = storefront?.policies?.shipping_flat_rate ?? 50;
   const taxRate = storefront?.policies?.tax_rate ?? 0.18;
+  // Indian B2C prices are GST-inclusive by default: GST is contained in prices, not added on top.
+  const pricesIncludeTax = storefront?.policies?.prices_include_tax !== false;
 
   const initialShipping = subtotal >= freeShippingThreshold ? 0 : shippingFlatRate;
-  const initialTax = Number((subtotal * taxRate).toFixed(2));
-  const initialTotal = Number((subtotal + initialShipping + initialTax).toFixed(2));
+  const initialTax = pricesIncludeTax
+    ? Number(((subtotal + initialShipping) - (subtotal + initialShipping) / (1 + taxRate)).toFixed(2))
+    : Number(((subtotal + initialShipping) * taxRate).toFixed(2));
+  const initialTotal = Number((subtotal + initialShipping + (pricesIncludeTax ? 0 : initialTax)).toFixed(2));
 
   const effectiveSubtotal = authoritativeQuote ? Number(authoritativeQuote.subtotal) : subtotal;
   const effectiveShipping = authoritativeQuote ? Number(authoritativeQuote.shipping_fee) : initialShipping;
   const effectiveTax = authoritativeQuote ? Number(authoritativeQuote.tax) : initialTax;
   const rawQuoteTotal = authoritativeQuote ? Number(authoritativeQuote.total) : initialTotal;
   const quoteDiscount = authoritativeQuote ? Number((authoritativeQuote as any).discount || 0) : 0;
-  const computedSum = Math.max(0, effectiveSubtotal - quoteDiscount + effectiveShipping + effectiveTax);
+  const taxIsInclusive = authoritativeQuote?.tax_inclusive ?? pricesIncludeTax;
+  const computedSum = Math.max(0, effectiveSubtotal - quoteDiscount + effectiveShipping + (taxIsInclusive ? 0 : effectiveTax));
   const effectiveTotal = (rawQuoteTotal <= 0 && effectiveSubtotal > 0 && quoteDiscount < effectiveSubtotal)
     ? Number(computedSum.toFixed(2))
     : rawQuoteTotal;
@@ -552,7 +558,13 @@ export default function Checkout() {
                 guest_token: guestToken,
               });
 
-              if (verifyRes.success) {
+              if (verifyRes.success && verifyRes.data?.duplicate_payment) {
+                toast.info('This order was already paid. Your extra payment will be refunded to you.');
+                goToConfirmation({ paymentSuccess: true, duplicatePayment: true });
+              } else if (verifyRes.success && verifyRes.data?.processing) {
+                toast.info('Payment received. We are confirming it with the bank. This usually takes a moment.');
+                goToConfirmation({ paymentProcessing: true });
+              } else if (verifyRes.success && !verifyRes.data?.requires_review) {
                 toast.success('🎉 Payment verified and order confirmed!');
                 goToConfirmation({ paymentSuccess: true });
               } else {
@@ -1103,15 +1115,15 @@ export default function Checkout() {
                   )}
                 </div>
                 <div className="flex justify-between text-sm text-gray-600">
-                  <span>Tax (GST 18%)</span>
-                  <span className="font-semibold text-gray-900">₹{effectiveTax.toFixed(0)}</span>
+                  <span>{taxIsInclusive ? 'GST (included in prices)' : 'GST'}</span>
+                  <span className="font-semibold text-gray-900">₹{effectiveTax.toFixed(2)}</span>
                 </div>
               </div>
 
               <div className="px-6 py-4 border-b border-gray-100">
                 <div className="flex justify-between items-center">
                   <span className="text-sm font-bold text-gray-900">Total</span>
-                  <span className="text-2xl font-bold text-indigo-600">₹{effectiveTotal.toFixed(0)}</span>
+                  <span className="text-2xl font-bold text-indigo-600">₹{effectiveTotal.toFixed(2)}</span>
                 </div>
               </div>
 

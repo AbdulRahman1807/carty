@@ -77,6 +77,12 @@ en:
       requires_review:
         message: "Payment received after inventory release; requires review"
         status: :ok
+      processing:
+        message: "Payment received and is being confirmed with the gateway"
+        status: :accepted
+      failed:
+        message: "Payment was not completed"
+        status: :unprocessable_entity
       already_paid:
         message: "Order has already been paid"
         status: :unprocessable_entity

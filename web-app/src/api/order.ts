@@ -67,6 +67,7 @@ export interface Order {
     shipping_fee: number;
     total: number;
     pricing_details?: any;
+    invoice_number?: string | null;
     shipping_address?: {
         full_name?: string;
         email?: string;

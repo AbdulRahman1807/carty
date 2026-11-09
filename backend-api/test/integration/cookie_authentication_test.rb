@@ -137,7 +137,7 @@ class CookieAuthenticationTest < ActionDispatch::IntegrationTest
   end
 
   test "Bearer header authentication continues to work independently for mobile/API clients" do
-    token = JsonWebToken.encode(user_id: @user.id, org_id: @org.id, role: @user.role, auth_time: Time.current.to_i)
+    token = session_token_for(@user)
 
     # Request with Bearer header only (no cookie)
     get api_v1_me_url, headers: { "Authorization" => "Bearer #{token}", "Accept" => "application/json" }

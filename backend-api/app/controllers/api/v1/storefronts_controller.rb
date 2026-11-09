@@ -235,6 +235,12 @@ module Api
           :remote_surcharge,
           :tax_rate,
           :tax_name,
+          :prices_include_tax,
+          :gst_state,
+          :shipping_tax_method,
+          :invoice_prefix,
+          :credit_note_prefix,
+          :auto_refund_duplicate_payments,
           :return_window_days
         )
       end

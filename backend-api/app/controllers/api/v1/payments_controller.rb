@@ -159,7 +159,9 @@ module Api
         )
 
         unless signature_valid
-          payment.mark_failed!("Invalid signature", params.to_unsafe_h)
+          # Reject only. A bad signature is client input and must not change payment state
+          # (anyone holding the order could otherwise mark a genuine pending payment failed).
+          Rails.logger.warn("[PaymentsController#verify] Invalid checkout signature for payment #{payment.id}")
           return render_error("payments.invalid_signature", "Payment signature verification failed", :unprocessable_entity)
         end
 
@@ -173,6 +175,52 @@ module Api
 
         if params[:currency].present? && params[:currency].to_s.upcase != payment.currency.to_s.upcase
           return render_error("payments.currency_mismatch", "Payment currency mismatch", :unprocessable_entity)
+        end
+
+        # A valid signature only proves authorization. Confirm (or perform) capture with the
+        # gateway before confirming the order. HTTP happens here, outside any row lock.
+        capture_data = {}
+        unless payment.completed?
+          capture = PaymentCaptureCheck.call(gateway: gateway, payment: payment, gateway_payment_id: razorpay_payment_id)
+          capture_data = capture.gateway_data
+
+          if capture.mismatch?
+            order.with_lock do
+              payment.with_lock do
+                # A concurrent webhook may have applied a valid capture meanwhile; never override it.
+                next if payment.completed?
+
+                order.update!(status: "payment_requires_review") unless order.payment_requires_review?
+                payment.update!(
+                  gateway_payment_id: razorpay_payment_id,
+                  gateway_response: payment.gateway_response.to_h.merge("mismatch" => capture.message, "gateway_payment" => capture.gateway_data)
+                )
+              end
+            end
+            CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id })
+            return render_success(
+              { order_id: order.id, order_number: order.order_number, status: order.status,
+                payment_status: order.payment_status, requires_review: true, processing: false },
+              "payments.requires_review"
+            )
+          end
+
+          if capture.failed?
+            payment.with_lock { payment.mark_failed!(capture.message, capture.gateway_data) }
+            return render_error("payments.failed", "Payment was not completed: #{capture.message}", :unprocessable_entity)
+          end
+
+          if capture.pending?
+            # Not captured yet (or gateway unreachable). Do not confirm; the payment.captured
+            # webhook is authoritative and will confirm the order once settled.
+            return render_success(
+              { order_id: order.id, order_number: order.order_number, status: order.status,
+                payment_status: order.payment_status, requires_review: false, processing: true },
+              "payments.processing",
+              nil,
+              :accepted
+            )
+          end
         end
 
         # Reconcile payment & order state under strict lock ordering (Order first, then Payment)
@@ -191,50 +239,26 @@ module Api
               )
             end
 
-            if order.inventory_released? || order.status == "cancelled"
-              # Late payment success: Stock was already restored or order was cancelled.
-              # Do NOT silently confirm or oversell. Flag for review.
-              order.update!(
-                status: "payment_requires_review",
-                payment_status: "paid"
-              )
-              payment.mark_completed!(
-                params.to_unsafe_h.merge("note" => "Payment received after inventory released; requires review")
-              )
+            outcome = PaymentConfirmation.apply!(
+              order: order,
+              payment: payment,
+              gateway_payment_id: razorpay_payment_id,
+              gateway_data: { "razorpay_order_id" => razorpay_order_id, "gateway_payment" => capture_data },
+              source: "verify"
+            )
 
-              CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id }) if defined?(CustomerNotificationJob)
-
-              render_success(
-                {
-                  order_id: order.id,
-                  order_number: order.order_number,
-                  status: order.status,
-                  payment_status: order.payment_status,
-                  requires_review: true,
-                },
-                "payments.requires_review"
-              )
-            else
-              order.update!(
-                status: "confirmed",
-                payment_status: "paid"
-              )
-              order.confirm_coupon_redemption!
-              payment.mark_completed!(params.to_unsafe_h)
-
-              CustomerNotificationJob.perform_later("order_confirmation", "Order", order.id) if defined?(CustomerNotificationJob)
-
-              render_success(
-                {
-                  order_id: order.id,
-                  order_number: order.order_number,
-                  status: order.status,
-                  payment_status: order.payment_status,
-                  requires_review: false,
-                },
-                "payments.verified"
-              )
-            end
+            render_success(
+              {
+                order_id: order.id,
+                order_number: order.order_number,
+                status: order.status,
+                payment_status: order.payment_status,
+                requires_review: outcome == :requires_review || order.payment_requires_review?,
+                duplicate_payment: outcome == :duplicate,
+              },
+              outcome == :requires_review ? "payments.requires_review" : "payments.verified",
+              (outcome == :duplicate ? "This order was already paid. Your additional payment will be refunded." : nil)
+            )
           end
         end
       end
@@ -316,60 +340,55 @@ module Api
               case event
               when "payment.captured", "order.paid"
                 # 3. Currency & Amount integer minor-unit reconciliation
-                event_amount = payment_entity["amount"].to_i
+                event_amount = payment_entity["amount"]
                 event_currency = payment_entity["currency"].to_s.upcase
                 expected_paise = (payment.amount.to_d * 100).round.to_i
                 expected_currency = payment.currency.to_s.upcase
 
-                if event_amount > 0 && event_amount != expected_paise
-                  order.update!(status: "payment_requires_review")
-                  mismatch_resp = (event_payload.is_a?(Hash) ? event_payload : {}).merge("mismatch" => "Amount mismatch: expected #{expected_paise}, got #{event_amount}")
-                  payment.update!(
-                    gateway_payment_id: gateway_payment_id,
-                    gateway_response: mismatch_resp
-                  )
-                  payment_event.update!(status: "amount_mismatch")
-                  CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id }) if defined?(CustomerNotificationJob)
-                  return render json: { status: "amount_mismatch" }, status: :ok
-                end
-
-                if event_currency.present? && event_currency != expected_currency
-                  order.update!(status: "payment_requires_review")
-                  mismatch_resp = (event_payload.is_a?(Hash) ? event_payload : {}).merge("mismatch" => "Currency mismatch: expected #{expected_currency}, got #{event_currency}")
-                  payment.update!(
-                    gateway_payment_id: gateway_payment_id,
-                    gateway_response: mismatch_resp
-                  )
-                  payment_event.update!(status: "currency_mismatch")
-                  CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id }) if defined?(CustomerNotificationJob)
-                  return render json: { status: "currency_mismatch" }, status: :ok
-                end
-
-                # 4. Duplicate captured event check
+                # Replays / late duplicates of an already-applied capture are no-ops (checked
+                # first so a malformed duplicate can never flag an already-fulfilled order).
                 if payment.completed?
                   payment_event.update!(status: "already_completed")
                   return render json: { status: "already_completed" }, status: :ok
                 end
 
-                # 5. Check inventory and order status
-                if order.inventory_released? || order.status == "cancelled"
-                  # Late payment success after inventory release: flag for review
-                  order.update!(
-                    status: "payment_requires_review",
-                    payment_status: "paid"
+                # Strict reconciliation: payment id, gateway order, amount and currency must all match.
+                mismatch =
+                  if gateway_order_id.present? && payment.payment_reference.present? && gateway_order_id != payment.payment_reference
+                    "Gateway order mismatch: expected #{payment.payment_reference}, got #{gateway_order_id}"
+                  elsif payment.gateway_payment_id.present? && gateway_payment_id.present? && payment.gateway_payment_id != gateway_payment_id
+                    "Gateway payment id mismatch: expected #{payment.gateway_payment_id}, got #{gateway_payment_id}"
+                  elsif event_amount.blank? || event_amount.to_i != expected_paise
+                    "Amount mismatch: expected #{expected_paise}, got #{event_amount.inspect}"
+                  elsif event_currency.blank? || event_currency != expected_currency
+                    "Currency mismatch: expected #{expected_currency}, got #{event_currency.presence.inspect}"
+                  elsif payment_entity["status"].present? && payment_entity["status"] != "captured"
+                    "Unexpected payment status '#{payment_entity['status']}' on #{event}"
+                  end
+
+                if mismatch
+                  order.update!(status: "payment_requires_review") unless order.payment_requires_review?
+                  payment.update!(
+                    gateway_payment_id: payment.gateway_payment_id.presence || gateway_payment_id,
+                    gateway_response: payment.gateway_response.to_h.merge("mismatch" => mismatch, "mismatch_event" => event_payload)
                   )
-                  payment.mark_completed!(event_payload)
-                  payment_event.update!(status: "requires_review")
-                  CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id }) if defined?(CustomerNotificationJob)
+                  payment_event.update!(status: mismatch.start_with?("Currency") ? "currency_mismatch" : "amount_mismatch")
+                  CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id })
+                  return render json: { status: payment_event.status }, status: :ok
+                end
+
+                outcome = PaymentConfirmation.apply!(order: order, payment: payment, gateway_payment_id: gateway_payment_id,
+                                                     gateway_data: event_payload, source: "webhook:#{event}")
+                payment_event.update!(status: { confirmed: "completed", requires_review: "requires_review", already_completed: "already_completed", duplicate: "duplicate_payment" }.fetch(outcome))
+
+              when "payment.authorized"
+                # Manual-capture accounts: capture asynchronously (HTTP must not run under these locks).
+                # The resulting payment.captured webhook confirms the order.
+                if payment.pending?
+                  CapturePaymentJob.perform_later(payment.id, gateway_payment_id)
+                  payment_event.update!(status: "capture_enqueued")
                 else
-                  order.update!(
-                    status: "confirmed",
-                    payment_status: "paid"
-                  )
-                  order.confirm_coupon_redemption!
-                  payment.mark_completed!(event_payload)
-                  payment_event.update!(status: "completed")
-                  CustomerNotificationJob.perform_later("order_confirmation", "Order", order.id) if defined?(CustomerNotificationJob)
+                  payment_event.update!(status: "ignored_not_pending")
                 end
 
               when "payment.failed"
