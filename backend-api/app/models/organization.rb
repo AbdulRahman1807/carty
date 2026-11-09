@@ -463,6 +463,8 @@ class Organization < ApplicationRecord
         gstin = legal["gstin"].to_s.strip
         if gstin.present? && !gstin.match?(GSTIN_REGEX)
           errors.add(:storefront_config, "legal.gstin must be a valid 15-character GSTIN (e.g. 27AAPFU0955K1ZV)")
+        elsif GstCalculator.demo_gstin?(gstin) && !GstCalculator.demo_gstin_allowed?
+          errors.add(:storefront_config, "legal.gstin is the example GSTIN; enter the store's own GST registration number")
         end
 
         if legal["customer_support_email"].present? && !legal["customer_support_email"].to_s.match?(URI::MailTo::EMAIL_REGEXP)

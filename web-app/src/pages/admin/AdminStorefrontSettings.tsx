@@ -747,6 +747,11 @@ export default function AdminStorefrontSettings() {
                 placeholder="e.g. Karnataka (defaults to your GSTIN's state)"
               />
               <p className="text-xs text-neutral-500 mt-1">Same-state orders show CGST + SGST; other states show IGST.</p>
+              {!legal.gst_exempt && !businessSettings.gst_state?.trim() && !legal.gstin?.trim() && (
+                <p className="text-xs text-red-600 mt-1" role="alert">
+                  Checkout is blocked until you set your GST registration state or GSTIN (or mark the store GST-exempt).
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-sm font-medium text-neutral-800 mb-1">GST on Shipping (mixed-rate carts)</label>
