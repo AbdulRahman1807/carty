@@ -2,6 +2,7 @@
 module Api
   module V1
     class OrdersController < ApplicationController
+      include Paginatable
       include Authorization
       include ResponseRenderingConcern
 
@@ -35,8 +36,7 @@ module Api
           scope = scope.where("orders.created_at <= ?", to_time.end_of_day) if to_time
         end
 
-        orders = scope.order(created_at: :desc)
-                      .paginate(page: params[:page] || 1, per_page: params[:per_page] || 10)
+        orders = paginate(scope.order(created_at: :desc))
 
         view_mode = current_user&.admin? ? :admin : :default
 
@@ -59,8 +59,8 @@ module Api
       def show
         return unless authorize_order_access!
 
-        @order.expire! if @order.expired?
-
+        # Read-only: an order past its payment window is reported via `is_expired`; releasing its
+        # stock is ExpireUnpaidOrdersJob's job (and payments#create_order's, before any payment).
         view_mode = current_user&.admin? ? :admin : :default
         render_success(OrderBlueprint.render_as_json(@order, view: view_mode))
       end
@@ -200,6 +200,13 @@ module Api
           return handle_response(@order)
         end
 
+        # A guest has no account email: without one, the confirmation and tax invoice would go
+        # nowhere. (Its format is checked by validate_shipping_address.)
+        if current_user.nil? && shipping_addr["email"].to_s.strip.blank?
+          @order.errors.add(:base, "Please enter your email address so we can send your order confirmation and invoice")
+          return handle_response(@order)
+        end
+
         # Serviceability check for physical delivery
         svc = ShippingCalculator.serviceability(shipping_addr, Current.store)
         unless svc[:serviceable]
@@ -218,6 +225,16 @@ module Api
           end
 
           items_payload = []
+
+          # Lock every stock row this order can touch up front, in ascending id order. Locking
+          # them one by one in the order the request lists them lets two concurrent orders for the
+          # same items (listed differently) each hold one row and wait for the other: a deadlock.
+          # The per-item lock! calls below then re-lock rows this transaction already holds.
+          explicit_variant_ids = items.filter_map { |i| (i[:product_variant_id] || i["product_variant_id"]).to_i }.select(&:positive?)
+          implicit_product_ids = items.reject { |i| (i[:product_variant_id] || i["product_variant_id"]).to_i.positive? }
+                                      .filter_map { |i| (i[:product_id] || i["product_id"]).to_i }.select(&:positive?)
+          ProductVariant.where(id: explicit_variant_ids).or(ProductVariant.where(product_id: implicit_product_ids))
+                        .order(:id).lock.pluck(:id)
 
           items.each do |item|
             product = Product.find_by(id: item[:product_id] || item["product_id"])
@@ -369,9 +386,8 @@ module Api
         end
 
         if @order.persisted?
-          # Clear user's cart after successful order
-          current_user&.cart&.cart_items&.destroy_all
-
+          # The cart is NOT cleared here: payment may still fail or be abandoned. Purchased
+          # items leave the cart when the payment is confirmed (PaymentConfirmation).
           rendered_order = OrderBlueprint.render_as_json(@order)
           @order.raw_guest_token = nil
 

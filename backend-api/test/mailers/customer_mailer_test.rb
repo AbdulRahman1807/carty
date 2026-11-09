@@ -118,4 +118,57 @@ class CustomerMailerTest < ActionMailer::TestCase
     assert_includes email.html_part.body.to_s, "rfnd_rzp_mock_789"
     assert_includes email.html_part.body.to_s, "5 to 7 business days"
   end
+
+  # ---- Store identity (A1): emails speak for the client's store, never the platform ----
+
+  def all_bodies(mail)
+    [mail.html_part&.body&.decoded, mail.text_part&.body&.decoded, mail.body.decoded].compact.join("\n")
+  end
+
+  def every_customer_email
+    refund_op = @payment.refund_operations.create!(amount: 10, currency: "INR", status: "processed", idempotency_key: "k-#{SecureRandom.hex(4)}", reason: "test")
+    [
+      CustomerMailer.order_confirmation(@order),
+      CustomerMailer.payment_failed(@order, @payment),
+      CustomerMailer.payment_requires_review(@order, @payment),
+      CustomerMailer.refund_processed(@order, @payment, refund_op),
+      CustomerMailer.email_verification(@user, "token123"),
+    ]
+  end
+
+  test "customer emails use the store's support email, URL and name, never the platform's" do
+    @org.update_columns(name: "Acme Threads", storefront_config: (@org.storefront_config || {}).deep_merge("contact" => { "email" => "help@acme-threads.example" }))
+    @order.reload
+    every_customer_email.each do |mail|
+      body = all_bodies(mail)
+      assert_not_includes body, "cartyshop", "#{mail.subject}: platform domain leaked"
+      assert_not_includes body, "Carty", "#{mail.subject}: platform name leaked"
+      assert_equal ["help@acme-threads.example"], mail.reply_to, mail.subject
+      assert_match "Acme Threads", mail.subject
+    end
+    failed = all_bodies(CustomerMailer.payment_failed(@order, @payment))
+    assert_includes failed, "mailto:help@acme-threads.example"
+    assert_includes failed, "#{Rails.configuration.client_url}/checkout"
+  end
+
+  test "without a store support email the contact line is omitted rather than invented" do
+    @org.update_columns(storefront_config: {})
+    @order.reload
+    mail = CustomerMailer.order_confirmation(@order)
+    assert_nil mail.reply_to
+    assert_not_includes all_bodies(mail), "mailto:"
+  end
+
+  test "sender is MAILER_SENDER shown with the store's name" do
+    original = ENV["MAILER_SENDER"]
+    ENV["MAILER_SENDER"] = "orders@acme-threads.example"
+    @org.update_columns(name: "Acme Threads")
+    Organization.stub(:current_store, @org.reload) do
+      mail = CustomerMailer.order_confirmation(@order)
+      assert_equal ["orders@acme-threads.example"], mail.from
+      assert_includes mail[:from].to_s, "Acme Threads"
+    end
+  ensure
+    ENV["MAILER_SENDER"] = original
+  end
 end

@@ -113,18 +113,24 @@ export default function Footer() {
           <div>
             <h3 className="text-white text-lg font-semibold mb-4">{FOOTER.sections.contactUs.title}</h3>
             <ul className="space-y-3 text-sm">
-              <li className="flex items-start gap-2">
-                <Mail className="w-5 h-5 text-primary-400 flex-shrink-0 mt-0.5" />
-                <span>{contact.email || CONTACT.email}</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Phone className="w-5 h-5 text-primary-400 flex-shrink-0 mt-0.5" />
-                <span>{contact.phone || CONTACT.phone}</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <MapPin className="w-5 h-5 text-primary-400 flex-shrink-0 mt-0.5" />
-                <span>{contact.address || CONTACT.address}</span>
-              </li>
+              {contact.email && (
+                <li className="flex items-start gap-2">
+                  <Mail className="w-5 h-5 text-primary-400 flex-shrink-0 mt-0.5" />
+                  <a href={`mailto:${contact.email}`} className="hover:text-primary-400 transition-colors">{contact.email}</a>
+                </li>
+              )}
+              {contact.phone && (
+                <li className="flex items-start gap-2">
+                  <Phone className="w-5 h-5 text-primary-400 flex-shrink-0 mt-0.5" />
+                  <span>{contact.phone}</span>
+                </li>
+              )}
+              {contact.address && (
+                <li className="flex items-start gap-2">
+                  <MapPin className="w-5 h-5 text-primary-400 flex-shrink-0 mt-0.5" />
+                  <span>{contact.address}</span>
+                </li>
+              )}
             </ul>
           </div>
         </div>

@@ -8,6 +8,7 @@ import {
 import { ROUTES } from '../config/routes.constants';
 import { useAuth } from '../contexts/AuthContext';
 import { useStorefront } from '../contexts/StorefrontContext';
+import { useCart } from '../contexts/CartContext';
 import { orderService } from '../services/orderService';
 import PaymentAPI, { loadRazorpayScript } from '../api/payment';
 import Badge from '../components/ui/Badge';
@@ -20,6 +21,7 @@ import { includedGstNote, isTaxInclusive } from '../utils/tax';
 export interface OrderItem {
   id: number;
   product_id: number;
+  product_variant_id?: number | null;
   product_name: string;
   price: string | number;
   quantity: number;
@@ -143,6 +145,21 @@ export default function OrderConfirmation() {
   useEffect(() => {
     fetchOrder();
   }, [fetchOrder]);
+
+  // Once this order is paid (at checkout, by retrying from this receipt, or after the bank
+  // confirms), the items it bought leave the cart. Guarded per order number, so re-opening an
+  // old receipt never removes items the customer has added again since.
+  const { removePurchasedItems } = useCart();
+  const paidOrderNumber = order?.payment_status === 'paid' ? order.order_number : null;
+  useEffect(() => {
+    if (!paidOrderNumber || !order) return;
+    void removePurchasedItems(
+      paidOrderNumber,
+      (order.order_items || []).map((item) => ({ product_variant_id: item.product_variant_id ?? null, quantity: item.quantity }))
+    );
+    // Runs once per paid order number; `order` is read only for its items.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paidOrderNumber, removePurchasedItems]);
 
   const copyOrderNumber = () => {
     if (!order?.order_number) return;

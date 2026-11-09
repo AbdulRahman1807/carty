@@ -16,5 +16,10 @@ Rails.application.config.after_initialize do
                       "To explicitly permit logging emails in non-live staging environments, " \
                       "set ALLOW_LOG_MAILER_IN_PRODUCTION=true."
     end
+
+    if has_credentials && ENV["MAILER_SENDER"].blank?
+      raise KeyError, "MAILER_SENDER must be set in production to an address on a domain verified with " \
+                      "your mail provider (e.g. orders@shop.example.com)."
+    end
   end
 end

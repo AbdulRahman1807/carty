@@ -5,9 +5,11 @@
  */
 
 export const SHOP_NAME = 'Carty';
-export const SHOP_ADDRESS = 'Machine Street, Pullambadi, Lalgudi Taluk, Trichy - 621711';
-export const SHOP_PHONE = '+91 7558176281';
-export const SHOP_EMAIL = 'support@cartyshop.store';
+// Contact details always come from the store's own settings (storefront config). These
+// fallbacks stay empty so one store never shows another business's address, phone or email.
+export const SHOP_ADDRESS = '';
+export const SHOP_PHONE = '';
+export const SHOP_EMAIL = '';
 
 // Branding related constants
 export const BRAND_TAGLINE = 'Modern Fashion and Lifestyle';

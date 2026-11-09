@@ -27,5 +27,7 @@ Tax (18% GST):    ₹<%= sprintf('%.2f', @order.tax.to_f) %>
 Shipping:         ₹<%= sprintf('%.2f', @order.shipping_fee.to_f) %>
 TOTAL PAID:       ₹<%= sprintf('%.2f', @order.total.to_f) %>
 
-Need help? Contact us at support@cartyshop.store.
-Thank you for shopping with Carty!
+<% if @support_email.present? -%>
+Need help? Contact us at <%= @support_email %>.
+<% end -%>
+Thank you for shopping with <%= @store_name %>!

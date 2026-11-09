@@ -1,9 +1,9 @@
 #!/bin/sh
 set -e
 
-APP_HOST="${APP_HOST:-cartyshop.store}"
+: "${APP_HOST:?APP_HOST must be set to this store's domain}"
 CERT_NAME="${CERT_NAME:-$APP_HOST}"
-ENABLE_WWW_ALIAS="${ENABLE_WWW_ALIAS:-$([ "$APP_HOST" = "cartyshop.store" ] && echo "true" || echo "false")}"
+ENABLE_WWW_ALIAS="${ENABLE_WWW_ALIAS:-false}"
 
 CERT_DIR="/etc/letsencrypt/live/$CERT_NAME"
 FULLCHAIN="$CERT_DIR/fullchain.pem"

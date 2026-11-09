@@ -208,6 +208,15 @@ class Organization < ApplicationRecord
     deep_merge(base, overrides)
   end
 
+  # Where customers should write to: the legal customer-support email, else the public
+  # contact email. nil when the store hasn't set either.
+  def support_email
+    eff = effective_storefront_config
+    legal = eff["legal"].is_a?(Hash) ? eff["legal"] : {}
+    contact = eff["contact"].is_a?(Hash) ? eff["contact"] : {}
+    (legal["customer_support_email"].presence || contact["email"].presence)&.strip
+  end
+
   def legal_disclosures_configured?
     missing_legal_disclosures.empty?
   end

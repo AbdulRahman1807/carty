@@ -16,4 +16,6 @@ Original Payment: <%= @payment.gateway_payment_id %>
 TIMELINE
 Funds will be returned to your original payment method within 5-7 business days depending on your bank.
 
-Questions? Reach us at support@cartyshop.store.
+<% if @support_email.present? -%>
+Questions? Reach us at <%= @support_email %>.
+<% end -%>

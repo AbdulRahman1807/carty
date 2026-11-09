@@ -4,6 +4,7 @@
 module Api
   module V1
     class OrderReturnsController < ApplicationController
+      include Paginatable
       include Authorization
       include ResponseRenderingConcern
 
@@ -18,7 +19,7 @@ module Api
 
           scope = scope.where(status: params[:status]) if params[:status].present?
 
-          returns = scope.paginate(page: params[:page] || 1, per_page: params[:per_page] || 10)
+          returns = paginate(scope)
 
           render_success(
             {
@@ -38,7 +39,7 @@ module Api
 
           scope = scope.where(status: params[:status]) if params[:status].present?
 
-          returns = scope.paginate(page: params[:page] || 1, per_page: params[:per_page] || 10)
+          returns = paginate(scope)
 
           render_success(
             {

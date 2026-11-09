@@ -162,7 +162,7 @@ export default function PrivacyPolicy() {
             <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 text-xs text-neutral-700 space-y-1">
               <p><strong>Designation:</strong> {grievance.designation || 'Data Protection & Privacy Grievance Officer'}</p>
               <p><strong>Name:</strong> {grievance.name || 'Privacy Grievance Officer'}</p>
-              <p><strong>Email:</strong> {grievance.email || supportEmail || 'privacy@cartyshop.store'}</p>
+              <p><strong>Email:</strong> {grievance.email || supportEmail || '[Configured Support Email]'}</p>
               {grievance.phone && <p><strong>Telephone:</strong> {grievance.phone}</p>}
               <p><strong>Address:</strong> {grievance.address || registeredAddress || 'Registered Office Address'}</p>
               <p><strong>Response Timeline:</strong> Acknowledgement within 48 hours; resolution within 30 days (pursuant to Digital Personal Data Protection Act, 2023 framework).</p>

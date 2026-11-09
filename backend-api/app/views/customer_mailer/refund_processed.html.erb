@@ -1,6 +1,6 @@
 <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1e293b; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;">
   <div style="border-bottom: 2px solid #10b981; padding-bottom: 16px; margin-bottom: 24px;">
-    <h1 style="color: #0f172a; margin: 0; font-size: 24px; font-weight: 700;">Carty</h1>
+    <h1 style="color: #0f172a; margin: 0; font-size: 24px; font-weight: 700;"><%= @store_name %></h1>
     <p style="color: #059669; margin: 4px 0 0 0; font-size: 14px; font-weight: 600;">Refund Processed</p>
   </div>
 
@@ -37,6 +37,8 @@
   </p>
 
   <div style="margin-top: 28px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 13px; color: #94a3b8; text-align: center;">
-    <p style="margin: 0;">Have questions about this refund? Contact us at <a href="mailto:support@cartyshop.store" style="color: #3b82f6;">support@cartyshop.store</a>.</p>
+    <% if @support_email.present? %>
+    <p style="margin: 0;">Have questions about this refund? Contact us at <a href="mailto:<%= @support_email %>" style="color: #3b82f6;"><%= @support_email %></a>.</p>
+    <% end %>
   </div>
 </div>

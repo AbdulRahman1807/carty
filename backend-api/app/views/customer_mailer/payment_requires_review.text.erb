@@ -19,4 +19,6 @@ WHAT TO EXPECT NEXT
 * Our team is checking inventory availability and confirming order details.
 * You will receive an update by email regarding fulfillment or refund resolution once the review is completed.
 
-Questions? Reach us at support@cartyshop.store.
+<% if @support_email.present? -%>
+Questions? Reach us at <%= @support_email %>.
+<% end -%>

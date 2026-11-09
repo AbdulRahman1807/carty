@@ -67,7 +67,7 @@ export default function Checkout() {
     { id: 'review' as CheckoutStep, label: 'Review', icon: CheckCircle2 },
   ];
 
-  const { items, subtotal, clearCart, cart } = useCart();
+  const { items, subtotal, removePurchasedItems, cart } = useCart();
   const { user } = useAuth();
   const { config: storefront, organization } = useStorefront();
   const navigate = useNavigate();
@@ -540,9 +540,20 @@ export default function Checkout() {
           }
         }
 
-        // Helper to transition to confirmation page cleanly
+        // Helper to transition to confirmation page cleanly. The cart is kept unless money was
+        // received: an abandoned, failed or unconfirmed payment must not cost the customer their
+        // cart (they can retry from the receipt, and the receipt removes the items once paid).
+        const purchasedItems = items.map(item => ({
+          product_variant_id: item.product_variant_id ?? null,
+          quantity: item.quantity,
+        }));
         const goToConfirmation = (stateExtras: Record<string, any> = {}) => {
-          clearCart();
+          const moneyReceived = Boolean(
+            stateExtras.paymentSuccess || stateExtras.paymentProcessing || stateExtras.paymentReview
+          );
+          if (moneyReceived) {
+            void removePurchasedItems(targetOrderNumber, purchasedItems);
+          }
           navigate(getOrderConfirmationRoute(targetOrderNumber), {
             state: {
               orderId: createdOrder.id,

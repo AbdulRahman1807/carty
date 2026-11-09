@@ -289,6 +289,52 @@ export const guestCart = {
     return normalizeCart(items);
   },
 
+  /**
+   * Removes what a paid order bought (each variant's ordered quantity) and nothing else, so
+   * items added after checkout started stay in the cart. Runs at most once per order number:
+   * re-opening an old receipt must not remove items the customer has added again since.
+   */
+  removePurchased(
+    orderNumber: string,
+    purchased: { product_variant_id?: number | null; quantity: number }[],
+    tenantSlug?: string | null
+  ): CartResponse {
+    const key = resolveGuestCartKey(tenantSlug);
+    if (!key || typeof window === 'undefined') {
+      return normalizeCart([]);
+    }
+
+    const doneKey = `${key}:purchased_orders`;
+    let done: string[] = [];
+    try {
+      done = JSON.parse(window.localStorage.getItem(doneKey) || '[]');
+    } catch {
+      done = [];
+    }
+    if (done.includes(orderNumber)) {
+      return normalizeCart(readItems(tenantSlug));
+    }
+
+    const remaining = new Map<number, number>();
+    purchased.forEach((p) => {
+      if (p.product_variant_id) {
+        remaining.set(p.product_variant_id, (remaining.get(p.product_variant_id) || 0) + p.quantity);
+      }
+    });
+
+    const items = readItems(tenantSlug).flatMap((item) => {
+      const bought = remaining.get(item.product_variant_id) || 0;
+      if (!bought) return [item];
+      const left = item.quantity - bought;
+      remaining.set(item.product_variant_id, Math.max(0, bought - item.quantity));
+      return left > 0 ? [{ ...item, quantity: left, total: Number((item.price * left).toFixed(2)) }] : [];
+    });
+
+    writeItems(items, tenantSlug);
+    window.localStorage.setItem(doneKey, JSON.stringify([...done, orderNumber].slice(-50)));
+    return normalizeCart(items);
+  },
+
   clear(tenantSlug?: string | null) {
     if (typeof window === 'undefined') {
       return;

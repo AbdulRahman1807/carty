@@ -127,7 +127,7 @@ export default function TermsOfService() {
                 <strong>Registered Office Address:</strong> {registeredAddress || 'Pending merchant configuration'}
               </p>
               <p>
-                <strong>Customer Support Email:</strong> {supportEmail || 'support@cartyshop.store'}
+                <strong>Customer Support Email:</strong> {supportEmail || '[Configured Support Email]'}
               </p>
               <p>
                 <strong>Customer Support Telephone:</strong> {supportPhone || 'Available via Customer Support Email'}
@@ -219,7 +219,7 @@ export default function TermsOfService() {
             <div className="p-4 rounded-xl bg-amber-50/60 border border-amber-200 text-xs text-amber-950 space-y-1.5">
               <p><strong>Grievance Officer:</strong> {grievance.name || 'Consumer Grievance Redressal Officer'}</p>
               <p><strong>Designation:</strong> {grievance.designation || 'Consumer Grievance Redressal Officer'}</p>
-              <p><strong>Grievance Contact Email:</strong> {grievance.email || supportEmail || 'support@cartyshop.store'}</p>
+              <p><strong>Grievance Contact Email:</strong> {grievance.email || supportEmail || '[Configured Support Email]'}</p>
               {grievance.phone && <p><strong>Telephone:</strong> {grievance.phone}</p>}
               <p><strong>Grievance Office Address:</strong> {grievance.address || registeredAddress || 'Registered Office Address'}</p>
               <p><strong>Acknowledgement SLA:</strong> Every consumer complaint is acknowledged with a unique ticket reference within <strong>48 hours</strong>.</p>
