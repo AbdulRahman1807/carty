@@ -55,6 +55,20 @@ export interface Payment {
     refund_operations?: RefundOperation[];
 }
 
+export interface CreditNote {
+    id: number;
+    credit_note_number: string;
+    issued_at: string;
+    original_invoice_number: string;
+    amount: number | string;
+    taxable_value: number | string;
+    tax_amount: number | string;
+    cgst: number | string;
+    sgst: number | string;
+    igst: number | string;
+    reason?: string | null;
+}
+
 export interface Order {
     id: number;
     order_number: string;
@@ -68,6 +82,8 @@ export interface Order {
     total: number;
     pricing_details?: any;
     invoice_number?: string | null;
+    invoiced_at?: string | null;
+    credit_notes?: CreditNote[];
     shipping_address?: {
         full_name?: string;
         email?: string;
