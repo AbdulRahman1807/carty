@@ -196,6 +196,14 @@ class Organization < ApplicationRecord
         legal["grievance_officer"]["address"] = legal["registered_address"] if legal["grievance_officer"]["address"].blank?
         legal["grievance_officer"]["phone"] = legal["customer_support_phone"] if legal["grievance_officer"]["phone"].blank?
       end
+
+      # One set of contact details: if only the legal customer-care fields are filled in, the
+      # storefront's public contact (footer, Contact Us) uses them too, and vice versa above.
+      merged["contact"] = {} unless merged["contact"].is_a?(Hash)
+      contact = merged["contact"]
+      contact["email"] = legal["customer_support_email"] if contact["email"].blank?
+      contact["phone"] = legal["customer_support_phone"] if contact["phone"].blank?
+      contact["address"] = legal["registered_address"] if contact["address"].blank?
     end
 
     merged

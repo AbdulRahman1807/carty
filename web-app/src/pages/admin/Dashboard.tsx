@@ -332,8 +332,9 @@ export default function Dashboard() {
                       </td>
                       <td className="px-6 py-3.5 whitespace-nowrap">
                         <div>
-                          <p className="text-sm font-medium text-neutral-700">{order.user?.name ?? '—'}</p>
-                          <p className="text-xs text-neutral-400">{order.user?.email_address ?? ''}</p>
+                          {/* The name and email on the order: guest orders have no account name. */}
+                          <p className="text-sm font-medium text-neutral-700">{order.shipping_address?.full_name || order.user?.name || '—'}</p>
+                          <p className="text-xs text-neutral-400">{order.shipping_address?.email || order.user?.email_address || ''}</p>
                         </div>
                       </td>
                       <td className="px-6 py-3.5 whitespace-nowrap">
