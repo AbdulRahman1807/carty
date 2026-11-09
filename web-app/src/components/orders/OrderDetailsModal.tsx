@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { taxLineLabel } from "../../utils/tax";
+import OrderGstDetails from "./OrderGstDetails";
 
 interface Props {
     order: Order;
@@ -255,6 +256,8 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayme
                     </table>
                 </div>
             </div>
+
+            <OrderGstDetails order={order} />
 
             {/* Payment Status & Details */}
             <div className="flex items-center justify-between p-4 bg-primary-50 rounded-2xl border border-primary-100">
