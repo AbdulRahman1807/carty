@@ -30,5 +30,10 @@ module BackendApi
     # Middleware like session, flash, cookies can be added back manually.
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
+
+    # Public storefront origin used to build links in emails (password reset, email verification).
+    # FRONTEND_URL wins; otherwise derived from APP_PROTOCOL + APP_HOST. Development overrides this.
+    config.client_url = ENV["FRONTEND_URL"].presence&.chomp("/") ||
+                        "#{ENV.fetch('APP_PROTOCOL', 'https')}://#{ENV.fetch('APP_HOST', 'localhost')}"
   end
 end

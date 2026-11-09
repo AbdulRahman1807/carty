@@ -99,6 +99,10 @@ export default function AdminStorefrontSettings() {
     remote_surcharge: 100,
     tax_rate: 0.18,
     tax_name: 'GST (18%)',
+    prices_include_tax: true,
+    gst_state: '',
+    shipping_tax_method: 'highest_rate',
+    invoice_prefix: 'INV',
     return_window_days: 14,
   });
 
@@ -171,6 +175,10 @@ export default function AdminStorefrontSettings() {
             remote_surcharge: Number(adminConfig.business_settings.remote_surcharge ?? 100),
             tax_rate: Number(adminConfig.business_settings.tax_rate ?? 0.18),
             tax_name: adminConfig.business_settings.tax_name || 'GST (18%)',
+            prices_include_tax: adminConfig.business_settings.prices_include_tax !== false,
+            gst_state: adminConfig.business_settings.gst_state || '',
+            shipping_tax_method: adminConfig.business_settings.shipping_tax_method || 'highest_rate',
+            invoice_prefix: adminConfig.business_settings.invoice_prefix || 'INV',
             return_window_days: Number(adminConfig.business_settings.return_window_days ?? 14),
           });
         }
@@ -705,15 +713,65 @@ export default function AdminStorefrontSettings() {
             <div>
               <Input
                 type="number"
-                label="Tax Rate (Fraction e.g. 0.18 for 18%)"
+                label="Default GST Rate (fraction, e.g. 0.18 for 18%)"
                 value={businessSettings.tax_rate}
                 onChange={(e) =>
                   setBusinessSettings({ ...businessSettings, tax_rate: parseFloat(e.target.value) || 0 })
                 }
                 min={0}
-                max={1}
+                max={0.4}
                 step={0.01}
               />
+              <p className="text-xs text-neutral-500 mt-1">Used for products without their own GST rate.</p>
+            </div>
+            <div>
+              <label className="flex items-center gap-2 text-sm font-medium text-neutral-800 mt-6">
+                <input
+                  type="checkbox"
+                  checked={businessSettings.prices_include_tax}
+                  onChange={(e) =>
+                    setBusinessSettings({ ...businessSettings, prices_include_tax: e.target.checked })
+                  }
+                />
+                Product prices include GST
+              </label>
+              <p className="text-xs text-neutral-500 mt-1">Required for Indian consumer (B2C) stores. Untick only for B2B price lists.</p>
+            </div>
+            <div>
+              <Input
+                label="GST Registration State"
+                value={businessSettings.gst_state}
+                onChange={(e) =>
+                  setBusinessSettings({ ...businessSettings, gst_state: e.target.value })
+                }
+                placeholder="e.g. Karnataka (defaults to your GSTIN's state)"
+              />
+              <p className="text-xs text-neutral-500 mt-1">Same-state orders show CGST + SGST; other states show IGST.</p>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-neutral-800 mb-1">GST on Shipping (mixed-rate carts)</label>
+              <select
+                value={businessSettings.shipping_tax_method}
+                onChange={(e) =>
+                  setBusinessSettings({ ...businessSettings, shipping_tax_method: e.target.value })
+                }
+                className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+              >
+                <option value="highest_rate">Highest item rate (conservative)</option>
+                <option value="proportional">Split across items by value</option>
+              </select>
+              <p className="text-xs text-neutral-500 mt-1">Confirm the right treatment with your tax advisor.</p>
+            </div>
+            <div>
+              <Input
+                label="Invoice Number Prefix"
+                value={businessSettings.invoice_prefix}
+                onChange={(e) =>
+                  setBusinessSettings({ ...businessSettings, invoice_prefix: e.target.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase() })
+                }
+                placeholder="INV"
+              />
+              <p className="text-xs text-neutral-500 mt-1">Invoices are numbered like INV/26-27/000001 and restart each April.</p>
             </div>
             <div>
               <Input

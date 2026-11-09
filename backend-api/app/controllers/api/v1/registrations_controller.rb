@@ -16,15 +16,7 @@ module Api
         if user.save
           raw_token = user.generate_email_verification_token!
           CustomerMailer.email_verification(user, raw_token).deliver_later
-          token = JsonWebToken.encode(
-            user_id: user.id,
-            org_id: user.org_id,
-            role: user.role,
-            name: user.name,
-            email: user.email_address,
-            auth_time: Time.current.to_i
-          )
-          set_auth_cookie(token)
+          token = start_user_session!(user)
           render json: {
             success: true,
             token: token,

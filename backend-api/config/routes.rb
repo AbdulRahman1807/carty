@@ -136,6 +136,7 @@ Rails.application.routes.draw do
 
       # Admin Refunds & Reconciliation
       namespace :admin do
+        resources :payment_reviews, only: [:index]
         resources :refunds, only: [:index] do
           member do
             post :reconcile

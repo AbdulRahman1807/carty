@@ -24,6 +24,10 @@ export interface VerifyPaymentResponse {
     status: string;
     payment_status: string;
     requires_review: boolean;
+    /** True when the gateway has not confirmed capture yet; the webhook will finalize the order. */
+    processing?: boolean;
+    /** True when this order was already paid by another payment; this one will be refunded. */
+    duplicate_payment?: boolean;
 }
 
 export const loadRazorpayScript = (): Promise<boolean> => {

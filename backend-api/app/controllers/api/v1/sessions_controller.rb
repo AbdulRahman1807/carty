@@ -1,18 +1,21 @@
 module Api
   module V1
     class SessionsController < ApplicationController
-      allow_unauthenticated_access only: %i[ new create refresh destroy ]
-      rate_limit to: 10, within: 3.minutes, only: :create, with: -> { redirect_to new_session_url, alert: "Try again later." }
-
-      def new
-      end
+      allow_unauthenticated_access only: %i[ create refresh destroy ]
+      rate_limit to: 10, within: 3.minutes, only: :create,
+                 with: -> { handle_response(success: false, error: "Too many login attempts. Please try again later.", status: :too_many_requests) }
 
       def create
         return unless authenticate_user
-        generate_token_response
+        generate_token_response(start_user_session!(@user))
       end
 
+      # Revokes the server-side session behind the presented token (even if the access
+      # token itself has expired) so it can no longer be used or refreshed.
       def destroy
+        if (token = bearer_token) && (payload = JsonWebToken.decode_for_refresh(token))
+          UserSession.revoke_for_token!(payload)
+        end
         clear_auth_cookie
         handle_response(success: true, message: "Logged out successfully")
       end
@@ -39,7 +42,7 @@ module Api
           return render_unauthorized("Session expired, please log in again")
         end
 
-        if @user.admin? && Time.current.to_i > (auth_time.to_i + 4.hours.to_i)
+        if @user.admin? && Time.current.to_i > (auth_time.to_i + UserSession::ADMIN_ACCESS_TTL.to_i)
           clear_auth_cookie
           return render_unauthorized("Admin session expired, please log in again")
         end
@@ -50,9 +53,21 @@ module Api
           return render_unauthorized("Session revoked due to privilege change, please log in again")
         end
 
-        @hospital_id = decoded[:hospital_id] if decoded[:role] == "doctor"
+        begin
+          new_token = UserSession.refresh!(decoded)
+        rescue UserSession::ReuseDetected => e
+          Rails.logger.warn("[Auth] #{e.message} (user #{@user.id}, ip #{request.remote_ip})")
+          clear_auth_cookie
+          return render_unauthorized("Session has been revoked for security reasons, please log in again")
+        end
 
-        generate_token_response(auth_time: auth_time.to_i)
+        unless new_token
+          clear_auth_cookie
+          return render_unauthorized("Session has been revoked, please log in again")
+        end
+
+        set_auth_cookie(new_token, expires: @user.admin? ? nil : UserSession::CUSTOMER_ACCESS_TTL.from_now)
+        generate_token_response(new_token)
       end
 
       private
@@ -70,17 +85,7 @@ module Api
         @user ||= scope.find_by(email_address: normalized_email)
         @user ||= scope.find_by(phone_number: normalized_phone) if normalized_phone.present?
 
-        if @user.nil?
-          handle_response(success: false, error: "Invalid email or password", status: :unauthorized)
-          return false
-        end
-
-        if @user.deleted?
-          handle_response(success: false, error: "Account has been deleted", status: :unauthorized)
-          return false
-        end
-
-        unless @user.authenticate(params[:password])
+        if @user.nil? || !@user.authenticate(params[:password])
           handle_response(success: false, error: "Invalid email or password", status: :unauthorized)
           return false
         end
@@ -92,27 +97,7 @@ module Api
         handle_response(success: false, error: message, status: :unauthorized)
       end
 
-      def token_payload(auth_time: Time.current.to_i)
-        is_admin = @user.admin?
-        payload = {
-          user_id: @user.id,
-          org_id: @user.org_id,
-          role: @user.role,
-          name: @user.name,
-          email: @user.email_address,
-          auth_time: auth_time.to_i,
-          exp: (is_admin ? 4.hours.from_now.to_i : 24.hours.from_now.to_i),
-        }
-        payload[:hospital_id] = @hospital_id if @hospital_id.present?
-        payload
-      end
-
-      def generate_token_response(auth_time: Time.current.to_i)
-        is_admin = @user.admin?
-        exp_duration = is_admin ? 4.hours : 24.hours
-        token = JsonWebToken.encode(token_payload(auth_time: auth_time), exp_duration.from_now)
-        cookie_exp = is_admin ? nil : 24.hours.from_now
-        set_auth_cookie(token, expires: cookie_exp)
+      def generate_token_response(token)
         handle_response(success: true, data: {
           token: token,
           user: {

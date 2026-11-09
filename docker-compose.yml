@@ -46,6 +46,8 @@ services:
     volumes:
       - ./web-app:/app
       - /app/node_modules
+    environment:
+      VITE_PROXY_TARGET: http://backend:3000
     depends_on:
       - backend
     networks:

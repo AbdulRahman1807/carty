@@ -192,6 +192,8 @@ module Api
           :category_id,
           :status,
           :description,
+          :gst_rate,
+          :hsn_code,
           images: [],
           delete_image_ids: [],
           image_order_ids: [], 

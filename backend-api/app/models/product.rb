@@ -57,6 +57,10 @@ class Product < ApplicationRecord
   validates :org_id, presence: true
   validates :category_id, presence: true
   validates :status, inclusion: { in: STATUSES, message: "%{value} is not a valid status" }
+  # GST rate as a fraction (0.05 = 5%). nil = use the store default rate. Must be one of the
+  # official GST rates; the correct one for a product follows from its HSN classification.
+  validate :gst_rate_is_official, if: -> { gst_rate.present? }
+  validates :hsn_code, format: { with: /\A\d{4,8}\z/, message: "must be 4 to 8 digits" }, allow_blank: true
 
   attr_accessor :remove_image
   before_validation :sanitize_description
@@ -68,6 +72,13 @@ class Product < ApplicationRecord
   validate :validate_image_attachments
 
   private
+
+  def gst_rate_is_official
+    return if GstCalculator.allowed_rate?(gst_rate)
+
+    allowed = GstCalculator::ALLOWED_RATES.map { |r| "#{(r * 100).to_s('F').sub(/\.0\z/, '')}%" }.join(", ")
+    errors.add(:gst_rate, "must be an official GST rate (#{allowed})")
+  end
 
   def enqueue_embedding_sync
     return unless defined?(::Ai) && ::Ai.respond_to?(:enabled?) && ::Ai.enabled?

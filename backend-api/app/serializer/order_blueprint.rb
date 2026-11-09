@@ -6,7 +6,8 @@ class OrderBlueprint < Blueprinter::Base
 
   fields :order_number, :status, :payment_status, :subtotal, :discount, :tax, :shipping_fee, :total,
          :coupon_id, :coupon_code, :pricing_details, :carrier_name, :tracking_number, :tracking_url,
-         :shipped_at, :delivered_at, :cancelled_at, :cancellation_reason, :created_at, :expires_at
+         :shipped_at, :delivered_at, :cancelled_at, :cancellation_reason, :created_at, :expires_at,
+         :invoice_number, :invoiced_at
 
   field :is_expired do |order|
     order.expired?
@@ -28,6 +29,7 @@ class OrderBlueprint < Blueprinter::Base
     options[:view] == :admin || !order.guest?
   }
   association :order_items, blueprint: OrderItemBlueprint
+  association :credit_notes, blueprint: CreditNoteBlueprint
 
   view :admin do
     association :order_fulfillment_events, blueprint: OrderFulfillmentEventBlueprint, view: :admin

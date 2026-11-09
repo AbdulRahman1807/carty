@@ -2,6 +2,7 @@
 class RefundOperation < ApplicationRecord
   belongs_to :payment
   belongs_to :requested_by, class_name: "User", optional: true
+  has_one :credit_note, dependent: :restrict_with_exception
   has_many :reconciliation_anomalies, foreign_key: :existing_refund_operation_id, dependent: :restrict_with_exception, inverse_of: :existing_refund_operation
 
   STATUSES = %w[requested submitted processed failed reconciliation_needed rate_limited].freeze

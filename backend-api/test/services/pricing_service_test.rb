@@ -60,11 +60,11 @@ class PricingServiceTest < ActiveSupport::TestCase
     total = result[:total]
 
     assert_equal 10.0, discount
-    # Tax should be computed on (subtotal - discount)
-    expected_tax = ((subtotal - discount) * 0.18).round(2)
+    # GST is contained in (subtotal - discount) and in shipping (prices are GST-inclusive)
+    expected_tax = (inclusive_gst(subtotal - discount) + inclusive_gst(shipping)).round(2)
     assert_in_delta expected_tax, tax, 0.01
 
-    expected_total = (subtotal - discount + shipping + tax).round(2)
+    expected_total = (subtotal - discount + shipping).round(2)
     assert_equal expected_total, total
 
     assert result[:pricing_details].present?
@@ -139,7 +139,8 @@ class PricingServiceTest < ActiveSupport::TestCase
     result = PricingService.calculate_order(order)
     assert_equal 500.0, result[:subtotal]
     assert_equal 50.0, result[:shipping_fee]
-    assert_equal 90.0, result[:tax] # 500 * 0.18
-    assert_equal 640.0, result[:total] # 500 + 50 + 90
+    # Unpriced order (no snapshot) uses current store rules: GST-inclusive
+    assert_equal (inclusive_gst(500.0) + inclusive_gst(50.0)).round(2), result[:tax]
+    assert_equal 550.0, result[:total]
   end
 end

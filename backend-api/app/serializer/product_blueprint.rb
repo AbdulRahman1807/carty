@@ -9,6 +9,8 @@ class ProductBlueprint < Blueprinter::Base
          :image_url,
          :reviews_count,
          :average_rating,
+         :gst_rate,
+         :hsn_code,
          :created_at,
          :updated_at
 

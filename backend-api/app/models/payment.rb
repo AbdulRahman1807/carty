@@ -1,5 +1,8 @@
 class Payment < ApplicationRecord
   belongs_to :order
+  # Set when this is a second successful payment for an order that was already paid.
+  belongs_to :duplicate_of_payment, class_name: "Payment", optional: true
+  has_many :duplicate_payments, class_name: "Payment", foreign_key: :duplicate_of_payment_id, dependent: :nullify, inverse_of: :duplicate_of_payment
   has_many :payment_events, dependent: :nullify
   has_many :refund_operations, dependent: :destroy
   has_many :reconciliation_anomalies, foreign_key: :existing_payment_id, dependent: :restrict_with_exception, inverse_of: :existing_payment
@@ -40,6 +43,12 @@ class Payment < ApplicationRecord
         ninety_days_ago: 90.days.ago
       )
   }
+
+  scope :duplicates, -> { where.not(duplicate_of_payment_id: nil) }
+
+  def duplicate?
+    duplicate_of_payment_id.present?
+  end
 
   scope :requiring_operator_review, -> {
     where("financial_discrepancy = TRUE OR requires_manual_review = TRUE")

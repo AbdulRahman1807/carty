@@ -1082,7 +1082,7 @@ module Api
       end
 
       def auth_headers_for(user)
-        token = JsonWebToken.encode(user_id: user.id)
+        token = session_token_for(user)
         { "Authorization" => "Bearer #{token}" }
       end
     end

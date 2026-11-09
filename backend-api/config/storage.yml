@@ -32,3 +32,23 @@ local:
 #   service: Mirror
 #   primary: local
 #   mirrors: [ amazon, google, microsoft ]
+
+# S3-compatible storage. Only used when ACTIVE_STORAGE_SERVICE=amazon (not the default).
+# Set AWS_S3_ENDPOINT for non-AWS S3-compatible stores (MinIO, Cloudflare R2, Backblaze B2).
+# Files are private; the app serves them through signed, expiring URLs. Existing local files
+# are NOT moved automatically: run `bin/rails "storage:migrate[local,amazon]"` before switching.
+amazon:
+  service: S3
+  access_key_id: <%= ENV["AWS_ACCESS_KEY_ID"] %>
+  secret_access_key: <%= ENV["AWS_SECRET_ACCESS_KEY"] %>
+  region: <%= ENV.fetch("AWS_REGION", "ap-south-1") %>
+  bucket: <%= ENV["ACTIVE_STORAGE_BUCKET"] %>
+<% if ENV["AWS_S3_ENDPOINT"].present? %>
+  endpoint: <%= ENV["AWS_S3_ENDPOINT"] %>
+  force_path_style: true
+<% end %>
+
+# Second disk service used only by the storage:migrate test.
+test_target:
+  service: Disk
+  root: <%= Rails.root.join("tmp/storage_migration_target") %>

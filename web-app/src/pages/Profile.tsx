@@ -22,6 +22,7 @@ import PaymentAPI, { loadRazorpayScript } from '../api/payment';
 import { addressService, Address, AddressPayload } from '../services/addressService';
 import AddressFormModal from '../components/address/AddressFormModal';
 import { getFlagEmoji } from '../components/ui/CountrySelector';
+import { taxLineLabel } from '../utils/tax';
 
 type Tab = 'profile' | 'orders' | 'wishlist' | 'addresses';
 
@@ -743,7 +744,7 @@ export default function Profile() {
                                     )}
                                     {Number(order.tax) > 0 && (
                                       <div className="flex justify-between text-neutral-600">
-                                        <span>Tax</span>
+                                        <span>{taxLineLabel(order)}</span>
                                         <span className="font-semibold text-neutral-800">₹{Number(order.tax).toLocaleString("en-IN")}</span>
                                       </div>
                                     )}

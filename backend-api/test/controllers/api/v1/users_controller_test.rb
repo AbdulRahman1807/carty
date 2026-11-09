@@ -222,11 +222,7 @@ module Api
       end
 
       test "normal authentication succeeds with token within 90-day session lifetime" do
-        valid_session_token = JWT.encode({
-          user_id: @customer.id,
-          exp: 1.hour.from_now.to_i,
-          auth_time: 30.days.ago.to_i,
-        }, JsonWebToken.secret_key, "HS256")
+        valid_session_token = session_token_for(@customer, exp: 1.hour.from_now, auth_time: 30.days.ago.to_i)
 
         get api_v1_me_url,
             headers: { "Authorization" => "Bearer #{valid_session_token}" },

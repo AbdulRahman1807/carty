@@ -65,7 +65,7 @@ class DraftStorefrontPreviewTest < ActionDispatch::IntegrationTest
 
   # Helper for JWT auth headers
   def auth_headers_for(user)
-    token = JsonWebToken.encode(user_id: user.id, org_id: user.org_id, role: user.role)
+    token = session_token_for(user)
     { "Authorization" => "Bearer #{token}" }
   end
 

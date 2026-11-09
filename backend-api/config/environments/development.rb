@@ -71,5 +71,7 @@ Rails.application.configure do
     host: "localhost",
     port: 3000
   }
-  config.client_url = "http://localhost:5173"
+  config.client_url = ENV["FRONTEND_URL"].presence&.chomp("/") || "http://localhost:5173"
+  # docker compose: the Vite dev server proxies /api to the `backend` service by name.
+  config.hosts << "backend"
 end

@@ -130,6 +130,12 @@ class RazorpayGateway
     end
   end
 
+  # True when this gateway returns canned responses instead of calling Razorpay
+  # (test environment without an injected HTTP stub, or the placeholder dev key).
+  def mock_mode?
+    (Rails.env.test? && !test_http) || key_id == "rzp_test_placeholder_key"
+  end
+
   def test_mode?
     key_id.to_s.start_with?("rzp_test_") || environment != "production"
   end
@@ -283,6 +289,60 @@ class RazorpayGateway
     safe_error = sanitize_error(e.message)
     Rails.logger.error("[RazorpayGateway] Fetch refund failed: #{safe_error}")
     raise GatewayError, "Fetch refund failed: #{safe_error}"
+  end
+
+  # Fetches a payment entity (status is one of created/authorized/captured/refunded/failed).
+  def fetch_payment(payment_id)
+    raise GatewayError, "Payment ID is required" if payment_id.blank?
+
+    if (Rails.env.test? && !test_http) || key_id == "rzp_test_placeholder_key"
+      return OpenStruct.new(id: payment_id, status: "captured", to_h: { "id" => payment_id, "status" => "captured" })
+    end
+
+    response = HTTParty.get(
+      "https://api.razorpay.com/v1/payments/#{payment_id}",
+      basic_auth: { username: key_id, password: key_secret },
+      headers: { "Content-Type" => "application/json", "User-Agent" => "Carty-Gateway/1.0" },
+      timeout: 15
+    )
+
+    handle_http_response(response, "fetch payment")
+  rescue GatewayError
+    raise
+  rescue Timeout::Error, Errno::ECONNRESET, Errno::ECONNREFUSED, SocketError => e
+    raise NetworkTimeoutError.new("Payment gateway network timeout: #{sanitize_error(e.message)}")
+  rescue StandardError => e
+    safe_error = sanitize_error(e.message)
+    Rails.logger.error("[RazorpayGateway] Fetch payment failed: #{safe_error}")
+    raise GatewayError, "Fetch payment failed: #{safe_error}"
+  end
+
+  # Captures an authorized payment (needed when the merchant account uses manual capture).
+  def capture_payment(payment_id:, amount_paise:, currency: "INR")
+    raise GatewayError, "Payment ID is required" if payment_id.blank?
+
+    if (Rails.env.test? && !test_http) || key_id == "rzp_test_placeholder_key"
+      return OpenStruct.new(id: payment_id, status: "captured", amount: amount_paise, currency: currency,
+                            to_h: { "id" => payment_id, "status" => "captured", "amount" => amount_paise, "currency" => currency })
+    end
+
+    response = HTTParty.post(
+      "https://api.razorpay.com/v1/payments/#{payment_id}/capture",
+      basic_auth: { username: key_id, password: key_secret },
+      headers: { "Content-Type" => "application/json", "User-Agent" => "Carty-Gateway/1.0" },
+      body: { amount: amount_paise, currency: currency }.to_json,
+      timeout: 15
+    )
+
+    handle_http_response(response, "capture payment")
+  rescue GatewayError
+    raise
+  rescue Timeout::Error, Errno::ECONNRESET, Errno::ECONNREFUSED, SocketError => e
+    raise NetworkTimeoutError.new("Payment gateway network timeout: #{sanitize_error(e.message)}")
+  rescue StandardError => e
+    safe_error = sanitize_error(e.message)
+    Rails.logger.error("[RazorpayGateway] Capture payment failed: #{safe_error}")
+    raise GatewayError, "Capture payment failed: #{safe_error}"
   end
 
   # Fetches multiple refunds for a payment across pagination pages

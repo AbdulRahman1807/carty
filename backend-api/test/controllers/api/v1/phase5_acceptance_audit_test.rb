@@ -103,7 +103,7 @@ class Api::V1::Phase5AcceptanceAuditTest < ActionDispatch::IntegrationTest
     base_time = 10.minutes.ago.to_i
 
     # Token issued BEFORE password change
-    token_before = JsonWebToken.encode({ user_id: @user.id, auth_time: base_time })
+    token_before = session_token_for(@user, auth_time: base_time)
 
     # Perform password change
     patch "/api/v1/account/password",

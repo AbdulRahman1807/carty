@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_08_140000) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_09_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -168,6 +168,45 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_08_140000) do
     t.index ["org_id"], name: "index_coupons_on_org_id"
   end
 
+  create_table "credit_notes", force: :cascade do |t|
+    t.bigint "org_id", null: false
+    t.bigint "order_id", null: false
+    t.bigint "payment_id", null: false
+    t.bigint "refund_operation_id", null: false
+    t.string "credit_note_number", null: false
+    t.string "fiscal_year", null: false
+    t.datetime "issued_at", null: false
+    t.string "original_invoice_number", null: false
+    t.datetime "original_invoiced_at"
+    t.decimal "amount", precision: 12, scale: 2, null: false
+    t.decimal "taxable_value", precision: 12, scale: 2, null: false
+    t.decimal "tax_amount", precision: 12, scale: 2, null: false
+    t.decimal "cgst", precision: 12, scale: 2, default: "0.0", null: false
+    t.decimal "sgst", precision: 12, scale: 2, default: "0.0", null: false
+    t.decimal "igst", precision: 12, scale: 2, default: "0.0", null: false
+    t.string "supply_type"
+    t.string "place_of_supply"
+    t.jsonb "lines", default: [], null: false
+    t.string "reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["order_id"], name: "index_credit_notes_on_order_id"
+    t.index ["org_id", "credit_note_number"], name: "index_credit_notes_on_org_id_and_credit_note_number", unique: true
+    t.index ["payment_id"], name: "index_credit_notes_on_payment_id"
+    t.index ["refund_operation_id"], name: "index_credit_notes_on_refund_operation_id", unique: true
+    t.check_constraint "amount > 0::numeric AND taxable_value >= 0::numeric AND tax_amount >= 0::numeric", name: "check_credit_notes_amounts"
+  end
+
+  create_table "invoice_sequences", force: :cascade do |t|
+    t.bigint "org_id", null: false
+    t.string "document_type", default: "invoice", null: false
+    t.string "fiscal_year", null: false
+    t.integer "last_number", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["org_id", "document_type", "fiscal_year"], name: "index_invoice_sequences_unique_series", unique: true
+  end
+
   create_table "merchant_payment_configs", force: :cascade do |t|
     t.bigint "org_id", null: false
     t.string "provider", default: "razorpay", null: false
@@ -233,6 +272,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_08_140000) do
     t.decimal "total", precision: 12, scale: 2, default: "0.0"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.decimal "gst_rate", precision: 6, scale: 4
+    t.string "hsn_code"
     t.index ["order_id", "product_id"], name: "index_order_items_on_order_id_and_product_id"
     t.check_constraint "price >= 0::numeric", name: "check_order_items_price_non_negative"
     t.check_constraint "quantity > 0", name: "check_order_items_quantity_positive"
@@ -305,9 +346,12 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_08_140000) do
     t.datetime "cancelled_at"
     t.string "cancellation_reason"
     t.string "guest_token_digest"
+    t.string "invoice_number"
+    t.datetime "invoiced_at"
     t.index ["coupon_id"], name: "index_orders_on_coupon_id"
     t.index ["guest_token_digest"], name: "index_orders_on_guest_token_digest"
     t.index ["order_number"], name: "index_orders_on_order_number", unique: true
+    t.index ["org_id", "invoice_number"], name: "index_orders_on_org_id_and_invoice_number", unique: true, where: "(invoice_number IS NOT NULL)"
     t.index ["org_id", "status"], name: "index_orders_on_org_id_and_status"
     t.index ["tracking_number"], name: "index_orders_on_tracking_number"
     t.index ["user_id", "status"], name: "index_orders_on_user_id_and_status"
@@ -360,13 +404,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_08_140000) do
     t.boolean "financial_discrepancy", default: false, null: false
     t.boolean "requires_manual_review", default: false, null: false
     t.datetime "last_refund_audited_at"
+    t.bigint "duplicate_of_payment_id"
+    t.index ["duplicate_of_payment_id"], name: "index_payments_on_duplicate_of_payment_id"
     t.index ["financial_discrepancy"], name: "index_payments_on_financial_discrepancy", where: "(financial_discrepancy = true)"
     t.index ["gateway_payment_id"], name: "index_payments_on_gateway_payment_id"
     t.index ["order_id"], name: "index_payments_on_order_id"
     t.index ["order_id"], name: "index_unique_pending_payment_per_order", unique: true, where: "((status)::text = 'pending'::text)"
     t.index ["payment_reference"], name: "index_payments_on_payment_reference", unique: true
     t.index ["requires_manual_review"], name: "index_payments_on_requires_manual_review", where: "(requires_manual_review = true)"
-    t.index ["status", "last_refund_audited_at"], name: "index_payments_on_refund_audit_rotation", where: "((status)::text = ANY (ARRAY[('completed'::character varying)::text, ('partially_refunded'::character varying)::text, ('refunded'::character varying)::text]))"
+    t.index ["status", "last_refund_audited_at"], name: "index_payments_on_refund_audit_rotation", where: "((status)::text = ANY ((ARRAY['completed'::character varying, 'partially_refunded'::character varying, 'refunded'::character varying])::text[]))"
     t.check_constraint "amount > 0::numeric", name: "check_payments_amount_positive"
   end
 
@@ -412,6 +458,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_08_140000) do
     t.string "embedding_source_hash"
     t.datetime "embedded_at"
     t.string "embedding_model"
+    t.decimal "gst_rate", precision: 6, scale: 4
+    t.string "hsn_code"
     t.index ["category_id"], name: "index_products_on_category_id"
     t.index ["embedding"], name: "index_products_on_embedding_cosine", opclass: :vector_cosine_ops, using: :hnsw
     t.index ["embedding_model"], name: "index_products_on_embedding_model"
@@ -419,6 +467,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_08_140000) do
     t.index ["org_id"], name: "index_products_on_org_id"
     t.index ["status", "created_at"], name: "index_products_on_status_and_created_at"
     t.index ["status"], name: "index_products_on_status"
+    t.check_constraint "gst_rate IS NULL OR gst_rate >= 0::numeric AND gst_rate <= 0.40", name: "check_products_gst_rate_range"
   end
 
   create_table "reconciliation_anomalies", force: :cascade do |t|
@@ -479,7 +528,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_08_140000) do
     t.index ["payment_id"], name: "index_refund_operations_on_payment_id"
     t.index ["requested_by_id"], name: "index_refund_operations_on_requested_by_id"
     t.index ["requires_manual_review"], name: "index_refund_operations_on_manual_review", where: "(requires_manual_review = true)"
-    t.index ["status", "claim_expires_at", "next_reconciliation_at"], name: "index_refund_operations_on_claim_poll", where: "((status)::text = ANY (ARRAY[('submitted'::character varying)::text, ('reconciliation_needed'::character varying)::text, ('rate_limited'::character varying)::text]))"
+    t.index ["status", "claim_expires_at", "next_reconciliation_at"], name: "index_refund_operations_on_claim_poll", where: "((status)::text = ANY ((ARRAY['submitted'::character varying, 'reconciliation_needed'::character varying, 'rate_limited'::character varying])::text[]))"
     t.index ["status"], name: "index_refund_operations_on_status"
   end
 
@@ -646,6 +695,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_08_140000) do
     t.datetime "revoked_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "jti"
+    t.datetime "authenticated_at"
+    t.datetime "last_refreshed_at"
+    t.string "previous_jti"
+    t.datetime "rotated_at"
+    t.string "retired_jtis", default: [], null: false, array: true
+    t.index ["jti"], name: "index_user_sessions_on_jti", unique: true
+    t.index ["previous_jti"], name: "index_user_sessions_on_previous_jti"
+    t.index ["user_id", "revoked_at"], name: "index_user_sessions_on_user_id_and_revoked_at"
     t.index ["user_id"], name: "index_user_sessions_on_user_id"
   end
 
@@ -683,6 +741,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_08_140000) do
   add_foreign_key "carts", "organizations", column: "org_id"
   add_foreign_key "carts", "users"
   add_foreign_key "categories", "organizations", column: "org_id"
+  add_foreign_key "credit_notes", "orders"
+  add_foreign_key "credit_notes", "organizations", column: "org_id"
+  add_foreign_key "credit_notes", "payments"
+  add_foreign_key "credit_notes", "refund_operations"
+  add_foreign_key "invoice_sequences", "organizations", column: "org_id"
   add_foreign_key "merchant_payment_configs", "organizations", column: "org_id", on_delete: :cascade
   add_foreign_key "order_fulfillment_events", "orders"
   add_foreign_key "order_fulfillment_events", "organizations", column: "org_id"
@@ -701,6 +764,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_08_140000) do
   add_foreign_key "orders", "users"
   add_foreign_key "payment_events", "payments"
   add_foreign_key "payments", "orders"
+  add_foreign_key "payments", "payments", column: "duplicate_of_payment_id"
   add_foreign_key "product_attributes", "products"
   add_foreign_key "product_variants", "products"
   add_foreign_key "products", "categories"

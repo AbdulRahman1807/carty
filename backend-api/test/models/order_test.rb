@@ -145,7 +145,7 @@ class OrderTest < ActiveSupport::TestCase
     # Store changes business settings (e.g., shipping rate jumps from 50 to 150, tax rate changes to 28%)
     @org.update!(business_settings: {
       "shipping_flat_rate" => 150.0,
-      "tax_rate" => 0.28
+      "tax_rate" => 0.40
     })
 
     # Saving or updating the historical order must NOT reprice it using the new settings
@@ -304,7 +304,7 @@ class OrderTest < ActiveSupport::TestCase
     # Drift store settings
     @org.update!(business_settings: {
       "shipping_flat_rate" => 200.0,
-      "tax_rate" => 0.28
+      "tax_rate" => 0.40
     })
 
     result = PricingService.calculate_order(order)
@@ -605,7 +605,9 @@ class OrderTest < ActiveSupport::TestCase
     assert order.update(status: "shipped", tracking_number: "TRK-VALID-123")
     assert order.update(status: "delivered")
 
-    # 3. Cancellation / Return / Refund transitions
+    # 3. Return / Refund / Cancellation transitions
+    assert order.update(status: "return_requested")
+    assert order.update(status: "return_approved")
     assert order.update(status: "cancelled", payment_status: "refunded")
 
     assert_equal 168.0, order.reload.total.to_f
@@ -682,6 +684,7 @@ class OrderTest < ActiveSupport::TestCase
     assert_equal "confirmed", order.status
     assert_equal "paid", order.payment_status
 
+    assert order.update(status: "shipped")
     assert order.update(status: "delivered")
     assert_equal "delivered", order.reload.status
     assert_equal 0.0, order.total.to_f

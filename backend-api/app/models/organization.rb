@@ -132,6 +132,12 @@ class Organization < ApplicationRecord
     "remote_surcharge" => 100.00,
     "tax_rate" => 0.18,
     "tax_name" => "GST (18%)",
+    "prices_include_tax" => true,
+    "gst_state" => nil,
+    "shipping_tax_method" => "highest_rate",
+    "invoice_prefix" => "INV",
+    "credit_note_prefix" => "CN",
+    "auto_refund_duplicate_payments" => false,
     "return_window_days" => 14
   }.freeze
 
@@ -265,6 +271,7 @@ class Organization < ApplicationRecord
         shipping_flat_rate: eff_biz["shipping_flat_rate"].to_f,
         tax_rate: eff_biz["tax_rate"].to_f,
         tax_name: eff_biz["tax_name"].to_s,
+        prices_include_tax: eff_biz["prices_include_tax"].nil? ? true : ActiveModel::Type::Boolean.new.cast(eff_biz["prices_include_tax"]),
         return_window_days: eff_biz["return_window_days"].to_i
       }
     }
@@ -502,6 +509,33 @@ class Organization < ApplicationRecord
       if val.nil? || val.to_f < 0.0 || val.to_f > 1.0
         errors.add(:business_settings, "tax_rate must be between 0.0 and 1.0")
       end
+    end
+
+    if business_settings.key?("tax_rate") && !business_settings["tax_rate"].nil? && !GstCalculator.allowed_rate?(business_settings["tax_rate"])
+      errors.add(:business_settings, "tax_rate must be an official GST rate (0, 0.0025, 0.015, 0.03, 0.05, 0.18 or 0.40)")
+    end
+
+    if business_settings["shipping_tax_method"].present? && !GstCalculator::SHIPPING_TAX_METHODS.include?(business_settings["shipping_tax_method"].to_s)
+      errors.add(:business_settings, "shipping_tax_method must be one of #{GstCalculator::SHIPPING_TAX_METHODS.join(', ')}")
+    end
+
+    if business_settings["gst_state"].present?
+      configured_state = GstCalculator.normalize_state(business_settings["gst_state"])
+      gstin_state = GstCalculator.gstin_state(self)
+      if configured_state.nil?
+        errors.add(:business_settings, "gst_state must be a valid Indian state or union territory")
+      elsif gstin_state && !gstin_state.casecmp?(configured_state)
+        errors.add(:business_settings, "gst_state (#{configured_state}) does not match the state of the GSTIN (#{gstin_state})")
+      end
+    end
+
+    %w[invoice_prefix credit_note_prefix].each do |key|
+      if business_settings[key].present? && !business_settings[key].to_s.match?(/\A[A-Za-z0-9]{1,4}\z/)
+        errors.add(:business_settings, "#{key} must be 1 to 4 letters or digits")
+      end
+    end
+    if InvoiceSequence.prefix_for(self, "invoice") == InvoiceSequence.prefix_for(self, "credit_note")
+      errors.add(:business_settings, "credit_note_prefix must differ from invoice_prefix")
     end
 
     if business_settings.key?("return_window_days")

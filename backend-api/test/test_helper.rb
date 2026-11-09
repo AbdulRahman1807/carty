@@ -41,13 +41,26 @@ module ActiveSupport
     end
 
     # Add more helper methods to be used by all tests here...
-    def auth_headers_for(user)
-      token = JsonWebToken.encode(
-        user_id: user.id,
-        org_id: user.org_id,
-        tenant_slug: user.organization&.slug,
-        role: user.role
+    # GST contained in a tax-inclusive amount, rounded half-up like GstCalculator.
+    def inclusive_gst(amount, rate = 0.18)
+      amount = BigDecimal(amount.to_s)
+      (amount - (amount / (1 + BigDecimal(rate.to_s))).round(2, BigDecimal::ROUND_HALF_UP)).to_f
+    end
+
+    # Mints a token backed by a real UserSession (tokens without a live session are rejected).
+    # `exp` / `auth_time` let tests build expired or aged tokens for refresh scenarios.
+    def session_token_for(user, exp: nil, auth_time: Time.current.to_i, **claims)
+      session, token = UserSession.issue!(user, auth_time: auth_time)
+      return token if exp.nil? && claims.empty?
+
+      JsonWebToken.encode(
+        { user_id: user.id, org_id: user.org_id, role: user.role, jti: session.jti, auth_time: auth_time.to_i }.merge(claims),
+        exp || UserSession.access_ttl_for(user).from_now
       )
+    end
+
+    def auth_headers_for(user)
+      token = session_token_for(user)
       headers = { "Authorization" => "Bearer #{token}" }
       headers["X-Tenant-Slug"] = user.organization.slug if user&.organization&.slug.present?
       headers

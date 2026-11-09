@@ -7,6 +7,7 @@ class CouponValidator
     :coupon,
     :discount_amount,
     :eligible_subtotal,
+    :eligible_item_indexes,
     :error_code,
     :error_message,
     keyword_init: true
@@ -79,7 +80,8 @@ class CouponValidator
         []
       end
 
-      items.each do |item|
+      eligible_item_indexes = []
+      items.each_with_index do |item, index|
         v_id = item[:product_variant_id] || item["product_variant_id"]
         prod_id = item[:product_id] || item["product_id"]
         product = variants_by_id[v_id]&.product || products_by_id[prod_id]
@@ -88,9 +90,11 @@ class CouponValidator
         if has_category_restriction
           if product && allowed_category_ids.include?(product.category_id)
             eligible_subtotal_bd += item_total
+            eligible_item_indexes << index
           end
         else
           eligible_subtotal_bd += item_total
+          eligible_item_indexes << index
         end
       end
 
@@ -113,6 +117,7 @@ class CouponValidator
         coupon: coupon,
         discount_amount: discount_bd,
         eligible_subtotal: eligible_subtotal_bd,
+        eligible_item_indexes: eligible_item_indexes,
         error_code: nil,
         error_message: nil
       )
@@ -150,6 +155,7 @@ class CouponValidator
         coupon: coupon,
         discount_amount: BigDecimal("0.00"),
         eligible_subtotal: BigDecimal("0.00"),
+        eligible_item_indexes: [],
         error_code: code,
         error_message: message
       )

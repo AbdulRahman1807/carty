@@ -538,7 +538,7 @@ class AiEnabledTest < ActionDispatch::IntegrationTest
       )
       assert order.persisted?
       assert_equal 119.98, order.reload.subtotal.to_f
-      assert_equal 141.58, order.reload.total.to_f
+      assert_equal 119.98, order.reload.total.to_f # GST-inclusive prices; no shipping without address
     end
   end
 end

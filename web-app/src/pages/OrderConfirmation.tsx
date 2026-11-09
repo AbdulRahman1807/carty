@@ -15,6 +15,7 @@ import Button from '../components/ui/Button';
 import ErrorState from '../components/ui/ErrorState';
 import { Skeleton } from '../components/ui/Skeleton';
 import { toast } from 'react-toastify';
+import { taxLineLabel } from '../utils/tax';
 
 export interface OrderItem {
   id: number;
@@ -51,6 +52,8 @@ export interface OrderDetail {
   tax: number | string;
   shipping_fee: number | string;
   total: number | string;
+  pricing_details?: any;
+  invoice_number?: string | null;
   coupon_code?: string;
   carrier_name?: string;
   tracking_number?: string;
@@ -431,6 +434,11 @@ export default function OrderConfirmation() {
               {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
             </button>
           </div>
+          {order.invoice_number && (
+            <p className="mt-2 text-xs text-neutral-500">
+              Tax invoice: <span className="font-mono font-semibold text-neutral-700">{order.invoice_number}</span>
+            </p>
+          )}
 
           {/* Badges Row */}
           <div className="flex flex-wrap items-center justify-center gap-2 mt-4">
@@ -572,7 +580,7 @@ export default function OrderConfirmation() {
                 )}
 
                 <div className="flex justify-between text-neutral-600">
-                  <span>Taxes (GST)</span>
+                  <span>{taxLineLabel(order)}</span>
                   <span className="font-medium text-neutral-900">{formatPrice(order.tax)}</span>
                 </div>
 

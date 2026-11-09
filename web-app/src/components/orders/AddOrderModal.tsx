@@ -188,8 +188,10 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
     }, 0);
   }, [draft.items, products]);
 
-  const taxAmount = subtotal * 0.18;
-  const total = subtotal + taxAmount + draft.shipping_fee;
+  // Estimate only; the server computes authoritative GST. Prices are GST-inclusive.
+  const grossWithShipping = subtotal + draft.shipping_fee;
+  const taxAmount = grossWithShipping - grossWithShipping / 1.18;
+  const total = grossWithShipping;
 
   /* ── Save ── */
   const handleSave = () => {
@@ -473,7 +475,7 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
 
                     {/* Tax */}
                     <div className="flex items-center justify-between text-slate-600">
-                      <span>Tax (18%)</span>
+                      <span>GST (included, est. 18%)</span>
                       <span className="font-semibold text-slate-900">
                         ₹{taxAmount.toFixed(2)}
                       </span>

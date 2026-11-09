@@ -159,7 +159,7 @@ export default function TermsOfService() {
               3. Product Offerings, Pricing & Taxes
             </h2>
             <p>
-              All product prices are quoted in Indian Rupees (INR) and are inclusive of applicable Goods and Services Tax (GST at 18%) unless explicitly itemized otherwise during checkout.
+              All product prices are quoted in Indian Rupees (INR) and are inclusive of applicable Goods and Services Tax (GST) at the rate applicable to each product. The GST contained in your order is shown at checkout and on your tax invoice.
             </p>
             <ul className="list-disc pl-5 space-y-1.5 text-xs text-neutral-600">
               <li>{storeName} reserves the right to correct typographical pricing errors before order confirmation.</li>

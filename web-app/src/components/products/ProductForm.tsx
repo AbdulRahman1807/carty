@@ -21,9 +21,24 @@ interface Product {
     description?: string;
     category_id: number;
     status: string;
+    gst_rate?: number | string | null;
+    hsn_code?: string | null;
     variants?: ProductVariant[];
     images?: string[];
 }
+
+// Official GST rates (post Sept-2025 reform). The right one depends on the product's HSN
+// classification; confirm with a tax advisor. "" = use the store's default rate.
+const GST_RATE_OPTIONS = [
+    { value: "", label: "Store default" },
+    { value: "0", label: "0% (exempt / nil-rated)" },
+    { value: "0.0025", label: "0.25% (rough diamonds)" },
+    { value: "0.015", label: "1.5% (cut & polished diamonds)" },
+    { value: "0.03", label: "3% (gold, silver, jewellery)" },
+    { value: "0.05", label: "5%" },
+    { value: "0.18", label: "18%" },
+    { value: "0.4", label: "40%" },
+];
 
 interface Props {
     initialData?: Product;
@@ -41,6 +56,8 @@ type FormData = {
     price: string;
     stock: string;
     status: "active" | "inactive" | "archived";
+    gst_rate: string;
+    hsn_code: string;
 };
 
 type FormErrors = {
@@ -62,6 +79,8 @@ export default function ProductForm({
         price: String(initialData?.variants?.[0]?.price || ""),
         stock: String(initialData?.variants?.[0]?.stock || ""),
         status: (initialData?.status as any) || "active",
+        gst_rate: initialData?.gst_rate === null || initialData?.gst_rate === undefined ? "" : String(Number(initialData.gst_rate)),
+        hsn_code: initialData?.hsn_code || "",
     });
 
     const [newImages, setNewImages] = useState<File[]>([]);
@@ -103,6 +122,8 @@ export default function ProductForm({
             nextErrors.price = "Valid price required";
         if (!form.stock || Number(form.stock) < 0)
             nextErrors.stock = "Valid stock required";
+        if (form.hsn_code.trim() && !/^\d{4,8}$/.test(form.hsn_code.trim()))
+            nextErrors.hsn_code = "HSN code must be 4 to 8 digits";
 
         setErrors(nextErrors);
         return Object.keys(nextErrors).length === 0;
@@ -126,6 +147,8 @@ export default function ProductForm({
             category_id: Number(form.category_id),
             description: form.description,
             status: form.status,
+            gst_rate: form.gst_rate,
+            hsn_code: form.hsn_code.trim(),
             images: newImages,
         };
 
@@ -275,6 +298,36 @@ export default function ProductForm({
                     <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                 </div>
             </Field>
+
+            {/* GST classification */}
+            <div className="grid grid-cols-2 gap-4">
+                <Field label="GST Rate" hint="Prices are entered inclusive of GST">
+                    <div className="relative">
+                        <select
+                            value={form.gst_rate}
+                            onChange={(e) => handleChange("gst_rate", e.target.value)}
+                            className={`${inputClass(false)} appearance-none pr-8 cursor-pointer`}
+                        >
+                            {GST_RATE_OPTIONS.map((o) => (
+                                <option key={o.value} value={o.value}>{o.label}</option>
+                            ))}
+                        </select>
+                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                    </div>
+                </Field>
+                <Field label="HSN Code" hint="4–8 digits, printed on tax invoices">
+                    <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={8}
+                        value={form.hsn_code}
+                        onChange={(e) => handleChange("hsn_code", e.target.value.replace(/\D/g, ""))}
+                        placeholder="e.g. 6109"
+                        className={inputClass(!!errors.hsn_code)}
+                    />
+                    {errors.hsn_code && <p className="text-xs text-red-500 mt-1">{errors.hsn_code}</p>}
+                </Field>
+            </div>
 
             {/* Images */}
             <Field label="Product Images" hint="Upload multiple images">

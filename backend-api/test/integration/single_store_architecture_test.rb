@@ -42,7 +42,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
   end
 
   def token_headers_for(user)
-    token = JsonWebToken.encode(user_id: user.id, org_id: user.org_id, role: user.role)
+    token = session_token_for(user)
     { "Authorization" => "Bearer #{token}", "Content-Type" => "application/json" }
   end
 
@@ -104,7 +104,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
 
     # Expired token
-    expired_token = JsonWebToken.encode({ user_id: @customer.id, org_id: @store.id, role: "customer" }, 1.hour.ago)
+    expired_token = session_token_for(@customer, exp: 1.hour.ago)
     get "/api/v1/me", headers: { "Authorization" => "Bearer #{expired_token}" }
     assert_response :unauthorized
   end

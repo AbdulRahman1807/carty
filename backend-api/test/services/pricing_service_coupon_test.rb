@@ -31,10 +31,10 @@ class PricingServiceCouponTest < ActiveSupport::TestCase
 
     subtotal = (29.99 * 2).round(2) # 59.98
     expected_discount = (subtotal * 0.10).round(2) # 6.00
-    taxable_amount = subtotal - expected_discount # 53.98
-    expected_tax = (taxable_amount * 0.18).round(2) # 18% standard GST
-    # Standard shipping under 1000 threshold is 50.0
-    expected_total = (taxable_amount + 50.0 + expected_tax).round(2)
+    net_goods = subtotal - expected_discount # 53.98
+    # GST-inclusive pricing: 18% GST contained in goods and in the 50.0 standard shipping fee
+    expected_tax = (inclusive_gst(net_goods) + inclusive_gst(50.0)).round(2)
+    expected_total = (net_goods + 50.0).round(2)
 
     assert_equal subtotal, result[:subtotal]
     assert_equal expected_discount, result[:discount]
