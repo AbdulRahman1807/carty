@@ -23,7 +23,9 @@ module Api
       # Strict (non-mock) gateway whose HTTP calls are replaced. `fetch` may be a single
       # response or an array returned in sequence; `capture` may be a response or an exception.
       def fake_gateway(fetch: nil, capture: nil, fetch_error: nil)
-        gw = RazorpayGateway.new(key_id: RazorpayService.key_id, key_secret: RazorpayService.key_secret, webhook_secret: RazorpayService.webhook_secret, environment: "test")
+        # A non-placeholder key: with the placeholder key (CI has no RAZORPAY_* env) the gateway
+        # reports mock mode, which would relax the strict field checks this test relies on.
+        gw = RazorpayGateway.new(key_id: "rzp_test_strict_capture_check", key_secret: RazorpayService.key_secret, webhook_secret: RazorpayService.webhook_secret, environment: "test")
         gw.test_http = true # disables canned responses => strict field checks apply
         calls = @calls
         fetches = Array.wrap(fetch).dup
