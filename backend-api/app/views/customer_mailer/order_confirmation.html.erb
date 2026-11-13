@@ -51,7 +51,7 @@
             <% end %>
           </td>
           <td style="padding: 10px; text-align: center; color: #475569;"><%= item.quantity %></td>
-          <td style="padding: 10px 0; text-align: right; color: #1e293b; font-weight: 500;">₹<%= sprintf('%.2f', item.price.to_f * item.quantity) %></td>
+          <td style="padding: 10px 0; text-align: right; color: #1e293b; font-weight: 500;"><%= inr(item.price.to_d * item.quantity) %></td>
         </tr>
       <% end %>
     </tbody>
@@ -61,20 +61,27 @@
     <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
       <tr>
         <td style="padding: 4px 0; color: #64748b;">Subtotal:</td>
-        <td style="padding: 4px 0; text-align: right; color: #1e293b;">₹<%= sprintf('%.2f', @order.subtotal.to_f) %></td>
+        <td style="padding: 4px 0; text-align: right; color: #1e293b;"><%= inr(@order.subtotal) %></td>
       </tr>
+      <% if @order.discount.to_d.positive? %>
       <tr>
-        <td style="padding: 4px 0; color: #64748b;">Tax (18% GST):</td>
-        <td style="padding: 4px 0; text-align: right; color: #1e293b;">₹<%= sprintf('%.2f', @order.tax.to_f) %></td>
+        <td style="padding: 4px 0; color: #16a34a;">Discount<% if @order.coupon_code.present? %> (<%= @order.coupon_code %>)<% end %>:</td>
+        <td style="padding: 4px 0; text-align: right; color: #16a34a;">-<%= inr(@order.discount) %></td>
       </tr>
+      <% end %>
       <tr>
         <td style="padding: 4px 0; color: #64748b;">Shipping:</td>
-        <td style="padding: 4px 0; text-align: right; color: #1e293b;">₹<%= sprintf('%.2f', @order.shipping_fee.to_f) %></td>
+        <td style="padding: 4px 0; text-align: right; color: #1e293b;"><%= inr(@order.shipping_fee) %></td>
       </tr>
       <tr style="font-size: 16px; font-weight: 700; color: #0f172a;">
         <td style="padding: 8px 0; border-top: 1px solid #e2e8f0;">Total Paid:</td>
-        <td style="padding: 8px 0; text-align: right; border-top: 1px solid #e2e8f0; color: #2563eb;">₹<%= sprintf('%.2f', @order.total.to_f) %></td>
+        <td style="padding: 8px 0; text-align: right; border-top: 1px solid #e2e8f0; color: #2563eb;"><%= inr(@order.total) %></td>
       </tr>
+      <% if (gst_line = gst_summary_line(@order)) %>
+      <tr>
+        <td colspan="2" style="padding: 2px 0; text-align: right; font-size: 12px; color: #64748b;"><%= gst_line %></td>
+      </tr>
+      <% end %>
     </table>
   </div>
 

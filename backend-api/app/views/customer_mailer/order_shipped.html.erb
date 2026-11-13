@@ -1,0 +1,34 @@
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1e293b; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;">
+  <%= render "emails/header", title: "Your order is on its way", accent: "#6366f1" %>
+
+  <p style="font-size: 16px; line-height: 1.5;">Hello <strong><%= @customer_name %></strong>,</p>
+  <p style="font-size: 15px; line-height: 1.5; color: #334155;">
+    Good news: order <strong><%= @order.order_number %></strong> has shipped<% if @order.shipped_at %> on <%= email_date(@order.shipped_at) %><% end %>.
+  </p>
+
+  <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; margin: 20px 0;">
+    <table role="presentation" style="width: 100%; border-collapse: collapse; font-size: 14px;">
+      <tr>
+        <td style="color: #64748b; padding: 4px 0;">Courier:</td>
+        <td style="font-weight: 600; text-align: right; color: #0f172a;"><%= @order.carrier_name %></td>
+      </tr>
+      <tr>
+        <td style="color: #64748b; padding: 4px 0;">Tracking number:</td>
+        <td style="text-align: right; font-family: monospace; color: #0f172a;"><%= @order.tracking_number %></td>
+      </tr>
+    </table>
+  </div>
+
+  <% if @order.tracking_url.present? %>
+    <%= render "emails/button", url: @order.tracking_url, label: "Track your package" %>
+  <% end %>
+
+  <%= render "emails/items", lines: @order_lines, show_prices: false, heading: "In this shipment" %>
+  <%= render "emails/address", order: @order %>
+
+  <% if @order_url %>
+    <p style="font-size: 14px; color: #475569; margin-top: 20px;"><a href="<%= @order_url %>" style="color: #2563eb;">View your order</a></p>
+  <% end %>
+
+  <%= render "emails/footer" %>
+</div>

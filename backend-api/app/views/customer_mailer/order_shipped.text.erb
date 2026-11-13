@@ -1,0 +1,18 @@
+YOUR ORDER IS ON ITS WAY - <%= @store_name %>
+=======================================
+Hello <%= @customer_name %>,
+
+Good news: order <%= @order.order_number %> has shipped<% if @order.shipped_at %> on <%= email_date(@order.shipped_at) %><% end %>.
+
+Courier:          <%= @order.carrier_name %>
+Tracking number:  <%= @order.tracking_number %>
+<% if @order.tracking_url.present? -%>
+Track it:         <%= @order.tracking_url %>
+<% end -%>
+
+<%= render "emails/items", lines: @order_lines, show_prices: false, heading: "In this shipment" %>
+<%= render "emails/address", order: @order %>
+<% if @order_url -%>
+View your order: <%= @order_url %>
+<% end -%>
+<%= render "emails/footer" %>

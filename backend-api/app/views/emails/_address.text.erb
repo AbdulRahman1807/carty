@@ -1,0 +1,9 @@
+<%# locals: (order:, heading: "Delivery address") %>
+<% lines = address_lines(order) -%>
+<% if lines.any? -%>
+<%= heading.upcase %>
+---------------------------------------
+<% lines.each do |line| -%>
+<%= line %>
+<% end -%>
+<% end -%>

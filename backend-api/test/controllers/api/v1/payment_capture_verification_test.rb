@@ -212,10 +212,11 @@ module Api
       end
 
       test "webhook first, then verify: second arrival is a no-op with a single confirmation email" do
-        assert_enqueued_jobs 1, only: CustomerNotificationJob do
-          captured_webhook!
-          verify!(fake_gateway(fetch: entity("captured")))
-        end
+        captured_webhook!
+        verify!(fake_gateway(fetch: entity("captured")))
+        sent = enqueued_jobs.select { |j| j["job_class"] == "NotificationJob" }.map { |j| j["arguments"].first }
+        assert_equal 1, sent.count("order_confirmation"), "one confirmation email"
+        assert_equal 1, sent.count("staff_new_order"), "one new-order alert to staff"
         assert_response :success
         assert_equal "confirmed", @order.reload.status
         assert_equal 1, @order.payments.where(status: "completed").count

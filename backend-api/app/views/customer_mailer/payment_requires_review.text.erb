@@ -1,8 +1,8 @@
-CARTY - PAYMENT RECEIVED (UNDER REVIEW)
+PAYMENT RECEIVED (UNDER REVIEW) - <%= @store_name %>
 =======================================
 Hello <%= @customer_name %>,
 
-We have received your payment of ₹<%= sprintf('%.2f', @order.total.to_f) %> for Order <%= @order.order_number %>.
+We have received your payment of <%= inr(@order.total) %> for Order <%= @order.order_number %>.
 
 STATUS: UNDER ADMINISTRATIVE REVIEW
 ---------------------------------------

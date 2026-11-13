@@ -603,6 +603,9 @@ module Api
             actor: current_user,
             notes: params[:notes]
           )
+          # The customer was told the payment is under review; now confirm the order. Sent at
+          # most once per order, so an order confirmed before it was flagged isn't re-confirmed.
+          Notifications.deliver_later("order_confirmation", @order)
         end
         true
       end

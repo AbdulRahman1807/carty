@@ -256,7 +256,8 @@ module Api
           :invoice_prefix,
           :credit_note_prefix,
           :auto_refund_duplicate_payments,
-          :return_window_days
+          :return_window_days,
+          order_notification_emails: []
         )
       end
     end

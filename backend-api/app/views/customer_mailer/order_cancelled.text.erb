@@ -1,0 +1,21 @@
+ORDER CANCELLED - <%= @store_name %>
+=======================================
+Hello <%= @customer_name %>,
+
+<% if @cancelled_by_customer -%>
+As you requested, order <%= @order.order_number %> has been cancelled.
+<% else -%>
+We're sorry: we've had to cancel order <%= @order.order_number %>.
+<% end -%>
+
+<% if @was_paid -%>
+<% if @refund_amount.positive? -%>
+A refund of <%= inr(@refund_amount) %> has been started to your original payment method.
+<% else -%>
+The amount you paid will be refunded to your original payment method.
+<% end -%>
+We'll email you once it's processed; banks usually take 5 to 7 business days to show it.
+
+<% end -%>
+<%= render "emails/items", lines: @order_lines, show_prices: true, heading: "Cancelled items" %>
+<%= render "emails/footer" %>

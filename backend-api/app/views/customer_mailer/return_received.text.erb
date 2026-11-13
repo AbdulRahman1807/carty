@@ -1,0 +1,15 @@
+WE'VE RECEIVED YOUR RETURN - <%= @store_name %>
+=======================================
+Hello <%= @customer_name %>,
+
+The items you returned from order <%= @order.order_number %> have reached us<% if @order_return.received_at %> (<%= email_date(@order_return.received_at) %>)<% end %>.
+
+<%= render "emails/items", lines: @return_lines, show_prices: false, heading: "Items received" %>
+<% if @refund_started.positive? -%>
+A refund of <%= inr(@refund_started) %> has been started to your original payment method.
+We'll email you once it's processed; banks usually take 5 to 7 business days to show it.
+<% elsif @order_return.refund_amount.to_d.positive? -%>
+Your refund of <%= inr(@order_return.refund_amount) %> will be started shortly.
+We'll email you once it's processed; banks usually take 5 to 7 business days to show it.
+<% end -%>
+<%= render "emails/footer" %>

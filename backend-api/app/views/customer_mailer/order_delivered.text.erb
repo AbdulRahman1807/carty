@@ -1,0 +1,13 @@
+YOUR ORDER HAS BEEN DELIVERED - <%= @store_name %>
+=======================================
+Hello <%= @customer_name %>,
+
+Order <%= @order.order_number %> was delivered<% if @order.delivered_at %> on <%= email_date(@order.delivered_at) %><% end %>. We hope you love it.
+
+<%= render "emails/items", lines: @order_lines, show_prices: false, heading: "Delivered items" %>
+<% if @return_deadline -%>
+Something not right? You can request a return until <%= email_date(@return_deadline) %><% if @order_url %> from your order page: <%= @order_url %><% end %>.
+<% end -%>
+
+If you didn't receive this package, please contact us right away.
+<%= render "emails/footer" %>

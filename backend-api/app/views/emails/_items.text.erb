@@ -1,0 +1,6 @@
+<%# locals: (lines:, show_prices: true, heading: "Items") %>
+<%= heading.upcase %>
+---------------------------------------
+<% lines.each do |line| -%>
+* <%= line[:label] %> x <%= line[:quantity] %><% if show_prices %>  <%= inr(line[:total]) %><% end %>
+<% end -%>

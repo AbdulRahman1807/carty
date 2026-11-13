@@ -1,0 +1,22 @@
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1e293b; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;">
+  <%= render "emails/header", title: "Your order has been delivered", accent: "#10b981" %>
+
+  <p style="font-size: 16px; line-height: 1.5;">Hello <strong><%= @customer_name %></strong>,</p>
+  <p style="font-size: 15px; line-height: 1.5; color: #334155;">
+    Order <strong><%= @order.order_number %></strong> was delivered<% if @order.delivered_at %> on <%= email_date(@order.delivered_at) %><% end %>. We hope you love it.
+  </p>
+
+  <%= render "emails/items", lines: @order_lines, show_prices: false, heading: "Delivered items" %>
+
+  <% if @return_deadline %>
+    <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; margin: 20px 0;">
+      <p style="margin: 0; font-size: 14px; color: #334155; line-height: 1.5;">
+        Something not right? You can request a return until <strong><%= email_date(@return_deadline) %></strong><% if @order_url %> from <a href="<%= @order_url %>" style="color: #2563eb;">your order page</a><% end %>.
+      </p>
+    </div>
+  <% end %>
+
+  <p style="font-size: 14px; color: #475569;">If you didn't receive this package, please contact us right away.</p>
+
+  <%= render "emails/footer" %>
+</div>

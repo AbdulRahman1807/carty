@@ -134,6 +134,7 @@ export interface StorefrontAdminResponse {
     invoice_prefix?: string;
     credit_note_prefix?: string;
     return_window_days: number;
+    order_notification_emails?: string[];
   };
   tax_registration?: TaxRegistration;
 }

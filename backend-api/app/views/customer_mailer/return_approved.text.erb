@@ -1,0 +1,17 @@
+RETURN APPROVED - <%= @store_name %>
+=======================================
+Hello <%= @customer_name %>,
+
+Your return for order <%= @order.order_number %> has been approved. Please send the items below back to us, in their original packaging if possible.
+
+<%= render "emails/items", lines: @return_lines, show_prices: false, heading: "Items to send back" %>
+<% if @return_address -%>
+SEND THEM TO
+---------------------------------------
+<%= @store_name %>
+<%= @return_address %>
+Please write your order number, <%= @order.order_number %>, on the package.
+
+<% end -%>
+Once the items reach us and we've checked them, we'll start your refund<% if @order_return.refund_amount.to_d.positive? %> of up to <%= inr(@order_return.refund_amount) %><% end %> and email you.
+<%= render "emails/footer" %>

@@ -134,10 +134,14 @@ class Organization < ApplicationRecord
     "invoice_prefix" => "INV",
     "credit_note_prefix" => "CN",
     "auto_refund_duplicate_payments" => false,
-    "return_window_days" => 14
+    "return_window_days" => 14,
+    # Staff who receive new-order, payment-review and return emails (up to 5 addresses).
+    # Empty means the store's support email is used.
+    "order_notification_emails" => []
   }.freeze
 
   STATUSES = %w[draft published archived].freeze
+  MAX_ORDER_NOTIFICATION_EMAILS = 5
   SLUG_REGEX = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
   RESERVED_SLUGS = %w[www api app admin mail localhost test static assets ingress system superadmin].freeze
 
@@ -213,6 +217,13 @@ class Organization < ApplicationRecord
     base = deep_dup(DEFAULT_BUSINESS_SETTINGS)
     overrides = business_settings.is_a?(Hash) ? business_settings : {}
     deep_merge(base, overrides)
+  end
+
+  # Who gets the store's staff emails (new orders, payments needing review, return requests):
+  # the configured order notification emails, else the support email. Empty when neither is set.
+  def order_notification_recipients
+    configured = Array(effective_business_settings["order_notification_emails"]).filter_map { |e| e.to_s.strip.downcase.presence }.uniq
+    configured.presence || [support_email].compact
   end
 
   # Where customers should write to: the legal customer-support email, else the public
@@ -566,9 +577,20 @@ class Organization < ApplicationRecord
     end
 
     if business_settings.key?("return_window_days")
-      val = business_settings["return_window_days"]
-      if val.nil? || !val.to_i.to_s == val.to_s || val.to_i < 0 || val.to_i > 90
-        errors.add(:business_settings, "return_window_days must be an integer between 0 and 90")
+      days = Integer(business_settings["return_window_days"].to_s, 10, exception: false)
+      if days.nil? || days.negative? || days > 90
+        errors.add(:business_settings, "return_window_days must be a whole number between 0 and 90")
+      end
+    end
+
+    if business_settings.key?("order_notification_emails")
+      emails = business_settings["order_notification_emails"]
+      if !emails.is_a?(Array)
+        errors.add(:business_settings, "order_notification_emails must be a list of email addresses")
+      elsif emails.size > MAX_ORDER_NOTIFICATION_EMAILS
+        errors.add(:business_settings, "order_notification_emails can have at most #{MAX_ORDER_NOTIFICATION_EMAILS} addresses")
+      elsif (invalid = emails.reject { |e| e.is_a?(String) && e.strip.match?(URI::MailTo::EMAIL_REGEXP) }).any?
+        errors.add(:business_settings, "order_notification_emails has invalid addresses: #{invalid.map(&:to_s).join(', ')}")
       end
     end
   end

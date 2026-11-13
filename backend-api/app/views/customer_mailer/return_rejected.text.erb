@@ -1,0 +1,13 @@
+UPDATE ON YOUR RETURN REQUEST - <%= @store_name %>
+=======================================
+Hello <%= @customer_name %>,
+
+We've reviewed your return request for order <%= @order.order_number %> and unfortunately can't accept it.
+<% if @rejection_reason -%>
+
+Reason: <%= @rejection_reason %>
+<% end -%>
+
+<%= render "emails/items", lines: @return_lines, show_prices: false, heading: "Items in the request" %>
+If you think this is a mistake, reply to this email and we'll take another look.
+<%= render "emails/footer" %>

@@ -1,6 +1,5 @@
 # app/mailers/customer_mailer.rb
 class CustomerMailer < ApplicationMailer
-
   # 1. Order confirmation after verified payment
   def order_confirmation(order)
     @order = order
@@ -69,6 +68,69 @@ class CustomerMailer < ApplicationMailer
     )
   end
 
+  # ---- Fulfilment ----
+
+  # Sent once when the order is marked shipped (OrderFulfillmentService.ship!).
+  def order_shipped(order)
+    prepare_order(order)
+    mail(reply_to: @support_email, to: order.customer_email,
+         subject: "Order Shipped: ##{order.order_number} - #{@store_name}")
+  end
+
+  # Sent once when the order is marked delivered (OrderFulfillmentService.deliver!).
+  def order_delivered(order)
+    prepare_order(order)
+    window = order.return_window
+    @return_deadline = (order.delivered_at || Time.current) + window if window.positive?
+    mail(reply_to: @support_email, to: order.customer_email,
+         subject: "Order Delivered: ##{order.order_number} - #{@store_name}")
+  end
+
+  # Sent once when a confirmed order is cancelled (OrderCancellationService.cancel!).
+  # cancelled_by: "customer" or "store". The store's internal cancellation notes are never shown.
+  def order_cancelled(order, cancelled_by: nil)
+    prepare_order(order)
+    @cancelled_by_customer = cancelled_by.to_s == "customer"
+    @was_paid = order.invoice_number.present?
+    @refund_amount = cancellation_refund_amount(order)
+    mail(reply_to: @support_email, to: order.customer_email,
+         subject: "Order Cancelled: ##{order.order_number} - #{@store_name}")
+  end
+
+  # ---- Returns (record: OrderReturn) ----
+
+  def return_requested(order_return)
+    prepare_return(order_return)
+    mail(reply_to: @support_email, to: @order.customer_email,
+         subject: "Return Request Received: Order ##{@order.order_number} - #{@store_name}")
+  end
+
+  # Approval doesn't mean the goods are back: it tells the customer where to send them.
+  def return_approved(order_return)
+    prepare_return(order_return)
+    @return_address = @store&.effective_storefront_config&.dig("legal", "registered_address").presence
+    mail(reply_to: @support_email, to: @order.customer_email,
+         subject: "Return Approved: Order ##{@order.order_number} - #{@store_name}")
+  end
+
+  # reason: what the store entered when rejecting (OrderReturnService.reject!), meant for the
+  # customer. Other admin notes on the return are internal and never shown.
+  def return_rejected(order_return, reason: nil)
+    prepare_return(order_return)
+    @rejection_reason = reason.to_s.strip.presence
+    mail(reply_to: @support_email, to: @order.customer_email,
+         subject: "Return Request Update: Order ##{@order.order_number} - #{@store_name}")
+  end
+
+  # Goods received at the store. The refund itself is confirmed separately (refund_processed).
+  def return_received(order_return)
+    prepare_return(order_return)
+    keys = @order.payments.map { |payment| OrderReturnService.refund_idempotency_key(order_return, payment) }
+    @refund_started = RefundOperation.where(idempotency_key: keys).where.not(status: "failed").sum(:amount)
+    mail(reply_to: @support_email, to: @order.customer_email,
+         subject: "Return Received: Order ##{@order.order_number} - #{@store_name}")
+  end
+
   # 5. Email verification token delivery
   def email_verification(user, raw_token)
     @user = user
@@ -86,9 +148,36 @@ class CustomerMailer < ApplicationMailer
 
   private
 
+  def prepare_order(order)
+    @order = order
+    @customer_name = order.customer_name
+    @order_lines = order.order_items.includes(:product_variant).map do |item|
+      { label: item_label(item), quantity: item.quantity, total: item.price.to_d * item.quantity }
+    end
+    @order_url = customer_order_url(order)
+    assign_store(order.organization)
+  end
+
+  # The refund OrderCancellationService started for this cancellation (one per invoiced payment),
+  # excluding failed attempts.
+  def cancellation_refund_amount(order)
+    payments = order.payments.where(duplicate_of_payment_id: nil).to_a
+    keys = payments.map { |payment| OrderCancellationService.refund_idempotency_key(order, payment) }
+    RefundOperation.where(payment_id: payments.map(&:id), idempotency_key: keys).where.not(status: "failed").sum(:amount)
+  end
+
+  def prepare_return(order_return)
+    @order_return = order_return
+    prepare_order(order_return.order)
+    @return_lines = order_return.order_return_items.includes(order_item: :product_variant).map do |ret_item|
+      { label: item_label(ret_item.order_item), quantity: ret_item.quantity }
+    end
+  end
+
   # Store identity for every customer email: never the platform's own name, domain or inbox.
   def assign_store(organization)
     store = organization || Organization.current_store
+    @store = store
     @store_name = store&.name.presence || "our store"
     @support_email = store&.support_email
     @store_url = Rails.configuration.client_url

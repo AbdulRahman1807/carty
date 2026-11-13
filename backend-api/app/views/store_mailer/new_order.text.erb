@@ -1,0 +1,8 @@
+NEW ORDER TO FULFIL - <%= @store_name %>
+=======================================
+A new paid order has come in.
+
+<%= render "store_mailer/customer" %>
+<%= render "emails/items", lines: @order_lines, show_prices: true, heading: "Items" %>
+<%= render "emails/address", order: @order, heading: "Ship to" %>
+<%= render "store_mailer/footer" %>

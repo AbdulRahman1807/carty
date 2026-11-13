@@ -1,0 +1,10 @@
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1e293b; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;">
+  <%= render "emails/header", title: "Payment needs review", accent: "#f59e0b" %>
+  <div style="background-color: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 16px; margin: 0 0 20px 0;">
+    <p style="margin: 0; font-size: 14px; color: #92400e; line-height: 1.5;"><%= @reason %></p>
+  </div>
+  <p style="font-size: 14px; color: #334155;">The customer has been told their payment was received and is being reviewed. Resolve it from the order in the admin panel.</p>
+  <%= render "store_mailer/customer" %>
+  <%= render "emails/items", lines: @order_lines, show_prices: true, heading: "Items" %>
+  <%= render "store_mailer/footer" %>
+</div>

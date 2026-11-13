@@ -43,6 +43,9 @@ class OrderCancellationService
       end
 
       from_status = order.status
+      # Only orders the customer was told were confirmed (an invoice is issued on payment) get a
+      # cancellation email; an unpaid checkout that is abandoned or expires stays silent.
+      customer_was_told_confirmed = order.invoice_number.present?
 
       # 3. Release inventory and reserved coupon capacity (strictly once via inventory_released lock)
       order.release_inventory!
@@ -68,6 +71,11 @@ class OrderCancellationService
         }
       )
 
+      if customer_was_told_confirmed
+        cancelled_by = actor.is_a?(User) && actor.id == order.user_id && !actor.admin? ? "customer" : "store"
+        Notifications.deliver_later("order_cancelled", order, cancelled_by: cancelled_by)
+      end
+
       # 6. Coordinate refund for paid orders
       refund_result = nil
       completed_payment = order.payments.where(status: %w[completed partially_refunded]).last
@@ -80,7 +88,7 @@ class OrderCancellationService
             amount: refund_amount,
             reason: "Cancellation refund: #{reason.presence || 'Order cancelled'}",
             actor: actor,
-            idempotency_key: "cancel_refund_order_#{order.id}_payment_#{completed_payment.id}"
+            idempotency_key: refund_idempotency_key(order, completed_payment)
           )
         end
       end
@@ -92,6 +100,11 @@ class OrderCancellationService
         refund_result: refund_result
       }
     end
+  end
+
+  # Idempotency key of the refund a cancellation issues for one payment (also used to find it).
+  def self.refund_idempotency_key(order, payment)
+    "cancel_refund_order_#{order.id}_payment_#{payment.id}"
   end
 
   private

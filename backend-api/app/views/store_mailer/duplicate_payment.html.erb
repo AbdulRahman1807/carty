@@ -1,0 +1,18 @@
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1e293b; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;">
+  <%= render "emails/header", title: "Duplicate payment received", accent: "#ef4444" %>
+  <p style="font-size: 15px; line-height: 1.5;">
+    Order <strong><%= @order.order_number %></strong> was already paid, and the customer paid again
+    (<%= inr(@payment.amount) %><% if @payment.gateway_payment_id.present? %>, Razorpay payment <span style="font-family: monospace;"><%= @payment.gateway_payment_id %></span><% end %>).
+  </p>
+  <div style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 16px; margin: 20px 0;">
+    <p style="margin: 0; font-size: 14px; color: #991b1b; line-height: 1.5;">
+      <% if @auto_refund %>
+        This store refunds duplicate payments automatically; the refund has been started. Check it completes.
+      <% else %>
+        Refund this extra payment to the customer. It's listed under payment reviews until it's refunded.
+      <% end %>
+    </p>
+  </div>
+  <%= render "store_mailer/customer" %>
+  <%= render "store_mailer/footer" %>
+</div>

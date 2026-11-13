@@ -1,4 +1,4 @@
-CARTY - ORDER CONFIRMATION
+ORDER CONFIRMATION - <%= @store_name %>
 =======================================
 Hello <%= @customer_name %>,
 
@@ -17,15 +17,20 @@ ITEMS ORDERED
 ---------------------------------------
 <% @items.each do |item| -%>
 * <%= item.product_name %><% if item.product_variant&.name.present? %> (<%= item.product_variant.name %>)<% end %>
-  Qty: <%= item.quantity %> | Price: ₹<%= sprintf('%.2f', item.price.to_f) %> | Total: ₹<%= sprintf('%.2f', item.price.to_f * item.quantity) %>
+  Qty: <%= item.quantity %> | Price: <%= inr(item.price) %> | Total: <%= inr(item.price.to_d * item.quantity) %>
 <% end -%>
 
 SUMMARY
 ---------------------------------------
-Subtotal:         ₹<%= sprintf('%.2f', @order.subtotal.to_f) %>
-Tax (18% GST):    ₹<%= sprintf('%.2f', @order.tax.to_f) %>
-Shipping:         ₹<%= sprintf('%.2f', @order.shipping_fee.to_f) %>
-TOTAL PAID:       ₹<%= sprintf('%.2f', @order.total.to_f) %>
+Subtotal:         <%= inr(@order.subtotal) %>
+<% if @order.discount.to_d.positive? -%>
+Discount:         -<%= inr(@order.discount) %><% if @order.coupon_code.present? %> (<%= @order.coupon_code %>)<% end %>
+<% end -%>
+Shipping:         <%= inr(@order.shipping_fee) %>
+TOTAL PAID:       <%= inr(@order.total) %>
+<% if (gst_line = gst_summary_line(@order)) -%>
+                  <%= gst_line %>
+<% end -%>
 
 <% if @support_email.present? -%>
 Need help? Contact us at <%= @support_email %>.

@@ -1,0 +1,25 @@
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1e293b; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;">
+  <%= render "emails/header", title: "We've received your return", accent: "#10b981" %>
+
+  <p style="font-size: 16px; line-height: 1.5;">Hello <strong><%= @customer_name %></strong>,</p>
+  <p style="font-size: 15px; line-height: 1.5; color: #334155;">
+    The items you returned from order <strong><%= @order.order_number %></strong> have reached us<% if @order_return.received_at %> (<%= email_date(@order_return.received_at) %>)<% end %>.
+  </p>
+
+  <%= render "emails/items", lines: @return_lines, show_prices: false, heading: "Items received" %>
+
+  <% if @refund_started.positive? || @order_return.refund_amount.to_d.positive? %>
+    <div style="background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; padding: 16px; margin: 20px 0;">
+      <p style="margin: 0; font-size: 14px; color: #065f46; line-height: 1.5;">
+        <% if @refund_started.positive? %>
+          A refund of <strong><%= inr(@refund_started) %></strong> has been started to your original payment method.
+        <% else %>
+          Your refund of <strong><%= inr(@order_return.refund_amount) %></strong> will be started shortly.
+        <% end %>
+        We'll email you once it's processed; banks usually take 5 to 7 business days to show it.
+      </p>
+    </div>
+  <% end %>
+
+  <%= render "emails/footer" %>
+</div>

@@ -41,7 +41,8 @@ class PaymentConfirmation
       payment.mark_completed!(gateway_data.merge("review_reason" => reason))
       record_event!(order, from_status, payment, source, reason)
       remove_purchased_from_cart(order)
-      CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id, "reason" => reason })
+      Notifications.deliver_later("payment_requires_review", order, payment_id: payment.id, reason: reason)
+      Notifications.deliver_later("staff_payment_review", order, reason: reason)
       return :requires_review
     end
 
@@ -50,7 +51,8 @@ class PaymentConfirmation
     payment.mark_completed!(gateway_data)
     record_event!(order, from_status, payment, source, nil)
     remove_purchased_from_cart(order)
-    CustomerNotificationJob.perform_later("order_confirmation", "Order", order.id)
+    Notifications.deliver_later("order_confirmation", order)
+    Notifications.deliver_later("staff_new_order", order)
     :confirmed
   end
 
@@ -99,10 +101,9 @@ class PaymentConfirmation
 
     if auto_refund_duplicates?(order.organization)
       payment_id = payment.id
-      ActiveRecord::Base.connection.current_transaction.after_commit do
-        RefundDuplicatePaymentJob.perform_later(payment_id)
-      end
+      ActiveRecord.after_all_transactions_commit { RefundDuplicatePaymentJob.perform_later(payment_id) }
     end
+    Notifications.deliver_later("staff_duplicate_payment", payment)
     :duplicate
   end
 
