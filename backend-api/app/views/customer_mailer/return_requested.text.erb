@@ -1,0 +1,14 @@
+RETURN REQUEST RECEIVED - <%= @store_name %>
+=======================================
+Hello <%= @customer_name %>,
+
+We've received your return request for order <%= @order.order_number %>. We'll review it and email you with the next steps.
+
+Reason: <%= @order_return.reason %>
+<% if @order_return.refund_amount.to_d.positive? -%>
+Estimated refund: <%= inr(@order_return.refund_amount) %>
+<% end -%>
+
+<%= render "emails/items", lines: @return_lines, show_prices: false, heading: "Items to return" %>
+Please keep the items and their original packaging until your return is approved.
+<%= render "emails/footer" %>

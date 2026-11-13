@@ -1,0 +1,12 @@
+DUPLICATE PAYMENT RECEIVED - <%= @store_name %>
+=======================================
+Order <%= @order.order_number %> was already paid, and the customer paid again (<%= inr(@payment.amount) %><% if @payment.gateway_payment_id.present? %>, Razorpay payment <%= @payment.gateway_payment_id %><% end %>).
+
+<% if @auto_refund -%>
+This store refunds duplicate payments automatically; the refund has been started. Check it completes.
+<% else -%>
+Refund this extra payment to the customer. It's listed under payment reviews until it's refunded.
+<% end -%>
+
+<%= render "store_mailer/customer" %>
+<%= render "store_mailer/footer" %>

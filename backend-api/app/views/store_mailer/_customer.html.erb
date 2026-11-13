@@ -1,0 +1,12 @@
+<%# locals: () %>
+<div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; margin: 20px 0;">
+  <table role="presentation" style="width: 100%; border-collapse: collapse; font-size: 14px;">
+    <tr><td style="color: #64748b; padding: 4px 0;">Order:</td><td style="text-align: right; font-weight: 600;"><%= @order.order_number %></td></tr>
+    <tr><td style="color: #64748b; padding: 4px 0;">Placed:</td><td style="text-align: right;"><%= email_date(@order.created_at) %></td></tr>
+    <tr><td style="color: #64748b; padding: 4px 0;">Customer:</td><td style="text-align: right;"><%= @customer_name %><% if @order.guest? %> (guest)<% end %></td></tr>
+    <% if @customer_email.present? %>
+    <tr><td style="color: #64748b; padding: 4px 0;">Email:</td><td style="text-align: right;"><a href="mailto:<%= @customer_email %>" style="color: #2563eb;"><%= @customer_email %></a></td></tr>
+    <% end %>
+    <tr><td style="color: #64748b; padding: 4px 0;">Order total:</td><td style="text-align: right; font-weight: 600;"><%= inr(@order.total) %></td></tr>
+  </table>
+</div>

@@ -1,0 +1,8 @@
+<%# locals: () %>
+Order:        <%= @order.order_number %>
+Placed:       <%= email_date(@order.created_at) %>
+Customer:     <%= @customer_name %><% if @order.guest? %> (guest)<% end %>
+<% if @customer_email.present? -%>
+Email:        <%= @customer_email %>
+<% end -%>
+Order total:  <%= inr(@order.total) %>

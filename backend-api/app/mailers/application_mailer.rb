@@ -4,6 +4,8 @@ class ApplicationMailer < ActionMailer::Base
   # the store's name. Customer replies go to the store's support email (see CustomerMailer).
   default from: -> { self.class.sender_address }
   layout "mailer"
+  helper EmailHelper  # for the templates
+  include EmailHelper # for building subjects and line items in the mailers
 
   def self.sender_address
     sender = ENV["MAILER_SENDER"].to_s.strip.presence || "no-reply@localhost"

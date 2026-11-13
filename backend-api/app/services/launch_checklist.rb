@@ -36,7 +36,7 @@ class LaunchChecklist
   end
 
   def items
-    list = [legal, gst, support_email, payments_connected, webhook_secret, webhook_delivery, products, store_status]
+    list = [legal, gst, support_email, order_notifications, payments_connected, webhook_secret, webhook_delivery, products, store_status]
     list << owner_email if @user
     list
   end
@@ -72,6 +72,16 @@ class LaunchChecklist
     return item(:support_email, "Customer support email", "ok", "Customer emails show #{email} and replies go there.", ACTIONS[:support_email]) if email.present?
 
     item(:support_email, "Customer support email", "fail", "Not set: order emails have no contact address and customers can't reply.", ACTIONS[:support_email])
+  end
+
+  def order_notifications
+    recipients = @store.order_notification_recipients
+    if recipients.empty?
+      return item(:order_notifications, "Order notifications", "warn",
+                  "Nobody gets new-order, payment-review or return emails. Add order notification emails (or a support email).", ACTIONS[:support_email])
+    end
+
+    item(:order_notifications, "Order notifications", "ok", "New orders, payment reviews and returns are emailed to #{recipients.join(', ')}.", ACTIONS[:support_email])
   end
 
   def payments_connected

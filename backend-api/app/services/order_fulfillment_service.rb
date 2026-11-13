@@ -89,6 +89,7 @@ class OrderFulfillmentService
           "shipped_at" => order.shipped_at.iso8601
         }
       )
+      Notifications.deliver_later("order_shipped", order)
 
       order
     end
@@ -126,6 +127,7 @@ class OrderFulfillmentService
           "delivered_at" => order.delivered_at.iso8601
         }
       )
+      Notifications.deliver_later("order_delivered", order)
 
       order
     end

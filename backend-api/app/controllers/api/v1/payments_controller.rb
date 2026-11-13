@@ -185,6 +185,7 @@ module Api
           capture_data = capture.gateway_data
 
           if capture.mismatch?
+            flagged = false
             order.with_lock do
               payment.with_lock do
                 # A concurrent webhook may have applied a valid capture meanwhile; never override it.
@@ -195,9 +196,13 @@ module Api
                   gateway_payment_id: razorpay_payment_id,
                   gateway_response: payment.gateway_response.to_h.merge("mismatch" => capture.message, "gateway_payment" => capture.gateway_data)
                 )
+                flagged = true
               end
             end
-            CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id })
+            if flagged
+              Notifications.deliver_later("payment_requires_review", order, payment_id: payment.id)
+              Notifications.deliver_later("staff_payment_review", order, reason: "payment_mismatch")
+            end
             return render_success(
               { order_id: order.id, order_number: order.order_number, status: order.status,
                 payment_status: order.payment_status, requires_review: true, processing: false },
@@ -367,7 +372,8 @@ module Api
                     gateway_response: payment.gateway_response.to_h.merge("mismatch" => mismatch, "mismatch_event" => event_payload)
                   )
                   payment_event.update!(status: mismatch.start_with?("Currency") ? "currency_mismatch" : "amount_mismatch")
-                  CustomerNotificationJob.perform_later("payment_requires_review", "Order", order.id, { "payment_id" => payment.id })
+                  Notifications.deliver_later("payment_requires_review", order, payment_id: payment.id)
+                  Notifications.deliver_later("staff_payment_review", order, reason: "payment_mismatch")
                   return render json: { status: payment_event.status }, status: :ok
                 end
 
@@ -395,7 +401,7 @@ module Api
                 # Pending payment: Record failure without releasing inventory (order remains eligible for retry)
                 payment.mark_failed!(payment_entity["error_description"], event_payload)
                 payment_event.update!(status: "failed")
-                CustomerNotificationJob.perform_later("payment_failed", "Payment", payment.id) if defined?(CustomerNotificationJob)
+                Notifications.deliver_later("payment_failed", payment)
 
               when "refund.processed"
                 refund_entity = payload.dig("payload", "refund", "entity") || {}

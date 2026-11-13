@@ -1,0 +1,24 @@
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1e293b; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;">
+  <%= render "emails/header", title: "Return approved", accent: "#10b981" %>
+
+  <p style="font-size: 16px; line-height: 1.5;">Hello <strong><%= @customer_name %></strong>,</p>
+  <p style="font-size: 15px; line-height: 1.5; color: #334155;">
+    Your return for order <strong><%= @order.order_number %></strong> has been approved. Please send the items below back to us, in their original packaging if possible.
+  </p>
+
+  <%= render "emails/items", lines: @return_lines, show_prices: false, heading: "Items to send back" %>
+
+  <% if @return_address %>
+    <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; margin: 20px 0;">
+      <p style="margin: 0 0 6px 0; font-size: 14px; color: #64748b;">Send them to:</p>
+      <p style="margin: 0; font-size: 14px; color: #0f172a; line-height: 1.5;"><strong><%= @store_name %></strong><br><%= @return_address %></p>
+      <p style="margin: 8px 0 0 0; font-size: 13px; color: #64748b;">Please write your order number, <%= @order.order_number %>, on the package.</p>
+    </div>
+  <% end %>
+
+  <p style="font-size: 15px; line-height: 1.5; color: #334155;">
+    Once the items reach us and we've checked them, we'll start your refund<% if @order_return.refund_amount.to_d.positive? %> of up to <strong><%= inr(@order_return.refund_amount) %></strong><% end %> and email you.
+  </p>
+
+  <%= render "emails/footer" %>
+</div>

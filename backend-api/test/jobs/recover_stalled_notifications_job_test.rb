@@ -35,7 +35,7 @@ class RecoverStalledNotificationsJobTest < ActiveJob::TestCase
       last_attempted_at: 10.minutes.ago
     )
 
-    assert_enqueued_with(job: CustomerNotificationJob, args: ["order_confirmation", "Order", @order.id]) do
+    assert_enqueued_with(job: NotificationJob, args: ["order_confirmation", "Order", @order.id, {}]) do
       result = RecoverStalledNotificationsJob.perform_now
       assert_equal 1, result[:recovered_stalled]
     end
@@ -54,7 +54,7 @@ class RecoverStalledNotificationsJobTest < ActiveJob::TestCase
       last_error: "Net::ReadTimeout"
     )
 
-    assert_enqueued_with(job: CustomerNotificationJob, args: ["payment_failed", "Payment", @payment.id]) do
+    assert_enqueued_with(job: NotificationJob, args: ["payment_failed", "Payment", @payment.id, {}]) do
       result = RecoverStalledNotificationsJob.perform_now
       assert_equal 1, result[:retried_failed]
     end

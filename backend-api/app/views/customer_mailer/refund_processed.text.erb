@@ -1,4 +1,4 @@
-CARTY - REFUND PROCESSED
+REFUND PROCESSED - <%= @store_name %>
 =======================================
 Hello <%= @customer_name %>,
 
@@ -6,7 +6,7 @@ A refund has been successfully initiated for Order <%= @order.order_number %>.
 
 REFUND DETAILS
 ---------------------------------------
-Refund Amount:    ₹<%= sprintf('%.2f', @refund_operation.amount.to_f) %>
+Refund Amount:    <%= inr(@refund_operation.amount) %>
 Order Number:     <%= @order.order_number %>
 Refund Reference: <%= @refund_operation.gateway_refund_id %>
 <% if @payment&.gateway_payment_id.present? -%>

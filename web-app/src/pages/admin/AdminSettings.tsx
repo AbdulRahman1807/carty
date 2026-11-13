@@ -28,6 +28,7 @@ import {
   TaxRegistration,
 } from '../../types/storefront';
 import { toast } from 'react-toastify';
+import { MAX_NOTIFICATION_EMAILS, notificationEmailsError, parseEmailList } from '../../utils/emailList';
 
 type SettingsTab = 'store' | 'legal' | 'shipping' | 'payments' | 'status';
 const TABS: { id: SettingsTab; label: string; icon: typeof Store }[] = [
@@ -38,6 +39,7 @@ const TABS: { id: SettingsTab; label: string; icon: typeof Store }[] = [
   { id: 'status', label: 'Store status', icon: Radio },
 ];
 const EDITABLE_TABS: SettingsTab[] = ['store', 'legal', 'shipping'];
+
 
 // The official GST rates (the server accepts only these).
 const GST_RATES: [number, string][] = [
@@ -112,6 +114,9 @@ export default function AdminSettings() {
     return_window_days: 14,
   });
 
+  // Staff who get new-order, payment-review and return emails, edited as one comma-separated field.
+  const [notificationEmails, setNotificationEmails] = useState('');
+
   const [showUnpublishModal, setShowUnpublishModal] = useState(false);
 
   // Load initial settings
@@ -169,6 +174,7 @@ export default function AdminSettings() {
             credit_note_prefix: adminConfig.business_settings.credit_note_prefix || 'CN',
             return_window_days: Number(adminConfig.business_settings.return_window_days ?? 14),
           });
+          setNotificationEmails((adminConfig.business_settings.order_notification_emails || []).join(', '));
         }
       }
     } catch (err: any) {
@@ -199,6 +205,12 @@ export default function AdminSettings() {
 
   // Save Settings
   const handleSave = async () => {
+    const emailsError = notificationEmailsError(notificationEmails);
+    if (emailsError) {
+      toast.error(`Order notification emails: ${emailsError}`, { toastId: 'settings-notification-emails' });
+      setActiveTab('store');
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
@@ -232,7 +244,7 @@ export default function AdminSettings() {
             },
           },
         },
-        business_settings: businessSettings,
+        business_settings: { ...businessSettings, order_notification_emails: parseEmailList(notificationEmails) },
       };
 
       const updated = await storefrontApi.updateAdminConfig(payload);
@@ -462,6 +474,21 @@ export default function AdminSettings() {
               />
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ── Store details: order notifications (staff emails) ── */}
+      {activeTab === 'store' && (
+        <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 space-y-4">
+          <h2 className="text-lg font-bold text-neutral-900 border-b pb-3">Order notifications</h2>
+          <Input
+            label="Order notification emails"
+            value={notificationEmails}
+            onChange={(e) => setNotificationEmails(e.target.value)}
+            placeholder="orders@yourdomain.com, owner@yourdomain.com"
+            error={notificationEmailsError(notificationEmails) || undefined}
+            helperText={`Who gets an email for every new order, payment that needs review, and return request. Up to ${MAX_NOTIFICATION_EMAILS} addresses, separated by commas. If left empty, they go to the Customer Support Email.`}
+          />
         </div>
       )}
 

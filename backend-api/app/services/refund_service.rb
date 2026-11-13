@@ -308,10 +308,7 @@ class RefundService
       }
     )
 
-    refund_op_id = refund_op.id
-    ActiveRecord::Base.connection.current_transaction.after_commit do
-      CustomerNotificationJob.perform_later("refund_processed", "RefundOperation", refund_op_id)
-    end
+    Notifications.deliver_later("refund_processed", refund_op)
     true
   end
 
@@ -370,10 +367,12 @@ class RefundService
           gateway_response: payment.gateway_response.to_h.merge("refund" => gateway_response)
         )
 
+        newly_flagged_for_review = order.will_save_change_to_status? && order.payment_requires_review?
         order.update!(
           status: order.status,
           payment_status: new_order_payment_status
         )
+        Notifications.deliver_later("staff_payment_review", order, reason: "refund_discrepancy") if newly_flagged_for_review
 
         unless order.order_fulfillment_events.where(event_type: "refund_completed").exists?(["metadata->>'refund_operation_id' = ?", refund_op.id.to_s])
           order.record_fulfillment_event!(
@@ -411,15 +410,9 @@ class RefundService
           end
         end
 
-        # Asynchronous job dispatch (best effort immediate delivery; outbox recovery worker ensures durability)
-        refund_op_id = refund_op.id
-        if ActiveRecord::Base.connection.transaction_open?
-          ActiveRecord::Base.connection.current_transaction.after_commit do
-            CustomerNotificationJob.perform_later("refund_processed", "RefundOperation", refund_op_id) if defined?(CustomerNotificationJob)
-          end
-        else
-          CustomerNotificationJob.perform_later("refund_processed", "RefundOperation", refund_op_id) if defined?(CustomerNotificationJob)
-        end
+        # Immediate dispatch after commit; the outbox row above lets RecoverStalledNotificationsJob
+        # deliver it if this process dies before the job is enqueued.
+        Notifications.deliver_later("refund_processed", refund_op)
 
         true
       end

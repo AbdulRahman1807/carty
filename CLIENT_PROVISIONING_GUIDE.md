@@ -113,7 +113,7 @@ bin/rails "store:export_theme[acme]"     # writes the store's current theme to t
 A theme file may contain only `theme`, `colors`, `typography` and `layout`; invalid colours or fonts are rejected without changing the store. The admin API refuses theme changes.
 
 **Settings (the client, in the admin).** **Admin › Settings** has tabs for:
-- **Store details:** name, tagline, description, logo, favicon and public contact details. The support email set here is used in every customer email.
+- **Store details:** name, tagline, description, logo, favicon and public contact details. The support email set here is used in every customer email (and is where customer replies go). **Order notification emails** (up to 5) receive the staff emails: new paid orders, payments that need review, duplicate payments and return requests. If left empty, they go to the support email.
 - **Legal & tax:** legal entity, GSTIN, grievance officer, GST state (shown read-only when the GSTIN decides it), default GST rate, and invoice and credit-note prefixes (locked once that financial year's series has started).
 - **Shipping & returns:** flat rate, free-shipping threshold and return window.
 - **Payments:** read-only Razorpay status (see Step 7).
@@ -134,6 +134,14 @@ A theme file may contain only `theme`, `colors`, `typography` and `layout`; inva
 2. Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in the deployment's environment and restart the backend. Credentials are deployment configuration only: they cannot be entered or viewed in the admin panel, so a compromised admin login cannot redirect payments.
 3. Check **Admin Dashboard > Payments**: it should show *Connected*, the expected mode (Test or Live), the last 4 characters of the key ID, and *Webhook secret: Set*. After a test payment, *Last webhook processed* should update.
 4. Optional: `bin/rails razorpay:smoke` exercises the gateway against Razorpay test mode (it refuses live keys).
+
+### Emails the store sends
+All are sent once per event, in the store's own name, by a background job after the change is saved (failed sends are retried every 5 minutes). Preview them in development at `/rails/mailers`.
+
+| To | When |
+|---|---|
+| Customer | Order confirmed; payment failed; payment under review; order shipped (courier and tracking); delivered (with the return deadline); cancelled (paid orders only, with the refund); return requested, approved (with the return address), rejected, received; refund processed |
+| Staff | New paid order; payment needs review; duplicate payment; return requested |
 
 ### Step 8: Pre-Launch Smoke Testing
 First run the launch checklist. It fails (non-zero exit) on anything that blocks real orders or compliance: legal details, GST registration (including the demo GSTIN), the support email, Razorpay keys and webhook secret, and products in stock. The same checklist is on the admin dashboard.

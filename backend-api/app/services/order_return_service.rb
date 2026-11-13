@@ -128,6 +128,8 @@ class OrderReturnService
           "items_count" => items_to_process.size
         }
       )
+      Notifications.deliver_later("return_requested", order_return)
+      Notifications.deliver_later("staff_return_requested", order_return)
 
       order_return
     end
@@ -169,6 +171,7 @@ class OrderReturnService
             "approved_at" => order_return.actioned_at.iso8601
           }
         )
+        Notifications.deliver_later("return_approved", order_return)
 
         order_return
       end
@@ -211,6 +214,7 @@ class OrderReturnService
             "rejection_reason" => reason
           }
         )
+        Notifications.deliver_later("return_rejected", order_return, reason: reason.presence)
 
         order_return
       end
@@ -258,7 +262,7 @@ class OrderReturnService
             amount: final_refund,
             reason: "Return refund for return ##{order_return.id}: #{notes.presence || order_return.reason}",
             actor: admin,
-            idempotency_key: "return_rfnd_#{order_return.id}_#{completed_payment.id}"
+            idempotency_key: refund_idempotency_key(order_return, completed_payment)
           )
         end
 
@@ -292,6 +296,7 @@ class OrderReturnService
             "order_status" => new_order_status
           }
         )
+        Notifications.deliver_later("return_received", order_return)
 
         {
           order_return: order_return,
@@ -303,6 +308,11 @@ class OrderReturnService
   end
 
   private
+
+  # Idempotency key of the refund a received return issues (also used to find it).
+  def self.refund_idempotency_key(order_return, payment)
+    "return_rfnd_#{order_return.id}_#{payment.id}"
+  end
 
   def self.active_return_quantity_for(order_item)
     OrderReturnItem.joins(:order_return)

@@ -22,11 +22,7 @@ class RecoverStalledNotificationsJob < ApplicationJob
           else
             Rails.logger.warn("[RecoverStalledNotificationsJob] Recovering abandoned notification ##{delivery.id} (#{delivery.notification_type} on #{delivery.record_type}##{delivery.record_id})")
             delivery.update!(status: "pending", last_attempted_at: Time.current)
-            CustomerNotificationJob.perform_later(
-              delivery.notification_type,
-              delivery.record_type,
-              delivery.record_id
-            )
+            redispatch(delivery)
             stalled_count += 1
           end
         end
@@ -43,11 +39,7 @@ class RecoverStalledNotificationsJob < ApplicationJob
           next unless delivery.failed? && delivery.attempts_count < NotificationDelivery::MAX_ATTEMPTS
           Rails.logger.info("[RecoverStalledNotificationsJob] Retrying failed notification ##{delivery.id} (#{delivery.notification_type} on #{delivery.record_type}##{delivery.record_id})")
           delivery.update!(last_attempted_at: Time.current)
-          CustomerNotificationJob.perform_later(
-            delivery.notification_type,
-            delivery.record_type,
-            delivery.record_id
-          )
+          redispatch(delivery)
           retried_count += 1
         end
       rescue StandardError => e
@@ -69,11 +61,7 @@ class RecoverStalledNotificationsJob < ApplicationJob
           next unless delivery.pending? && delivery.created_at < 1.minute.ago
           Rails.logger.info("[RecoverStalledNotificationsJob] Recovering unqueued pending outbox delivery ##{delivery.id} (#{delivery.notification_type} on #{delivery.record_type}##{delivery.record_id})")
           delivery.update!(last_attempted_at: Time.current)
-          CustomerNotificationJob.perform_later(
-            delivery.notification_type,
-            delivery.record_type,
-            delivery.record_id
-          )
+          redispatch(delivery)
           pending_count += 1
         end
       rescue StandardError => e
@@ -86,5 +74,14 @@ class RecoverStalledNotificationsJob < ApplicationJob
       retried_failed: retried_count,
       recovered_pending: pending_count
     }
+  end
+
+  private
+
+  # Re-enqueues a delivery with the parameters it was first sent with (stored by NotificationJob),
+  # so a retried email says the same thing as the original attempt would have.
+  def redispatch(delivery)
+    params = delivery.metadata.is_a?(Hash) ? delivery.metadata.fetch("params", {}) : {}
+    NotificationJob.perform_later(delivery.notification_type, delivery.record_type, delivery.record_id, params)
   end
 end

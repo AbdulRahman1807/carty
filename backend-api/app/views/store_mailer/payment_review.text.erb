@@ -1,0 +1,9 @@
+PAYMENT NEEDS REVIEW - <%= @store_name %>
+=======================================
+<%= @reason %>
+
+The customer has been told their payment was received and is being reviewed. Resolve it from the order in the admin panel.
+
+<%= render "store_mailer/customer" %>
+<%= render "emails/items", lines: @order_lines, show_prices: true, heading: "Items" %>
+<%= render "store_mailer/footer" %>
