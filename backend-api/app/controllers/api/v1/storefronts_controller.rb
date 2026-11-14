@@ -7,12 +7,12 @@ module Api
       allow_unauthenticated_access only: [:show]
 
       before_action :require_store_for_public_show, only: [:show]
-      before_action :authorize_store_admin!, only: [:admin_show, :update, :publish, :unpublish]
+      before_action :authorize_store_owner!, only: [:admin_show, :update, :publish, :unpublish]
 
       # GET /api/v1/storefront/config
       def show
         org = Current.store || Organization.current_store
-        is_store_admin = current_user.present? && current_user.admin? && current_user.org_id == org.id
+        is_store_admin = current_user.present? && current_user.store_team_of?(org)
         if org.draft? && !is_store_admin
           return render json: {
             success: false,
@@ -68,6 +68,8 @@ module Api
           }, status: :unprocessable_entity
         end
 
+        before = settings_snapshot(org)
+
         if params[:storefront_config].present?
           new_config = org.storefront_config.is_a?(Hash) ? org.storefront_config.deep_dup : {}
           new_config.deep_merge!(storefront_config_params.to_h)
@@ -84,19 +86,23 @@ module Api
           org.name = params[:name].to_s.strip
         end
 
-        if params[:status].present?
-          new_status = params[:status].to_s.strip.downcase
-          if Organization::STATUSES.include?(new_status)
-            org.status = new_status
-          else
-            return render json: {
-              success: false,
-              errors: ["Invalid status '#{new_status}'. Allowed: #{Organization::STATUSES.join(', ')}"]
-            }, status: :unprocessable_entity
-          end
+        # Going live has its own endpoints (publish/unpublish), which check the legal disclosures.
+        if params.key?(:status)
+          return render json: {
+            success: false,
+            errors: ["The store's status can't be changed here. Use publish or unpublish."],
+          }, status: :unprocessable_entity
         end
 
-        if org.save
+        saved = Organization.transaction do
+          next false unless org.save
+
+          changes = ActivityEvent.diff(before, settings_snapshot(org))
+          ActivityEvent.record!(action: "settings.updated", actor: current_user, subject: org, store: org, changes: changes) if changes.any?
+          true
+        end
+
+        if saved
           render json: {
             success: true,
             message: "Storefront configuration updated successfully",
@@ -134,7 +140,11 @@ module Api
           }, status: :unprocessable_entity
         end
 
-        org.publish!
+        Organization.transaction do
+          was_published = org.published?
+          org.publish!
+          ActivityEvent.record!(action: "store.published", actor: current_user, subject: org, store: org) unless was_published
+        end
         render json: {
           success: true,
           message: "Store '#{org.name}' is now published and live to the public",
@@ -153,7 +163,11 @@ module Api
       # POST /api/v1/admin/storefront/unpublish
       def unpublish
         org = Current.store || Organization.current_store
-        org.unpublish!
+        Organization.transaction do
+          was_draft = org.draft?
+          org.unpublish!
+          ActivityEvent.record!(action: "store.unpublished", actor: current_user, subject: org, store: org) unless was_draft
+        end
         render json: {
           success: true,
           message: "Store '#{org.name}' has been unpublished and returned to draft mode",
@@ -171,14 +185,24 @@ module Api
 
       private
 
+      # What the activity log compares before and after a settings change: the values the store
+      # actually uses (defaults included), so saving the whole form only logs what changed.
+      def settings_snapshot(org)
+        {
+          "name" => org.name,
+          "storefront_config" => org.effective_storefront_config.except(*StoreTheme::KEYS),
+          "business_settings" => org.effective_business_settings,
+        }
+      end
+
       def require_store_for_public_show
         # No-op in single-store deployment
       end
 
-      def authorize_store_admin!
-        target_org = Current.store || Organization.current_store
-        unless current_user.present? && current_user.admin? && current_user.org_id == target_org.id
-          render json: { success: false, error: "Forbidden: You are not authorized to configure this store" }, status: :forbidden
+      def authorize_store_owner!
+        # Settings, legal details and going live are the owner's decisions.
+        unless store_owner?
+          render json: { success: false, error: "Forbidden: only the store owner can configure this store" }, status: :forbidden
           return
         end
 

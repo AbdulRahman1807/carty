@@ -45,6 +45,7 @@ Rails.application.routes.draw do
 
       resource :session, only: [:create, :destroy]
       resources :passwords, param: :token
+      resources :team_invitations, param: :token, only: [:show, :update]
 
       # Cart
       resource :cart, only: [:show] do
@@ -121,7 +122,8 @@ Rails.application.routes.draw do
         end
       end
 
-      resources :users
+      # Customer accounts. The store team is managed under admin/team_members.
+      resources :users, except: [:create]
 
       # Storefront Configuration
       get   "storefront/config", to: "storefronts#show"
@@ -133,6 +135,12 @@ Rails.application.routes.draw do
 
       # Admin Refunds & Reconciliation
       namespace :admin do
+        resources :team_members, only: [:index, :create, :update, :destroy] do
+          member do
+            post :resend_invitation
+          end
+        end
+        resources :activity_events, only: [:index]
         resources :payment_reviews, only: [:index]
         resource :payment_status, only: [:show], controller: "payment_status"
         resource :launch_checklist, only: [:show], controller: "launch_checklist"

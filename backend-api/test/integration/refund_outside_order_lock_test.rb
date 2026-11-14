@@ -13,7 +13,7 @@ class RefundOutsideOrderLockTest < ActiveSupport::TestCase
     suffix = SecureRandom.hex(4)
     @org = Organization.create!(name: "Lock Test #{suffix}", slug: "lock-test-#{suffix}", is_active: true, status: "published",
                                 business_settings: { "gst_state" => "Karnataka" })
-    @admin = User.create!(email_address: "lock-admin-#{suffix}@example.com", password: "password123", role: "admin", organization: @org)
+    @admin = User.create!(email_address: "lock-admin-#{suffix}@example.com", password: "password123", role: "owner", organization: @org)
     @customer = User.create!(email_address: "lock-cust-#{suffix}@example.com", password: "password123", role: "customer", organization: @org)
     category = Category.create!(name: "Lock Cat #{suffix}", organization: @org)
     @product = Product.new(name: "Lock Tee #{suffix}", category: category, organization: @org, status: "active")
@@ -32,6 +32,7 @@ class RefundOutsideOrderLockTest < ActiveSupport::TestCase
     order_ids = Order.where(org_id: @org.id).pluck(:id)
     payment_ids = Payment.where(order_id: order_ids).pluck(:id)
     refund_ids = RefundOperation.where(payment_id: payment_ids).pluck(:id)
+    ActivityEvent.where(org_id: @org.id).delete_all
     CreditNote.where(order_id: order_ids).delete_all
     NotificationDelivery.where(record_type: "Order", record_id: order_ids).delete_all
     NotificationDelivery.where(record_type: "RefundOperation", record_id: refund_ids).delete_all

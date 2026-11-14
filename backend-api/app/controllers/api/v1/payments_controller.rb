@@ -473,10 +473,11 @@ module Api
       end
 
       # POST /api/v1/payments/refund
-      # Controlled, recoverable, and idempotent refund workflow for admins
+      # Controlled, recoverable, and idempotent refund workflow for the store owner
       def refund
-        unless current_user&.admin?
-          return render_error("common.forbidden", "Only administrators can issue refunds", :forbidden)
+        # The order's store is checked below, once the payment is found.
+        unless current_user&.owner?
+          return render_error("common.forbidden", "Only the store owner can issue refunds", :forbidden)
         end
 
         payment = Payment.find_by(id: params[:payment_id]) ||
@@ -521,7 +522,8 @@ module Api
           amount: amount,
           reason: params[:reason],
           actor: current_user,
-          idempotency_key: idempotency_key
+          idempotency_key: idempotency_key,
+          log_activity: true
         )
 
         if result[:success]
@@ -570,7 +572,7 @@ module Api
         end
 
         if current_user.present?
-          return true if current_user.admin? && order.org_id == current_user.org_id
+          return true if current_user.store_team? && order.org_id == current_user.org_id
           return true if order.user_id == current_user.id
 
           render_error("common.forbidden", "Not authorized to access this order", :forbidden)

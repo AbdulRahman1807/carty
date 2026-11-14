@@ -138,7 +138,7 @@ class OrderFulfillmentService
   def self.authorize_admin_actor!(order, actor)
     return if actor == :system
 
-    unless actor.is_a?(User) && actor.admin? && actor.org_id == order.org_id
+    unless actor.is_a?(User) && actor.store_team? && actor.org_id == order.org_id
       raise FulfillmentError.new("Actor is not authorized to fulfill orders for this store", :forbidden)
     end
   end

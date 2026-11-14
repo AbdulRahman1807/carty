@@ -61,7 +61,7 @@ class Api::V1::HealthControllerTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
     json = JSON.parse(response.body)
     assert_equal "forbidden", json["status"]
-    assert_equal "Admin access required for operational diagnostics", json["error"]
+    assert_equal "Store owner access required for operational diagnostics", json["error"]
     assert_nil json["diagnostics"]
   end
 

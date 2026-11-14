@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Package, ShoppingBag, Users, ChevronLeft, ChevronRight, Tags, Settings } from 'lucide-react';
 import { ROUTES, ADMIN_NAV_ITEMS } from '../../config/routes.constants';
+import { useAuth } from '../../contexts/AuthContext';
 
 interface AdminSidebarProps {
     isCollapsed: boolean;
@@ -18,6 +19,8 @@ const iconMap = {
 
 export default function AdminSidebar({ isCollapsed, onToggle }: AdminSidebarProps) {
     const location = useLocation();
+    const { isOwner } = useAuth();
+    const navItems = ADMIN_NAV_ITEMS.filter((item) => isOwner || !item.ownerOnly);
 
     return (
         <>
@@ -50,7 +53,7 @@ export default function AdminSidebar({ isCollapsed, onToggle }: AdminSidebarProp
 
                 {/* Navigation */}
                 <nav className="p-4 space-y-2 flex-1 overflow-y-auto">
-                    {ADMIN_NAV_ITEMS.map((item) => {
+                    {navItems.map((item) => {
                         const Icon = iconMap[item.icon as keyof typeof iconMap];
                         const isActive = location.pathname === item.path;
                         return (
@@ -98,7 +101,7 @@ export default function AdminSidebar({ isCollapsed, onToggle }: AdminSidebarProp
 
                 {/* Scrollable nav links row */}
                 <nav className="flex overflow-x-auto scrollbar-hide gap-1 px-2 py-1.5 bg-neutral-950/60">
-                    {ADMIN_NAV_ITEMS.map((item) => {
+                    {navItems.map((item) => {
                         const Icon = iconMap[item.icon as keyof typeof iconMap];
                         const isActive = location.pathname === item.path;
                         return (

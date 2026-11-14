@@ -71,40 +71,18 @@ module Api
         assert_equal "9876549999", @customer.phone_number
       end
 
-      test "customer strictly CANNOT elevate their own role to admin through profile updates" do
-        assert_equal "customer", @customer.role
+      test "customer strictly CANNOT elevate their own role through profile updates" do
+        %w[owner staff].each do |role|
+          patch api_v1_user_url(@customer),
+                headers: auth_headers_for(@customer),
+                params: { user: { name: "Hacker Attempt", role: role } }, as: :json
 
-        patch api_v1_user_url(@customer),
-              headers: auth_headers_for(@customer),
-              params: {
-                user: {
-                  name: "Hacker Attempt",
-                  role: "admin",
-                },
-              }, as: :json
-
-        assert_response :success
-        @customer.reload
-        assert_equal "customer", @customer.role, "Customer role must NOT change to admin"
-        assert_not @customer.admin?, "Customer must not gain admin privileges"
-        assert_equal "Hacker Attempt", @customer.name, "Permitted fields should still update"
-      end
-
-      test "customer strictly CANNOT elevate their own role to manager through profile updates" do
-        assert_equal "customer", @customer.role
-
-        patch api_v1_user_url(@customer),
-              headers: auth_headers_for(@customer),
-              params: {
-                user: {
-                  role: "manager",
-                },
-              }, as: :json
-
-        assert_response :success
-        @customer.reload
-        assert_equal "customer", @customer.role, "Customer role must NOT change to manager"
-        assert_not @customer.manager?, "Customer must not gain manager privileges"
+          assert_response :success
+          @customer.reload
+          assert_equal "customer", @customer.role, "Customer role must NOT change to #{role}"
+          assert_not @customer.store_team?, "Customer must not gain store team privileges"
+          assert_equal "Hacker Attempt", @customer.name, "Permitted fields should still update"
+        end
       end
 
       test "customer CANNOT update another customer profile" do
@@ -123,30 +101,88 @@ module Api
       end
 
       # -------------------------------------------------------------
-      # 4. Legitimate Administrator Role Management
+      # 4. Store team access to customer accounts
       # -------------------------------------------------------------
-      test "authorized administrator CAN legitimately update a user role" do
-        assert_equal "customer", @other_customer.role
-
+      test "roles, emails and passwords are never changed through the users endpoint, even by the owner" do
+        original_digest = @other_customer.password_digest
         patch api_v1_user_url(@other_customer),
               headers: auth_headers_for(@admin),
-              params: {
-                user: {
-                  role: "manager",
-                },
-              }, as: :json
+              params: { user: { role: "staff", email_address: "taken-over@example.com", password: "newpassword123", name: "Renamed" } },
+              as: :json
 
         assert_response :success
         @other_customer.reload
-        assert_equal "manager", @other_customer.role, "Administrator must retain authority to update roles"
+        assert_equal "customer", @other_customer.role, "Roles change only through Admin::TeamMembersController"
+        assert_not_equal "taken-over@example.com", @other_customer.email_address
+        assert_equal original_digest, @other_customer.password_digest
+        assert_equal "Renamed", @other_customer.name
       end
 
-      test "administrator can list users" do
-        get api_v1_users_url, headers: auth_headers_for(@admin), as: :json
+      test "the owner and staff can list customer accounts" do
+        [@admin, users(:staff)].each do |member|
+          get api_v1_users_url, headers: auth_headers_for(member), as: :json
+          assert_response :success
+
+          ids = response.parsed_body.dig("data", "data").pluck("id")
+          assert_includes ids, @other_customer.id
+          assert_includes ids, member.id, "a team member sees their own account"
+        end
+      end
+
+      test "the customers list can leave out the team" do
+        get api_v1_users_url(role: "customer"), headers: auth_headers_for(users(:staff)), as: :json
         assert_response :success
 
-        json = response.parsed_body
-        assert json["data"].present?
+        roles = response.parsed_body.dig("data", "data").pluck("role").uniq
+        assert_equal ["customer"], roles
+      end
+
+      test "the internal guest checkout account isn't listed as a customer" do
+        guest = User.create!(email_address: "#{User::GUEST_CHECKOUT_EMAIL_PREFIX}carty@example.local", password: "password123",
+                             role: :customer, organization: organizations(:default))
+        get api_v1_users_url(role: "customer"), headers: auth_headers_for(@admin), as: :json
+        assert_response :success
+        assert_not_includes response.parsed_body.dig("data", "data").pluck("id"), guest.id
+      end
+
+      test "a customer listing users sees only their own account" do
+        get api_v1_users_url, headers: auth_headers_for(@customer), as: :json
+        assert_response :success
+
+        assert_equal [@customer.id], response.parsed_body.dig("data", "data").pluck("id")
+      end
+
+      test "staff can edit a customer's name but not another team member's account" do
+        staff = users(:staff)
+        patch api_v1_user_url(@other_customer), headers: auth_headers_for(staff), params: { user: { name: "Fixed Typo" } }, as: :json
+        assert_response :success
+        assert_equal "Fixed Typo", @other_customer.reload.name
+
+        patch api_v1_user_url(@admin), headers: auth_headers_for(staff), params: { user: { name: "Not Yours" } }, as: :json
+        assert_response :forbidden
+        assert_equal "Carty Admin", @admin.reload.name
+      end
+
+      test "only the owner can delete a customer account, and never a team account this way" do
+        delete api_v1_user_url(@other_customer), headers: auth_headers_for(users(:staff)), as: :json
+        assert_response :forbidden
+        assert User.exists?(@other_customer.id)
+
+        delete api_v1_user_url(users(:staff)), headers: auth_headers_for(@admin), as: :json
+        assert_response :forbidden
+        assert User.exists?(users(:staff).id)
+
+        delete api_v1_user_url(@other_customer), headers: auth_headers_for(@admin), as: :json
+        assert_response :success
+        assert_not User.exists?(@other_customer.id)
+      end
+
+      test "accounts can't be created through the users endpoint" do
+        assert_no_difference("User.count") do
+          post "/api/v1/users", params: { user: { email_address: "made-up@example.com", password: "password123" } },
+                                headers: auth_headers_for(@admin), as: :json
+        end
+        assert_response :not_found
       end
 
       # -------------------------------------------------------------

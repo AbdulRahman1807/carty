@@ -71,12 +71,12 @@ Once the containers are running:
 docker compose exec backend bin/rails db:prepare db:seed
 ```
 
-Bootstrap your store administrator:
+Bootstrap the store owner (who can then invite the rest of the team from Admin › Settings › Team):
 
 ```bash
 docker compose exec -e ADMIN_EMAIL="admin@cartyshop.store" \
   -e ADMIN_PASSWORD="AdminPassword123!" \
-  -e ADMIN_NAME="Store Administrator" \
+  -e ADMIN_NAME="Store Owner" \
   backend bin/rails store:bootstrap_admin
 ```
 
@@ -140,6 +140,6 @@ Quick summary:
 1. Clone the approved release tag on the client host.
 2. Configure client-specific `.env` with unique secrets, domain, and Razorpay credentials.
 3. Boot `docker-compose.prod.yml` and run `bin/rails db:migrate`.
-4. Run `bin/rails store:bootstrap_admin` to create the client's store administrator.
+4. Run `bin/rails store:bootstrap_admin` to create the client's store owner. The owner invites staff from Admin › Settings › Team.
 5. Log in to the Admin Dashboard to customize colors, upload the logo, and create the product catalog.
 6. Connect the client's custom domain and provision SSL certificates.

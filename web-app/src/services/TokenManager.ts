@@ -31,11 +31,12 @@ export const TokenManager = {
      * Sets the active authentication token in memory and records session existence hint.
      * Purges any legacy tokens from localStorage to prevent credential leakage.
      */
-    setToken: async (token: string, isAdmin: boolean = false): Promise<void> => {
+    setToken: async (token: string, isStoreTeam: boolean = false): Promise<void> => {
         inMemoryToken = token;
         if (typeof window !== 'undefined') {
             try {
-                if (isAdmin) {
+                // Admin panel sessions live only for the browser session
+                if (isStoreTeam) {
                     localStorage.removeItem(LOGGED_IN_HINT_KEY);
                     sessionStorage.setItem('carty_admin_active', 'true');
                 } else {

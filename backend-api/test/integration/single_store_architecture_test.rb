@@ -10,7 +10,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
       email_address: "admin@store.test",
       password: "Password123!",
       password_confirmation: "Password123!",
-      role: :admin,
+      role: :owner,
       organization: @store,
       email_verified_at: Time.current
     )
@@ -89,7 +89,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
 
     assert_response :ok
     json = JSON.parse(response.body)
-    assert_equal "admin", json["user"]["role"]
+    assert_equal "owner", json["user"]["role"]
 
     # Access admin endpoint
     get "/api/v1/admin/storefront/config", headers: token_headers_for(@admin)
@@ -448,7 +448,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
       email_address: "unverified_admin_#{SecureRandom.hex(4)}@store.test",
       password: "Password123!",
       password_confirmation: "Password123!",
-      role: :admin,
+      role: :owner,
       organization: @store,
       email_verified_at: nil
     )
@@ -510,7 +510,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
       email_address: "payments_admin_#{SecureRandom.hex(4)}@store.test",
       password: "Password123!",
       password_confirmation: "Password123!",
-      role: :admin,
+      role: :owner,
       organization: @store,
       email_verified_at: Time.current
     )
@@ -544,7 +544,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
       email_address: "foreign_admin_#{SecureRandom.hex(4)}@store.test",
       password: "Password123!",
       password_confirmation: "Password123!",
-      role: :admin,
+      role: :owner,
       organization: foreign_store,
       email_verified_at: Time.current
     )

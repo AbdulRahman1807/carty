@@ -1,13 +1,14 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import UserAPI, { User, UserPayload } from "../api/users";
+import type { UserRole } from "../types";
 
 /* =========================
    Query Keys
 ========================= */
 
 const USER_KEYS = {
-    list: (page: number, perPage: number) =>
-        ["users", page, perPage] as const,
+    list: (page: number, perPage: number, role?: UserRole) =>
+        ["users", page, perPage, role ?? "all"] as const,
     detail: (id: number) => ["users", id] as const,
 };
 
@@ -15,7 +16,7 @@ const USER_KEYS = {
    Queries
 ========================= */
 
-export function useUsers(page = 1, perPage = 10) {
+export function useUsers(page = 1, perPage = 10, role?: UserRole) {
     return useQuery<{
         data: User[];
         meta: {
@@ -25,11 +26,12 @@ export function useUsers(page = 1, perPage = 10) {
             total_count: number;
         };
     }>({
-        queryKey: USER_KEYS.list(page, perPage),
+        queryKey: USER_KEYS.list(page, perPage, role),
         queryFn: async () => {
             const res = await UserAPI.list({
                 page,
                 per_page: perPage,
+                role,
             });
 
             if (!res.success) {
@@ -52,17 +54,6 @@ export function useUsers(page = 1, perPage = 10) {
 /* =========================
    Mutations
 ========================= */
-
-export function useCreateUser() {
-    const qc = useQueryClient();
-
-    return useMutation({
-        mutationFn: (payload: UserPayload) => UserAPI.create(payload),
-        onSuccess: () => {
-            qc.invalidateQueries({ queryKey: ["users"] });
-        },
-    });
-}
 
 export function useUpdateUser() {
     const qc = useQueryClient();

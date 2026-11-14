@@ -138,7 +138,7 @@ class OrderReturnService
   # Admin approves a customer's return request.
   # Critical Invariant: DOES NOT assume goods are received. DOES NOT restore inventory or issue refund!
   def self.approve!(order_return:, admin:, notes: nil)
-    authorize_admin!(order_return, admin)
+    authorize_store_team!(order_return, admin)
 
     order = order_return.order
     order.with_lock do
@@ -180,7 +180,7 @@ class OrderReturnService
 
   # Admin rejects a customer's return request.
   def self.reject!(order_return:, admin:, reason: nil)
-    authorize_admin!(order_return, admin)
+    authorize_store_team!(order_return, admin)
 
     order = order_return.order
     order.with_lock do
@@ -221,11 +221,11 @@ class OrderReturnService
     end
   end
 
-  # Admin physically receives returned goods at the warehouse and restocks inventory. The refund is
+  # The store team physically receives returned goods at the warehouse and restocks inventory. The refund is
   # queued as ReturnRefundJob in the same transaction (Solid Queue uses the primary database), so
   # it commits with the receipt and the Razorpay call never runs under this order's row lock.
   def self.receive_and_complete!(order_return:, admin:, restock: true, refund_amount: nil, notes: nil)
-    authorize_admin!(order_return, admin)
+    authorize_store_team!(order_return, admin)
 
     order = order_return.order
     order.with_lock do
@@ -253,7 +253,15 @@ class OrderReturnService
           end
         end
 
-        final_refund = refund_amount.present? ? BigDecimal(refund_amount.to_s).round(2, BigDecimal::ROUND_HALF_UP) : order_return.refund_amount
+        calculated_refund = order_return.refund_amount
+        final_refund = refund_amount.present? ? BigDecimal(refund_amount.to_s).round(2, BigDecimal::ROUND_HALF_UP) : calculated_refund
+        # Staff can refund the returned items' value or less; refunding more is a refund by hand.
+        if calculated_refund.present? && final_refund > calculated_refund && !admin.owner?
+          raise ReturnError.new(
+            "Only the store owner can refund more than the returned items' value (₹#{ActivityEvent.money(calculated_refund)})",
+            :forbidden
+          )
+        end
 
         order_return.update!(
           status: "completed",
@@ -284,6 +292,19 @@ class OrderReturnService
             "refund_amount" => final_refund.to_s,
             "order_status" => new_order_status
           }
+        )
+        ActivityEvent.record!(
+          action: "return.completed",
+          actor: admin,
+          subject: order_return,
+          store: order.organization,
+          changes: { "status" => { "from" => "approved", "to" => "completed" } },
+          metadata: {
+            order_number: order.order_number,
+            refund_amount: ActivityEvent.money(final_refund),
+            calculated_refund_amount: (ActivityEvent.money(calculated_refund) if calculated_refund.present? && calculated_refund != final_refund),
+            restocked: restock,
+          }.compact
         )
         ReturnRefundJob.perform_later(order_return.id, admin.id) if final_refund.positive? && refundable_payment(order)
         Notifications.deliver_later("return_received", order_return)
@@ -337,9 +358,9 @@ class OrderReturnService
                    .sum(:quantity)
   end
 
-  private_class_method def self.authorize_admin!(order_return, admin)
-    unless admin&.admin? && order_return.org_id == admin.org_id
-      raise ReturnError.new("Admin access required for this store", :forbidden)
+  private_class_method def self.authorize_store_team!(order_return, admin)
+    unless admin&.store_team? && order_return.org_id == admin.org_id
+      raise ReturnError.new("Store team access required for this store", :forbidden)
     end
   end
 end

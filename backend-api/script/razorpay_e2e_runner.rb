@@ -27,11 +27,11 @@ user = User.find_by(role: :customer) || User.create!(
   organization: org,
   name: "Test Customer"
 )
-admin = User.find_by(role: :admin) || User.create!(
+admin = User.find_by(role: :owner) || User.create!(
   email_address: "admin@cartyshop.store",
   password: "password123",
   password_confirmation: "password123",
-  role: :admin,
+  role: :owner,
   organization: org,
   name: "Carty Admin"
 )

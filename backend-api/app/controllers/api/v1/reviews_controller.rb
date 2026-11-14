@@ -37,8 +37,8 @@ module Api
           )
         else
           # Admin-only endpoint: all reviews in store filtered by status
-          unless current_user&.admin?
-            return render_error("common.forbidden", "Admin access required", :forbidden)
+          unless current_user&.store_team?
+            return render_error("common.forbidden", "Store team access required", :forbidden)
           end
 
           scope = Review.where(org_id: current_user.org_id).recent
@@ -85,7 +85,7 @@ module Api
         end
 
         # Store scope check: product must belong to user's organization
-        unless current_user.admin? || current_user.org_id == @product.org_id
+        unless current_user.store_team? || current_user.org_id == @product.org_id
           return render_error("common.forbidden", "Cross-store review creation not allowed", :forbidden)
         end
 
@@ -126,7 +126,7 @@ module Api
 
         # Edits by customer reset status to pending moderation
         new_attributes = review_params
-        new_attributes = new_attributes.merge(status: "pending") unless current_user.admin?
+        new_attributes = new_attributes.merge(status: "pending") unless current_user.store_team?
 
         if @review.update(new_attributes)
           render_success(ReviewBlueprint.render_as_json(@review), "reviews.updated")
@@ -150,8 +150,8 @@ module Api
 
       # PATCH /api/v1/reviews/:id/moderate (Admin-only)
       def moderate
-        unless current_user&.admin?
-          return render_error("common.forbidden", "Only administrators can moderate reviews", :forbidden)
+        unless current_user&.store_team?
+          return render_error("common.forbidden", "Only the store team can moderate reviews", :forbidden)
         end
 
         review = Review.find_by(id: params[:id], org_id: current_user.org_id)
@@ -194,7 +194,7 @@ module Api
 
       def can_modify?(review)
         return false unless current_user
-        return true if current_user.admin? && review.org_id == current_user.org_id
+        return true if current_user.store_team? && review.org_id == current_user.org_id
 
         review.user_id == current_user.id
       end

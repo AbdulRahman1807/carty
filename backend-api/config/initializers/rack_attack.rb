@@ -70,6 +70,13 @@ class Rack::Attack
     end
   end
 
+  # Throttle team invitation links by IP (the token is the only secret, so limit guessing)
+  throttle("team_invitations/ip", limit: ENV.fetch("RATE_LIMIT_TEAM_INVITATION_IP", 10).to_i, period: 60.seconds) do |req|
+    if req.path.start_with?("/api/v1/team_invitations/")
+      req.ip
+    end
+  end
+
   ### 2. Payment Throttles ###
 
   # Throttle order placement by IP. Each order reserves stock for Order::EXPIRES_AFTER, so

@@ -8,20 +8,12 @@ module Api
         include Authorization
         include ResponseRenderingConcern
 
-        before_action :authorize_admin!
+        before_action :require_owner!
 
         def show
           store = current_user.organization || Organization.current_store
           items = LaunchChecklist.for(store, user: current_user)
           render_success({ ready: LaunchChecklist.ready?(items), items: items.map(&:as_json) }, nil, "Launch checklist")
-        end
-
-        private
-
-        def authorize_admin!
-          return if current_user.present? && current_user.admin?
-
-          render json: { success: false, error: "Forbidden: Admin privileges required" }, status: :forbidden
         end
       end
     end

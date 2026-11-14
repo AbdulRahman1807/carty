@@ -1,0 +1,100 @@
+# frozen_string_literal: true
+
+# The store's activity log: an append-only record of sensitive actions in the admin panel,
+# shown to owners in Settings › Activity. Each entry keeps who did it (copied at the time, so it
+# still reads correctly after the account changes), what changed from what to what, and where
+# the request came from. Entries are never edited or deleted by the app.
+#
+#   ActivityEvent.record!(action: "store.published", actor: current_user, subject: store)
+class ActivityEvent < ApplicationRecord
+  ACTIONS = {
+    "settings.updated" => "Changed settings",
+    "store.published" => "Published the store",
+    "store.unpublished" => "Unpublished the store",
+    "team.invited" => "Invited a team member",
+    "team.invitation_resent" => "Resent a team invitation",
+    "team.invitation_accepted" => "Accepted a team invitation",
+    "team.role_changed" => "Changed a team member's role",
+    "team.removed" => "Removed a team member",
+    "payment.refunded" => "Refunded a payment",
+    "payment_review.resolved" => "Resolved a payment review",
+    "order.cancelled" => "Cancelled an order",
+    "return.completed" => "Received a return",
+  }.freeze
+
+  belongs_to :organization, foreign_key: :org_id, inverse_of: false
+  belongs_to :actor, class_name: "User", optional: true, inverse_of: false
+  belongs_to :subject, polymorphic: true, optional: true
+
+  validates :action, inclusion: { in: ACTIONS.keys }
+
+  scope :recent_first, -> { order(created_at: :desc, id: :desc) }
+
+  def self.record!(action:, actor:, subject: nil, store: nil, changes: {}, metadata: {})
+    store ||= actor&.organization || Current.store || Organization.current_store
+    create!(
+      org_id: store.id,
+      actor: actor,
+      actor_name: actor&.name,
+      actor_email: actor&.email_address,
+      actor_role: actor&.role,
+      action: action,
+      subject: subject,
+      subject_label: label_for(subject),
+      changes_made: changes,
+      metadata: metadata,
+      ip_address: Current.request_ip,
+      request_id: Current.request_id
+    )
+  end
+
+  # Field-by-field differences between two (nested) hashes, keyed by dotted path:
+  #   diff({ "a" => { "b" => 1 } }, { "a" => { "b" => 2 } }) # => { "a.b" => { "from" => 1, "to" => 2 } }
+  # Lists are compared whole. Blank strings and nil count as the same (an emptied field).
+  def self.diff(before, after, prefix = nil)
+    before = before.is_a?(Hash) ? before.stringify_keys : {}
+    after = after.is_a?(Hash) ? after.stringify_keys : {}
+
+    (before.keys | after.keys).sort.each_with_object({}) do |key, changes|
+      path = [prefix, key].compact.join(".")
+      old_value = before[key]
+      new_value = after[key]
+
+      if old_value.is_a?(Hash) || new_value.is_a?(Hash)
+        changes.merge!(diff(old_value, new_value, path))
+      elsif normalized(old_value) != normalized(new_value)
+        changes[path] = { "from" => old_value, "to" => new_value }
+      end
+    end
+  end
+
+  def self.money(amount)
+    format("%.2f", amount.to_d)
+  end
+
+  def self.label_for(subject)
+    case subject
+    when nil then nil
+    when User then [subject.name.presence, subject.email_address].compact.join(" · ")
+    when Order then "Order #{subject.order_number}"
+    when Payment then "Payment #{subject.gateway_payment_id || subject.id} on order #{subject.order&.order_number}"
+    when OrderReturn then "Return ##{subject.id} on order #{subject.order&.order_number}"
+    when Organization then subject.name
+    else "#{subject.class.name} ##{subject.id}"
+    end
+  end
+
+  def self.normalized(value)
+    value.respond_to?(:empty?) && value.empty? ? nil : value
+  end
+  private_class_method :normalized
+
+  def description
+    ACTIONS.fetch(action, action)
+  end
+
+  # The log is append-only.
+  def readonly?
+    persisted? || super
+  end
+end

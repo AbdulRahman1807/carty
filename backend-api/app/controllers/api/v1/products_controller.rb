@@ -173,7 +173,7 @@ module Api
         org = current_store
         return unless org&.draft?
 
-        is_store_admin = current_user.present? && current_user.admin? && current_user.org_id == org.id
+        is_store_admin = current_user.present? && current_user.store_team_of?(org)
         unless is_store_admin
           render json: {
             success: false,
@@ -214,7 +214,7 @@ module Api
         return model_class.none unless target_org.present?
 
         scope = model_class.where(org_id: target_org.id)
-        is_admin = current_user.present? && current_user.respond_to?(:admin?) && current_user.admin?
+        is_admin = current_user.present? && current_user.respond_to?(:store_team?) && current_user.store_team?
         scope = scope.where(status: "active") unless is_admin
         scope
       end

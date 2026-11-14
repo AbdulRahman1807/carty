@@ -29,7 +29,7 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
       name: "Admin Org A",
       email_address: "admin_a_storefront@example.com",
       password: "password123",
-      role: "admin",
+      role: "owner",
       organization: @org_a,
       email_verified_at: Time.current
     )
@@ -38,7 +38,7 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
       name: "Admin Org B",
       email_address: "admin_b_storefront@example.com",
       password: "password123",
-      role: "admin",
+      role: "owner",
       organization: @org_b,
       email_verified_at: Time.current
     )

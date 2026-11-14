@@ -10,7 +10,7 @@ class RefundServiceTest < ActiveSupport::TestCase
       email_address: "admin_rfnd_#{SecureRandom.hex(4)}@test.local",
       password: "Password123!",
       password_confirmation: "Password123!",
-      role: :admin,
+      role: :owner,
       organization: @org,
       name: "Refund Admin"
     )

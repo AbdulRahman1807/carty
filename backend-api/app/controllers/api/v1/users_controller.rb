@@ -15,8 +15,12 @@ module Api
       # -----------------------------------
       # GET /api/v1/users
       # -----------------------------------
+      # The store team sees customer accounts (and their own); everyone else only their own.
+      # ?role=customer lists customers only (the admin Customers page).
       def index
-        users = paginate(scoped_collection.order(created_at: :desc))
+        scope = scoped_collection.accessible_by(current_ability, :read).without_guest_checkout
+        scope = scope.where(role: params[:role]) if User.roles.key?(params[:role].to_s)
+        users = paginate(scope.order(created_at: :desc))
 
         render_success(
           users_response(users),
@@ -37,8 +41,8 @@ module Api
         )
       end
 
-      # show, create, update, destroy
-      # inherited from Crudable
+      # show, update, destroy inherited from Crudable. Accounts are created by signing up,
+      # checking out or (for the team) by invitation, never with a password set by someone else.
 
       private
 
@@ -52,10 +56,10 @@ module Api
       # --------------------
       # Strong params
       # --------------------
+      # Email, password and role are never changed for someone else: customers change their own
+      # through the account endpoints, and roles go through Admin::TeamMembersController.
       def resource_params
-        permitted = [:name, :phone_number]
-        permitted += [:email_address, :password, :role] if current_user&.admin?
-        params.require(:user).permit(*permitted)
+        params.require(:user).permit(:name, :phone_number)
       end
 
       # --------------------

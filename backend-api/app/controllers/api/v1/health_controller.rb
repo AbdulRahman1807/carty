@@ -7,7 +7,7 @@ module Api
       def show
         diagnostics_requested = params[:diagnostics].to_s == "true"
 
-        # If privileged operational diagnostics are requested, enforce store admin authorization
+        # Operational diagnostics describe the infrastructure, so only the store owner may see them
         if diagnostics_requested
           unless current_user.present?
             return render json: {
@@ -16,12 +16,10 @@ module Api
             }, status: :unauthorized
           end
 
-          target_org = Current.store || Organization.current_store
-          is_admin = current_user.admin? && (target_org.nil? || current_user.org_id == target_org.id)
-          unless is_admin
+          unless store_owner?
             return render json: {
               status: "forbidden",
-              error: "Admin access required for operational diagnostics"
+              error: "Store owner access required for operational diagnostics",
             }, status: :forbidden
           end
         end

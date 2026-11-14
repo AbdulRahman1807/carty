@@ -11,7 +11,7 @@ module Api
         include Authorization
         include ResponseRenderingConcern
 
-        before_action :authorize_admin!
+        before_action :require_owner!
 
         WEBHOOK_PATH = "/api/v1/payments/webhook"
         WEBHOOK_EVENTS = %w[payment.authorized payment.captured payment.failed order.paid refund.processed refund.failed].freeze
@@ -46,12 +46,6 @@ module Api
         end
 
         private
-
-        def authorize_admin!
-          return if current_user.present? && current_user.admin?
-
-          render json: { success: false, error: "Forbidden: Admin privileges required" }, status: :forbidden
-        end
 
         def warnings(gateway, configured)
           list = []

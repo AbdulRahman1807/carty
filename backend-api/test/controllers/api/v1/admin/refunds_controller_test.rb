@@ -15,7 +15,7 @@ class Api::V1::Admin::RefundsControllerTest < ActionDispatch::IntegrationTest
       name: "Admin Org A",
       email_address: "admin_a_refunds@example.com",
       password: "password123",
-      role: "admin",
+      role: "owner",
       organization: @org_a,
       email_verified_at: Time.current
     )
@@ -24,7 +24,7 @@ class Api::V1::Admin::RefundsControllerTest < ActionDispatch::IntegrationTest
       name: "Admin Org B",
       email_address: "admin_b_refunds@example.com",
       password: "password123",
-      role: "admin",
+      role: "owner",
       organization: @org_b,
       email_verified_at: Time.current
     )

@@ -10,6 +10,7 @@ import OrderDataGrid from "../../components/orders/OrderDataGrid";
 import OrderDetailsModal from "../../components/orders/OrderDetailsModal";
 import AddOrderModal from "../../components/orders/AddOrderModal";
 import { Order } from "../../api/order";
+import { apiErrorMessage } from "../../utils/apiError";
 
 export default function AdminOrders() {
     const [page, setPage] = useState(1);
@@ -35,22 +36,8 @@ export default function AdminOrders() {
             toast.success(`Order ${status}`);
             // Update local selected state if still open
             setSelectedOrder((prev: any) => prev ? { ...prev, status } : null);
-        } catch {
-            toast.error("Failed to update status");
-        }
-    };
-
-    const handleUpdatePayment = async (payment_status: string) => {
-        if (!selectedOrder) return;
-        try {
-            await updateMutation.mutateAsync({
-                id: selectedOrder.id,
-                payload: { payment_status },
-            });
-            toast.success(`Payment marked as ${payment_status}`);
-            setSelectedOrder((prev: any) => prev ? { ...prev, payment_status } : null);
-        } catch {
-            toast.error("Failed to update payment");
+        } catch (error) {
+            toast.error(apiErrorMessage(error, "Failed to update status"));
         }
     };
 
@@ -177,7 +164,6 @@ export default function AdminOrders() {
                     <OrderDetailsModal
                         order={selectedOrder}
                         onUpdateStatus={handleUpdateStatus}
-                        onUpdatePayment={handleUpdatePayment}
                         isLoading={updateMutation.isPending}
                     />
                 )}

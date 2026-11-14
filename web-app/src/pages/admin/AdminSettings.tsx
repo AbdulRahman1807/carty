@@ -15,10 +15,14 @@ import {
   CreditCard,
   Radio,
   Lock,
+  Users,
+  History,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import LaunchChecklistCard from '../../components/admin/LaunchChecklistCard';
+import TeamSettings from '../../components/admin/TeamSettings';
+import ActivityLog from '../../components/admin/ActivityLog';
 import AdminPaymentSettings from './AdminPaymentSettings';
 import { storefrontApi } from '../../api/storefront';
 import { useAuth } from '../../contexts/AuthContext';
@@ -30,12 +34,14 @@ import {
 import { toast } from 'react-toastify';
 import { MAX_NOTIFICATION_EMAILS, notificationEmailsError, parseEmailList } from '../../utils/emailList';
 
-type SettingsTab = 'store' | 'legal' | 'shipping' | 'payments' | 'status';
+type SettingsTab = 'store' | 'legal' | 'shipping' | 'payments' | 'team' | 'activity' | 'status';
 const TABS: { id: SettingsTab; label: string; icon: typeof Store }[] = [
   { id: 'store', label: 'Store details', icon: Store },
   { id: 'legal', label: 'Legal & tax', icon: Scale },
   { id: 'shipping', label: 'Shipping & returns', icon: Truck },
   { id: 'payments', label: 'Payments', icon: CreditCard },
+  { id: 'team', label: 'Team', icon: Users },
+  { id: 'activity', label: 'Activity', icon: History },
   { id: 'status', label: 'Store status', icon: Radio },
 ];
 const EDITABLE_TABS: SettingsTab[] = ['store', 'legal', 'shipping'];
@@ -332,7 +338,7 @@ export default function AdminSettings() {
               {isPublished ? 'Published' : 'Draft'}
             </span>
           </div>
-          <p className="text-sm text-neutral-500">Store details, legal and tax, shipping, payments and store status.</p>
+          <p className="text-sm text-neutral-500">Store details, legal and tax, shipping, payments, your team, the activity log and store status.</p>
         </div>
 
         <div className="flex items-center flex-wrap gap-3">
@@ -916,6 +922,12 @@ export default function AdminSettings() {
 
       {/* ── Payments (read-only status; keys are deployment configuration) ── */}
       {activeTab === 'payments' && <AdminPaymentSettings embedded />}
+
+      {/* ── Team: invite owners and staff ── */}
+      {activeTab === 'team' && <TeamSettings />}
+
+      {/* ── Activity log ── */}
+      {activeTab === 'activity' && <ActivityLog />}
 
       {/* ── Store status ── */}
       {activeTab === 'status' && (

@@ -10,7 +10,7 @@ class UploadLifecycleAtomicityTest < ActionDispatch::IntegrationTest
       email_address: "admin_uploader_#{SecureRandom.hex(4)}@example.com",
       name: "Admin Uploader",
       password: "password123",
-      role: :admin
+      role: :owner
     )
     @token = session_token_for(@admin)
     @headers = {

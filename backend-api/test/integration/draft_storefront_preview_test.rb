@@ -15,7 +15,7 @@ class DraftStorefrontPreviewTest < ActionDispatch::IntegrationTest
       name: "Admin Alpha",
       email_address: "admin@alpha.test",
       password: "password123",
-      role: "admin",
+      role: "owner",
       organization: @org_a,
       email_verified_at: Time.current
     )
@@ -40,7 +40,7 @@ class DraftStorefrontPreviewTest < ActionDispatch::IntegrationTest
       name: "Admin Beta",
       email_address: "admin@beta.test",
       password: "password123",
-      role: "admin",
+      role: "owner",
       organization: @org_b,
       email_verified_at: Time.current
     )

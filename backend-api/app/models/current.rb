@@ -5,6 +5,7 @@
 class Current < ActiveSupport::CurrentAttributes
   attribute :user
   attribute :store
+  attribute :request_ip, :request_id
 
   def store
     super || Organization.current_store

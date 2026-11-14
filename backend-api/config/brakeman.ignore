@@ -1,29 +1,5 @@
 {
-  "ignored_warnings": [
-    {
-      "warning_type": "Mass Assignment",
-      "warning_code": 105,
-      "fingerprint": "a644a8dd42381652c059165546de6f03f3d864ba5f04043b5b8391a93834f12b",
-      "check_name": "PermitAttributes",
-      "message": "Potentially dangerous key allowed for mass assignment",
-      "file": "app/controllers/api/v1/users_controller.rb",
-      "line": 64,
-      "link": "https://brakemanscanner.org/docs/warning_types/mass_assignment/",
-      "code": "params.require(:user).permit(:name, :phone_number, :email_address, :password, :role)",
-      "render_path": null,
-      "location": {
-        "type": "method",
-        "class": "Api::V1::UsersController",
-        "method": "resource_params"
-      },
-      "user_input": ":role",
-      "confidence": "Medium",
-      "cwe_id": [
-        915
-      ],
-      "note": "AUDITED & RESTRICTED: In UsersController#resource_params, :role, :email_address, and :password are conditionally permitted strictly when current_user&.admin? is true. Normal customer profile updates only permit :name and :phone_number."
-    }
-  ],
-  "updated": "2026-10-18 05:58:00 +0000",
+  "ignored_warnings": [],
+  "updated": "2026-11-14 10:00:00 +0000",
   "brakeman_version": "6.2.2"
 }
