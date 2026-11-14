@@ -17,7 +17,7 @@
       </tr>
       <tr>
         <td style="color: #64748b; padding: 4px 0;">Order Date:</td>
-        <td style="text-align: right; color: #0f172a;"><%= @order.created_at.strftime("%B %d, %Y") %></td>
+        <td style="text-align: right; color: #0f172a;"><%= email_date(@order.created_at) %></td>
       </tr>
       <tr>
         <td style="color: #64748b; padding: 4px 0;">Payment Status:</td>
