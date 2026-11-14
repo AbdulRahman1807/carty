@@ -6,6 +6,9 @@ require "test_helper"
 module Api
   module V1
     class Phase6FulfillmentAndReturnsTest < ActionDispatch::IntegrationTest
+      include ActiveJob::TestHelper
+
+      REFUND_JOBS = [CancellationRefundJob, ReturnRefundJob].freeze
       setup do
         # 1. Setup multi-tenant organizations
         @org1 = Organization.create!(name: "Acme Retail Store", slug: "acme-retail", is_active: true)
@@ -402,9 +405,14 @@ module Api
 
         assert_equal initial_stock - 3, @variant1.reload.stock
 
-        # Cancel paid order
-        patch cancel_api_v1_order_url(order), headers: @cust1_headers, params: { reason: "Duplicate purchase" }, as: :json
+        # Cancel paid order: the cancellation commits with a queued refund job; the Razorpay
+        # call happens in the job, not in the request (and never under the order lock).
+        assert_enqueued_with(job: CancellationRefundJob, args: [order.id, @customer1.id]) do
+          patch cancel_api_v1_order_url(order), headers: @cust1_headers, params: { reason: "Duplicate purchase" }, as: :json
+        end
         assert_response :ok
+        assert_not RefundOperation.exists?(payment_id: payment.id), "no refund is attempted inside the request"
+        perform_enqueued_jobs(only: REFUND_JOBS)
         order.reload
 
         # Invariant 1: Inventory restored
@@ -502,11 +510,13 @@ module Api
         assert_equal initial_stock - 2, @variant1.reload.stock, "Inventory must NOT be restored on approval!"
         assert_equal "paid", order.payment_status, "Refund must NOT be issued on approval!"
 
-        # 3. Admin physically receives package at warehouse, restocks inventory and triggers refund
-        patch receive_api_v1_order_return_url(ret_record), headers: @admin1_headers, params: {
-          restock: true,
-          notes: "Inspected at warehouse; tags intact and resellable"
-        }, as: :json
+        # 3. Admin physically receives package at warehouse and restocks; the refund job follows
+        perform_enqueued_jobs(only: REFUND_JOBS) do
+          patch receive_api_v1_order_return_url(ret_record), headers: @admin1_headers, params: {
+            restock: true,
+            notes: "Inspected at warehouse; tags intact and resellable"
+          }, as: :json
+        end
 
         assert_response :ok
         assert_equal "completed", ret_record.reload.status
@@ -561,8 +571,10 @@ module Api
         patch approve_api_v1_order_return_url(ret_record), headers: @admin1_headers, as: :json
         assert_response :ok
 
-        # Admin receives items and restocks
-        patch receive_api_v1_order_return_url(ret_record), headers: @admin1_headers, params: { restock: true }, as: :json
+        # Admin receives items and restocks; the refund job follows
+        perform_enqueued_jobs(only: REFUND_JOBS) do
+          patch receive_api_v1_order_return_url(ret_record), headers: @admin1_headers, params: { restock: true }, as: :json
+        end
         assert_response :ok
 
         # Invariant: Stock restored ONLY for the 1 returned unit of variant1

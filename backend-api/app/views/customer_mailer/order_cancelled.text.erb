@@ -10,7 +10,7 @@ We're sorry: we've had to cancel order <%= @order.order_number %>.
 
 <% if @was_paid -%>
 <% if @refund_amount.positive? -%>
-A refund of <%= inr(@refund_amount) %> has been started to your original payment method.
+A refund of <%= inr(@refund_amount) %> is on its way to your original payment method.
 <% else -%>
 The amount you paid will be refunded to your original payment method.
 <% end -%>

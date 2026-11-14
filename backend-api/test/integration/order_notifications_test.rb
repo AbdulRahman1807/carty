@@ -85,13 +85,13 @@ class OrderNotificationsTest < ActiveSupport::TestCase
 
   # ---------------------------------------------------------------- cancellation
 
-  test "store cancelling a paid order emails the customer, with the refund that was started" do
+  test "store cancelling a paid order emails the customer, with the refund it will receive" do
     assert_includes notifications_from { OrderCancellationService.cancel!(@order, actor: @admin, reason: "internal: suspected fraud") },
                     "order_cancelled"
 
     body = body_of(sent_mail("Order Cancelled"))
     assert_includes body, "we've had to cancel"
-    assert_includes body, "A refund of ₹1,050.00 has been started"
+    assert_includes body, "A refund of ₹1,050.00 is on its way"
     assert_not_includes body, "suspected fraud", "internal cancellation notes are never shown to the customer"
   end
 
@@ -130,11 +130,14 @@ class OrderNotificationsTest < ActiveSupport::TestCase
     assert_includes approved, "5 Warehouse Rd, Bengaluru 560001"
     assert_includes approved, @order.order_number
 
-    # The test gateway completes refunds instantly, so the refund email is sent too (with Razorpay
-    # the refund completes later and refund_processed arrives via the webhook).
-    assert_equal(%w[refund_processed return_received],
+    # The refund runs afterwards in ReturnRefundJob, so "return received" comes first and
+    # "refund processed" follows once the refund completes.
+    assert_equal(["return_received"],
                  notifications_from { OrderReturnService.receive_and_complete!(order_return: order_return.reload, admin: @admin) })
-    assert_includes body_of(sent_mail("Return Received")), "has been started"
+    assert_includes body_of(sent_mail("Return Received")), "is on its way"
+    perform_enqueued_jobs(only: ReturnRefundJob)
+    queued = enqueued_jobs.select { |j| j["job_class"] == "NotificationJob" }.map { |j| j["arguments"].first }
+    assert_includes queued, "refund_processed"
   end
 
   test "a rejected return shows the rejection reason, and never other notes on the return" do

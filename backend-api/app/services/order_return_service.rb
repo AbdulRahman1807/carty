@@ -221,7 +221,9 @@ class OrderReturnService
     end
   end
 
-  # Admin physically receives returned goods at warehouse, restocks inventory, and coordinates refund
+  # Admin physically receives returned goods at the warehouse and restocks inventory. The refund is
+  # queued as ReturnRefundJob in the same transaction (Solid Queue uses the primary database), so
+  # it commits with the receipt and the Razorpay call never runs under this order's row lock.
   def self.receive_and_complete!(order_return:, admin:, restock: true, refund_amount: nil, notes: nil)
     authorize_admin!(order_return, admin)
 
@@ -251,20 +253,7 @@ class OrderReturnService
           end
         end
 
-        # Coordinate refund through existing Payment & refund_operations
         final_refund = refund_amount.present? ? BigDecimal(refund_amount.to_s).round(2, BigDecimal::ROUND_HALF_UP) : order_return.refund_amount
-        refund_result = nil
-
-        completed_payment = order.payments.where(status: %w[completed partially_refunded]).last
-        if completed_payment && final_refund > 0
-          refund_result = RefundService.process_refund(
-            payment: completed_payment,
-            amount: final_refund,
-            reason: "Return refund for return ##{order_return.id}: #{notes.presence || order_return.reason}",
-            actor: admin,
-            idempotency_key: refund_idempotency_key(order_return, completed_payment)
-          )
-        end
 
         order_return.update!(
           status: "completed",
@@ -296,32 +285,59 @@ class OrderReturnService
             "order_status" => new_order_status
           }
         )
+        ReturnRefundJob.perform_later(order_return.id, admin.id) if final_refund.positive? && refundable_payment(order)
         Notifications.deliver_later("return_received", order_return)
 
         {
           order_return: order_return,
           already_completed: false,
-          refund_result: refund_result
+          refund_amount: final_refund
         }
       end
     end
   end
 
-  private
+  # Refunds a received return's agreed amount. Runs in ReturnRefundJob, outside any order lock.
+  # Safe to run more than once: it does nothing once this return's refund has been started.
+  def self.issue_refund!(order_return, actor: nil)
+    return nil unless order_return&.status == "completed"
+
+    amount = order_return.refund_amount.to_d
+    payment = refundable_payment(order_return.order)
+    return nil unless amount.positive? && payment
+
+    key = refund_idempotency_key(order_return, payment)
+    return nil if payment.refund_operations.exists?(idempotency_key: key)
+
+    RefundService.process_refund(
+      payment: payment,
+      amount: amount,
+      reason: "Return refund for return ##{order_return.id}: #{order_return.reason}",
+      actor: actor,
+      idempotency_key: key
+    )
+  end
+
+  # The order's own payment; a duplicate payment is refunded through its own flow.
+  def self.refundable_payment(order)
+    order.payments.where(duplicate_of_payment_id: nil, status: %w[completed partially_refunded])
+         .order(:created_at).last
+  end
+
 
   # Idempotency key of the refund a received return issues (also used to find it).
   def self.refund_idempotency_key(order_return, payment)
     "return_rfnd_#{order_return.id}_#{payment.id}"
   end
 
-  def self.active_return_quantity_for(order_item)
+  private_class_method def self.active_return_quantity_for(order_item)
     OrderReturnItem.joins(:order_return)
                    .where(order_item_id: order_item.id)
                    .where(order_returns: { status: %w[requested approved received completed] })
                    .sum(:quantity)
   end
 
-  def self.authorize_admin!(order_return, admin)
+  private_class_method def self.authorize_admin!(order_return, admin)
     unless admin&.admin? && order_return.org_id == admin.org_id
       raise ReturnError.new("Admin access required for this store", :forbidden)
     end

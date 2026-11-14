@@ -8,14 +8,10 @@
 
   <%= render "emails/items", lines: @return_lines, show_prices: false, heading: "Items received" %>
 
-  <% if @refund_started.positive? || @order_return.refund_amount.to_d.positive? %>
+  <% if @order_return.refund_amount.to_d.positive? %>
     <div style="background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; padding: 16px; margin: 20px 0;">
       <p style="margin: 0; font-size: 14px; color: #065f46; line-height: 1.5;">
-        <% if @refund_started.positive? %>
-          A refund of <strong><%= inr(@refund_started) %></strong> has been started to your original payment method.
-        <% else %>
-          Your refund of <strong><%= inr(@order_return.refund_amount) %></strong> will be started shortly.
-        <% end %>
+        A refund of <strong><%= inr(@order_return.refund_amount) %></strong> is on its way to your original payment method.
         We'll email you once it's processed; banks usually take 5 to 7 business days to show it.
       </p>
     </div>

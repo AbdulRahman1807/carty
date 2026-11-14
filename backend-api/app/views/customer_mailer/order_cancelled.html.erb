@@ -14,7 +14,7 @@
     <div style="background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; padding: 16px; margin: 20px 0;">
       <p style="margin: 0; font-size: 14px; color: #065f46; line-height: 1.5;">
         <% if @refund_amount.positive? %>
-          A refund of <strong><%= inr(@refund_amount) %></strong> has been started to your original payment method.
+          A refund of <strong><%= inr(@refund_amount) %></strong> is on its way to your original payment method.
         <% else %>
           The amount you paid will be refunded to your original payment method.
         <% end %>
