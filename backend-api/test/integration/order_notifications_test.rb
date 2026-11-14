@@ -256,7 +256,16 @@ class OrderNotificationsTest < ActiveSupport::TestCase
       assert_no_match(/carty/i, body, "#{mail.subject} mentions the platform")
       assert_includes body, "Acme Threads", mail.subject
       assert mail.text_part.present? && mail.html_part.present?, "#{mail.subject} has HTML and plain-text parts"
+      squashed = mail.text_part.body.decoded.lines.grep(%r{\A[A-Z][A-Za-z ]+:(?!//)\S})
+      assert_empty squashed, "#{mail.subject}: a label runs into its value"
     end
+  end
+
+  test "the confirmation email uses the same date format as the other emails" do
+    @order.update_columns(created_at: Time.zone.parse("2026-11-13 10:00 IST"))
+    body = body_of(CustomerMailer.order_confirmation(@order.reload))
+    assert_includes body, "13 November 2026"
+    assert_not_includes body, "November 13, 2026"
   end
 
   test "the confirmation email shows included GST under the total, not as an extra charge" do

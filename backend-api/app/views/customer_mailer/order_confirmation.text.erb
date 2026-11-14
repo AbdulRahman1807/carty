@@ -7,10 +7,10 @@ Thank you for your order! Your payment has been successfully verified, and we ar
 ORDER DETAILS
 ---------------------------------------
 Order Number:     <%= @order.order_number %>
-Order Date:       <%= @order.created_at.strftime("%B %d, %Y") %>
+Order Date:       <%= email_date(@order.created_at) %>
 Payment Status:   Paid (Verified)
 <% if @payment&.gateway_payment_id.present? -%>
-Payment Reference:<%= @payment.gateway_payment_id %>
+Payment Reference: <%= @payment.gateway_payment_id %>
 <% end -%>
 
 ITEMS ORDERED
