@@ -40,7 +40,7 @@ module StoreResolution
       elsif store.draft?
         if preview_slug.present?
           # Previewing draft store requires an authorized admin of this store
-          unless current_user&.admin? && current_user&.org_id == store.id
+          unless current_user&.store_team_of?(store)
             return render json: { success: false, error: "Store not found or inactive" }, status: :not_found
           end
         else

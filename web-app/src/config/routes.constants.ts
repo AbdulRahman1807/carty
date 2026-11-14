@@ -36,7 +36,10 @@ export const ROUTES = {
     ADMIN_CATEGORY: '/admin/category',
     ADMIN_PRODUCTS: '/admin/products',
     ADMIN_ORDERS: '/admin/orders',
+    ADMIN_CUSTOMERS: '/admin/customers',
+    // Old address, redirected to Customers
     ADMIN_USERS: '/admin/users',
+    ACCEPT_INVITE: '/accept-invite/:token',
 } as const;
 
 // Helper function to generate product detail route
@@ -45,36 +48,42 @@ export const getProductRoute = (id: string) => `/product/${id}`;
 // Helper function to generate order confirmation route
 export const getOrderConfirmationRoute = (orderNumber: string) => `/order-confirmation/${encodeURIComponent(orderNumber)}`;
 
-// Admin navigation items
+// Admin navigation items. ownerOnly items are hidden from staff (the API refuses them too).
 export const ADMIN_NAV_ITEMS = [
     {
         label: 'Dashboard',
         path: ROUTES.ADMIN_DASHBOARD,
         icon: 'LayoutDashboard',
+        ownerOnly: false,
     },
     {
         label: 'Settings',
         path: ROUTES.ADMIN_SETTINGS,
         icon: 'Settings',
+        ownerOnly: true,
     },
     {
         label: 'Categories',
         path: ROUTES.ADMIN_CATEGORY,
         icon: 'Tags',
+        ownerOnly: false,
     },
     {
         label: 'Products',
         path: ROUTES.ADMIN_PRODUCTS,
         icon: 'Package',
+        ownerOnly: false,
     },
     {
         label: 'Orders',
         path: ROUTES.ADMIN_ORDERS,
         icon: 'ShoppingBag',
+        ownerOnly: false,
     },
     {
-        label: 'Users',
-        path: ROUTES.ADMIN_USERS,
+        label: 'Customers',
+        path: ROUTES.ADMIN_CUSTOMERS,
         icon: 'Users',
+        ownerOnly: false,
     },
 ] as const;

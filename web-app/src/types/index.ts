@@ -5,13 +5,15 @@ export interface CartItem extends Product {
   quantity: number;
 }
 
+export type UserRole = 'owner' | 'staff' | 'customer';
+
 export interface User {
   id: string;
   name: string;
   email: string;
   phone?: string;
   address?: string;
-  role: 'admin' | 'manager' | 'user' | 'customer';
+  role: UserRole;
   emailVerified: boolean;
   createdAt: string;
   orgId?: number;

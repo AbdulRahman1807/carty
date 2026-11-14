@@ -52,11 +52,11 @@ export default function AdminHeader() {
 
     return (
         <header className="bg-white border-b border-neutral-200 sticky top-0 z-30">
-            {user?.role === 'admin' && !user?.emailVerified && (
+            {user?.role === 'owner' && !user?.emailVerified && (
                 <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-2 flex items-center justify-between text-xs text-amber-800">
                     <div className="flex items-center gap-2">
                         <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                        <span>Admin email is unverified. For security, verified ownership is required for publishing storefront changes.</span>
+                        <span>Your email is unverified. Verify it before publishing the store.</span>
                     </div>
                     <button
                         onClick={handleResendVerification}

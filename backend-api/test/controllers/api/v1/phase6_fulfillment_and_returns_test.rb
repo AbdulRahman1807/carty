@@ -19,7 +19,7 @@ module Api
           email_address: "admin1@acme.local",
           password: "Password123!",
           password_confirmation: "Password123!",
-          role: :admin,
+          role: :owner,
           organization: @org1,
           name: "Acme Admin"
         )
@@ -27,7 +27,7 @@ module Api
           email_address: "admin2@beta.local",
           password: "Password123!",
           password_confirmation: "Password123!",
-          role: :admin,
+          role: :owner,
           organization: @org2,
           name: "Beta Admin"
         )

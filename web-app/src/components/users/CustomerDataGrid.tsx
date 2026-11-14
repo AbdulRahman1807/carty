@@ -1,14 +1,6 @@
 import { DataGrid, GridColDef } from "@mui/x-data-grid";
-import { Edit, Trash2, Mail, Shield } from "lucide-react";
-
-type User = {
-    id: number;
-    name: string;
-    email_address: string;
-    role: "admin" | "manager" | "user" | "customer";
-    created_at: string;
-    updated_at: string;
-};
+import { Edit, Trash2, Mail, BadgeCheck } from "lucide-react";
+import type { User } from "../../api/users";
 
 type Props = {
     rows: User[];
@@ -18,11 +10,12 @@ type Props = {
     loading: boolean;
     onPageChange: (page: number) => void;
     onPageSizeChange: (pageSize: number) => void;
-    onEdit: (user: User) => void;
-    onDelete: (user: User) => void;
+    onEdit: (customer: User) => void;
+    /** Only owners may delete accounts; leave out to hide the button. */
+    onDelete?: (customer: User) => void;
 };
 
-export default function UserDataGrid({
+export default function CustomerDataGrid({
     rows,
     page,
     pageSize,
@@ -36,7 +29,7 @@ export default function UserDataGrid({
     const columns: GridColDef[] = [
         {
             field: "name",
-            headerName: "User",
+            headerName: "Customer",
             flex: 1,
             minWidth: 250,
             renderCell: (params) => (
@@ -55,28 +48,26 @@ export default function UserDataGrid({
             ),
         },
         {
-            field: "role",
-            headerName: "Role",
-            width: 140,
-            renderCell: (params) => {
-                const role = params.value;
-                const isAdmin = role === "admin";
-                const isManager = role === "manager";
-
-                return (
-                    <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all ${isAdmin
-                                ? "bg-primary-100 text-primary-700 border border-primary-200"
-                                : isManager
-                                    ? "bg-blue-100 text-blue-700 border border-blue-200"
-                                    : "bg-neutral-100 text-neutral-600 border border-neutral-200"
-                            }`}
-                    >
-                        {isAdmin && <Shield className="w-3 h-3" />}
-                        {role?.charAt(0)?.toUpperCase() + role?.slice(1) || "N/A"}
+            field: "phone_number",
+            headerName: "Phone",
+            width: 150,
+            renderCell: (params) => <span className="text-neutral-600">{params.value || "—"}</span>,
+        },
+        {
+            field: "email_verified",
+            headerName: "Email",
+            width: 130,
+            renderCell: (params) =>
+                params.value ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <BadgeCheck className="w-3 h-3" />
+                        Verified
                     </span>
-                );
-            },
+                ) : (
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-neutral-100 text-neutral-600 border border-neutral-200">
+                        Unverified
+                    </span>
+                ),
         },
         {
             field: "created_at",
@@ -85,7 +76,7 @@ export default function UserDataGrid({
             renderCell: (params) => (
                 <span className="text-neutral-600">
                     {params.value
-                        ? new Date(params.value).toLocaleDateString("en-US", {
+                        ? new Date(params.value).toLocaleDateString("en-IN", {
                             year: "numeric",
                             month: "short",
                             day: "numeric",
@@ -104,23 +95,19 @@ export default function UserDataGrid({
                     <button
                         onClick={() => onEdit(params.row)}
                         className="p-1.5 hover:bg-primary-50 rounded-lg transition-colors group"
-                        title="Edit user"
+                        title="Edit customer"
                     >
                         <Edit className="w-4 h-4 text-primary-600 group-hover:text-primary-700" />
                     </button>
-                    <button
-                        onClick={() => onDelete(params.row)}
-                        className="p-1.5 hover:bg-red-50 rounded-lg transition-colors group disabled:opacity-50 disabled:cursor-not-allowed"
-                        title="Delete user"
-                        disabled={params.row.role === "admin"}
-                    >
-                        <Trash2
-                            className={`w-4 h-4 ${params.row.role === "admin"
-                                    ? "text-neutral-300"
-                                    : "text-red-600 group-hover:text-red-700"
-                                }`}
-                        />
-                    </button>
+                    {onDelete && (
+                        <button
+                            onClick={() => onDelete(params.row)}
+                            className="p-1.5 hover:bg-red-50 rounded-lg transition-colors group"
+                            title="Delete account"
+                        >
+                            <Trash2 className="w-4 h-4 text-red-600 group-hover:text-red-700" />
+                        </button>
+                    )}
                 </div>
             ),
         },

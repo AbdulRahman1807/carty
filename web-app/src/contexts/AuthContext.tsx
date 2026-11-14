@@ -4,12 +4,16 @@ import authService, { LogoutResult } from '../api/authService';
 import { TokenManager } from '../services/TokenManager';
 import PaymentAPI from '../api/payment';
 import { toast } from 'react-toastify';
+import { isOwner, isStoreTeam } from '../utils/roles';
 
 interface AuthContextType {
     user: User | null;
     isAuthenticated: boolean;
     isLoading: boolean;
-    isAdmin: boolean;
+    /** Owner or staff: may use the admin panel. */
+    isStoreTeam: boolean;
+    /** May use settings, the team, the activity log and refunds issued by hand. */
+    isOwner: boolean;
     login: (identifier: string, password: string) => Promise<AuthResponse>;
     register: (userData: { name: string; email: string; password: string; phone?: string }) => Promise<AuthResponse>;
     logout: () => Promise<LogoutResult>;
@@ -114,7 +118,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     value={{
         user,
         isAuthenticated: !!user,   // 🔥 FIX
-        isAdmin: authService.isAdmin(user),
+        isStoreTeam: isStoreTeam(user),
+        isOwner: isOwner(user),
         isLoading,
         login,
         register,

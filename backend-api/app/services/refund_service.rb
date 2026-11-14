@@ -9,7 +9,10 @@ class RefundService
   # Phase 1: Local transaction reserves balance and commits a RefundOperation in 'submitted' state under Order->Payment locks.
   # Phase 2: Gateway HTTP dispatch occurs OUTSIDE of database row locks.
   # Phase 3: Short transaction updates RefundOperation, Payment, and Order status under Order->Payment locks.
-  def self.process_refund(payment:, amount:, reason: nil, actor: nil, idempotency_key: nil)
+  # `log_activity: true` records the refund in the store's activity log (ActivityEvent) in the
+  # same transaction that reserves it. Refunds issued by hand pass it; refunds that follow from
+  # a cancellation or return are logged with that action instead.
+  def self.process_refund(payment:, amount:, reason: nil, actor: nil, idempotency_key: nil, log_activity: false)
     raise RefundError, "Payment is required" unless payment
 
     order = payment.order
@@ -115,6 +118,22 @@ class RefundService
             requested_by: actor,
             reason: reason
           )
+
+          if log_activity
+            ActivityEvent.record!(
+              action: "payment.refunded",
+              actor: actor,
+              subject: payment,
+              store: order.organization,
+              metadata: {
+                amount: ActivityEvent.money(refund_op.amount),
+                currency: refund_op.currency,
+                reason: reason.presence,
+                order_number: order.order_number,
+                refund_operation_id: refund_op.id,
+              }.compact
+            )
+          end
         end
       end
     end

@@ -1,6 +1,7 @@
 import { apiService, service } from './apiService';
 import { TokenManager } from '../services/TokenManager';
 import type { User, AuthResponse } from '../types';
+import { isStoreTeam } from '../utils/roles';
 
 export interface LogoutResult {
     success: boolean;
@@ -24,8 +25,7 @@ export const authService = {
             });
 
             if (response.success && response.data?.token) {
-                const isAdmin = response.data?.user?.role === 'admin';
-                await TokenManager.setToken(response.data.token, isAdmin);
+                await TokenManager.setToken(response.data.token, isStoreTeam(response.data?.user));
 
                 // Fetch the user profile after login
                 const userResult = await authService.getCurrentUser();
@@ -201,7 +201,7 @@ export const authService = {
                 orgId: userData.org_id,
             };
 
-            if (user.role === 'admin') {
+            if (isStoreTeam(user)) {
                 sessionStorage.setItem('shophub_current_user', JSON.stringify(user));
                 localStorage.removeItem('shophub_current_user');
             } else {
@@ -296,9 +296,6 @@ export const authService = {
         }
     },
 
-    isAdmin: (user: User | null): boolean => {
-        return user?.role === 'admin';
-    }
 };
 
 export default authService;

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import LaunchChecklistCard from '../../components/admin/LaunchChecklistCard';
+import { useAuth } from '../../contexts/AuthContext';
 import Badge from '../../components/ui/Badge';
 import { useDashboard } from '../../hooks/useDashboard';
 import { useOrders } from '../../hooks/useOrder';
@@ -188,6 +189,7 @@ function getGreeting() {
 ───────────────────────────────────────── */
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { isOwner } = useAuth();
   const { data: counts, isLoading: countsLoading, error: countsError } = useDashboard();
   const { data: ordersData, isLoading: ordersLoading } = useOrders(1, 5);
   const { data: productsData, isLoading: productsLoading } = useProducts(1, 5);
@@ -234,7 +236,7 @@ export default function Dashboard() {
       </div>
 
       {/* ══ LAUNCH CHECKLIST (only what needs attention) ══ */}
-      <LaunchChecklistCard compact />
+      {isOwner && <LaunchChecklistCard compact />}
 
       {/* ══ STAT CARDS ══ */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -261,12 +263,12 @@ export default function Dashboard() {
               delay={50}
             />
             <StatCard
-              label="Total Users"
-              value={counts?.users_count ?? 0}
+              label="Customers"
+              value={counts?.customers_count ?? 0}
               icon={<Users className="w-6 h-6 text-accent-600" />}
               gradient="from-accent-500 to-accent-400"
               iconBg="bg-accent-50"
-              href={ROUTES.ADMIN_USERS}
+              href={ROUTES.ADMIN_CUSTOMERS}
               delay={100}
             />
             <StatCard
@@ -377,11 +379,11 @@ export default function Dashboard() {
               onClick={() => navigate(ROUTES.ADMIN_ORDERS)}
             />
             <QuickAction
-              label="Manage Users"
-              description="View and manage user accounts"
+              label="Customers"
+              description="View customer accounts"
               icon={<Users className="w-5 h-5 text-white" />}
               gradient="from-accent-500 to-accent-600"
-              onClick={() => navigate(ROUTES.ADMIN_USERS)}
+              onClick={() => navigate(ROUTES.ADMIN_CUSTOMERS)}
             />
             <QuickAction
               label="Categories"

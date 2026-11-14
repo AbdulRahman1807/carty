@@ -1,31 +1,35 @@
 import { apiService } from "./apiService";
+import type { UserRole } from "../types";
 
+/** A customer account, as the admin Customers page sees it. */
 export interface User {
     id: number;
     org_id: number;
     name: string;
     email_address: string;
     phone_number?: string | null;
-    role: "admin" | "manager" | "user" | "customer";
+    role: UserRole;
+    email_verified?: boolean;
     created_at: string;
     updated_at: string;
 }
 
+/**
+ * What the store team may change on a customer's account. Email, password and role are never
+ * changed for someone else (the team itself is managed under Settings › Team).
+ */
 export interface UserPayload {
     name: string;
-    email_address: string;
-    password?: string;
     phone_number?: string | null;
-    role: "admin" | "manager" | "user" | "customer";
 }
 
 const BASE_PATH = "/users";
 
 const UserAPI = {
     /**
-     * GET /api/v1/users?page=&per_page=
+     * GET /api/v1/users?page=&per_page=&role=
      */
-    list(params?: { page?: number; per_page?: number }) {
+    list(params?: { page?: number; per_page?: number; role?: UserRole }) {
         return apiService.get<{
             data: User[];
             meta: {
@@ -39,10 +43,6 @@ const UserAPI = {
 
     get(id: number) {
         return apiService.get<User>(`${BASE_PATH}/${id}`);
-    },
-
-    create(payload: UserPayload) {
-        return apiService.post<User>(BASE_PATH, { user: payload });
     },
 
     update(id: number, payload: Partial<UserPayload>) {

@@ -79,8 +79,19 @@ class OrderCancellationService
         CancellationRefundJob.perform_later(order.id, actor.is_a?(User) ? actor.id : nil)
       end
 
+      if actor.is_a?(User) && actor.store_team? && actor.org_id == order.org_id
+        ActivityEvent.record!(
+          action: "order.cancelled",
+          actor: actor,
+          subject: order,
+          store: order.organization,
+          changes: { "status" => { "from" => from_status, "to" => "cancelled" } },
+          metadata: { reason: reason.presence, refund_amount: ActivityEvent.money(refund_amount) }.compact
+        )
+      end
+
       if customer_was_told_confirmed
-        cancelled_by = actor.is_a?(User) && actor.id == order.user_id && !actor.admin? ? "customer" : "store"
+        cancelled_by = actor.is_a?(User) && actor.id == order.user_id && !actor.store_team? ? "customer" : "store"
         Notifications.deliver_later("order_cancelled", order, cancelled_by: cancelled_by, refund_amount: refund_amount.to_s("F"))
       end
 
@@ -136,10 +147,10 @@ class OrderCancellationService
       raise CancellationError.new("Actor is not authorized to cancel this order", :forbidden)
     end
 
-    is_store_admin = actor.admin? && actor.org_id == order.org_id
+    is_store_team = actor.store_team? && actor.org_id == order.org_id
     is_order_owner = actor.id == order.user_id && actor.org_id == order.org_id
 
-    unless is_store_admin || is_order_owner
+    unless is_store_team || is_order_owner
       raise CancellationError.new("Actor is not authorized to cancel this order", :forbidden)
     end
   end

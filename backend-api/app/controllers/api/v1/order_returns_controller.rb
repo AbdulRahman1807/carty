@@ -12,7 +12,7 @@ module Api
 
       # GET /api/v1/order_returns
       def index
-        if current_user.admin?
+        if current_user.store_team?
           scope = OrderReturn.where(org_id: current_user.org_id)
                              .includes(:user, :actioned_by, :received_by, order_return_items: { order_item: :product })
                              .recent_first
@@ -57,11 +57,11 @@ module Api
 
       # GET /api/v1/order_returns/:id
       def show
-        unless (current_user.admin? && @order_return.org_id == current_user.org_id) || @order_return.user_id == current_user.id
+        unless (current_user.store_team? && @order_return.org_id == current_user.org_id) || @order_return.user_id == current_user.id
           return render_error("common.forbidden", "Not authorized to view this return", :forbidden)
         end
 
-        view_mode = current_user.admin? ? :admin : :customer
+        view_mode = current_user.store_team? ? :admin : :customer
         render_success(OrderReturnBlueprint.render_as_json(@order_return, view: view_mode))
       end
 

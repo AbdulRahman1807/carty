@@ -2,8 +2,17 @@ class ApplicationController < ActionController::API
   include ActionController::Cookies
   include Authentication
   include StoreResolution
+  include StoreTeamAccess
+
+  before_action :set_request_context
 
   private
+
+  # Read by ActivityEvent.record! so log entries say where an action came from.
+  def set_request_context
+    Current.request_ip = request.remote_ip
+    Current.request_id = request.request_id
+  end
 
   def handle_response(success: true, message: nil, error: nil, status: :ok, data: {})
     response_payload = { success: success }

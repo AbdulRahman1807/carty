@@ -11,13 +11,14 @@ import Login from './pages/Auth/Login';
 import Register from './pages/Auth/Register';
 import ForgotPassword from './pages/Auth/ForgotPassword';
 import ResetPassword from './pages/Auth/ResetPassword';
+import AcceptInvite from './pages/Auth/AcceptInvite';
 import EmailVerification from './pages/Auth/EmailVerification';
 import Profile from './pages/Profile';
 import Dashboard from './pages/admin/Dashboard';
 import AdminSettings from './pages/admin/AdminSettings';
 import AdminProducts from './pages/admin/AdminProducts';
 import AdminOrders from './pages/admin/AdminOrders';
-import AdminUsers from './pages/admin/AdminUsers';
+import AdminCustomers from './pages/admin/AdminCustomers';
 import { ROUTES } from './config/routes.constants';
 import ToastProvider from './components/ToastProvider';
 import { AuthProvider } from './contexts/AuthContext';
@@ -74,6 +75,7 @@ function App() {
                   <Route path="/merchant/signup" element={<Navigate to={ROUTES.LOGIN} replace />} />
                   <Route path={ROUTES.FORGOT_PASSWORD} element={<MainLayout><ForgotPassword /></MainLayout>} />
                   <Route path={ROUTES.RESET_PASSWORD} element={<MainLayout><ResetPassword /></MainLayout>} />
+                  <Route path={ROUTES.ACCEPT_INVITE} element={<MainLayout><AcceptInvite /></MainLayout>} />
                   <Route path={ROUTES.VERIFY_EMAIL} element={<MainLayout><EmailVerification /></MainLayout>} />
 
                   {/* Customer Checkout & Confirmation Routes */}
@@ -88,34 +90,35 @@ function App() {
                   {/* Admin Routes */}
                   <Route path={ROUTES.ADMIN} element={<Navigate to={ROUTES.ADMIN_DASHBOARD} replace />} />
                   <Route path={ROUTES.ADMIN_DASHBOARD} element={
-                    <ProtectedRoute requireAdmin>
+                    <ProtectedRoute requireStoreTeam>
                       <AdminLayout><Dashboard /></AdminLayout>
                     </ProtectedRoute>
                   } />
                   <Route path={ROUTES.ADMIN_SETTINGS} element={
-                    <ProtectedRoute requireAdmin>
+                    <ProtectedRoute requireOwner>
                       <AdminLayout><AdminSettings /></AdminLayout>
                     </ProtectedRoute>
                   } />
                   <Route path={ROUTES.ADMIN_STOREFRONT} element={<Navigate to={ROUTES.ADMIN_SETTINGS} replace />} />
                   <Route path={ROUTES.ADMIN_PAYMENTS} element={<Navigate to={`${ROUTES.ADMIN_SETTINGS}?tab=payments`} replace />} />
                   <Route path={ROUTES.ADMIN_PRODUCTS} element={
-                    <ProtectedRoute requireAdmin>
+                    <ProtectedRoute requireStoreTeam>
                       <AdminLayout><AdminProducts /></AdminLayout>
                     </ProtectedRoute>
                   } />
                   <Route path={ROUTES.ADMIN_ORDERS} element={
-                    <ProtectedRoute requireAdmin>
+                    <ProtectedRoute requireStoreTeam>
                       <AdminLayout><AdminOrders /></AdminLayout>
                     </ProtectedRoute>
                   } />
-                  <Route path={ROUTES.ADMIN_USERS} element={
-                    <ProtectedRoute requireAdmin>
-                      <AdminLayout><AdminUsers /></AdminLayout>
+                  <Route path={ROUTES.ADMIN_USERS} element={<Navigate to={ROUTES.ADMIN_CUSTOMERS} replace />} />
+                  <Route path={ROUTES.ADMIN_CUSTOMERS} element={
+                    <ProtectedRoute requireStoreTeam>
+                      <AdminLayout><AdminCustomers /></AdminLayout>
                     </ProtectedRoute>
                   } />
                   <Route path={ROUTES.ADMIN_CATEGORY} element={
-                    <ProtectedRoute requireAdmin>
+                    <ProtectedRoute requireStoreTeam>
                       <AdminLayout><AdminCategories /></AdminLayout>
                     </ProtectedRoute>
                   } />

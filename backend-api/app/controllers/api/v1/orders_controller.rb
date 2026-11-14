@@ -38,7 +38,7 @@ module Api
 
         orders = paginate(scope.order(created_at: :desc))
 
-        view_mode = current_user&.admin? ? :admin : :default
+        view_mode = current_user&.store_team? ? :admin : :default
 
         render_success(
           {
@@ -61,7 +61,7 @@ module Api
 
         # Read-only: an order past its payment window is reported via `is_expired`; releasing its
         # stock is ExpireUnpaidOrdersJob's job (and payments#create_order's, before any payment).
-        view_mode = current_user&.admin? ? :admin : :default
+        view_mode = current_user&.store_team? ? :admin : :default
         render_success(OrderBlueprint.render_as_json(@order, view: view_mode))
       end
 
@@ -93,7 +93,7 @@ module Api
           return render_error("common.bad_request", "Store context required for preview", :bad_request)
         end
 
-        is_store_admin = current_user.present? && current_user.admin? && current_user.org_id == org.id
+        is_store_admin = current_user.present? && current_user.store_team_of?(org)
         if org.draft? && !is_store_admin
           return render_error("common.forbidden", "This store is currently in draft mode and not accepting orders", :forbidden)
         end
@@ -403,8 +403,8 @@ module Api
       end
 
       def update
-        unless current_user&.admin? && @order.org_id == current_user.org_id
-          return render_error("common.forbidden", "Only administrators can update order fulfillment status", :forbidden)
+        unless current_user&.store_team? && @order.org_id == current_user.org_id
+          return render_error("common.forbidden", "Only the store team can update order fulfillment status", :forbidden)
         end
 
         new_status = update_params[:status]
@@ -464,8 +464,8 @@ module Api
 
       # POST/PATCH /api/v1/orders/:id/processing
       def processing
-        unless current_user&.admin? && @order.org_id == current_user.org_id
-          return render_error("common.forbidden", "Admin access required", :forbidden)
+        unless current_user&.store_team? && @order.org_id == current_user.org_id
+          return render_error("common.forbidden", "Store team access required", :forbidden)
         end
 
         begin
@@ -478,8 +478,8 @@ module Api
 
       # POST/PATCH /api/v1/orders/:id/ship
       def ship
-        unless current_user&.admin? && @order.org_id == current_user.org_id
-          return render_error("common.forbidden", "Admin access required", :forbidden)
+        unless current_user&.store_team? && @order.org_id == current_user.org_id
+          return render_error("common.forbidden", "Store team access required", :forbidden)
         end
 
         carrier_name = params[:carrier_name].presence || params.dig(:order, :carrier_name)
@@ -504,8 +504,8 @@ module Api
 
       # POST/PATCH /api/v1/orders/:id/deliver
       def deliver
-        unless current_user&.admin? && @order.org_id == current_user.org_id
-          return render_error("common.forbidden", "Admin access required", :forbidden)
+        unless current_user&.store_team? && @order.org_id == current_user.org_id
+          return render_error("common.forbidden", "Store team access required", :forbidden)
         end
 
         begin
@@ -521,15 +521,15 @@ module Api
         return unless authorize_order_access!
 
         events = @order.order_fulfillment_events.chronological
-        view_mode = current_user&.admin? ? :admin : :customer
+        view_mode = current_user&.store_team? ? :admin : :customer
 
         render_success(OrderFulfillmentEventBlueprint.render_as_json(events, view: view_mode))
       end
 
       # GET /api/v1/orders/:id/fulfillment_events
       def fulfillment_events
-        unless current_user&.admin? && @order.org_id == current_user.org_id
-          return render_error("common.forbidden", "Admin access required", :forbidden)
+        unless current_user&.store_team? && @order.org_id == current_user.org_id
+          return render_error("common.forbidden", "Store team access required", :forbidden)
         end
 
         events = @order.order_fulfillment_events.chronological
@@ -580,9 +580,14 @@ module Api
 
       private
 
-      # Admin resolution of an order flagged "payment_requires_review" (late capture, amount
+      # Owner resolution of an order flagged "payment_requires_review" (late capture, amount
       # mismatch, refund discrepancy). Restoring a fulfillment state requires money received.
       def resolve_payment_review!(new_status)
+        unless store_owner?
+          render_error("common.forbidden", "Only the store owner can resolve a payment review", :forbidden)
+          return false
+        end
+
         unless Order::ALLOWED_TRANSITIONS["payment_requires_review"].include?(new_status)
           render_error("common.operation_failed", "Cannot resolve payment review to '#{new_status}'", :unprocessable_entity)
           return false
@@ -602,6 +607,14 @@ module Api
             to_status: new_status,
             actor: current_user,
             notes: params[:notes]
+          )
+          ActivityEvent.record!(
+            action: "payment_review.resolved",
+            actor: current_user,
+            subject: @order,
+            store: @order.organization,
+            changes: { "status" => { "from" => from, "to" => new_status } },
+            metadata: { notes: params[:notes].presence }.compact
           )
           # The customer was told the payment is under review; now confirm the order. Sent at
           # most once per order, so an order confirmed before it was flagged isn't re-confirmed.
@@ -633,7 +646,7 @@ module Api
         end
 
         if current_user.present?
-          return true if current_user.admin? && @order.org_id == current_user.org_id
+          return true if current_user.store_team? && @order.org_id == current_user.org_id
           return true if @order.user_id == current_user.id
 
           render_error("common.forbidden", "Not authorized to access this order", :forbidden)
@@ -741,7 +754,7 @@ module Api
         organization = guest_checkout_organization
         return @guest_checkout_user = nil unless organization
 
-        guest_email = "guest-orders+#{organization.slug}@example.local"
+        guest_email = "#{User::GUEST_CHECKOUT_EMAIL_PREFIX}#{organization.slug}@example.local"
 
         @guest_checkout_user = User.find_or_create_by!(email_address: guest_email, org_id: organization.id) do |user|
           generated_password = SecureRandom.hex(16)

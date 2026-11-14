@@ -1,12 +1,23 @@
 <% password_digest = BCrypt::Password.create("password123") %>
 
+# The store owner (the fixture keeps its historical name).
 admin:
   email_address: admin@cartyshop.store
   password_digest: <%= password_digest %>
-  role: admin
+  role: owner
   name: Carty Admin
   phone_number: "9876543210"
   organization: default
+  email_verified_at: <%= 1.month.ago.to_fs(:db) %>
+
+staff:
+  email_address: staff@cartyshop.store
+  password_digest: <%= password_digest %>
+  role: staff
+  name: Carty Staff
+  phone_number: "9876543212"
+  organization: default
+  email_verified_at: <%= 1.month.ago.to_fs(:db) %>
 
 customer:
   email_address: customer@example.com

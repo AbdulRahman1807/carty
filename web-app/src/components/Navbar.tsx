@@ -8,6 +8,7 @@ import { useCart } from '../contexts/CartContext';
 import { NAVBAR, BRAND } from '../config/ui.config';
 import { addWishlistListener, getWishlistCount } from '../utils/wishlist';
 import { useStorefront } from '../contexts/StorefrontContext';
+import { isStoreTeam } from '../utils/roles';
 
 export default function Navbar() {
   const { config: storefront } = useStorefront();
@@ -188,7 +189,7 @@ export default function Navbar() {
                         <Package className="w-4 h-4" />
                         {NAVBAR.menu.myOrders}
                       </Link>
-                      {user.role === 'admin' && (
+                      {isStoreTeam(user) && (
                         <Link
                           to={ROUTES.ADMIN_DASHBOARD}
                           className="flex items-center gap-2 px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50 hover:text-primary-600"
@@ -297,7 +298,7 @@ export default function Navbar() {
                   >
                     {NAVBAR.menu.myOrders}
                   </Link>
-                  {user.role === 'admin' && (
+                  {isStoreTeam(user) && (
                     <Link
                       to={ROUTES.ADMIN_DASHBOARD}
                       className="block px-4 py-3 text-neutral-700 hover:bg-neutral-100 rounded-lg font-medium transition-colors"

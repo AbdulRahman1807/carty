@@ -6,6 +6,7 @@ import Input from '../../components/ui/Input';
 import { useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from 'react-toastify';
+import { isStoreTeam } from '../../utils/roles';
 
 const { auth, messages } = UI_CONFIG;
 
@@ -28,7 +29,7 @@ export default function Login() {
       if (response.success) {
         toast.success(messages.success.loginSuccess);
         const user = (response as any).user;
-        if (user?.role === 'admin') {
+        if (isStoreTeam(user)) {
           navigate(ROUTES.ADMIN_DASHBOARD, { replace: true });
         } else {
           navigate(from === ROUTES.LOGIN ? ROUTES.HOME : from, { replace: true });

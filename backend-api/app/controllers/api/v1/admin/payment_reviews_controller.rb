@@ -12,7 +12,7 @@ module Api
         include ResponseRenderingConcern
         include Paginatable
 
-        before_action :authorize_admin!
+        before_action :require_owner!
 
         # GET /api/v1/admin/payment_reviews?kind=duplicate|manual_review|discrepancy
         def index
@@ -34,12 +34,6 @@ module Api
         end
 
         private
-
-        def authorize_admin!
-          return if current_user.present? && current_user.admin?
-
-          render json: { success: false, error: "Forbidden: Admin privileges required" }, status: :forbidden
-        end
 
         def review_json(payment)
           {

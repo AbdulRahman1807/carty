@@ -32,48 +32,48 @@ module Api
         assert_equal "customer", created_user.role
       end
 
-      test "public registration strictly rejects privilege escalation when role admin is submitted" do
+      test "public registration strictly rejects privilege escalation when role owner is submitted" do
         email = "attacker_admin_#{SecureRandom.hex(4)}@example.com"
         assert_difference("User.count", 1) do
           post api_v1_signup_url, params: {
             user: {
-              name: "Attacker Wanting Admin",
+              name: "Attacker Wanting Owner",
               email_address: email,
               phone_number: "987654#{rand(1000..9999)}",
               password: "Password123!",
               password_confirmation: "Password123!",
-              role: "admin",
+              role: "owner",
             },
           }, as: :json
         end
 
         assert_response :created
         json = response.parsed_body
-        assert_equal "customer", json["role"], "Response must report customer role, never admin"
+        assert_equal "customer", json["role"], "Response must report customer role, never owner"
 
         created_user = User.find_by(email_address: email)
-        assert_equal "customer", created_user.role, "Database role must be customer, never admin"
-        assert_not created_user.admin?, "User must not have administrator privileges"
+        assert_equal "customer", created_user.role, "Database role must be customer, never owner"
+        assert_not created_user.store_team?, "User must not have store team privileges"
       end
 
-      test "public registration strictly rejects privilege escalation when role manager is submitted" do
+      test "public registration strictly rejects privilege escalation when role staff is submitted" do
         email = "attacker_mgr_#{SecureRandom.hex(4)}@example.com"
         assert_difference("User.count", 1) do
           post api_v1_signup_url, params: {
             user: {
-              name: "Attacker Wanting Manager",
+              name: "Attacker Wanting Staff",
               email_address: email,
               password: "Password123!",
               password_confirmation: "Password123!",
-              role: "manager",
+              role: "staff",
             },
           }, as: :json
         end
 
         assert_response :created
         created_user = User.find_by(email_address: email)
-        assert_equal "customer", created_user.role, "Database role must be customer, never manager"
-        assert_not created_user.manager?, "User must not have manager privileges"
+        assert_equal "customer", created_user.role, "Database role must be customer, never staff"
+        assert_not created_user.staff?, "User must not have staff privileges"
       end
 
       test "public registration ignores submitted org_id and assigns valid default organization" do

@@ -9,7 +9,7 @@ module Api
         include ResponseRenderingConcern
         include Paginatable
 
-        before_action :authorize_admin!
+        before_action :require_owner!
         before_action :set_refund_operation, only: [:reconcile]
 
         # GET /api/v1/admin/refunds
@@ -62,12 +62,6 @@ module Api
         end
 
         private
-
-        def authorize_admin!
-          unless current_user.present? && current_user.admin?
-            render json: { success: false, error: "Forbidden: Admin privileges required" }, status: :forbidden
-          end
-        end
 
         def set_refund_operation
           @refund_operation = RefundOperation.joins(payment: :order)

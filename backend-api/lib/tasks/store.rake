@@ -4,11 +4,11 @@
 # Deployment setup and administration bootstrap tasks for single-store client instances.
 
 namespace :store do
-  desc "Bootstrap or update a store administrator account securely"
+  desc "Bootstrap or update the store owner account securely (an owner can then invite the rest of the team)"
   task bootstrap_admin: :environment do
     email = ENV["ADMIN_EMAIL"]&.strip&.downcase
     password = ENV["ADMIN_PASSWORD"]&.strip
-    name = ENV["ADMIN_NAME"]&.strip || "Store Administrator"
+    name = ENV["ADMIN_NAME"]&.strip || "Store Owner"
 
     if email.blank? || password.blank?
       abort <<~USAGE
@@ -26,21 +26,21 @@ namespace :store do
 
     user = User.find_by(email_address: email) || User.new(email_address: email)
     user.name = name
-    user.role = :admin
+    user.role = :owner
     user.organization = store
     user.password = password
     user.password_confirmation = password
     user.email_verified_at = Time.current
 
     if user.save
-      puts "Successfully bootstrapped store administrator:"
+      puts "Successfully bootstrapped store owner:"
       puts "  Email:    #{user.email_address}"
       puts "  Name:     #{user.name}"
       puts "  Role:     #{user.role}"
       puts "  Store:    #{store.name} (#{store.slug})"
       puts "  Verified: #{user.email_verified?}"
     else
-      abort "Failed to save administrator: #{user.errors.full_messages.join(', ')}"
+      abort "Failed to save store owner: #{user.errors.full_messages.join(', ')}"
     end
   end
 

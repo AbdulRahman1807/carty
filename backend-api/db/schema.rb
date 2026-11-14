@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_10_100000) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_14_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -42,6 +42,27 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_10_100000) do
     t.bigint "blob_id", null: false
     t.string "variation_digest", null: false
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  create_table "activity_events", force: :cascade do |t|
+    t.bigint "org_id", null: false
+    t.bigint "actor_id"
+    t.string "actor_name"
+    t.string "actor_email"
+    t.string "actor_role"
+    t.string "action", null: false
+    t.string "subject_type"
+    t.bigint "subject_id"
+    t.string "subject_label"
+    t.jsonb "changes_made", default: {}, null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.string "ip_address"
+    t.string "request_id"
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_activity_events_on_actor_id"
+    t.index ["org_id", "action", "created_at"], name: "index_activity_events_on_org_id_and_action_and_created_at"
+    t.index ["org_id", "created_at"], name: "index_activity_events_on_org_id_and_created_at"
+    t.index ["subject_type", "subject_id"], name: "index_activity_events_on_subject_type_and_subject_id"
   end
 
   create_table "addresses", force: :cascade do |t|
@@ -394,7 +415,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_10_100000) do
     t.index ["order_id"], name: "index_unique_pending_payment_per_order", unique: true, where: "((status)::text = 'pending'::text)"
     t.index ["payment_reference"], name: "index_payments_on_payment_reference", unique: true
     t.index ["requires_manual_review"], name: "index_payments_on_requires_manual_review", where: "(requires_manual_review = true)"
-    t.index ["status", "last_refund_audited_at"], name: "index_payments_on_refund_audit_rotation", where: "((status)::text = ANY (ARRAY[('completed'::character varying)::text, ('partially_refunded'::character varying)::text, ('refunded'::character varying)::text]))"
+    t.index ["status", "last_refund_audited_at"], name: "index_payments_on_refund_audit_rotation", where: "((status)::text = ANY ((ARRAY['completed'::character varying, 'partially_refunded'::character varying, 'refunded'::character varying])::text[]))"
     t.check_constraint "amount > 0::numeric", name: "check_payments_amount_positive"
   end
 
@@ -510,7 +531,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_10_100000) do
     t.index ["payment_id"], name: "index_refund_operations_on_payment_id"
     t.index ["requested_by_id"], name: "index_refund_operations_on_requested_by_id"
     t.index ["requires_manual_review"], name: "index_refund_operations_on_manual_review", where: "(requires_manual_review = true)"
-    t.index ["status", "claim_expires_at", "next_reconciliation_at"], name: "index_refund_operations_on_claim_poll", where: "((status)::text = ANY (ARRAY[('submitted'::character varying)::text, ('reconciliation_needed'::character varying)::text, ('rate_limited'::character varying)::text]))"
+    t.index ["status", "claim_expires_at", "next_reconciliation_at"], name: "index_refund_operations_on_claim_poll", where: "((status)::text = ANY ((ARRAY['submitted'::character varying, 'reconciliation_needed'::character varying, 'rate_limited'::character varying])::text[]))"
     t.index ["status"], name: "index_refund_operations_on_status"
   end
 
@@ -695,7 +716,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_10_100000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.bigint "org_id", null: false
-    t.string "role"
+    t.string "role", default: "customer", null: false
     t.string "name"
     t.string "phone_number"
     t.datetime "email_verified_at"
@@ -703,15 +724,21 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_10_100000) do
     t.datetime "email_verification_sent_at"
     t.datetime "password_changed_at"
     t.datetime "deleted_at"
+    t.datetime "invited_at"
+    t.datetime "invitation_accepted_at"
     t.index ["deleted_at"], name: "index_users_on_deleted_at"
     t.index ["email_verification_token_digest"], name: "index_users_on_email_verification_token_digest"
     t.index ["org_id", "email_address"], name: "index_users_on_org_id_and_email_address", unique: true, where: "(deleted_at IS NULL)"
     t.index ["org_id", "phone_number"], name: "index_users_on_org_id_and_phone_number", unique: true, where: "((deleted_at IS NULL) AND (phone_number IS NOT NULL) AND ((phone_number)::text <> ''::text))"
+    t.index ["org_id", "role"], name: "index_users_on_org_id_and_role"
     t.index ["org_id"], name: "index_users_on_org_id"
+    t.check_constraint "role::text = ANY (ARRAY['owner'::character varying, 'staff'::character varying, 'customer'::character varying]::text[])", name: "users_role_check"
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "activity_events", "organizations", column: "org_id"
+  add_foreign_key "activity_events", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "addresses", "organizations", column: "org_id"
   add_foreign_key "addresses", "users"
   add_foreign_key "cart_items", "carts"

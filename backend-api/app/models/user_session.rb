@@ -94,12 +94,12 @@ class UserSession < ApplicationRecord
 
   # Admin sessions are short-lived; customer sessions live up to JsonWebToken::MAX_SESSION_LIFETIME.
   def self.absolute_expiry_for(user, auth_time)
-    lifetime = user.admin? ? ADMIN_ACCESS_TTL : JsonWebToken::MAX_SESSION_LIFETIME
+    lifetime = user.store_team? ? ADMIN_ACCESS_TTL : JsonWebToken::MAX_SESSION_LIFETIME
     Time.zone.at(auth_time.to_i) + lifetime
   end
 
   def self.access_ttl_for(user)
-    user.admin? ? ADMIN_ACCESS_TTL : CUSTOMER_ACCESS_TTL
+    user.store_team? ? ADMIN_ACCESS_TTL : CUSTOMER_ACCESS_TTL
   end
 
   # Mints a fresh access token for this session's current jti.

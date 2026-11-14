@@ -1,7 +1,16 @@
 class User < ApplicationRecord
+  INVITATION_TTL = 7.days
+  # The internal account guest checkout orders belong to (OrdersController#guest_checkout_user).
+  GUEST_CHECKOUT_EMAIL_PREFIX = "guest-orders+"
+
   has_secure_password
   generates_token_for :password_reset, expires_in: 15.minutes do
     password_salt&.last(10)
+  end
+  # The link in a team invitation. It stops working once the password is set, when the
+  # invitation is sent again (new invited_at) or when the member is removed (role changes).
+  generates_token_for :team_invitation, expires_in: INVITATION_TTL do
+    [password_salt&.last(10), role, invited_at&.to_i]
   end
   has_many :addresses, dependent: :destroy
   has_many :sessions, dependent: :destroy
@@ -13,15 +22,23 @@ class User < ApplicationRecord
   has_many :cart_migrations, dependent: :destroy
 
   scope :active, -> { where(deleted_at: nil) }
+  scope :without_guest_checkout, -> { where.not("users.email_address LIKE ?", "#{GUEST_CHECKOUT_EMAIL_PREFIX}%") }
 
+  # The store team runs the admin panel. Owners can do everything; staff handle the catalogue,
+  # orders, shipping, cancellations, returns and reviews, but not settings, the team, the
+  # activity log or refunds issued by hand. See Ability and StoreTeamAccess.
   enum :role, {
-    admin: "admin",
-    manager: "manager",
-    user: "user",
+    owner: "owner",
+    staff: "staff",
     customer: "customer"
   }
+  STORE_TEAM_ROLES = %w[owner staff].freeze
+
+  scope :store_team, -> { where(role: STORE_TEAM_ROLES) }
 
   validates :role, inclusion: { in: roles.keys }
+  validate :store_keeps_an_owner, on: :update
+  before_destroy :ensure_not_last_owner, prepend: true
   validates :password, length: { minimum: 8 }, if: -> { new_record? || !password.nil? }
   validates :email_address, uniqueness: { scope: :org_id, conditions: -> { where(deleted_at: nil) }, message: "is already in use" }
   validates :phone_number, uniqueness: { scope: :org_id, conditions: -> { where(deleted_at: nil) }, message: "is already in use" }, allow_blank: true
@@ -30,8 +47,33 @@ class User < ApplicationRecord
   normalizes :email_address, with: ->(e) { e.strip.downcase }
   normalizes :phone_number, with: ->(phone) { phone.to_s.gsub(/\D/, "") }
 
+  def store_team?
+    role.in?(STORE_TEAM_ROLES)
+  end
+
+  def store_team_of?(store)
+    store_team? && store.present? && org_id == store.id
+  end
+
+  def owner_of?(store)
+    owner? && store.present? && org_id == store.id
+  end
+
+  def invitation_pending?
+    invited_at.present? && invitation_accepted_at.nil?
+  end
+
+  # True when no other active owner would be left if this account stopped being one. Locks the
+  # store's row so two owners demoting each other at the same moment can't both succeed.
+  def last_owner?
+    return false unless role_in_database == "owner" && deleted_at_in_database.nil?
+
+    Organization.lock.find(org_id)
+    User.active.owner.where(org_id: org_id).where.not(id: id).none?
+  end
+
   def guest?
-    email_address.to_s.start_with?("guest-orders+")
+    email_address.to_s.start_with?(GUEST_CHECKOUT_EMAIL_PREFIX)
   end
 
   def deleted?
@@ -119,6 +161,11 @@ class User < ApplicationRecord
     original_phone = phone_number
 
     transaction do
+      if last_owner?
+        errors.add(:base, "You're the store's only owner. Make someone else an owner before deleting your account.")
+        raise ActiveRecord::Rollback
+      end
+
       # 1. Destroy transient user shopping data, address book entries, and user reviews
       cart&.destroy
       addresses.destroy_all
@@ -156,11 +203,25 @@ class User < ApplicationRecord
 
       save!(validate: false)
     end
+    return false if errors.any?
 
     Rails.logger.info("[UserAccount] Account #{id} successfully anonymized and deleted with order snapshots sanitized.")
     true
   end
+
+  private
+
+  def store_keeps_an_owner
+    leaving = will_save_change_to_role? || (will_save_change_to_deleted_at? && deleted_at.present?)
+    return unless leaving && last_owner?
+
+    errors.add(:role, "can't be changed: the store must always have an owner")
+  end
+
+  def ensure_not_last_owner
+    return unless last_owner?
+
+    errors.add(:base, "The store's only owner can't be deleted")
+    throw :abort
+  end
 end
-
-
-

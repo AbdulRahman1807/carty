@@ -16,16 +16,19 @@ import {
 import { toast } from "react-toastify";
 import { includedGstNote, isTaxInclusive } from "../../utils/tax";
 import OrderGstDetails from "./OrderGstDetails";
+import { useAuth } from "../../contexts/AuthContext";
 
 interface Props {
     order: Order;
     onUpdateStatus: (status: string) => void;
-    onUpdatePayment?: (status: string) => void;
     isLoading?: boolean;
 }
 
-export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayment, isLoading }: Props) {
+export default function OrderDetailsModal({ order, onUpdateStatus, isLoading }: Props) {
     const [reconcilingId, setReconcilingId] = useState<number | null>(null);
+    // Resolving a payment review and reconciling refunds are the owner's; staff can still cancel.
+    const { isOwner } = useAuth();
+    const awaitingPaymentReview = order?.status === "payment_requires_review";
 
     const statuses = [
         { value: "pending", label: "Pending", icon: Clock, color: "text-amber-600 bg-amber-50" },
@@ -136,16 +139,22 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayme
                 <h3 className="text-sm font-semibold text-neutral-900 mb-4">
                     Update Order Status
                 </h3>
+                {awaitingPaymentReview && !isOwner && (
+                    <p className="text-xs text-amber-700 mb-3">
+                        Only the store owner can resolve a payment review. You can still cancel the order, which refunds the customer.
+                    </p>
+                )}
                 <div className="flex flex-wrap gap-2">
                     {statuses.map((s) => {
                         const Icon = s.icon;
                         const isActive = order?.status === s.value;
+                        const ownerOnly = awaitingPaymentReview && !isOwner && s.value !== "cancelled";
 
                         return (
                             <button
                                 key={s.value}
                                 onClick={() => onUpdateStatus(s.value)}
-                                disabled={isLoading || isActive || isLocked}
+                                disabled={isLoading || isActive || isLocked || ownerOnly}
                                 className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all border ${
                                     isActive
                                         ? `${s.color} border-current shadow-sm`
@@ -291,19 +300,6 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayme
                     </div>
                 </div>
 
-                {order?.payment_status !== "paid" && order?.payment_status !== "partially_refunded" && onUpdatePayment && (
-                    <Button
-                        size="sm"
-                        onClick={() => {
-                            if (isLocked) return;
-                            onUpdatePayment("paid");
-                        }}
-                        disabled={isLoading || isLocked}
-                        isLoading={isLoading}
-                    >
-                        Mark as Paid
-                    </Button>
-                )}
             </div>
 
             {/* Refund Ledger & Reconciliation Section */}
@@ -370,6 +366,7 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayme
                                     )}
                                 </div>
 
+                                {isOwner && (
                                 <div className="shrink-0 flex items-center gap-2">
                                     <Button
                                         size="sm"
@@ -382,6 +379,7 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onUpdatePayme
                                         Reconcile
                                     </Button>
                                 </div>
+                                )}
                             </div>
                         ))}
                     </div>

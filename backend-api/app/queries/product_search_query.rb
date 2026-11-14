@@ -92,7 +92,7 @@ class ProductSearchQuery
   end
 
   def apply_status_filter(scope)
-    is_admin = current_user.present? && current_user.respond_to?(:admin?) && current_user.admin?
+    is_admin = current_user.present? && current_user.respond_to?(:store_team?) && current_user.store_team?
     status_param = params[:status].to_s.strip.downcase
 
     if is_admin && status_param.present?

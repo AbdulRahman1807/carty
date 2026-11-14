@@ -136,7 +136,7 @@ admin_user = User.find_or_initialize_by(email_address: admin_email)
 admin_user.update!(
   password: admin_password,
   password_confirmation: admin_password,
-  role: :admin,
+  role: :owner,
   organization: org,
   name: "Admin",
   phone_number: ENV.fetch("ADMIN_INITIAL_PHONE", "9876543210")

@@ -1,0 +1,58 @@
+# frozen_string_literal: true
+
+module Api
+  module V1
+    module Admin
+      # GET /api/v1/admin/activity_events?category=settings|store|team|money&actor_id=
+      # The store's activity log (ActivityEvent), newest first. Owners only.
+      class ActivityEventsController < ApplicationController
+        include ResponseRenderingConcern
+        include Paginatable
+
+        CATEGORIES = {
+          "settings" => %w[settings.updated],
+          "store" => %w[store.published store.unpublished],
+          "team" => %w[team.invited team.invitation_resent team.invitation_accepted team.role_changed team.removed],
+          "money" => %w[payment.refunded payment_review.resolved order.cancelled return.completed],
+        }.freeze
+
+        before_action :require_owner!
+
+        def index
+          scope = ActivityEvent.where(org_id: current_store.id).recent_first
+          scope = scope.where(action: CATEGORIES.fetch(params[:category])) if CATEGORIES.key?(params[:category])
+          scope = scope.where(actor_id: params[:actor_id]) if params[:actor_id].present?
+
+          events = paginate(scope)
+          render_success(
+            {
+              data: events.map { |event| event_json(event) },
+              meta: pagination_meta(events),
+            }
+          )
+        end
+
+        private
+
+        def event_json(event)
+          {
+            id: event.id,
+            action: event.action,
+            description: event.description,
+            actor: {
+              id: event.actor_id,
+              name: event.actor_name,
+              email: event.actor_email,
+              role: event.actor_role,
+            },
+            subject: event.subject_type && { type: event.subject_type, id: event.subject_id, label: event.subject_label },
+            changes: event.changes_made,
+            metadata: event.metadata,
+            ip_address: event.ip_address,
+            created_at: event.created_at,
+          }
+        end
+      end
+    end
+  end
+end

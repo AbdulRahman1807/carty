@@ -94,13 +94,20 @@ Initialize the client store record:
 docker compose -f docker-compose.prod.yml exec backend bin/rails store:setup
 ```
 
-### Step 4: Bootstrap the Initial Store Administrator
-Securely create the verified store administrator account without insecure defaults or frontend exposure:
+### Step 4: Bootstrap the Store Owner
+Securely create the verified store owner account without insecure defaults or frontend exposure:
 ```bash
 docker compose -f docker-compose.prod.yml exec -e ADMIN_EMAIL="admin@clientdomain.com" \
   -e ADMIN_PASSWORD="SuperSecureAdminPassword123!" \
   -e ADMIN_NAME="Jane Doe" backend bin/rails store:bootstrap_admin
 ```
+
+The store team has two roles:
+
+- **Owner**: everything, including Settings (store details, legal and tax, shipping, payments, publishing), the team, the activity log, refunds issued by hand and resolving payment reviews.
+- **Staff**: products, categories, orders, shipping, cancellations, returns and reviews. Cancellations and received returns refund the customer automatically; staff can't refund more than the returned items' value.
+
+The owner invites people from **Admin › Settings › Team**; each invitee sets their own password from the emailed link (valid for 7 days). The store always keeps at least one owner. Sensitive changes are recorded in **Admin › Settings › Activity** with who made them and the old and new values.
 
 ### Step 5: Store Identity, Theme & Settings
 **Theme (you, in the repo).** Colours, fonts and homepage layout are maintained by the developer, not the client. Each client has a theme file in `backend-api/config/themes/<client>.json` (copy `carty.json` as a starting point), committed to the repo and applied to the store with:
