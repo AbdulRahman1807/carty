@@ -4,7 +4,7 @@ class CustomerMailerPreview < ActionMailer::Preview
   def order_confirmation = CustomerMailer.order_confirmation(paid_order)
   def order_shipped = CustomerMailer.order_shipped(paid_order)
   def order_delivered = CustomerMailer.order_delivered(paid_order)
-  def order_cancelled_by_store = CustomerMailer.order_cancelled(paid_order, cancelled_by: "store")
+  def order_cancelled_by_store = CustomerMailer.order_cancelled(paid_order, cancelled_by: "store", refund_amount: paid_order.total)
   def order_cancelled_by_customer = CustomerMailer.order_cancelled(paid_order, cancelled_by: "customer")
   def payment_failed = CustomerMailer.payment_failed(paid_order, paid_order.payments.last)
   def payment_requires_review = CustomerMailer.payment_requires_review(paid_order, paid_order.payments.last)

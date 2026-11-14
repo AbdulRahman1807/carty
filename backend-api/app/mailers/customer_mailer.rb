@@ -87,12 +87,14 @@ class CustomerMailer < ApplicationMailer
   end
 
   # Sent once when a confirmed order is cancelled (OrderCancellationService.cancel!).
-  # cancelled_by: "customer" or "store". The store's internal cancellation notes are never shown.
-  def order_cancelled(order, cancelled_by: nil)
+  # cancelled_by: "customer" or "store". refund_amount: what the cancellation refunds (the refund
+  # itself runs in the background and is confirmed by refund_processed). The store's internal
+  # cancellation notes are never shown.
+  def order_cancelled(order, cancelled_by: nil, refund_amount: nil)
     prepare_order(order)
     @cancelled_by_customer = cancelled_by.to_s == "customer"
     @was_paid = order.invoice_number.present?
-    @refund_amount = cancellation_refund_amount(order)
+    @refund_amount = refund_amount.present? ? BigDecimal(refund_amount.to_s) : BigDecimal("0")
     mail(reply_to: @support_email, to: order.customer_email,
          subject: "Order Cancelled: ##{order.order_number} - #{@store_name}")
   end
@@ -122,11 +124,10 @@ class CustomerMailer < ApplicationMailer
          subject: "Return Request Update: Order ##{@order.order_number} - #{@store_name}")
   end
 
-  # Goods received at the store. The refund itself is confirmed separately (refund_processed).
+  # Goods received at the store. The refund of order_return.refund_amount runs in the background
+  # (ReturnRefundJob) and is confirmed separately by refund_processed.
   def return_received(order_return)
     prepare_return(order_return)
-    keys = @order.payments.map { |payment| OrderReturnService.refund_idempotency_key(order_return, payment) }
-    @refund_started = RefundOperation.where(idempotency_key: keys).where.not(status: "failed").sum(:amount)
     mail(reply_to: @support_email, to: @order.customer_email,
          subject: "Return Received: Order ##{@order.order_number} - #{@store_name}")
   end
@@ -156,14 +157,6 @@ class CustomerMailer < ApplicationMailer
     end
     @order_url = customer_order_url(order)
     assign_store(order.organization)
-  end
-
-  # The refund OrderCancellationService started for this cancellation (one per invoiced payment),
-  # excluding failed attempts.
-  def cancellation_refund_amount(order)
-    payments = order.payments.where(duplicate_of_payment_id: nil).to_a
-    keys = payments.map { |payment| OrderCancellationService.refund_idempotency_key(order, payment) }
-    RefundOperation.where(payment_id: payments.map(&:id), idempotency_key: keys).where.not(status: "failed").sum(:amount)
   end
 
   def prepare_return(order_return)

@@ -41,7 +41,9 @@ module Notifications
       Entry.new(type: "order_delivered", record_class: "Order", audience: :customer, recipients: order_customer,
                 build: ->(order, _params) { CustomerMailer.order_delivered(order) }),
       Entry.new(type: "order_cancelled", record_class: "Order", audience: :customer, recipients: order_customer,
-                build: ->(order, params) { CustomerMailer.order_cancelled(order, cancelled_by: params["cancelled_by"]) }),
+                build: lambda { |order, params|
+                  CustomerMailer.order_cancelled(order, cancelled_by: params["cancelled_by"], refund_amount: params["refund_amount"])
+                }),
 
       # ---- Customer: returns ----
       Entry.new(type: "return_requested", record_class: "OrderReturn", audience: :customer, recipients: return_customer,

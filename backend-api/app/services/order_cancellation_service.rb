@@ -11,8 +11,10 @@ class OrderCancellationService
     end
   end
 
-  # Authoritatively cancels an order, releases inventory and coupon reservations,
-  # and coordinates refund workflow for paid orders.
+  # Authoritatively cancels an order and releases inventory and coupon reservations. For a paid
+  # order it queues CancellationRefundJob in the same transaction: the cancellation and the
+  # refund intent commit together (Solid Queue uses the primary database), and the Razorpay call
+  # happens in the job, never while this order's row lock is held.
   def self.cancel!(order, actor:, reason: nil)
     authorize_actor!(order, actor)
 
@@ -71,35 +73,55 @@ class OrderCancellationService
         }
       )
 
-      if customer_was_told_confirmed
-        cancelled_by = actor.is_a?(User) && actor.id == order.user_id && !actor.admin? ? "customer" : "store"
-        Notifications.deliver_later("order_cancelled", order, cancelled_by: cancelled_by)
+      # 6. Queue the refund for a paid order (see method comment)
+      refund_amount = refundable_payment(order)&.remaining_refundable_amount || BigDecimal("0")
+      if refund_amount.positive?
+        CancellationRefundJob.perform_later(order.id, actor.is_a?(User) ? actor.id : nil)
       end
 
-      # 6. Coordinate refund for paid orders
-      refund_result = nil
-      completed_payment = order.payments.where(status: %w[completed partially_refunded]).last
-
-      if completed_payment && order.payment_status != "refunded"
-        refund_amount = completed_payment.remaining_refundable_amount
-        if refund_amount > 0
-          refund_result = RefundService.process_refund(
-            payment: completed_payment,
-            amount: refund_amount,
-            reason: "Cancellation refund: #{reason.presence || 'Order cancelled'}",
-            actor: actor,
-            idempotency_key: refund_idempotency_key(order, completed_payment)
-          )
-        end
+      if customer_was_told_confirmed
+        cancelled_by = actor.is_a?(User) && actor.id == order.user_id && !actor.admin? ? "customer" : "store"
+        Notifications.deliver_later("order_cancelled", order, cancelled_by: cancelled_by, refund_amount: refund_amount.to_s("F"))
       end
 
       {
         success: true,
         order: order,
         already_cancelled: false,
-        refund_result: refund_result
+        refund_amount: refund_amount
       }
     end
+  end
+
+  # Refunds what's left on a cancelled order's payment. Runs in CancellationRefundJob, outside
+  # any order lock (RefundService takes its own short locks around the Razorpay call). Safe to
+  # run more than once: it does nothing once this cancellation's refund has been started.
+  def self.issue_refund!(order, actor: nil)
+    return nil unless order&.cancelled?
+
+    payment = refundable_payment(order)
+    return nil unless payment
+
+    key = refund_idempotency_key(order, payment)
+    return nil if payment.refund_operations.exists?(idempotency_key: key)
+
+    amount = payment.remaining_refundable_amount
+    return nil unless amount.positive?
+
+    RefundService.process_refund(
+      payment: payment,
+      amount: amount,
+      reason: "Cancellation refund: #{order.cancellation_reason.presence || 'Order cancelled'}",
+      actor: actor,
+      idempotency_key: key
+    )
+  end
+
+  # The order's own payment. A duplicate payment is never part of the order and is refunded
+  # through its own flow (RefundDuplicatePaymentJob / payment reviews).
+  def self.refundable_payment(order)
+    order.payments.where(duplicate_of_payment_id: nil, status: %w[completed partially_refunded])
+         .order(:created_at).last
   end
 
   # Idempotency key of the refund a cancellation issues for one payment (also used to find it).
@@ -107,9 +129,7 @@ class OrderCancellationService
     "cancel_refund_order_#{order.id}_payment_#{payment.id}"
   end
 
-  private
-
-  def self.authorize_actor!(order, actor)
+  private_class_method def self.authorize_actor!(order, actor)
     return if actor == :system
 
     unless actor.is_a?(User)
