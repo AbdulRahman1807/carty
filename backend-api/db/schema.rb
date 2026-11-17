@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_14_110000) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_17_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -87,12 +87,40 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_14_110000) do
     t.index ["user_id"], name: "index_addresses_on_user_id"
   end
 
+  create_table "announcements", force: :cascade do |t|
+    t.bigint "org_id", null: false
+    t.string "message", null: false
+    t.string "link_label"
+    t.string "link_url"
+    t.datetime "starts_at"
+    t.datetime "ends_at"
+    t.boolean "is_active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["org_id", "starts_at"], name: "index_announcements_on_org_id_and_starts_at"
+  end
+
   create_table "audit_rate_limits", force: :cascade do |t|
     t.datetime "bucket_hour", null: false
     t.integer "requests_count", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["bucket_hour"], name: "index_audit_rate_limits_on_bucket_hour", unique: true
+  end
+
+  create_table "banners", force: :cascade do |t|
+    t.bigint "org_id", null: false
+    t.string "title", null: false
+    t.string "subtitle"
+    t.string "button_label"
+    t.string "link_url"
+    t.integer "position", default: 0, null: false
+    t.datetime "starts_at"
+    t.datetime "ends_at"
+    t.boolean "is_active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["org_id", "position"], name: "index_banners_on_org_id_and_position"
   end
 
   create_table "cart_items", force: :cascade do |t|
@@ -151,6 +179,33 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_14_110000) do
     t.datetime "updated_at", null: false
     t.index ["org_id"], name: "index_categories_on_org_id"
     t.index ["parent_id"], name: "index_categories_on_parent_id"
+  end
+
+  create_table "collection_products", force: :cascade do |t|
+    t.bigint "collection_id", null: false
+    t.bigint "product_id", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["collection_id", "position"], name: "index_collection_products_on_collection_id_and_position"
+    t.index ["collection_id", "product_id"], name: "index_collection_products_on_collection_id_and_product_id", unique: true
+    t.index ["collection_id"], name: "index_collection_products_on_collection_id"
+    t.index ["product_id"], name: "index_collection_products_on_product_id"
+  end
+
+  create_table "collections", force: :cascade do |t|
+    t.bigint "org_id", null: false
+    t.string "name", null: false
+    t.string "slug", null: false
+    t.text "description"
+    t.string "kind", default: "manual", null: false
+    t.jsonb "rules", default: {}, null: false
+    t.string "sort_order", default: "manual", null: false
+    t.boolean "is_active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["org_id", "slug"], name: "index_collections_on_org_id_and_slug", unique: true
+    t.check_constraint "kind::text = ANY (ARRAY['manual'::character varying, 'automatic'::character varying]::text[])", name: "collections_kind_check"
   end
 
   create_table "coupon_redemptions", force: :cascade do |t|
@@ -216,6 +271,19 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_14_110000) do
     t.index ["payment_id"], name: "index_credit_notes_on_payment_id"
     t.index ["refund_operation_id"], name: "index_credit_notes_on_refund_operation_id", unique: true
     t.check_constraint "amount > 0::numeric AND taxable_value >= 0::numeric AND tax_amount >= 0::numeric", name: "check_credit_notes_amounts"
+  end
+
+  create_table "homepage_sections", force: :cascade do |t|
+    t.bigint "org_id", null: false
+    t.string "kind", null: false
+    t.string "title"
+    t.string "subtitle"
+    t.jsonb "settings", default: {}, null: false
+    t.integer "position", default: 0, null: false
+    t.boolean "is_active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["org_id", "position"], name: "index_homepage_sections_on_org_id_and_position"
   end
 
   create_table "invoice_sequences", force: :cascade do |t|
@@ -741,6 +809,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_14_110000) do
   add_foreign_key "activity_events", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "addresses", "organizations", column: "org_id"
   add_foreign_key "addresses", "users"
+  add_foreign_key "announcements", "organizations", column: "org_id"
+  add_foreign_key "banners", "organizations", column: "org_id"
   add_foreign_key "cart_items", "carts"
   add_foreign_key "cart_items", "product_variants"
   add_foreign_key "cart_items", "products"
@@ -750,10 +820,14 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_14_110000) do
   add_foreign_key "carts", "organizations", column: "org_id"
   add_foreign_key "carts", "users"
   add_foreign_key "categories", "organizations", column: "org_id"
+  add_foreign_key "collection_products", "collections", on_delete: :cascade
+  add_foreign_key "collection_products", "products", on_delete: :cascade
+  add_foreign_key "collections", "organizations", column: "org_id"
   add_foreign_key "credit_notes", "orders"
   add_foreign_key "credit_notes", "organizations", column: "org_id"
   add_foreign_key "credit_notes", "payments"
   add_foreign_key "credit_notes", "refund_operations"
+  add_foreign_key "homepage_sections", "organizations", column: "org_id"
   add_foreign_key "invoice_sequences", "organizations", column: "org_id"
   add_foreign_key "order_fulfillment_events", "orders"
   add_foreign_key "order_fulfillment_events", "organizations", column: "org_id"

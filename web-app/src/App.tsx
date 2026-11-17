@@ -19,6 +19,9 @@ import AdminSettings from './pages/admin/AdminSettings';
 import AdminProducts from './pages/admin/AdminProducts';
 import AdminOrders from './pages/admin/AdminOrders';
 import AdminCustomers from './pages/admin/AdminCustomers';
+import AdminCollections from './pages/admin/AdminCollections';
+import AdminOnlineStore from './pages/admin/AdminOnlineStore';
+import CollectionPage from './pages/CollectionPage';
 import { ROUTES } from './config/routes.constants';
 import ToastProvider from './components/ToastProvider';
 import { AuthProvider } from './contexts/AuthContext';
@@ -60,6 +63,7 @@ function App() {
                   <Route path="/" element={<MainLayout><Home /></MainLayout>} />
                   <Route path={ROUTES.PRODUCTS} element={<MainLayout><Products /></MainLayout>} />
                   <Route path={ROUTES.PRODUCT_DETAIL} element={<MainLayout><ProductDetail /></MainLayout>} />
+                  <Route path={ROUTES.COLLECTION} element={<MainLayout><CollectionPage /></MainLayout>} />
                   <Route path={ROUTES.CART} element={<MainLayout><Cart /></MainLayout>} />
 
                   {/* Legal & Consumer Policy Routes */}
@@ -109,6 +113,16 @@ function App() {
                   <Route path={ROUTES.ADMIN_ORDERS} element={
                     <ProtectedRoute requireStoreTeam>
                       <AdminLayout><AdminOrders /></AdminLayout>
+                    </ProtectedRoute>
+                  } />
+                  <Route path={ROUTES.ADMIN_COLLECTIONS} element={
+                    <ProtectedRoute requireStoreTeam>
+                      <AdminLayout><AdminCollections /></AdminLayout>
+                    </ProtectedRoute>
+                  } />
+                  <Route path={ROUTES.ADMIN_ONLINE_STORE} element={
+                    <ProtectedRoute requireStoreTeam>
+                      <AdminLayout><AdminOnlineStore /></AdminLayout>
                     </ProtectedRoute>
                   } />
                   <Route path={ROUTES.ADMIN_USERS} element={<Navigate to={ROUTES.ADMIN_CUSTOMERS} replace />} />

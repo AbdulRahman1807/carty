@@ -229,6 +229,16 @@ class ProductSearchQuery
       scope.joins("LEFT JOIN (#{aggregate_subquery.to_sql}) AS vp ON vp.product_id = products.id")
            .order(Arel.sql("vp.sort_price DESC NULLS LAST, products.id DESC"))
 
+    when "best_selling"
+      # Units sold in paid orders over the last 90 days; products that haven't sold come last,
+      # newest first.
+      sales = OrderItem.joins(:order)
+                       .where(orders: { payment_status: %w[paid partially_refunded], created_at: 90.days.ago.. })
+                       .group(:product_id)
+                       .select("order_items.product_id, SUM(order_items.quantity) AS units_sold")
+      scope.joins("LEFT JOIN (#{sales.to_sql}) AS sales ON sales.product_id = products.id")
+           .order(Arel.sql("COALESCE(sales.units_sold, 0) DESC, products.created_at DESC, products.id DESC"))
+
     when "oldest", "created_at_asc"
       scope.order(Arel.sql("products.created_at ASC, products.id ASC"))
 

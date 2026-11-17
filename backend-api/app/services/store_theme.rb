@@ -52,7 +52,9 @@ class StoreTheme
     end
 
     def export(organization)
-      organization.effective_storefront_config.slice(*KEYS)
+      theme = organization.effective_storefront_config.slice(*KEYS)
+      theme["layout"] = theme["layout"].to_h.slice(*Organization::DEFAULT_STOREFRONT_CONFIG["layout"].keys)
+      theme
     end
   end
 end

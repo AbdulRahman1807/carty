@@ -80,64 +80,6 @@ export const FOOTER = {
     copyright: (year: number) => `© ${year} ${BRAND.name}. All rights reserved.`,
 } as const;
 
-// ==================== HOME ====================
-export const HOME = {
-    hero: {
-        title: 'Elevate Your Style',
-        subtitle: 'Discover curated collections of premium products',
-        primaryCTA: 'Start Shopping',
-        secondaryCTA: 'Explore Collections',
-        tagline:'Latest trends! Unbeatable prices!' ,
-
-    },
-
-    features: [
-        {
-            title: 'Free Shipping',
-            description: 'On orders over ₹999',
-        },
-        {
-            title: 'Secure Payment',
-            description: '100% secure transactions',
-        },
-        {
-            title: 'Easy Returns',
-            description: '30-day return policy',
-        },
-        {
-            title: '24/7 Support',
-            description: 'Dedicated customer service',
-        },
-    ],
-
-    sections: {
-        featured: {
-            title: 'Featured Products',
-            subtitle: 'Handpicked items just for you',
-        },
-        newArrivals: {
-            title: 'New Arrivals',
-            subtitle: 'Check out the latest additions',
-        },
-        categories: {
-            title: 'Shop by Category',
-            subtitle: 'Explore our wide range of products',
-        },
-        promotion: {
-            title:'Special offer:Up to 50% off',
-            subtitle:' Limited time offer on selected items. Dont miss out on amazing deals!',
-            primaryCTA: 'Shop deals now' ,     
-        },
-        newsletter: {
-            title:'Stay updated',
-            subtitle: 'Subscribe to our newsletter for exclusive deals and new arrivals',
-            description:'Enter your email',
-            primaryCTA:'Join us'
-
-        }
-    },
-} as const;
-
 // ==================== AUTH ====================
 export const AUTH = {
     login: {
@@ -347,7 +289,6 @@ export const UI_CONFIG = {
     social: SOCIAL,
     navbar: NAVBAR,
     footer: FOOTER,
-    home: HOME,
     auth: AUTH,
     products: PRODUCTS,
     cart: CART,
@@ -362,7 +303,6 @@ export type ContactConfig = typeof CONTACT;
 export type SocialConfig = typeof SOCIAL;
 export type NavbarConfig = typeof NAVBAR;
 export type FooterConfig = typeof FOOTER;
-export type HomeConfig = typeof HOME;
 export type AuthConfig = typeof AUTH;
 export type ProductsConfig = typeof PRODUCTS;
 export type CartConfig = typeof CART;

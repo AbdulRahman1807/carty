@@ -3,7 +3,7 @@
 module Api
   module V1
     module Admin
-      # GET /api/v1/admin/activity_events?category=settings|store|team|money&actor_id=
+      # GET /api/v1/admin/activity_events?category=settings|store|team|money|content&actor_id=
       # The store's activity log (ActivityEvent), newest first. Owners only.
       class ActivityEventsController < ApplicationController
         include ResponseRenderingConcern
@@ -14,6 +14,8 @@ module Api
           "store" => %w[store.published store.unpublished],
           "team" => %w[team.invited team.invitation_resent team.invitation_accepted team.role_changed team.removed],
           "money" => %w[payment.refunded payment_review.resolved order.cancelled return.completed],
+          "content" => %w[collection.created collection.updated collection.deleted banner.created banner.updated banner.deleted
+                          announcement.created announcement.updated announcement.deleted homepage.updated],
         }.freeze
 
         before_action :require_owner!
