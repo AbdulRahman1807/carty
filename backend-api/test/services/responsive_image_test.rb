@@ -66,6 +66,17 @@ class ResponsiveImageTest < ActiveSupport::TestCase
     end
   end
 
+  test "AVIF counts as supported only if libvips can really encode it" do
+    assert ResponsiveImage.send(:probe_avif), "this environment should encode AVIF (CI installs libheif-plugin-aomenc)"
+
+    # libheif without an AV1 encoder lists .avif but fails to write it.
+    failing = Object.new
+    def failing.heifsave_buffer(**) = raise(Vips::Error, "heifsave: Unsupported compression")
+    Vips::Image.stub(:black, failing) do
+      assert_not ResponsiveImage.send(:probe_avif)
+    end
+  end
+
   test "a version requested by URL is the one the job already made, not a second copy" do
     attachment = attach(700, 400)
     perform_enqueued_jobs(only: ImageVariantsJob)

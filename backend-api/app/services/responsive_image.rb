@@ -42,16 +42,24 @@ class ResponsiveImage
     ATTACHMENTS[[attachment.record_type, attachment.name]]
   end
 
-  # Whether this libvips can write AVIF (it needs libheif with an AV1 encoder). Without it the
-  # storefront still gets WebP and the fallback.
+  # Whether this libvips can actually write AVIF, checked once per process by encoding a tiny
+  # image. Listing ".avif" isn't enough: libheif can be installed without an AV1 encoder (on
+  # Ubuntu 24.04 and newer Debian it's the separate libheif-plugin-aomenc package), and then
+  # every AVIF version would fail. Without AVIF the storefront still gets WebP and the fallback.
   def self.avif_supported?
     return @avif_supported if defined?(@avif_supported)
 
-    require "vips"
-    @avif_supported = Vips.get_suffixes.include?(".avif")
-  rescue LoadError, StandardError
-    @avif_supported = false
+    @avif_supported = probe_avif
   end
+
+  def self.probe_avif
+    require "vips"
+    Vips::Image.black(8, 8).heifsave_buffer(compression: "av1", Q: QUALITY[:avif]).bytesize.positive?
+  rescue LoadError, StandardError => e
+    Rails.logger.warn("[ResponsiveImage] AVIF is unavailable, serving WebP and fallbacks only: #{e.message}")
+    false
+  end
+  private_class_method :probe_avif
 
   attr_reader :attachment, :profile
 
