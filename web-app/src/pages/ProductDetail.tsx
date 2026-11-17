@@ -14,6 +14,10 @@ import { ProductDetailSkeleton } from '../components/ui/Skeleton';
 import { getWishlist, toggleWishlistItem } from '../utils/wishlist';
 import { ROUTES } from '../config/routes.constants';
 import { SafeHtml } from '../components/common/SafeHtml';
+import ResponsiveImage from '../components/ui/ResponsiveImage';
+import { ResponsiveImageData, thumbnailUrl, toImageData } from '../utils/images';
+
+const NO_IMAGE = 'https://placehold.co/600x600?text=No+Image';
 
 export default function ProductDetail() {
   const { id } = useParams<{ id: string }>();
@@ -64,7 +68,7 @@ export default function ProductDetail() {
         productName: product.name,
         variantName: selectedVariant.name,
         price: selectedVariant.price,
-        image: images[0],
+        image: thumbnailUrl(images[0]),
       });
       toast.success('Product successfully added to cart');
     } catch (error: any) {
@@ -83,7 +87,7 @@ export default function ProductDetail() {
         productName: product.name,
         variantName: selectedVariant.name,
         price: selectedVariant.price,
-        image: images[0],
+        image: thumbnailUrl(images[0]),
       });
       navigate('/checkout');
     } catch (error: any) {
@@ -133,10 +137,8 @@ export default function ProductDetail() {
       </div>
     );
   }
-  const images =
-    product.images && product.images.length > 0
-      ? product.images.map((img: any) => img.url || img.image_url)
-      : ['https://placehold.co/600x600?text=No+Image'];
+  const listed = (product.images ?? []).map(toImageData).filter((img): img is ResponsiveImageData => img !== null);
+  const images: (ResponsiveImageData | null)[] = listed.length > 0 ? listed : [null];
 
   const goNext = () => setCurrentImageIndex(prev => prev === images.length - 1 ? 0 : prev + 1);
   const goPrev = () => setCurrentImageIndex(prev => prev === 0 ? images.length - 1 : prev - 1);
@@ -180,13 +182,14 @@ export default function ProductDetail() {
                 />
               </button>
 
-              <img
-                src={images[currentImageIndex]}
+              <ResponsiveImage
+                key={currentImageIndex}
+                image={images[currentImageIndex]}
                 alt={product.name}
+                sizes="(min-width: 1024px) 58vw, 100vw"
+                priority={currentImageIndex === 0}
+                placeholder={NO_IMAGE}
                 className="w-full h-full object-cover transition-all duration-300"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = 'https://placehold.co/600x600?text=No+Image';
-                }}
               />
 
               {images.length > 1 && (
@@ -219,14 +222,20 @@ export default function ProductDetail() {
               <div className="flex gap-2 overflow-x-auto pb-1">
                 {images.map((img, index) => (
                   <button
-                    key={img}
+                    key={img?.id ?? img?.url ?? index}
                     onClick={() => setCurrentImageIndex(index)}
                     className={`flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 transition-all ${currentImageIndex === index
                       ? 'border-indigo-500 shadow-md shadow-indigo-100'
                       : 'border-gray-200 hover:border-indigo-300'
                       }`}
                   >
-                    <img src={img} alt={`Thumbnail ${index}`} className="w-full h-full object-cover" />
+                    <img
+                      src={thumbnailUrl(img) ?? NO_IMAGE}
+                      alt={`${product.name}, image ${index + 1}`}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover"
+                    />
                   </button>
                 ))}
               </div>

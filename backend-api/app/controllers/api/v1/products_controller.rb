@@ -51,7 +51,7 @@ module Api
           max_price = prices.max
 
           thumbnail_url = if product.images.attached?
-                            Rails.application.routes.url_helpers.rails_blob_url(product.images.first)
+                            ResponsiveImage.new(product.images.attachments.first, :product).as_json[:thumbnail_url]
                           else
                             product.image_url
                           end
@@ -76,7 +76,7 @@ module Api
 
         if resource_params[:images].present?
           resource_params[:images].each do |img|
-            product.images.attach(img)
+            product.images.attach(ImageUpload.normalize(img))
           end
         end
 
@@ -117,7 +117,7 @@ module Api
 
           if resource_params[:images].present?
             resource_params[:images].each do |img|
-              product.images.attach(img)
+              product.images.attach(ImageUpload.normalize(img))
             end
           end
 

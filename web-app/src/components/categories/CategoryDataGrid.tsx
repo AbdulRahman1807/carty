@@ -1,6 +1,7 @@
 import { DataGrid, GridColDef } from "@mui/x-data-grid";
 import { Edit, Trash2 } from "lucide-react";
 import { Category } from "../../api/category";
+import { thumbnailUrl } from "../../utils/images";
 
 type Props = {
     rows: Category[];
@@ -92,8 +93,9 @@ export default function CategoryDataGrid({
                 <div className="w-full h-full flex items-center">
                     {params.value ? (
                         <img
-                            src={params.value}
+                            src={thumbnailUrl(params.row.image) ?? params.value}
                             alt=""
+                            loading="lazy"
                             className="w-10 h-10 rounded-lg object-cover shadow-sm"
                         />
                     ) : (

@@ -18,21 +18,13 @@ class ProductBlueprint < Blueprinter::Base
   association :variants, blueprint: ::ProductVariantBlueprint
   association :product_attributes, blueprint: ::ProductAttributeBlueprint
 
+  # Uploaded images in responsive sizes and formats (ResponsiveImage). A product that only has
+  # a legacy external image_url gets it as a single plain image.
   field :images do |product|
     if product.images.attached?
-      product.images.attachments.map do |attachment|
-        {
-          id: attachment.id,
-          url: Rails.application.routes.url_helpers.rails_blob_url(attachment)
-        }
-      end
+      product.images.attachments.map { |attachment| ResponsiveImage.new(attachment, :product).as_json }
     elsif product.image_url.present?
-      [
-        {
-          id: 0,
-          url: product.image_url
-        }
-      ]
+      [{ id: 0, url: product.image_url, thumbnail_url: product.image_url, width: nil, height: nil, srcset: {} }]
     else
       []
     end

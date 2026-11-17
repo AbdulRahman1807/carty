@@ -120,7 +120,7 @@ bin/rails "store:export_theme[acme]"     # writes the store's current theme to t
 A theme file may contain only `theme`, `colors`, `typography` and `layout`; invalid colours or fonts are rejected without changing the store. The admin API refuses theme changes.
 
 **Settings (the client, in the admin).** **Admin › Settings** has tabs for:
-- **Store details:** name, tagline, description, logo, favicon and public contact details. The support email set here is used in every customer email (and is where customer replies go). **Order notification emails** (up to 5) receive the staff emails: new paid orders, payments that need review, duplicate payments and return requests. If left empty, they go to the support email.
+- **Store details:** name, tagline, description, public contact details, and uploads for the logo (shown in the store header) and favicon (browser tab and phone home-screen icon; a square 512 × 512 PNG works best). The support email set here is used in every customer email (and is where customer replies go). **Order notification emails** (up to 5) receive the staff emails: new paid orders, payments that need review, duplicate payments and return requests. If left empty, they go to the support email.
 - **Legal & tax:** legal entity, GSTIN, grievance officer, GST state (shown read-only when the GSTIN decides it), default GST rate, and invoice and credit-note prefixes (locked once that financial year's series has started).
 - **Shipping & returns:** flat rate, free-shipping threshold and return window.
 - **Payments:** read-only Razorpay status (see Step 7).
@@ -129,8 +129,9 @@ A theme file may contain only `theme`, `colors`, `typography` and `layout`; inva
 ### Step 6: Catalog Setup & Media Upload
 1. Log in to the Admin Dashboard at `https://store.clientdomain.com/login` with the bootstrapped administrator credentials.
 2. Navigate to **Catalog > Categories** to organize the client's product taxonomy.
-3. Add products, configure variant SKUs, set prices, and upload high-resolution images.
-4. Active Storage attaches images directly to the client's independent storage volume.
+3. Add products, configure variant SKUs, set prices, and upload high-resolution images (JPEG, PNG, WebP or GIF, up to 5 MB).
+4. Active Storage attaches images directly to the client's independent storage volume. Each upload is turned upright, stripped of metadata (EXIF, GPS location) and capped at 2400 pixels. A background job then makes AVIF and WebP versions at several widths, plus a JPEG/PNG fallback, and the storefront serves them with `<picture>`. Versions are served from `/rails/active_storage/representations/proxy/...` with a far-future `Cache-Control`, so a CDN or proxy in front of the app can cache them indefinitely.
+5. Upgrading a store that already has images: run `bin/rails store:generate_image_versions` once after deploying, so existing images get their versions in the background instead of on first view.
 
 ### Step 7: Payment & Webhook Configuration
 1. In the Razorpay Merchant Dashboard:

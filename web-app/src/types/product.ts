@@ -1,3 +1,5 @@
+import type { ImageLike } from '../utils/images';
+
 export interface ProductAttribute {
     id?: number | string;
     key: string;
@@ -29,7 +31,8 @@ export interface Product {
     };
     variants: ProductVariant[];
     product_attributes: ProductAttribute[];
-    images?: (string | { id?: number; url: string })[];
+    /** Responsive images from the API (see utils/images); a plain URL in older data. */
+    images?: ImageLike[];
     image_url?: string;
 }
 

@@ -23,12 +23,15 @@ import Input from '../../components/ui/Input';
 import LaunchChecklistCard from '../../components/admin/LaunchChecklistCard';
 import TeamSettings from '../../components/admin/TeamSettings';
 import ActivityLog from '../../components/admin/ActivityLog';
+import BrandingUploader from '../../components/admin/BrandingUploader';
+import { useStorefront } from '../../contexts/StorefrontContext';
 import AdminPaymentSettings from './AdminPaymentSettings';
 import { storefrontApi } from '../../api/storefront';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   StorefrontAdminResponse,
   StorefrontLegal,
+  StoreBranding,
   TaxRegistration,
 } from '../../types/storefront';
 import { toast } from 'react-toastify';
@@ -80,8 +83,14 @@ export default function AdminSettings() {
   const [storeName, setStoreName] = useState('');
   const [tagline, setTagline] = useState('');
   const [description, setDescription] = useState('');
-  const [logoUrl, setLogoUrl] = useState('');
-  const [faviconUrl, setFaviconUrl] = useState('');
+  const [branding, setBranding] = useState<StoreBranding>({ logo: null, favicon: null });
+  const { refetch: refetchStorefront } = useStorefront();
+
+  // The header logo and browser icon come from the public config, so reload it after a change.
+  const handleBrandingChange = (next: StoreBranding) => {
+    setBranding(next);
+    refetchStorefront();
+  };
 
   const [contact, setContact] = useState({
     email: '',
@@ -137,8 +146,7 @@ export default function AdminSettings() {
         setStoreName(adminConfig.storefront_config?.store_name || adminConfig.organization.name || '');
         setTagline(adminConfig.storefront_config?.tagline || '');
         setDescription(adminConfig.storefront_config?.description || '');
-        setLogoUrl(adminConfig.storefront_config?.logo_url || '');
-        setFaviconUrl(adminConfig.storefront_config?.favicon_url || '');
+        setBranding(adminConfig.branding ?? { logo: null, favicon: null });
 
         if (adminConfig.storefront_config?.contact) {
           setContact({
@@ -225,8 +233,6 @@ export default function AdminSettings() {
           store_name: storeName.trim(),
           tagline: tagline.trim(),
           description: description.trim(),
-          logo_url: logoUrl.trim() || undefined,
-          favicon_url: faviconUrl.trim() || undefined,
           contact: {
             email: contact.email.trim() || undefined,
             phone: contact.phone.trim() || undefined,
@@ -426,22 +432,10 @@ export default function AdminSettings() {
               />
             </div>
 
-            <div>
-              <Input
-                label="Logo Image URL"
-                value={logoUrl}
-                onChange={(e) => setLogoUrl(e.target.value)}
-                placeholder="/logo.svg or https://your-cdn.com/logo.png"
-              />
-            </div>
-
-            <div>
-              <Input
-                label="Favicon URL"
-                value={faviconUrl}
-                onChange={(e) => setFaviconUrl(e.target.value)}
-                placeholder="/favicon.ico or https://your-cdn.com/favicon.png"
-              />
+            {/* Uploaded on their own (not with Save changes), so they take effect immediately. */}
+            <div className="md:col-span-2 space-y-4">
+              <BrandingUploader asset="logo" branding={branding} onChange={handleBrandingChange} />
+              <BrandingUploader asset="favicon" branding={branding} onChange={handleBrandingChange} />
             </div>
           </div>
         </div>

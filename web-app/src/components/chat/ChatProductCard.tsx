@@ -7,6 +7,8 @@ import { useCart } from '../../contexts/CartContext';
 import { getProductRoute } from '../../config/routes.constants';
 import { toast } from 'react-toastify';
 import { stripHtml } from '../common/SafeHtml';
+import ResponsiveImage from '../ui/ResponsiveImage';
+import { firstImage, thumbnailUrl } from '../../utils/images';
 
 interface ChatProductCardProps {
   product: ChatProductRecommendation;
@@ -38,16 +40,8 @@ export const ChatProductCard: React.FC<ChatProductCardProps> = ({
   const maxPrice = prices.length > 0 ? Math.max(...prices) : 0;
   const isPriceRange = prices.length > 1 && minPrice !== maxPrice;
 
-  // Image resolution
-  let imageUrl = '';
-  if (product.images && product.images.length > 0) {
-    const firstImg = product.images[0];
-    if (typeof firstImg === 'string') {
-      imageUrl = firstImg;
-    } else if (firstImg && typeof firstImg.url === 'string') {
-      imageUrl = firstImg.url;
-    }
-  }
+  const cardImage = firstImage(product.images);
+  const imageUrl = thumbnailUrl(cardImage) ?? '';
 
   const handleCardClick = () => {
     if (product.id) {
@@ -100,10 +94,10 @@ export const ChatProductCard: React.FC<ChatProductCardProps> = ({
       {/* Product Image & Badges */}
       <div className="relative aspect-[4/3] w-full bg-neutral-100 overflow-hidden flex items-center justify-center">
         {imageUrl ? (
-          <img
-            src={imageUrl}
+          <ResponsiveImage
+            image={cardImage}
             alt={product.name}
-            loading="lazy"
+            sizes="240px"
             className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
           />
         ) : (

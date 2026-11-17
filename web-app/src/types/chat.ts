@@ -1,6 +1,8 @@
 // web-app/src/types/chat.ts
 // Type definitions for the Carty AI Shopping Assistant storefront integration
 
+import type { ResponsiveImageData } from '../utils/images';
+
 export interface ChatProductVariant {
   id: number | string;
   name: string;
@@ -10,10 +12,8 @@ export interface ChatProductVariant {
   is_active?: boolean;
 }
 
-export interface ChatProductImage {
-  id: number | string;
-  url: string;
-}
+/** Product images in chat results are the API's responsive images. */
+export type ChatProductImage = ResponsiveImageData;
 
 export interface ChatProductCategory {
   id: number | string;

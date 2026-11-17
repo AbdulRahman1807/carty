@@ -75,6 +75,19 @@ export interface StorefrontContextType {
   refetch: () => Promise<void>;
 }
 
+// Points a <link> in <head> (favicon, home-screen icon) at a URL, creating it if needed. The
+// type attribute is dropped so the browser goes by the file itself (index.html declares SVG).
+function setHeadLink(selector: string, rel: string, href: string) {
+  let link = document.querySelector<HTMLLinkElement>(selector);
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = rel;
+    document.head.appendChild(link);
+  }
+  link.removeAttribute('type');
+  link.href = href;
+}
+
 export const StorefrontContext = createContext<StorefrontContextType | undefined>(undefined);
 
 /**
@@ -147,13 +160,10 @@ export const StorefrontProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
 
     if (activeConfig.favicon_url) {
-      let link: HTMLLinkElement | null = document.querySelector("link[rel*='icon']");
-      if (!link) {
-        link = document.createElement('link');
-        link.rel = 'shortcut icon';
-        document.getElementsByTagName('head')[0].appendChild(link);
-      }
-      link.href = activeConfig.favicon_url;
+      setHeadLink("link[rel~='icon']", 'icon', activeConfig.favicon_url);
+    }
+    if (activeConfig.apple_touch_icon_url) {
+      setHeadLink("link[rel='apple-touch-icon']", 'apple-touch-icon', activeConfig.apple_touch_icon_url);
     }
   }, []);
 

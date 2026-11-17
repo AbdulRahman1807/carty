@@ -17,6 +17,7 @@ require_relative "../config/environment"
 require "rails/test_help"
 require "minitest/mock"
 require_relative "support/fake_razorpay_gateway"
+require_relative "support/test_images"
 
 # Every test talks to the in-memory FakeRazorpayGateway, never to Razorpay. The real keys
 # that docker compose injects from .env are replaced with fake ones; deleting these ENV keys

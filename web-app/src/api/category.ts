@@ -1,4 +1,5 @@
 import { apiService } from "./apiService";
+import type { ResponsiveImageData } from '../utils/images';
 
 export interface Category {
   id: number;
@@ -10,6 +11,8 @@ export interface Category {
   sort_order: number;
   created_at: string;
   updated_at: string;
+  /** Responsive versions of the category image; image_url is its default URL. */
+  image?: ResponsiveImageData | null;
   image_url?: string | null;
   products_count?: number;
 }

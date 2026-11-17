@@ -12,6 +12,7 @@ import { useDashboard } from '../../hooks/useDashboard';
 import { useOrders } from '../../hooks/useOrder';
 import { useProducts } from '../../hooks/useProduct';
 import { ROUTES } from '../../config/routes.constants';
+import { firstImage, thumbnailUrl } from '../../utils/images';
 
 /* ─────────────────────────────────────────
    Skeleton Helpers
@@ -431,8 +432,7 @@ export default function Dashboard() {
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
               {products.map((product: any) => {
-                const image = product.images?.[0];
-                const imageUrl = (typeof image === 'string' ? image : image?.url) || product.image_url;
+                const imageUrl = thumbnailUrl(firstImage(product.images)) || product.image_url;
                 const variantCount = product.variants?.length ?? 0;
 
                 return (

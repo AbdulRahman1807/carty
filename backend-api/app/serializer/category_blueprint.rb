@@ -9,13 +9,15 @@ class CategoryBlueprint < Blueprinter::Base
          :created_at,
          :updated_at
 
-  field :image_url do |category|
-    next unless category.image.attached?
-    
-    Rails.application.routes.url_helpers.rails_blob_url(category.image)
+  # The image in responsive sizes and formats (ResponsiveImage); image_url is its default URL.
+  field :image do |category|
+    ResponsiveImage.new(category.image.attachment, :category).as_json if category.image.attached?
   end
 
-  # ✅ ADD THIS
+  field :image_url do |category|
+    ResponsiveImage.new(category.image.attachment, :category).as_json[:url] if category.image.attached?
+  end
+
   field :products_count do |category|
     category.products.size
   end

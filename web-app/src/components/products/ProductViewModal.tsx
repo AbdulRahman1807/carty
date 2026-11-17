@@ -31,6 +31,7 @@ type Variant = {
 type ImageItem = {
   id?: number;
   url: string;
+  thumbnail_url?: string;
 };
 
 type Product = {
@@ -514,7 +515,7 @@ export default function ProductModal({
                     : "border-transparent hover:border-slate-300"
                     }`}
                 >
-                  <img src={draft.images[i]?.url} alt="" className="h-full w-full object-cover" />
+                  <img src={draft.images[i]?.thumbnail_url ?? draft.images[i]?.url} alt="" loading="lazy" className="h-full w-full object-cover" />
                 </button>
               ))}
               {isEdit && (

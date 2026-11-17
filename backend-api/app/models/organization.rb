@@ -10,6 +10,11 @@ class Organization < ApplicationRecord
   has_many :reviews, foreign_key: :org_id, dependent: :destroy
   has_many :addresses, foreign_key: :org_id, dependent: :destroy
 
+  # Uploaded in Settings › Store details (StorefrontsController#attach_branding). Served in
+  # responsive sizes through ResponsiveImage; they replace logo_url/favicon_url when present.
+  has_one_attached :logo
+  has_one_attached :favicon
+
   def self.current_store
     slug = ENV["STORE_SLUG"].presence
     org = (slug ? find_by(slug: slug) : nil) || find_by(slug: "carty") || first
@@ -267,9 +272,24 @@ class Organization < ApplicationRecord
     missing
   end
 
+  # The uploaded logo in responsive sizes (ResponsiveImage JSON), or nil.
+  def logo_image
+    ResponsiveImage.new(logo.attachment, :logo).as_json if logo.attached?
+  end
+
+  # PNG icons made from the uploaded favicon: 32px for browser tabs, 180px for iOS home screens.
+  def favicon_urls
+    return unless favicon.attached?
+
+    icon = ResponsiveImage.new(favicon.attachment, :favicon)
+    { icon: icon.version_url(32, :png), apple_touch_icon: icon.version_url(180, :png), large: icon.version_url(512, :png) }
+  end
+
   def public_storefront_config
     eff_store = effective_storefront_config
     eff_biz = effective_business_settings
+    logo = logo_image
+    icons = favicon_urls
 
     {
       store_name: eff_store["store_name"] || name,
@@ -278,8 +298,10 @@ class Organization < ApplicationRecord
       ai_enabled: (defined?(::Ai) && ::Ai.respond_to?(:enabled?) ? ::Ai.enabled? : false),
       tagline: eff_store["tagline"],
       description: eff_store["description"],
-      logo_url: eff_store["logo_url"],
-      favicon_url: eff_store["favicon_url"],
+      logo_url: logo ? logo[:url] : eff_store["logo_url"],
+      logo: logo,
+      favicon_url: icons ? icons[:icon] : eff_store["favicon_url"],
+      apple_touch_icon_url: icons&.dig(:apple_touch_icon),
       theme: eff_store["theme"],
       colors: eff_store["colors"],
       typography: eff_store["typography"],

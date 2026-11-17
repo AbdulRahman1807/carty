@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { ROUTES } from "../../config/routes.constants";
 import { HOME } from "../../config/ui.config";
 import { useCategories } from "../../hooks/useCategory";
+import ResponsiveImage from '../../components/ui/ResponsiveImage';
+import type { ImageLike, ResponsiveImageData } from '../../utils/images';
 
 const CATEGORY_FALLBACK_IMAGES: Record<string, string> = {
   "mens-t-shirts": "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=1200&q=80",
@@ -15,8 +17,9 @@ const CATEGORY_FALLBACK_IMAGES: Record<string, string> = {
   "mens-fashion": "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=1200&q=80",
 };
 
-function getCategoryImage(category: { image_url?: string | null; slug: string; name: string }) {
+function getCategoryImage(category: { image?: ResponsiveImageData | null; image_url?: string | null; slug: string; name: string }): ImageLike {
   return (
+    category.image ||
     category.image_url ||
     CATEGORY_FALLBACK_IMAGES[category.slug] ||
     CATEGORY_FALLBACK_IMAGES[category.name.toLowerCase()] ||
@@ -68,12 +71,10 @@ export default function CategorySession() {
               className="group relative h-64 rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl transition-all"
             >
               {imageSrc ? (
-                <img
-                  src={imageSrc}
+                <ResponsiveImage
+                  image={imageSrc}
                   alt={category.name}
-                  onError={(e) => {
-                    e.currentTarget.style.display = "none";
-                  }}
+                  sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
                   className="w-full h-full object-cover group-hover:scale-110 transition-transform"
                 />
               ) : (

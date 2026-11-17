@@ -1,10 +1,12 @@
 import { Fragment } from "react";
 import { Edit, Trash2 } from "lucide-react";
+import { ResponsiveImageData, thumbnailUrl } from "../../utils/images";
 
 type Category = {
   id: number;
   name: string;
   slug: string;
+  image?: ResponsiveImageData | null;
   image_url?: string | null;
   is_active: boolean;
   parent_id: number | null;
@@ -43,8 +45,9 @@ export default function CategoryTable({
       <td className="px-6 py-4">
         {cat.image_url ? (
           <img
-            src={cat.image_url}
+            src={thumbnailUrl(cat.image) ?? cat.image_url}
             alt={cat.name}
+            loading="lazy"
             className="w-10 h-10 object-cover rounded-lg bg-neutral-100"
           />
         ) : (

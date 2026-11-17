@@ -30,8 +30,11 @@ module Api
       # --------------------
       # Strong params
       # --------------------
+      # Memoized: CanCanCan and Crudable both read it, and the image should be processed once.
       def resource_params
-        params.require(:category).permit(
+        return @resource_params if defined?(@resource_params)
+
+        permitted = params.require(:category).permit(
           :name,
           :parent_id,
           :is_active,
@@ -39,6 +42,9 @@ module Api
           :image,
           :remove_image
         )
+        # Upright, metadata-free and at most ImageUpload::MAX_DIMENSION pixels before it's stored.
+        permitted[:image] = ImageUpload.normalize(permitted[:image]) if permitted[:image].present?
+        @resource_params = permitted
       end
 
       # --------------------

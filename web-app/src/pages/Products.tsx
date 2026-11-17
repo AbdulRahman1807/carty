@@ -390,7 +390,7 @@ export default function Products() {
                     name={product.name}
                     price={product.variants?.[0]?.price ?? 0}
                     stock={product.variants?.[0]?.stock ?? 0}
-                    images={product.images as any}
+                    images={product.images}
                     category={product.category?.name ?? 'Uncategorized'}
                     viewMode="grid"
                   />
