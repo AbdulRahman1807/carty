@@ -37,10 +37,12 @@ jobs:
           working-directory: backend-api
 
       # Image uploads are resized and converted (AVIF, WebP) with libvips; see ResponsiveImage.
+      # On Ubuntu 24.04 libheif's AV1 encoder (writing AVIF) and decoder (reading it back in tests)
+      # are separate plugin packages.
       - name: Install libvips
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libvips42
+          sudo apt-get install -y --no-install-recommends libvips42 libheif-plugin-aomenc libheif-plugin-dav1d
 
       - name: Prepare Database & Run Tests
         env:
