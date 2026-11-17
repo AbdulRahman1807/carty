@@ -75,7 +75,7 @@ export default function FeaturedProductsSection() {
               price={product.variants?.[0]?.price ?? 0}
               stock={product.variants?.[0]?.stock ?? 0}
               category={product.category?.name ?? 'Uncategorized'}
-              images={product.images as any}
+              images={product.images}
             />
           ))}
         </div>

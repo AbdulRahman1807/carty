@@ -1,0 +1,45 @@
+require "test_helper"
+
+class ImageUploadTest < ActiveSupport::TestCase
+  include TestImages
+
+  test "a phone photo is turned upright, stripped of EXIF and capped at 2400 pixels" do
+    upload = generated_image_upload(3000, 2000, orientation: 6, camera: "ProbeCam")
+    assert_includes vips_image(File.binread(upload.path)).get_fields, "exif-ifd0-Make", "the source really carries EXIF"
+
+    result = ImageUpload.normalize(upload)
+    image = vips_image(result[:io].read)
+
+    assert_equal [1600, 2400], [image.width, image.height], "rotated to portrait, longest side 2400"
+    assert_empty image.get_fields.grep(/exif|xmp|iptc|orientation/), "no metadata may survive"
+    assert_equal({ "width" => 1600, "height" => 2400, "analyzed" => true, "identified" => true }, result[:metadata])
+    assert_equal ["image/jpeg", "photo.jpg"], result.values_at(:content_type, :filename)
+  end
+
+  test "a small PNG keeps its size, format and transparency" do
+    result = ImageUpload.normalize(generated_image_upload(400, 300, format: :png, alpha: true))
+    image = vips_image(result[:io].read)
+
+    assert_equal [400, 300, 4], [image.width, image.height, image.bands]
+    assert_equal "image/png", result[:content_type]
+  end
+
+  test "a GIF is stored as it is, with its size recorded" do
+    upload = generated_image_upload(120, 80, format: :gif)
+    result = ImageUpload.normalize(upload)
+
+    assert_equal File.binread(upload.path), result[:io].read
+    assert_equal [120, 80], result[:metadata].values_at("width", "height")
+  end
+
+  test "a file that isn't a safe image is passed through for the model to reject, without being decoded" do
+    file = Tempfile.new(["fake", ".jpg"])
+    file.write("<svg onload=alert(1)>#{'x' * 64}</svg>")
+    file.rewind
+    upload = Rack::Test::UploadedFile.new(file.path, "image/jpeg", true, original_filename: "fake.jpg")
+
+    Vips::Image.stub(:new_from_buffer, ->(*) { flunk "untrusted bytes must not be decoded" }) do
+      assert_same upload, ImageUpload.normalize(upload)
+    end
+  end
+end

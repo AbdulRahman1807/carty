@@ -8,7 +8,8 @@ RUN apt-get update -qq && \
       libpq-dev \
       postgresql-client \
       pkg-config \
-      curl && \
+      curl \
+      libvips42 && \
     rm -rf /var/lib/apt/lists/*
 
 # Set working directory

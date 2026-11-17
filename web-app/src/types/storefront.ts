@@ -1,5 +1,7 @@
 // web-app/src/types/storefront.ts
 
+import type { ResponsiveImageData } from '../utils/images';
+
 export type StorefrontTheme = 'modern' | 'classic' | 'minimal' | 'vibrant';
 export type BannerStyle = 'standard' | 'hero_split' | 'minimal';
 
@@ -92,7 +94,11 @@ export interface StorefrontConfig {
   tagline: string;
   description: string;
   logo_url: string;
+  /** The uploaded logo in responsive sizes; absent when none was uploaded. */
+  logo?: ResponsiveImageData | null;
   favicon_url: string;
+  /** 180px icon for phone home screens, from the uploaded favicon. */
+  apple_touch_icon_url?: string | null;
   theme: StorefrontTheme;
   colors: StorefrontColors;
   typography: StorefrontTypography;
@@ -120,7 +126,16 @@ export interface StorefrontPublicResponse {
   storefront_config: StorefrontConfig;
 }
 
+export type BrandingAsset = 'logo' | 'favicon';
+
+/** The uploaded logo and favicon, as the settings page shows them. */
+export interface StoreBranding {
+  logo: (ResponsiveImageData & { filename: string }) | null;
+  favicon: { url: string; filename: string } | null;
+}
+
 export interface StorefrontAdminResponse {
+  branding?: StoreBranding;
   organization: StorefrontOrganization;
   storefront_config: StorefrontConfig;
   business_settings: {

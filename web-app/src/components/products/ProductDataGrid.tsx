@@ -1,5 +1,6 @@
 import { DataGrid, GridColDef } from "@mui/x-data-grid";
 import { Edit, Trash2, Package } from "lucide-react";
+import { firstImage, ImageLike, thumbnailUrl } from '../../utils/images';
 
 type Product = {
     id: number;
@@ -17,7 +18,8 @@ type Product = {
         price: number;
         stock: number;
     }>;
-    images?: { id: number; url: string }[];
+    images?: ImageLike[];
+    image_url?: string;
     created_at: string;
 };
 
@@ -72,8 +74,7 @@ export default function ProductDataGrid({
             sortable: false,
             renderCell: (params) => {
                 const product = params.row;
-                const imageItem = product.images?.[0];
-                const primaryImage = (typeof imageItem === 'string' ? imageItem : imageItem?.url) || (product as any).image_url;
+                const primaryImage = thumbnailUrl(firstImage(product.images)) || product.image_url;
 
                 return (
                     <div className="flex items-center justify-center w-full h-full">
@@ -81,6 +82,7 @@ export default function ProductDataGrid({
                             <img
                                 src={primaryImage}
                                 alt={product.name}
+                                loading="lazy"
                                 className="w-10 h-10 rounded-lg object-cover shadow-sm"
                             />
                         ) : (

@@ -118,7 +118,8 @@ docker compose exec frontend npx tsc --noEmit
 ## ⚙️ Store Configuration & Theming
 
 ### Configurable Without Code Changes
-- **Store Identity**: Store name, tagline, description, logo, and favicon.
+- **Store Identity**: Store name, tagline, description, and uploaded logo and favicon.
+- **Responsive images**: uploads are cleaned (upright, no EXIF/GPS, at most 2400px) and served as AVIF/WebP at several widths with a JPEG/PNG fallback (libvips; included in the Docker images).
 - **Theme & Colors**: Primary, secondary, accent, and neutral colors mapped dynamically to CSS variables.
 - **Typography**: Selectable font families and heading fonts (Inter, Outfit, Playfair, etc.).
 - **Merchandising Layout**: Number of product grid columns, banner style, toggleable home sections.

@@ -195,7 +195,7 @@ module Api
             unavailable_reason: unavailable_reason,
             image: (
               if product&.images&.attached?
-                rails_blob_path(product.images.first, only_path: true)
+                ResponsiveImage.new(product.images.attachments.first, :product).as_json[:thumbnail_url]
               end
             )
           }

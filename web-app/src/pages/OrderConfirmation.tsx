@@ -17,6 +17,7 @@ import ErrorState from '../components/ui/ErrorState';
 import { Skeleton } from '../components/ui/Skeleton';
 import { toast } from 'react-toastify';
 import { includedGstNote, isTaxInclusive } from '../utils/tax';
+import { firstImage, ImageLike, thumbnailUrl } from '../utils/images';
 
 export interface OrderItem {
   id: number;
@@ -29,7 +30,7 @@ export interface OrderItem {
   product?: {
     id: number;
     title: string;
-    images?: Array<{ url?: string; image_url?: string } | string>;
+    images?: ImageLike[];
     price?: number;
   };
 }
@@ -284,14 +285,7 @@ export default function OrderConfirmation() {
     return `₹${num.toFixed(2)}`;
   };
 
-  const getItemImage = (item: OrderItem) => {
-    const images = item.product?.images;
-    if (Array.isArray(images) && images.length > 0) {
-      const first = images[0];
-      return typeof first === 'string' ? first : first?.url || first?.image_url;
-    }
-    return null;
-  };
+  const getItemImage = (item: OrderItem) => thumbnailUrl(firstImage(item.product?.images)) ?? null;
 
   // ── Render Loading State ──
   if (loading) {
@@ -550,6 +544,8 @@ export default function OrderConfirmation() {
                           <img
                             src={itemImg}
                             alt={item.product_name}
+                            loading="lazy"
+                            decoding="async"
                             className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border border-neutral-200/70 shrink-0 bg-neutral-100"
                           />
                         ) : (

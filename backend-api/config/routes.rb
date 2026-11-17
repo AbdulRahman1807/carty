@@ -132,6 +132,8 @@ Rails.application.routes.draw do
       put   "admin/storefront/config", to: "storefronts#update"
       post  "admin/storefront/publish", to: "storefronts#publish"
       post  "admin/storefront/unpublish", to: "storefronts#unpublish"
+      put    "admin/storefront/:asset", to: "storefronts#attach_branding", constraints: { asset: /logo|favicon/ }
+      delete "admin/storefront/:asset", to: "storefronts#remove_branding", constraints: { asset: /logo|favicon/ }
 
       # Admin Refunds & Reconciliation
       namespace :admin do

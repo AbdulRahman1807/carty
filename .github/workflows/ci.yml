@@ -36,6 +36,12 @@ jobs:
           bundler-cache: true
           working-directory: backend-api
 
+      # Image uploads are resized and converted (AVIF, WebP) with libvips; see ResponsiveImage.
+      - name: Install libvips
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libvips42
+
       - name: Prepare Database & Run Tests
         env:
           RAILS_ENV: test

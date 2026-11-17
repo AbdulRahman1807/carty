@@ -7,7 +7,10 @@ module Api
       allow_unauthenticated_access only: [:show]
 
       before_action :require_store_for_public_show, only: [:show]
-      before_action :authorize_store_owner!, only: [:admin_show, :update, :publish, :unpublish]
+      before_action :authorize_store_owner!, only: [:admin_show, :update, :publish, :unpublish, :attach_branding, :remove_branding]
+
+      # Smallest acceptable upload, in pixels on the shorter side.
+      BRANDING_MIN_SIZE = { "logo" => 32, "favicon" => 48 }.freeze
 
       # GET /api/v1/storefront/config
       def show
@@ -49,9 +52,55 @@ module Api
             },
             storefront_config: org.effective_storefront_config,
             business_settings: org.effective_business_settings,
-            tax_registration: tax_registration_for(org)
+            tax_registration: tax_registration_for(org),
+            branding: branding_for(org),
           }
         }, status: :ok
+      end
+
+      # PUT /api/v1/admin/storefront/logo|favicon  (multipart: file)
+      # Replaces the store's logo or favicon with an uploaded image (JPEG, PNG, WebP or GIF; no SVG).
+      def attach_branding
+        org = Current.store || Organization.current_store
+        asset = params[:asset]
+        file = params[:file]
+        return branding_error("Choose an image to upload.") unless file.respond_to?(:read)
+
+        check = ImageSafetyValidator.validate(file.read(ImageSafetyValidator::MAX_BYTES + 1), filename: file.original_filename, declared_type: file.content_type)
+        file.rewind
+        return branding_error(check[:error]) unless check[:valid]
+
+        upload = ImageUpload.normalize(file)
+        return branding_error("This image couldn't be read. Try saving it again as PNG or JPEG.") unless upload.is_a?(Hash)
+
+        shorter_side = upload[:metadata].values_at("width", "height").min.to_i
+        if shorter_side < BRANDING_MIN_SIZE.fetch(asset)
+          return branding_error("The #{asset} must be at least #{BRANDING_MIN_SIZE.fetch(asset)} pixels on each side#{asset == 'favicon' ? ' (512 × 512 works best)' : ''}.")
+        end
+
+        attachment = branding_attachment(org, asset)
+        previous = attachment.attached? ? attachment.filename.to_s : nil
+        Organization.transaction do
+          attachment.attach(upload)
+          ActivityEvent.record!(action: "settings.updated", actor: current_user, subject: org, store: org,
+                                changes: { "storefront_config.#{asset}" => { "from" => previous, "to" => upload[:filename] } })
+        end
+        render json: { success: true, message: "#{asset.capitalize} updated", data: { branding: branding_for(org.reload) } }, status: :ok
+      end
+
+      # DELETE /api/v1/admin/storefront/logo|favicon
+      def remove_branding
+        org = Current.store || Organization.current_store
+        attachment = branding_attachment(org, params[:asset])
+        if attachment.attached?
+          previous = attachment.filename.to_s
+          Organization.transaction do
+            attachment.purge_later
+            ActivityEvent.record!(action: "settings.updated", actor: current_user, subject: org, store: org,
+                                  changes: { "storefront_config.#{params[:asset]}" => { "from" => previous, "to" => nil } })
+          end
+        end
+        render json: { success: true, message: "#{params[:asset].capitalize} removed", data: { branding: branding_for(org.reload) } }, status: :ok
       end
 
       # PATCH/PUT /api/v1/admin/storefront/config
@@ -116,7 +165,8 @@ module Api
               },
               storefront_config: org.effective_storefront_config,
               business_settings: org.effective_business_settings,
-              tax_registration: tax_registration_for(org)
+              tax_registration: tax_registration_for(org),
+              branding: branding_for(org),
             }
           }, status: :ok
         else
@@ -185,6 +235,23 @@ module Api
 
       private
 
+      # The uploaded logo and favicon, for the settings page (nil when not uploaded).
+      def branding_for(org)
+        {
+          logo: org.logo.attached? ? org.logo_image.merge(filename: org.logo.filename.to_s) : nil,
+          favicon: org.favicon.attached? ? { url: org.favicon_urls[:large], filename: org.favicon.filename.to_s } : nil,
+        }
+      end
+
+      # The route only allows "logo" and "favicon".
+      def branding_attachment(org, asset)
+        asset == "favicon" ? org.favicon : org.logo
+      end
+
+      def branding_error(message)
+        render json: { success: false, error: message }, status: :unprocessable_entity
+      end
+
       # What the activity log compares before and after a settings change: the values the store
       # actually uses (defaults included), so saving the whole form only logs what changed.
       def settings_snapshot(org)
@@ -237,8 +304,6 @@ module Api
           :store_name,
           :tagline,
           :description,
-          :logo_url,
-          :favicon_url,
           contact: [:email, :phone, :address],
           legal: [
             :legal_entity_name,

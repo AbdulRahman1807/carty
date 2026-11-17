@@ -114,6 +114,20 @@ namespace :store do
     puts "Wrote #{path}"
   end
 
+  # Images uploaded before responsive images existed have no resized versions yet; without this
+  # they are made one by one as shoppers first view them. Safe to run again.
+  desc "Queue the responsive versions (AVIF, WebP, fallback) of every product, category and branding image"
+  task generate_image_versions: :environment do
+    count = 0
+    ResponsiveImage::ATTACHMENTS.each_key do |record_type, name|
+      ActiveStorage::Attachment.where(record_type: record_type, name: name).find_each do |attachment|
+        ImageVariantsJob.perform_later(attachment)
+        count += 1
+      end
+    end
+    puts "Queued responsive versions for #{count} image(s)."
+  end
+
   desc "Check everything a store needs before taking real orders (exits non-zero on failures)"
   task launch_check: :environment do
     store = Organization.current_store

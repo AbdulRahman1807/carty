@@ -6,6 +6,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-toastify';
 import { addWishlistListener, getWishlist, toggleWishlistItem } from '../utils/wishlist';
 import { getProductRoute, ROUTES } from '../config/routes.constants';
+import ResponsiveImage from './ui/ResponsiveImage';
+import { firstImage, ImageLike, thumbnailUrl } from '../utils/images';
 
 interface ProductCardProps {
   id?: string;
@@ -14,7 +16,7 @@ interface ProductCardProps {
   price?: number;
   stock?: number;
   image?: string;
-  images?: { id: number; url: string }[];
+  images?: ImageLike[];
   category?: string;
   rating?: number;
   viewMode?: 'grid' | 'list';
@@ -78,7 +80,7 @@ export default function ProductCard({
       await addToCart(id, 1, variantId, {
         productName: name,
         price,
-        image: imageSrc,
+        image: thumbnailUrl(cardImage),
       });
       toast.success('Product successfully added to cart');
     } catch (error: any) {
@@ -145,12 +147,7 @@ export default function ProductCard({
     }
   };
 
-  const imageSrc =
-    images && images.length > 0
-      ? images[0]?.url
-      : image
-        ? image
-        : 'https://images.pexels.com/photos/90946/pexels-photo-90946.jpeg?auto=compress&cs=tinysrgb&w=400';
+  const cardImage = firstImage(images) ?? firstImage([image]);
 
   return (
     <div className="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden
@@ -169,16 +166,12 @@ export default function ProductCard({
             <div className="absolute inset-0 bg-gray-200 animate-pulse" />
           )}
 
-          <img
-            src={imageSrc}
+          <ResponsiveImage
+            image={cardImage}
             alt={name}
-            loading="lazy"
+            sizes="(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw"
             onLoad={() => setIsImageLoaded(true)}
-            onError={(e) => {
-              e.currentTarget.src =
-                'https://images.pexels.com/photos/90946/pexels-photo-90946.jpeg?auto=compress&cs=tinysrgb&w=400';
-              setIsImageLoaded(true);
-            }}
+            onError={() => setIsImageLoaded(true)}
             className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${isImageLoaded ? 'opacity-100' : 'opacity-0'
               }`}
           />

@@ -3,7 +3,9 @@ import {
   StorefrontPublicResponse,
   StorefrontAdminResponse,
   PaymentStatus,
-  LaunchChecklist
+  LaunchChecklist,
+  BrandingAsset,
+  StoreBranding,
 } from '../types/storefront';
 
 export const storefrontApi = {
@@ -62,6 +64,26 @@ export const storefrontApi = {
       {}
     );
     return response.data;
+  },
+
+  /**
+   * Uploads the store's logo or favicon (replacing the current one). JPEG, PNG, WebP or GIF.
+   */
+  async uploadBranding(asset: BrandingAsset, file: File): Promise<{ message: string; branding: StoreBranding }> {
+    const form = new FormData();
+    form.append('file', file);
+    const response = await apiClient.put<{ success: boolean; message: string; data: { branding: StoreBranding } }>(
+      `/admin/storefront/${asset}`,
+      form
+    );
+    return { message: response.data.message, branding: response.data.data.branding };
+  },
+
+  async removeBranding(asset: BrandingAsset): Promise<{ message: string; branding: StoreBranding }> {
+    const response = await apiClient.delete<{ success: boolean; message: string; data: { branding: StoreBranding } }>(
+      `/admin/storefront/${asset}`
+    );
+    return { message: response.data.message, branding: response.data.data.branding };
   },
 
   /**
