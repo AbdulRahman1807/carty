@@ -1,4 +1,5 @@
-import { Navigate, useLocation } from 'react-router-dom';
+import { useMemo } from 'react';
+import { Navigate, useLocation } from 'react-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { ROUTES } from '../../config/routes.constants';
 
@@ -13,6 +14,10 @@ interface ProtectedRouteProps {
 export default function ProtectedRoute({ children, requireStoreTeam = false, requireOwner = false }: ProtectedRouteProps) {
     const { isAuthenticated, isStoreTeam, isOwner, isLoading } = useAuth();
     const location = useLocation();
+    // <Navigate> navigates again whenever its `state` changes identity. Navigations are
+    // asynchronous (the next page's code and data load first), so a new object on every render
+    // would restart the redirect forever; it only changes when the location does.
+    const redirectState = useMemo(() => ({ from: location }), [location]);
 
     if (isLoading) {
         return (
@@ -24,7 +29,7 @@ export default function ProtectedRoute({ children, requireStoreTeam = false, req
 
     if (!isAuthenticated) {
         // Redirect to login, preserving the intended destination
-        return <Navigate to={ROUTES.LOGIN} state={{ from: location }} replace />;
+        return <Navigate to={ROUTES.LOGIN} state={redirectState} replace />;
     }
 
     if ((requireStoreTeam || requireOwner) && !isStoreTeam) {

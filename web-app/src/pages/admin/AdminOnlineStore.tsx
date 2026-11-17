@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import { ExternalLink, ImageIcon, LayoutTemplate, Megaphone } from 'lucide-react';
 import HomepageEditor from '../../components/admin/HomepageEditor';
 import BannersManager from '../../components/admin/BannersManager';

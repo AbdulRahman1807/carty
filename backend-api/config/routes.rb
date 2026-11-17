@@ -172,6 +172,10 @@ Rails.application.routes.draw do
     end
   end
 
+  # For search engines (nginx forwards these two paths to the API)
+  get "sitemap.xml", to: "seo#sitemap", as: :sitemap, defaults: { format: :xml }
+  get "robots.txt", to: "seo#robots", as: :robots, defaults: { format: :text }
+
   # Health check
   get "up" => "rails/health#show", as: :rails_health_check
 end

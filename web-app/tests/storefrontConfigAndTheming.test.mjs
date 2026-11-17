@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { hexToRgbValues, DEFAULT_STOREFRONT_CONFIG } from '../src/contexts/StorefrontContext.tsx';
+import { DEFAULT_STOREFRONT_CONFIG } from '../src/contexts/StorefrontContext.tsx';
+import { hexToRgbValues } from '../src/lib/theme.ts';
 import { getTenantSlugFromLocation } from '../src/utils/tenant.ts';
 
 describe('White-Label Storefront Theming & Dynamic Branding Tokens', () => {

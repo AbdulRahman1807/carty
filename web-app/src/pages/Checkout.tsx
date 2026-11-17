@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useCart } from '../contexts/CartContext';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import { orderService } from '../services/orderService';
 import { useAuth } from '../contexts/AuthContext';
 import { useStorefront } from '../contexts/StorefrontContext';
-import { toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+import { toast } from 'react-toastify/unstyled';
 import {
   Truck, User, Mail, Home,
   CheckCircle2, ArrowRight, ArrowLeft, Sparkles,

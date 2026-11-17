@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
-import DOMPurify from 'dompurify';
+// The same DOMPurify in the browser and (backed by jsdom) during server rendering, so product
+// descriptions are in the server HTML and match on hydration.
+import DOMPurify from 'isomorphic-dompurify';
 
 /**
  * Authoritative frontend HTML sanitization policy for product descriptions and rich text.
@@ -21,19 +23,12 @@ export const ALLOWED_ATTR = [
 
 export const ALLOWED_SCHEMES = ['http', 'https', 'mailto', 'tel'];
 
-let purifyInstance: any = null;
+let hooksInstalled = false;
 
-export function getPurify(): any {
-    if (purifyInstance) return purifyInstance;
-
-    if (typeof window !== 'undefined') {
-        purifyInstance = (DOMPurify as any).sanitize ? DOMPurify : (DOMPurify as any)(window);
-    } else if ((globalThis as any).window) {
-        purifyInstance = (DOMPurify as any)((globalThis as any).window);
-    }
-
-    if (purifyInstance && purifyInstance.addHook) {
-        purifyInstance.addHook('afterSanitizeAttributes', (node: any) => {
+export function getPurify(): typeof DOMPurify {
+    if (!hooksInstalled) {
+        hooksInstalled = true;
+        DOMPurify.addHook('afterSanitizeAttributes', (node: Element) => {
             if (node.tagName === 'A') {
                 const href = node.getAttribute('href');
                 if (href) {
@@ -49,8 +44,7 @@ export function getPurify(): any {
             }
         });
     }
-
-    return purifyInstance;
+    return DOMPurify;
 }
 
 /**
@@ -62,7 +56,7 @@ export function sanitizeHtml(rawHtml: string | null | undefined): string {
     }
 
     const purify = getPurify();
-    if (purify && typeof purify.sanitize === 'function') {
+    if (typeof purify.sanitize === 'function') {
         return purify.sanitize(rawHtml, {
             ALLOWED_TAGS,
             ALLOWED_ATTR,
@@ -90,7 +84,7 @@ export function stripHtml(rawHtml: string | null | undefined): string {
     const formatted = rawHtml.replace(/<\/(?:p|div|h[1-6]|li|tr|th|td|blockquote|br)>/gi, ' ');
 
     const purify = getPurify();
-    if (purify && typeof purify.sanitize === 'function') {
+    if (typeof purify.sanitize === 'function') {
         const clean = purify.sanitize(formatted, {
             ALLOWED_TAGS: [],
             ALLOWED_ATTR: [],

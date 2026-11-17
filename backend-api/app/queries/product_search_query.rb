@@ -142,11 +142,15 @@ class ProductSearchQuery
     )
   end
 
+  # By id (category_id / category_ids) or by URL slug (category_slugs, as on /categories/:slug).
   def apply_category_filter(scope)
-    raw_cat = params[:category_id] || params[:category_ids]
-    return scope if raw_cat.blank?
-
-    category_ids = parse_ids(raw_cat)
+    category_ids = parse_ids(params[:category_id] || params[:category_ids])
+    slugs = parse_string_list(params[:category_slugs])
+    if slugs.any?
+      store = current_store || Current.store
+      category_ids += Category.where(org_id: store&.id, slug: slugs).pluck(:id)
+      return scope.none if category_ids.empty?
+    end
     return scope if category_ids.empty?
 
     # Include descendants/subcategories for predictable browsing

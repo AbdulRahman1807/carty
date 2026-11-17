@@ -22,13 +22,15 @@ describe('UX-01 — Order Confirmation & Guest Checkout Receipt Architecture', (
     );
   });
 
-  it('App.tsx registers ORDER_CONFIRMATION route inside MainLayout', () => {
-    const appTsxContent = fs.readFileSync(path.resolve('src/App.tsx'), 'utf-8');
+  it('routes.ts registers ORDER_CONFIRMATION inside the storefront layout, rendered in the browser only', async () => {
+    const { findRoute, STOREFRONT_LAYOUT, CLIENT_ONLY_LAYOUT } = await import('./support/routeTable.mjs');
+    const { ROUTES } = await import('../src/config/routes.constants.ts');
+    const route = await findRoute((candidate) => `/${candidate.path}` === ROUTES.ORDER_CONFIRMATION);
 
-    assert.match(
-      appTsxContent,
-      /<Route\s+path=\{ROUTES\.ORDER_CONFIRMATION\}\s+element=\{<MainLayout><OrderConfirmation\s*\/>/
-    );
+    assert.ok(route, 'the order confirmation route must be registered');
+    assert.equal(route.file, 'pages/OrderConfirmation.tsx');
+    // A personal page: inside the storefront chrome, but never rendered on the server or indexed.
+    assert.deepEqual(route.ancestors, [STOREFRONT_LAYOUT, CLIENT_ONLY_LAYOUT]);
   });
 
   it('Checkout.tsx transitions to getOrderConfirmationRoute across successful, review, failed, and dismissed states', () => {

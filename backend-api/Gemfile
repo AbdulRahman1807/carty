@@ -40,6 +40,10 @@ gem "aws-sdk-s3", require: false
 # Active Storage variants: resized AVIF/WebP/JPEG product images (libvips, see ResponsiveImage)
 gem "image_processing", "~> 1.2"
 
+# Readable, stable URLs for products and categories (/products/linen-shirt); keeps old slugs
+# redirecting when one changes
+gem "friendly_id", "~> 5.7"
+
 # Use Rack CORS for handling Cross-Origin Resource Sharing (CORS), making cross-origin Ajax possible
   gem 'will_paginate', '~> 3.3'
 group :development, :test do

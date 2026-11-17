@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router';
 import { Lock, Package, CheckCircle2, User as UserIcon, AlertTriangle } from 'lucide-react';
-import { toast } from 'react-toastify';
+import { toast } from 'react-toastify/unstyled';
 import { ROUTES } from '../../config/routes.constants';
 import { BRAND } from '../../config/ui.config';
 import { useStorefront } from '../../contexts/StorefrontContext';

@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Mail, ArrowLeft, Package } from 'lucide-react';
 import { ROUTES } from '../../config/routes.constants';
 import { BRAND } from '../../config/ui.config';
 import { useStorefront } from '../../contexts/StorefrontContext';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
-import { toast } from 'react-toastify';
+import { toast } from 'react-toastify/unstyled';
 import { validateEmail } from '../../utils/validators';
 import authService from '../../api/authService';
 

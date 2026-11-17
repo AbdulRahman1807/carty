@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Trash2, Plus, Minus, ShoppingBag, ArrowRight, Tag, Check, AlertCircle, AlertTriangle } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { ROUTES } from '../config/routes.constants';
 import { useCart } from '../contexts/CartContext';
 import { useStorefront } from '../contexts/StorefrontContext';
 import { cartService } from '../services/cartService';
-import { toast } from 'react-toastify';
+import { toast } from 'react-toastify/unstyled';
 import { CartItemSkeleton } from '../components/ui/Skeleton';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 

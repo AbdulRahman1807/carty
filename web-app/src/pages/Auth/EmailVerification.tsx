@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router';
 import { CheckCircle2, XCircle, Package, ArrowRight } from 'lucide-react';
 import { ROUTES } from '../../config/routes.constants';
 import { BRAND } from '../../config/ui.config';

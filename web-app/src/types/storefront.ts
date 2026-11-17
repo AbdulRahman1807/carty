@@ -87,6 +87,8 @@ export interface StorefrontPolicies {
 export interface StorefrontConfig {
   ai_enabled?: boolean;
   store_name: string;
+  /** The storefront's public address (https://shop.example.com), for canonical links. */
+  site_url?: string;
   tagline: string;
   description: string;
   logo_url: string;

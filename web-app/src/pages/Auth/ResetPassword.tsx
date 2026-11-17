@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router';
 import { Lock, ArrowLeft, Package, CheckCircle2 } from 'lucide-react';
 import { ROUTES } from '../../config/routes.constants';
 import { BRAND } from '../../config/ui.config';
 import { useStorefront } from '../../contexts/StorefrontContext';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
-import { toast } from 'react-toastify';
+import { toast } from 'react-toastify/unstyled';
 import { validatePassword } from '../../utils/validators';
 import PasswordStrengthIndicator from '../../components/auth/PasswordStrengthIndicator';
 import authService from '../../api/authService';

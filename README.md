@@ -17,7 +17,8 @@ Designed as an agency-grade foundation, Carty allows you to build, customize, an
 ## 🚀 Tech Stack
 
 - **Backend API**: Ruby on Rails 8.0 (API mode), Puma, Solid Queue, CanCanCan, JWT
-- **Frontend Storefront**: React 18, Vite, TypeScript, Tailwind CSS, TanStack Query, React Router
+- **Frontend Storefront**: React 18, React Router 7 (framework mode, server-side rendering), Vite, TypeScript, Tailwind CSS, TanStack Query
+- **Runtime**: Node.js 24 LTS for the storefront server; nginx in front for TLS, static assets and the reverse proxy
 - **Database**: PostgreSQL 15
 - **Payment Processing**: Razorpay (stateless client supporting store credentials & webhook verification)
 - **File Storage**: Active Storage (local disk or S3-compatible cloud storage)
@@ -37,10 +38,13 @@ Designed as an agency-grade foundation, Carty allows you to build, customize, an
 │   ├── Dockerfile.dev          # Development Dockerfile
 │   ├── Dockerfile.prod         # Multi-stage Production Dockerfile
 │   └── test/                   # Backend unit and integration tests
-├── web-app/                    # React + Vite frontend storefront
+├── web-app/                    # React Router storefront (server-rendered) and admin
+│   ├── src/root.tsx            # Document shell, providers, store settings loader
+│   ├── src/routes.ts           # Route table: storefront pages, browser-only pages, admin
+│   ├── src/routes/             # Route modules: loaders, search metadata, redirects
 │   ├── src/                    # Components, Pages, Context, Services
-│   ├── Dockerfile.dev          # Development container
-│   └── Dockerfile.prod         # Production container (Nginx static build)
+│   ├── Dockerfile.dev          # Development container (react-router dev)
+│   └── Dockerfile.prod         # Production images: `storefront` (Node SSR) and `edge` (nginx)
 ├── docker-compose.yml           # Local development compose stack
 ├── docker-compose.prod.yml      # Production compose stack
 ├── nginx.server.conf           # Reverse proxy & SSL termination config
@@ -107,11 +111,23 @@ docker compose exec frontend npm test
 ```
 
 ### Frontend Production Build & Typecheck
-Verify compilation and TypeScript correctness:
+Verify compilation and TypeScript correctness (`build` runs the typecheck first):
 ```bash
+docker compose exec frontend npm run typecheck
 docker compose exec frontend npm run build
-docker compose exec frontend npx tsc --noEmit
 ```
+
+---
+
+## 🔎 Search Engines & Sharing
+
+Storefront pages are rendered on the server, so search engines and link previews (WhatsApp, Facebook, X) get the full page:
+
+- **Readable URLs**: `/products/linen-shirt`, `/categories/shirts`, `/collections/monsoon`. Slugs come from the name, stay the same when a product is renamed, and old addresses (including `/product/:id`) redirect permanently.
+- **Metadata**: title, description, canonical URL, Open Graph and Twitter tags on every page; schema.org JSON-LD for products (price, stock, rating), breadcrumbs, category and collection lists, and the store itself.
+- **Sitemap and robots**: `/sitemap.xml` lists every page, category, collection and product (with images); `/robots.txt` keeps crawlers out of cart, checkout, account and admin pages. Both come from the backend.
+- **What stays out of search**: cart, checkout, account, sign-in and admin pages render in the browser only and are marked `noindex`, as are search results and multi-category filters. Missing pages answer with a real 404.
+- **Draft stores** are not indexed at all: `robots.txt` disallows everything and the sitemap is empty until the store is published.
 
 ---
 

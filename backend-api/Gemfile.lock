@@ -137,6 +137,8 @@ GEM
     ffi (1.17.4-x86_64-darwin)
     ffi (1.17.4-x86_64-linux-gnu)
     ffi (1.17.4-x86_64-linux-musl)
+    friendly_id (5.7.0)
+      activerecord (>= 4.0.0)
     fugit (1.11.1)
       et-orbi (~> 1, >= 1.2.11)
       raabro (~> 1.4)
@@ -413,6 +415,7 @@ DEPENDENCIES
   brakeman
   cancancan
   debug
+  friendly_id (~> 5.7)
   httparty (~> 0.24)
   image_processing (~> 1.2)
   jwt

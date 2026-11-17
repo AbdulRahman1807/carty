@@ -3,7 +3,7 @@ import type { User, AuthResponse } from '../types';
 import authService, { LogoutResult } from '../api/authService';
 import { TokenManager } from '../services/TokenManager';
 import PaymentAPI from '../api/payment';
-import { toast } from 'react-toastify';
+import { toast } from 'react-toastify/unstyled';
 import { isOwner, isStoreTeam } from '../utils/roles';
 
 interface AuthContextType {

@@ -1,5 +1,6 @@
 tshirt:
   name: "Classic Tee"
+  slug: classic-tee
   description: "A comfortable classic cotton t-shirt"
   status: "active"
   organization: default

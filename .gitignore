@@ -1,5 +1,8 @@
 web-app/node_modules/
 web-app/dist/
+# React Router build output and generated route types
+web-app/build/
+web-app/.react-router/
 
 # Ignore bundler config.
 backend-api/.bundle/

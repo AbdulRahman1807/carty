@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_17_120000) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_18_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -177,6 +177,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_17_120000) do
     t.integer "sort_order", default: 0
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "slug", null: false
+    t.index ["org_id", "slug"], name: "index_categories_on_org_id_and_slug", unique: true
     t.index ["org_id"], name: "index_categories_on_org_id"
     t.index ["parent_id"], name: "index_categories_on_parent_id"
   end
@@ -271,6 +273,17 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_17_120000) do
     t.index ["payment_id"], name: "index_credit_notes_on_payment_id"
     t.index ["refund_operation_id"], name: "index_credit_notes_on_refund_operation_id", unique: true
     t.check_constraint "amount > 0::numeric AND taxable_value >= 0::numeric AND tax_amount >= 0::numeric", name: "check_credit_notes_amounts"
+  end
+
+  create_table "friendly_id_slugs", force: :cascade do |t|
+    t.string "slug", null: false
+    t.integer "sluggable_id", null: false
+    t.string "sluggable_type", limit: 50
+    t.string "scope"
+    t.datetime "created_at"
+    t.index ["slug", "sluggable_type", "scope"], name: "index_friendly_id_slugs_on_slug_and_sluggable_type_and_scope", unique: true
+    t.index ["slug", "sluggable_type"], name: "index_friendly_id_slugs_on_slug_and_sluggable_type"
+    t.index ["sluggable_type", "sluggable_id"], name: "index_friendly_id_slugs_on_sluggable_type_and_sluggable_id"
   end
 
   create_table "homepage_sections", force: :cascade do |t|
@@ -531,10 +544,12 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_17_120000) do
     t.string "embedding_model"
     t.decimal "gst_rate", precision: 6, scale: 4
     t.string "hsn_code"
+    t.string "slug", null: false
     t.index ["category_id"], name: "index_products_on_category_id"
     t.index ["embedding"], name: "index_products_on_embedding_cosine", opclass: :vector_cosine_ops, using: :hnsw
     t.index ["embedding_model"], name: "index_products_on_embedding_model"
     t.index ["name"], name: "index_products_on_name_trgm", opclass: :gin_trgm_ops, using: :gin
+    t.index ["org_id", "slug"], name: "index_products_on_org_id_and_slug", unique: true
     t.index ["org_id"], name: "index_products_on_org_id"
     t.index ["status", "created_at"], name: "index_products_on_status_and_created_at"
     t.index ["status"], name: "index_products_on_status"

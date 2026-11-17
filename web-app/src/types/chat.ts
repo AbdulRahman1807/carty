@@ -22,6 +22,7 @@ export interface ChatProductCategory {
 
 export interface ChatProductRecommendation {
   id: number | string;
+  slug?: string;
   org_id?: number | string;
   name: string;
   description?: string;

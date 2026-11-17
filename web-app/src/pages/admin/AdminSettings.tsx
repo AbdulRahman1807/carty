@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import {
   Store,
   Truck,
@@ -34,7 +34,7 @@ import {
   StoreBranding,
   TaxRegistration,
 } from '../../types/storefront';
-import { toast } from 'react-toastify';
+import { toast } from 'react-toastify/unstyled';
 import { MAX_NOTIFICATION_EMAILS, notificationEmailsError, parseEmailList } from '../../utils/emailList';
 
 type SettingsTab = 'store' | 'legal' | 'shipping' | 'payments' | 'team' | 'activity' | 'status';

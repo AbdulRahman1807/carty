@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { MailPlus, RefreshCw, UserMinus, Users } from 'lucide-react';
-import { toast } from 'react-toastify';
+import { toast } from 'react-toastify/unstyled';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import ConfirmDialog from '../ui/ConfirmDialog';

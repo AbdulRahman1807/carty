@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, History } from 'lucide-react';
-import { toast } from 'react-toastify';
+import { toast } from 'react-toastify/unstyled';
 import Button from '../ui/Button';
 import { formatCurrency } from '../ui/Price';
 import { activityApi, ActivityCategory, ActivityEvent, ActivityPage } from '../../api/activity';

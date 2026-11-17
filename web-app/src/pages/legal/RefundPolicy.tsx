@@ -1,6 +1,6 @@
 import { useStorefront } from '../../contexts/StorefrontContext';
 import { RotateCcw, Clock, AlertCircle, ArrowLeft, CheckCircle2, XCircle } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { ROUTES } from '../../config/routes.constants';
 
 export default function RefundPolicy() {

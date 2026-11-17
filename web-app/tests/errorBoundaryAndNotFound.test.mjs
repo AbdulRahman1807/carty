@@ -45,13 +45,30 @@ describe('NotFound 404 Component & Routing', () => {
     assert.equal(typeof NotFoundComponent, 'function');
   });
 
-  it('App.tsx contains the catch-all Route path="*" mapping to NotFound', async () => {
+  it('the route table has a catch-all route inside the storefront layout that renders NotFound', async () => {
+    const { findRoute, readSource, STOREFRONT_LAYOUT } = await import('./support/routeTable.mjs');
+    const catchAll = await findRoute((route) => route.path === '*');
+
+    assert.ok(catchAll, 'a path="*" route must exist');
+    assert.equal(catchAll.file, 'routes/not-found.tsx');
+    assert.deepEqual(catchAll.ancestors, [STOREFRONT_LAYOUT]);
+    assert.match(readSource('routes/not-found.tsx'), /<NotFound\s*\/>/);
+  });
+
+  it('the catch-all route answers with a real 404 status', async () => {
+    const { loader } = await import('../src/routes/not-found.tsx');
+    const result = loader();
+
+    assert.equal(result.init?.status, 404);
+  });
+
+  it('root.tsx wraps the app in the error boundary and exports a route ErrorBoundary', async () => {
     const fs = await import('node:fs');
     const path = await import('node:path');
-    const appTsxContent = fs.readFileSync(path.resolve('src/App.tsx'), 'utf-8');
+    const content = fs.readFileSync(path.resolve('src/root.tsx'), 'utf-8');
 
-    assert.match(appTsxContent, /<Route\s+path="\*"\s+element=\{<MainLayout><NotFound\s*\/>/);
-    assert.match(appTsxContent, /<ErrorBoundary>/);
+    assert.match(content, /<AppErrorBoundary>/);
+    assert.match(content, /export function ErrorBoundary\(/);
   });
 });
 

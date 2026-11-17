@@ -3,6 +3,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import { StorefrontConfig, StorefrontOrganization } from '../types/storefront';
 import { storefrontApi } from '../api/storefront';
 import { getStoreSlugFromLocation, setStoreSlug as setStoredStoreSlug } from '../utils/storeResolution';
+import { themeVariables } from '../lib/theme';
 
 export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   store_name: 'Carty',
@@ -71,7 +72,7 @@ export interface StorefrontContextType {
 }
 
 // Points a <link> in <head> (favicon, home-screen icon) at a URL, creating it if needed. The
-// type attribute is dropped so the browser goes by the file itself (index.html declares SVG).
+// type attribute is dropped so the browser goes by the file itself (it may be SVG, PNG or ICO).
 function setHeadLink(selector: string, rel: string, href: string) {
   let link = document.querySelector<HTMLLinkElement>(selector);
   if (!link) {
@@ -85,74 +86,31 @@ function setHeadLink(selector: string, rel: string, href: string) {
 
 export const StorefrontContext = createContext<StorefrontContextType | undefined>(undefined);
 
-/**
- * Converts #RRGGBB or #RGB to 'R G B' space for CSS custom property blending
- */
-export function hexToRgbValues(hex: string): string | null {
-  if (!hex || typeof hex !== 'string') return null;
-  let cleanHex = hex.trim().replace(/^#/, '');
-  if (cleanHex.length === 3) {
-    cleanHex = cleanHex.split('').map(c => c + c).join('');
-  }
-  if (!/^[0-9a-fA-F]{6}$/.test(cleanHex)) return null;
 
-  const r = parseInt(cleanHex.substring(0, 2), 16);
-  const g = parseInt(cleanHex.substring(2, 4), 16);
-  const b = parseInt(cleanHex.substring(4, 6), 16);
-  return `${r} ${g} ${b}`;
+interface StorefrontProviderProps {
+  children: React.ReactNode;
+  /** The config the server rendered the page with (root loader), so there is no second fetch. */
+  initialConfig?: StorefrontConfig | null;
+  initialOrganization?: StorefrontOrganization | null;
 }
 
-export const StorefrontProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const StorefrontProvider: React.FC<StorefrontProviderProps> = ({ children, initialConfig, initialOrganization }) => {
   const [tenantSlug, setTenantSlugState] = useState<string | null>(() => getStoreSlugFromLocation());
-  const [config, setConfig] = useState<StorefrontConfig>(DEFAULT_STOREFRONT_CONFIG);
-  const [organization, setOrganization] = useState<StorefrontOrganization | null>(() => 
-    tenantSlug ? { id: 1, name: 'Store', slug: tenantSlug } : null
+  const [config, setConfig] = useState<StorefrontConfig>(initialConfig ?? DEFAULT_STOREFRONT_CONFIG);
+  const [organization, setOrganization] = useState<StorefrontOrganization | null>(() =>
+    initialOrganization ?? (tenantSlug ? { id: 1, name: 'Store', slug: tenantSlug } : null)
   );
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(!initialConfig);
   const [error, setError] = useState<string | null>(null);
 
+  // The server renders the theme onto <html> (root.tsx); this keeps it current after a refetch
+  // (for example when the owner uploads a new favicon).
   const applyBrandingToDOM = useCallback((activeConfig: StorefrontConfig) => {
     if (typeof document === 'undefined') return;
 
     const root = document.documentElement;
-
-    // 1. Theme Attribute
     root.setAttribute('data-theme', activeConfig.theme || 'modern');
-
-    // 2. Direct Brand CSS variables
-    if (activeConfig.colors?.primary) {
-      root.style.setProperty('--brand-primary', activeConfig.colors.primary);
-      const rgb = hexToRgbValues(activeConfig.colors.primary);
-      if (rgb) root.style.setProperty('--color-primary-500', rgb);
-    }
-    if (activeConfig.colors?.accent) {
-      root.style.setProperty('--brand-accent', activeConfig.colors.accent);
-      const rgb = hexToRgbValues(activeConfig.colors.accent);
-      if (rgb) root.style.setProperty('--color-accent-500', rgb);
-    }
-    if (activeConfig.colors?.secondary) {
-      root.style.setProperty('--brand-secondary', activeConfig.colors.secondary);
-      const rgb = hexToRgbValues(activeConfig.colors.secondary);
-      if (rgb) root.style.setProperty('--color-secondary-500', rgb);
-    }
-    if (activeConfig.colors?.neutral) {
-      root.style.setProperty('--brand-neutral', activeConfig.colors.neutral);
-    }
-
-    // 3. Typography
-    if (activeConfig.typography?.font_family) {
-      root.style.setProperty('--brand-font', `'${activeConfig.typography.font_family}', sans-serif`);
-    }
-    if (activeConfig.typography?.heading_font) {
-      root.style.setProperty('--brand-heading-font', `'${activeConfig.typography.heading_font}', sans-serif`);
-    }
-
-    // 4. Document Title & Favicon
-    if (activeConfig.store_name) {
-      document.title = activeConfig.tagline
-        ? `${activeConfig.store_name} | ${activeConfig.tagline}`
-        : activeConfig.store_name;
-    }
+    Object.entries(themeVariables(activeConfig)).forEach(([name, value]) => root.style.setProperty(name, value));
 
     if (activeConfig.favicon_url) {
       setHeadLink("link[rel~='icon']", 'icon', activeConfig.favicon_url);
@@ -172,7 +130,7 @@ export const StorefrontProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         setOrganization(data.organization);
         applyBrandingToDOM(data.storefront_config);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn(`[StorefrontProvider] Could not load storefront config.`, err);
       applyBrandingToDOM(DEFAULT_STOREFRONT_CONFIG);
     } finally {
@@ -180,15 +138,18 @@ export const StorefrontProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
   }, [applyBrandingToDOM]);
 
+  // Only fetched in the browser when the server didn't provide the config.
+  const hasInitialConfig = Boolean(initialConfig);
   useEffect(() => {
-    fetchConfig(tenantSlug);
-  }, [tenantSlug, fetchConfig]);
+    if (!hasInitialConfig) fetchConfig(tenantSlug);
+  }, [tenantSlug, fetchConfig, hasInitialConfig]);
 
   const setTenant = useCallback((newSlug: string) => {
     if (!newSlug || newSlug === tenantSlug) return;
     setStoredStoreSlug(newSlug);
     setTenantSlugState(newSlug);
-  }, [tenantSlug]);
+    fetchConfig(newSlug);
+  }, [tenantSlug, fetchConfig]);
 
   const refetch = useCallback(async () => {
     await fetchConfig(tenantSlug);

@@ -6,7 +6,7 @@ import axios, {
 } from 'axios';
 import { TokenManager } from '../services/TokenManager';
 import { getPreviewStoreSlugFromLocation } from '../utils/storeResolution';
-import { toast } from 'react-toastify';
+import { toast } from 'react-toastify/unstyled';
 
 // --------------------
 // API Response Types
