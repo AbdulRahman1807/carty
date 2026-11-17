@@ -5,7 +5,8 @@
 class TeamMailer < ApplicationMailer
   ROLE_DESCRIPTIONS = {
     "owner" => "As an owner you can manage everything, including settings, payments, refunds and the team.",
-    "staff" => "As staff you can manage products, categories, orders, shipping, cancellations, returns and reviews.",
+    "staff" => "As staff you can manage products, categories, collections, the online store (homepage, banners, " \
+               "announcements), orders, shipping, cancellations, returns and reviews.",
   }.freeze
 
   def invitation(member, invited_by:)

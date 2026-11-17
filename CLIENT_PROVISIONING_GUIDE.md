@@ -105,12 +105,12 @@ docker compose -f docker-compose.prod.yml exec -e ADMIN_EMAIL="admin@clientdomai
 The store team has two roles:
 
 - **Owner**: everything, including Settings (store details, legal and tax, shipping, payments, publishing), the team, the activity log, refunds issued by hand and resolving payment reviews.
-- **Staff**: products, categories, orders, shipping, cancellations, returns and reviews. Cancellations and received returns refund the customer automatically; staff can't refund more than the returned items' value.
+- **Staff**: products, categories, collections, the Online store (homepage, banners, announcement bar), orders, shipping, cancellations, returns and reviews. Cancellations and received returns refund the customer automatically; staff can't refund more than the returned items' value.
 
 The owner invites people from **Admin › Settings › Team**; each invitee sets their own password from the emailed link (valid for 7 days). The store always keeps at least one owner. Sensitive changes are recorded in **Admin › Settings › Activity** with who made them and the old and new values.
 
 ### Step 5: Store Identity, Theme & Settings
-**Theme (you, in the repo).** Colours, fonts and homepage layout are maintained by the developer, not the client. Each client has a theme file in `backend-api/config/themes/<client>.json` (copy `carty.json` as a starting point), committed to the repo and applied to the store with:
+**Theme (you, in the repo).** Colours, fonts and visual layout (grid columns, banner style) are maintained by the developer, not the client. What the homepage shows is the client's: they arrange it in **Admin › Online store** (banners, announcement bar, homepage sections) and group products in **Admin › Collections**. Each client has a theme file in `backend-api/config/themes/<client>.json` (copy `carty.json` as a starting point), committed to the repo and applied to the store with:
 
 ```bash
 bin/rails "store:apply_theme[acme]"      # applies config/themes/acme.json

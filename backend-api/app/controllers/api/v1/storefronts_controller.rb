@@ -4,6 +4,7 @@
 module Api
   module V1
     class StorefrontsController < ApplicationController
+      include UploadedImages
       allow_unauthenticated_access only: [:show]
 
       before_action :require_store_for_public_show, only: [:show]
@@ -63,20 +64,9 @@ module Api
       def attach_branding
         org = Current.store || Organization.current_store
         asset = params[:asset]
-        file = params[:file]
-        return branding_error("Choose an image to upload.") unless file.respond_to?(:read)
-
-        check = ImageSafetyValidator.validate(file.read(ImageSafetyValidator::MAX_BYTES + 1), filename: file.original_filename, declared_type: file.content_type)
-        file.rewind
-        return branding_error(check[:error]) unless check[:valid]
-
-        upload = ImageUpload.normalize(file)
-        return branding_error("This image couldn't be read. Try saving it again as PNG or JPEG.") unless upload.is_a?(Hash)
-
-        shorter_side = upload[:metadata].values_at("width", "height").min.to_i
-        if shorter_side < BRANDING_MIN_SIZE.fetch(asset)
-          return branding_error("The #{asset} must be at least #{BRANDING_MIN_SIZE.fetch(asset)} pixels on each side#{asset == 'favicon' ? ' (512 × 512 works best)' : ''}.")
-        end
+        upload, error = prepare_image_upload(params[:file], min_size: BRANDING_MIN_SIZE.fetch(asset), label: asset,
+                                                            size_hint: ("512 × 512 works best" if asset == "favicon"))
+        return branding_error(error) if error
 
         attachment = branding_attachment(org, asset)
         previous = attachment.attached? ? attachment.filename.to_s : nil

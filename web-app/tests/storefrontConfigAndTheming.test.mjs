@@ -38,14 +38,10 @@ describe('White-Label Storefront Theming & Dynamic Branding Tokens', () => {
     assert.equal(DEFAULT_STOREFRONT_CONFIG.typography.font_family, 'Inter');
     assert.equal(DEFAULT_STOREFRONT_CONFIG.typography.heading_font, 'Outfit');
 
-    // Layout flags default to true
+    // Visual layout defaults (what the homepage shows is arranged in Admin › Online store)
     assert.equal(DEFAULT_STOREFRONT_CONFIG.layout.banner_style, 'standard');
     assert.equal(DEFAULT_STOREFRONT_CONFIG.layout.product_grid_columns, 4);
-    assert.equal(DEFAULT_STOREFRONT_CONFIG.layout.show_featured_products, true);
-    assert.equal(DEFAULT_STOREFRONT_CONFIG.layout.show_new_arrivals, true);
-    assert.equal(DEFAULT_STOREFRONT_CONFIG.layout.show_categories, true);
-    assert.equal(DEFAULT_STOREFRONT_CONFIG.layout.show_promotions, true);
-    assert.equal(DEFAULT_STOREFRONT_CONFIG.layout.show_newsletter, true);
+    assert.deepEqual(Object.keys(DEFAULT_STOREFRONT_CONFIG.layout).sort(), ['banner_style', 'product_grid_columns']);
 
     // Business policies default to reasonable thresholds
     assert.equal(DEFAULT_STOREFRONT_CONFIG.policies.free_shipping_threshold, 999.0);

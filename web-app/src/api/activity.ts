@@ -1,6 +1,6 @@
 import { apiClient } from './apiService';
 
-export type ActivityCategory = 'settings' | 'store' | 'team' | 'money';
+export type ActivityCategory = 'settings' | 'store' | 'team' | 'money' | 'content';
 
 export interface ActivityChange {
     from: unknown;

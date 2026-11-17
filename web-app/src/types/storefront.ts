@@ -1,6 +1,7 @@
 // web-app/src/types/storefront.ts
 
 import type { ResponsiveImageData } from '../utils/images';
+import type { Announcement } from '../api/content';
 
 export type StorefrontTheme = 'modern' | 'classic' | 'minimal' | 'vibrant';
 export type BannerStyle = 'standard' | 'hero_split' | 'minimal';
@@ -20,11 +21,6 @@ export interface StorefrontTypography {
 export interface StorefrontLayout {
   banner_style: BannerStyle;
   product_grid_columns: number;
-  show_featured_products: boolean;
-  show_new_arrivals: boolean;
-  show_categories: boolean;
-  show_promotions: boolean;
-  show_newsletter: boolean;
 }
 
 export interface StorefrontContact {
@@ -99,6 +95,8 @@ export interface StorefrontConfig {
   favicon_url: string;
   /** 180px icon for phone home screens, from the uploaded favicon. */
   apple_touch_icon_url?: string | null;
+  /** The announcement bar's current message (Admin › Online store), if any. */
+  announcement?: Announcement | null;
   theme: StorefrontTheme;
   colors: StorefrontColors;
   typography: StorefrontTypography;

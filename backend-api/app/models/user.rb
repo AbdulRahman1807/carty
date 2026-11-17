@@ -25,8 +25,9 @@ class User < ApplicationRecord
   scope :without_guest_checkout, -> { where.not("users.email_address LIKE ?", "#{GUEST_CHECKOUT_EMAIL_PREFIX}%") }
 
   # The store team runs the admin panel. Owners can do everything; staff handle the catalogue,
-  # orders, shipping, cancellations, returns and reviews, but not settings, the team, the
-  # activity log or refunds issued by hand. See Ability and StoreTeamAccess.
+  # collections, the online store's content, orders, shipping, cancellations, returns and reviews,
+  # but not settings, the team, the activity log or refunds issued by hand. See Ability and
+  # StoreTeamAccess.
   enum :role, {
     owner: "owner",
     staff: "staff",

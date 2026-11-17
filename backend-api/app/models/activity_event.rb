@@ -20,6 +20,16 @@ class ActivityEvent < ApplicationRecord
     "payment_review.resolved" => "Resolved a payment review",
     "order.cancelled" => "Cancelled an order",
     "return.completed" => "Received a return",
+    "collection.created" => "Created a collection",
+    "collection.updated" => "Changed a collection",
+    "collection.deleted" => "Deleted a collection",
+    "banner.created" => "Added a homepage banner",
+    "banner.updated" => "Changed a homepage banner",
+    "banner.deleted" => "Removed a homepage banner",
+    "announcement.created" => "Added an announcement",
+    "announcement.updated" => "Changed an announcement",
+    "announcement.deleted" => "Removed an announcement",
+    "homepage.updated" => "Rearranged the homepage",
   }.freeze
 
   belongs_to :organization, foreign_key: :org_id, inverse_of: false
@@ -80,6 +90,9 @@ class ActivityEvent < ApplicationRecord
     when Payment then "Payment #{subject.gateway_payment_id || subject.id} on order #{subject.order&.order_number}"
     when OrderReturn then "Return ##{subject.id} on order #{subject.order&.order_number}"
     when Organization then subject.name
+    when Collection then "Collection “#{subject.name}”"
+    when Banner then "Banner “#{subject.title}”"
+    when Announcement then "Announcement “#{subject.message.to_s.truncate(60)}”"
     else "#{subject.class.name} ##{subject.id}"
     end
   end

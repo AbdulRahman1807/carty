@@ -17,6 +17,9 @@ class ResponsiveImage
     # GIF, to keep transparency) for browsers without either. thumbnail: the single small URL.
     product: { widths: [320, 640, 960, 1280, 1600], fallback_widths: [640, 1280], formats: %i[avif webp], thumbnail: 320 },
     category: { widths: [320, 640, 960, 1280], fallback_widths: [640], formats: %i[avif webp], thumbnail: 320 },
+    # Full-width homepage banners: a wide image for tablets and desktops, a portrait one for phones.
+    banner: { widths: [640, 960, 1280, 1920, 2400], fallback_widths: [1280, 1920], formats: %i[avif webp], thumbnail: 640 },
+    banner_mobile: { widths: [360, 540, 720, 1080], fallback_widths: [720], formats: %i[avif webp], thumbnail: 360 },
     logo: { widths: [160, 320, 480], fallback_widths: [320], formats: %i[webp], thumbnail: 160 },
     # Square PNG icons (browser tab, home screen); the source is cropped to fill.
     favicon: { widths: [], fallback_widths: [32, 180, 512], formats: [], fallback_format: :png, square: true, thumbnail: 32 },
@@ -26,6 +29,9 @@ class ResponsiveImage
   ATTACHMENTS = {
     %w[Product images] => :product,
     %w[Category image] => :category,
+    %w[Collection image] => :category,
+    %w[Banner image] => :banner,
+    %w[Banner mobile_image] => :banner_mobile,
     %w[Organization logo] => :logo,
     %w[Organization favicon] => :favicon,
   }.freeze

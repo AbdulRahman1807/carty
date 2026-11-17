@@ -13,7 +13,7 @@ class TeamMailerTest < ActionMailer::TestCase
     assert_includes mail.html_part.body.to_s, "as <strong>staff</strong>"
     assert_includes mail.text_part.body.to_s, "as staff"
     [mail.html_part.body.to_s, mail.text_part.body.to_s].each do |body|
-      assert_includes body, "products, categories, orders"
+      assert_includes body, "products, categories, collections, the online store"
       assert_includes body, "7 days"
       link = body[%r{/accept-invite/([^"\s<]+)}, 1]
       assert_match(/\A[A-Za-z0-9%._~-]+\z/, link, "the token must be safe in a URL path")

@@ -10,7 +10,7 @@ import { ROLE_LABELS } from '../../utils/roles';
 
 const ROLE_HELP: Record<TeamRole, string> = {
   owner: 'Everything, including settings, payments, refunds by hand, payment reviews, the team and the activity log.',
-  staff: 'Products, categories, orders, shipping, cancellations, returns and reviews. Cancellations and returns refund customers automatically.',
+  staff: 'Products, categories, collections, the online store (homepage, banners, announcements), orders, shipping, cancellations, returns and reviews. Cancellations and returns refund customers automatically.',
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

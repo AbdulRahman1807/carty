@@ -24,11 +24,6 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   layout: {
     banner_style: 'standard',
     product_grid_columns: 4,
-    show_featured_products: true,
-    show_new_arrivals: true,
-    show_categories: true,
-    show_promotions: true,
-    show_newsletter: true,
   },
   contact: {
     email: '',

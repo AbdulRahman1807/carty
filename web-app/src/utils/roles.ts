@@ -2,8 +2,9 @@ import type { User, UserRole } from '../types';
 
 /**
  * The store team runs the admin panel. Owners can do everything; staff handle the catalogue,
- * orders, shipping, cancellations, returns and reviews, but not settings, the team, the
- * activity log or refunds issued by hand. The API enforces the same rules.
+ * collections, the online store's content, orders, shipping, cancellations, returns and reviews,
+ * but not settings, the team, the activity log or refunds issued by hand. The API enforces the
+ * same rules.
  */
 export const STORE_TEAM_ROLES: readonly UserRole[] = ['owner', 'staff'];
 

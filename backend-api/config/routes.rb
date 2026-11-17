@@ -126,6 +126,8 @@ Rails.application.routes.draw do
       resources :users, except: [:create]
 
       # Storefront Configuration
+      get   "storefront/home", to: "storefront_home#show"
+      resources :collections, only: [:index, :show], param: :slug
       get   "storefront/config", to: "storefronts#show"
       get   "admin/storefront/config", to: "storefronts#admin_show"
       patch "admin/storefront/config", to: "storefronts#update"
@@ -143,6 +145,18 @@ Rails.application.routes.draw do
           end
         end
         resources :activity_events, only: [:index]
+        resources :collections, only: [:index, :show, :create, :update, :destroy] do
+          collection do
+            post :preview
+          end
+        end
+        resources :banners, only: [:index, :create, :update, :destroy] do
+          collection do
+            put :reorder
+          end
+        end
+        resources :announcements, only: [:index, :create, :update, :destroy]
+        resource :homepage, only: [:show, :update], controller: "homepage"
         resources :payment_reviews, only: [:index]
         resource :payment_status, only: [:show], controller: "payment_status"
         resource :launch_checklist, only: [:show], controller: "launch_checklist"

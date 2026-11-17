@@ -14,6 +14,7 @@ const FILTERS: { id: ActivityCategory | 'all'; label: string }[] = [
   { id: 'store', label: 'Publishing' },
   { id: 'team', label: 'Team' },
   { id: 'money', label: 'Money' },
+  { id: 'content', label: 'Store content' },
 ];
 
 const PER_PAGE = 20;
@@ -54,6 +55,11 @@ const details = (event: ActivityEvent): string[] => {
   if (typeof event.metadata.order_number === 'string' && event.subject?.type !== 'Order') lines.push(`Order ${event.metadata.order_number}`);
   if (typeof event.metadata.role === 'string') lines.push(`Role: ${ROLE_LABELS[event.metadata.role as UserRole] ?? event.metadata.role}`);
   if (event.metadata.existing_account === true) lines.push('Existing customer account (password reset)');
+  const list = (key: string) => (Array.isArray(event.metadata[key]) ? (event.metadata[key] as unknown[]).map(String) : []);
+  if (list('products_added').length) lines.push(`Added: ${list('products_added').join(', ')}`);
+  if (list('products_removed').length) lines.push(`Removed: ${list('products_removed').join(', ')}`);
+  if (list('order').length) lines.push(`New order: ${list('order').join(' → ')}`);
+  if (event.metadata.image === 'replaced') lines.push('New image');
   ['reason', 'notes'].forEach((key) => {
     const value = event.metadata[key];
     if (typeof value === 'string' && value) lines.push(`${key === 'reason' ? 'Reason' : 'Note'}: ${value}`);

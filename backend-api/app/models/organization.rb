@@ -9,6 +9,10 @@ class Organization < ApplicationRecord
   has_many :coupons, foreign_key: :org_id, dependent: :destroy
   has_many :reviews, foreign_key: :org_id, dependent: :destroy
   has_many :addresses, foreign_key: :org_id, dependent: :destroy
+  has_many :collections, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
+  has_many :banners, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
+  has_many :announcements, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
+  has_many :homepage_sections, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
 
   # Uploaded in Settings › Store details (StorefrontsController#attach_branding). Served in
   # responsive sizes through ResponsiveImage; they replace logo_url/favicon_url when present.
@@ -71,14 +75,10 @@ class Organization < ApplicationRecord
       "font_family" => "Inter",
       "heading_font" => "Outfit"
     },
+    # What the homepage shows is arranged by the team in Admin › Online store (HomepageSection).
     "layout" => {
       "banner_style" => "standard",
-      "product_grid_columns" => 4,
-      "show_featured_products" => true,
-      "show_new_arrivals" => true,
-      "show_categories" => true,
-      "show_promotions" => true,
-      "show_newsletter" => true
+      "product_grid_columns" => 4
     },
     "contact" => {
       "email" => nil,
@@ -312,6 +312,7 @@ class Organization < ApplicationRecord
       legal: eff_store["legal"],
       legal_disclosures_configured: legal_disclosures_configured?,
       missing_legal_disclosures: missing_legal_disclosures,
+      announcement: (current = Announcement.current(id)) && AnnouncementBlueprint.render_as_hash(current),
       policies: {
         free_shipping_threshold: eff_biz["free_shipping_threshold"].to_f,
         shipping_flat_rate: eff_biz["shipping_flat_rate"].to_f,

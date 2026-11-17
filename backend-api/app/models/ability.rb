@@ -19,6 +19,8 @@ class Ability
       # Owners and staff both run the shop day to day. Money issued by hand, settings and the
       # team are owner-only and checked in their controllers (StoreTeamAccess#require_owner!).
       can :manage, [Category, Product, Order, Review, Address, OrderFulfillmentEvent, OrderReturn, OrderReturnItem], org_id: user.org_id
+      # Merchandising: collections and what the storefront shows (banners, announcements, homepage).
+      can :manage, [Collection, Banner, Announcement, HomepageSection], org_id: user.org_id
       can :manage, ProductVariant, product: { org_id: user.org_id }
       can :read, Payment, order: { org_id: user.org_id }
       can [:read, :update], User, id: user.id, org_id: user.org_id

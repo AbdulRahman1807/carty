@@ -122,7 +122,8 @@ docker compose exec frontend npx tsc --noEmit
 - **Responsive images**: uploads are cleaned (upright, no EXIF/GPS, at most 2400px) and served as AVIF/WebP at several widths with a JPEG/PNG fallback (libvips; included in the Docker images).
 - **Theme & Colors**: Primary, secondary, accent, and neutral colors mapped dynamically to CSS variables.
 - **Typography**: Selectable font families and heading fonts (Inter, Outfit, Playfair, etc.).
-- **Merchandising Layout**: Number of product grid columns, banner style, toggleable home sections.
+- **Merchandising Layout**: Number of product grid columns and banner style (theme files).
+- **Collections & Online store**: hand-picked or rule-based product collections with their own pages; scheduled homepage banners, an announcement bar and an ordered list of homepage sections, edited by owners and staff in the admin and recorded in the activity log.
 - **Business Policies**: Free shipping threshold, flat shipping rate, tax rate (e.g. GST), return window days.
 - **Payment Keys**: Razorpay Key ID, Key Secret, and Webhook Secret via `.env` or Admin Dashboard.
 
