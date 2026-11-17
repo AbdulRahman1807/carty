@@ -10,7 +10,7 @@ import {
   Webhook,
   XCircle,
 } from 'lucide-react';
-import { toast } from 'react-toastify';
+import { toast } from 'react-toastify/unstyled';
 import { storefrontApi } from '../../api/storefront';
 import { PaymentStatus } from '../../types/storefront';
 

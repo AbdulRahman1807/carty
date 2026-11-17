@@ -1,5 +1,5 @@
 import { AnchorHTMLAttributes, ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 interface StoreLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
     /** A path on this store ("/collections/sale") or an https:// address (checked by the API). */

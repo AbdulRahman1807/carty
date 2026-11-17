@@ -261,13 +261,12 @@ describe('Storefront AI Chat UI & RAG Integration', () => {
       assert.match(content, /<ChatWidget\s*\/>/);
     });
 
-    it('App.tsx mounts ChatProvider above customer routes to preserve conversation state across navigation', () => {
-      const appPath = path.resolve('src/App.tsx');
-      const content = fs.readFileSync(appPath, 'utf-8');
+    it('root.tsx mounts ChatProvider around every route to preserve conversation state across navigation', () => {
+      const content = fs.readFileSync(path.resolve('src/root.tsx'), 'utf-8');
 
       assert.match(content, /import\s+\{\s*ChatProvider\s*\}\s+from\s+['"]\.\/contexts\/ChatContext['"]/);
-      assert.match(content, /<ChatProvider>/);
-      assert.match(content, /<\/ChatProvider>/);
+      // The provider wraps the <Outlet /> that renders every page.
+      assert.match(content, /<ChatProvider>[\s\S]*<Outlet\s*\/>[\s\S]*<\/ChatProvider>/);
     });
 
     it('ChatWidget exports valid React components with accessible identifiers', async () => {

@@ -444,31 +444,42 @@ describe('Frontend Rich-Text Sinks Regression Audit', () => {
         assert.match(content, /\{stripHtml\(product\.description\)\}/);
     });
 
-    it('nginx.server.conf enforces authoritative security headers (HSTS, CSP, nosniff, frame-ancestors)', () => {
+    it('nginx.server.conf enforces authoritative security headers (HSTS, nosniff, frame options)', () => {
         const nginxConfPath = path.join(rootDir, 'nginx.server.conf');
         const content = fs.readFileSync(nginxConfPath, 'utf8');
 
         assert.match(content, /add_header\s+X-Frame-Options\s+"SAMEORIGIN"/);
         assert.match(content, /add_header\s+X-Content-Type-Options\s+"nosniff"/);
         assert.match(content, /add_header\s+Strict-Transport-Security/);
-        assert.match(content, /add_header\s+Content-Security-Policy/);
+        // The CSP comes from the storefront server with a per-request nonce. A second policy from
+        // nginx would also be enforced and block the page's inline hydration scripts.
+        assert.doesNotMatch(content, /add_header\s+Content-Security-Policy/);
     });
 
-    it('nginx.server.conf Content-Security-Policy explicitly permits Razorpay checkout scripts, frames, and telemetry', () => {
-        const nginxConfPath = path.join(rootDir, 'nginx.server.conf');
-        const content = fs.readFileSync(nginxConfPath, 'utf8');
+    it('the storefront server sends the Content-Security-Policy with a per-request nonce', () => {
+        const entry = fs.readFileSync(path.join(webAppDir, 'src/entry.server.tsx'), 'utf8');
 
-        const cspLine = content.split('\n').find(l => l.includes('Content-Security-Policy'));
-        assert.ok(cspLine.includes('https://checkout.razorpay.com'), 'CSP must allow checkout.razorpay.com script');
-        assert.ok(cspLine.includes('https://api.razorpay.com'), 'CSP must allow api.razorpay.com frame and connect');
-        assert.ok(cspLine.includes('https://lumberjack.razorpay.com'), 'CSP must allow lumberjack telemetry');
-        assert.ok(cspLine.includes('https://*.razorpay.com'), 'CSP must allow Razorpay payment assets/images');
+        assert.match(entry, /randomBytes\(16\)/);
+        assert.match(entry, /responseHeaders\.set\('Content-Security-Policy', contentSecurityPolicy\(nonce\)\)/);
+        assert.match(entry, /<ServerRouter[^>]*nonce=\{nonce\}/);
+        assert.match(entry, /renderToPipeableStream\([\s\S]*\{\s*nonce,/);
+    });
+
+    it('Content-Security-Policy allows nonce scripts and Razorpay checkout, and nothing broader', async () => {
+        const { contentSecurityPolicy } = await import('../src/lib/csp.ts');
+        const policy = contentSecurityPolicy('abc123');
+        const directive = (name) => policy.split('; ').find((d) => d.startsWith(`${name} `))?.split(' ').slice(1);
+
+        const scriptSrc = directive('script-src');
+        assert.ok(scriptSrc.includes("'nonce-abc123'"), 'script-src must carry the request nonce');
+        assert.ok(scriptSrc.includes('https://checkout.razorpay.com'), 'CSP must allow checkout.razorpay.com script');
+        assert.ok(!scriptSrc.includes("'unsafe-inline'"), 'inline scripts must need the nonce');
+        assert.ok(directive('frame-src').includes('https://api.razorpay.com'), 'CSP must allow the Razorpay frame');
+        assert.ok(directive('img-src').includes('https:'), 'CSP must allow product and Razorpay images over HTTPS');
+        assert.deepStrictEqual(directive('frame-ancestors'), ["'self'"]);
+        assert.deepStrictEqual(directive('object-src'), ["'none'"]);
 
         // Regression: connect-src must be tightly scoped and NOT include arbitrary https:
-        const connectSrcMatch = cspLine.match(/connect-src\s+([^;]+);/);
-        assert.ok(connectSrcMatch, 'connect-src directive must exist');
-        const connectSrcDirectives = connectSrcMatch[1].trim().split(/\s+/);
-        assert.ok(!connectSrcDirectives.includes('https:'), 'connect-src must NOT contain broad https: wildcard');
-        assert.deepStrictEqual(connectSrcDirectives, ["'self'", 'https://lumberjack.razorpay.com', 'https://api.razorpay.com']);
+        assert.deepStrictEqual(directive('connect-src'), ["'self'", 'https://lumberjack.razorpay.com', 'https://api.razorpay.com']);
     });
 });

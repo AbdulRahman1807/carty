@@ -1,26 +1,32 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import {
-  ShoppingCart, Heart, ArrowLeft, ChevronLeft, ChevronRight,
+  ShoppingCart, Heart, ChevronLeft, ChevronRight,
   Minus, Plus, Shield, Truck, RotateCcw
 } from 'lucide-react';
-import { productService } from '../services/productService';
 import { Product, ProductVariant } from '../types/product';
 import { useCart } from '../contexts/CartContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useStorefront } from '../contexts/StorefrontContext';
-import { toast } from 'react-toastify';
-import { ProductDetailSkeleton } from '../components/ui/Skeleton';
+import { toast } from 'react-toastify/unstyled';
 import { getWishlist, toggleWishlistItem } from '../utils/wishlist';
-import { ROUTES } from '../config/routes.constants';
+import { getCategoryRoute, ROUTES } from '../config/routes.constants';
 import { SafeHtml } from '../components/common/SafeHtml';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
 import { ResponsiveImageData, thumbnailUrl, toImageData } from '../utils/images';
 
 const NO_IMAGE = 'https://placehold.co/600x600?text=No+Image';
 
-export default function ProductDetail() {
-  const { id } = useParams<{ id: string }>();
+interface ProductDetailProps {
+  /** Loaded on the server by the product route (routes/product.tsx). */
+  product: Product;
+}
+
+const cheapestVariant = (product: Product): ProductVariant | null =>
+  [...(product.variants ?? [])].sort((a, b) => Number(a.price) - Number(b.price))[0] ?? null;
+
+export default function ProductDetail({ product }: ProductDetailProps) {
+  const id = String(product.id);
   const navigate = useNavigate();
   const { addToCart, isLoading: isCartLoading } = useCart();
   const { isAuthenticated } = useAuth();
@@ -28,36 +34,14 @@ export default function ProductDetail() {
   const freeShippingThreshold = storefront?.policies?.free_shipping_threshold ?? 999;
   const returnWindowDays = storefront?.policies?.return_window_days ?? 14;
 
-  const [product, setProduct] = useState<Product | null>(null);
-  const [loading, setLoading] = useState(true);
   const [quantity, setQuantity] = useState(1);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null);
+  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(() => cheapestVariant(product));
   const [isWishlisted, setIsWishlisted] = useState(false);
 
+  // The wishlist lives in the browser, so it is read after mount.
   useEffect(() => {
-    const fetchProduct = async () => {
-      if (!id) return;
-      setLoading(true);
-      try {
-        const response = await productService.getProduct(id);
-        if (response.success && response.data) {
-          setProduct(response.data);
-          setCurrentImageIndex(0);
-          setIsWishlisted(isAuthenticated ? getWishlist().has(id) : false);
-          const variants = response.data.variants || [];
-          if (variants.length > 0) {
-            const cheapest = [...variants].sort((a, b) => a.price - b.price)[0];
-            setSelectedVariant(cheapest);
-          }
-        }
-      } catch {
-        toast.error('Failed to load product.');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchProduct();
+    setIsWishlisted(isAuthenticated ? getWishlist().has(id) : false);
   }, [id, isAuthenticated]);
 
   const handleAddToCart = async () => {
@@ -100,8 +84,6 @@ export default function ProductDetail() {
   };
 
   const handleWishlist = () => {
-    if (!id) return;
-
     if (!isAuthenticated) {
       toast.info('Please login to add favourites');
       navigate(ROUTES.LOGIN);
@@ -117,26 +99,6 @@ export default function ProductDetail() {
     }
   };
 
-  if (loading) return <ProductDetailSkeleton />;
-
-  if (!product) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center text-center px-4">
-        <div className="w-16 h-16 bg-indigo-50 rounded-2xl flex items-center justify-center mb-4">
-          <ShoppingCart className="w-7 h-7 text-indigo-300" />
-        </div>
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">Product not found</h1>
-        <p className="text-gray-400 text-sm mb-6">This product may have been removed or is no longer available.</p>
-        <button
-          onClick={() => navigate('/products')}
-          className="inline-flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded-xl transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Products
-        </button>
-      </div>
-    );
-  }
   const listed = (product.images ?? []).map(toImageData).filter((img): img is ResponsiveImageData => img !== null);
   const images: (ResponsiveImageData | null)[] = listed.length > 0 ? listed : [null];
 
@@ -150,13 +112,17 @@ export default function ProductDetail() {
       <div className="relative overflow-hidden bg-gradient-to-br from-neutral-900 via-primary-950 to-neutral-900 text-white">
         <div className="absolute -top-16 -right-16 w-72 h-72 bg-primary-600/20 rounded-full blur-3xl pointer-events-none" />
         <div className="relative max-w-[1400px] mx-auto px-4 lg:px-8 py-6 lg:py-8">
-          <button
-            onClick={() => navigate('/products')}
-            className="inline-flex items-center gap-2 text-sm text-primary-300 hover:text-white transition-colors font-medium"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Products
-          </button>
+          <nav aria-label="Breadcrumb" className="text-sm text-primary-300">
+            <ol className="flex flex-wrap items-center gap-1.5">
+              <li><Link to={ROUTES.HOME} className="hover:text-white transition-colors">Home</Link></li>
+              <li aria-hidden="true">/</li>
+              {product.category?.slug ? (
+                <li><Link to={getCategoryRoute(product.category.slug)} className="hover:text-white transition-colors">{product.category.name}</Link></li>
+              ) : (
+                <li><Link to={ROUTES.PRODUCTS} className="hover:text-white transition-colors">Products</Link></li>
+              )}
+            </ol>
+          </nav>
           <h1 className="text-xl sm:text-2xl font-bold mt-2 tracking-tight line-clamp-1">{product.name}</h1>
         </div>
       </div>

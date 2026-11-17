@@ -1,6 +1,6 @@
 import { useStorefront } from '../../contexts/StorefrontContext';
 import { Truck, MapPin, Clock, ShieldCheck, ArrowLeft } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { ROUTES } from '../../config/routes.constants';
 
 export default function ShippingPolicy() {

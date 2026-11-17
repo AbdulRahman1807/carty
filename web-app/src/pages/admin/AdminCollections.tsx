@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Layers, Pencil, Plus, Trash2 } from 'lucide-react';
-import { toast } from 'react-toastify';
+import { toast } from 'react-toastify/unstyled';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';

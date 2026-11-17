@@ -294,6 +294,8 @@ class Organization < ApplicationRecord
     {
       store_name: eff_store["store_name"] || name,
       slug: slug,
+      # The storefront's public address, for canonical links and share previews.
+      site_url: Rails.configuration.client_url.to_s.chomp("/"),
       status: status,
       ai_enabled: (defined?(::Ai) && ::Ai.respond_to?(:enabled?) ? ::Ai.enabled? : false),
       tagline: eff_store["tagline"],

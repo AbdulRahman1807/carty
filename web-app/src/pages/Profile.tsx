@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router';
 import {
   User, Package, Heart, ChevronDown, ChevronUp, Mail, Pencil, Check, X, Image as ImageIcon, CreditCard, MapPin,
   Trash2, Plus
@@ -8,7 +8,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { useStorefront } from '../contexts/StorefrontContext';
 import { ROUTES } from '../config/routes.constants';
-import { toast } from 'react-toastify';
+import { toast } from 'react-toastify/unstyled';
 import { orderService } from '../services/orderService';
 import { OrderRowSkeleton } from '../components/ui/Skeleton';
 import { productService } from '../services/productService';
@@ -803,6 +803,7 @@ export default function Profile() {
                         <ProductCard
                           key={String(product.id)}
                           id={String(product.id)}
+                          slug={product.slug}
                           variantId={product.variants?.[0]?.id}
                           name={product.name}
                           price={product.variants?.[0]?.price ?? product.price ?? 0}

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Home, ShoppingBag, ArrowLeft, Search } from 'lucide-react';
 import { ROUTES } from '../config/routes.constants';
 

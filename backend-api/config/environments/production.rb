@@ -20,6 +20,10 @@ Rails.application.configure do
   config.hosts << production_host
   config.hosts << ".#{production_host}"
   config.hosts << "localhost" if ENV["ALLOW_LOCAL_HOST"] == "true"
+  # The name the storefront's server-side rendering uses to reach this API inside the private
+  # network (the `backend` service in docker-compose.prod.yml). Server-side fetch cannot send the
+  # public Host header, so that internal name is allowed explicitly.
+  config.hosts << ENV["INTERNAL_API_HOST"] if ENV["INTERNAL_API_HOST"].present?
 
   # Cache public files for 1 year
   config.public_file_server.headers = {

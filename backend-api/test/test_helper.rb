@@ -53,6 +53,8 @@ module ActiveSupport
     parallelize(workers: parallel_workers) unless parallel_workers == 1
 
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
+    # friendly_id's history table has no model of its own name.
+    set_fixture_class friendly_id_slugs: FriendlyId::Slug
     fixtures :all
 
     teardown do

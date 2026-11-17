@@ -1,11 +1,11 @@
 // web-app/src/components/chat/ChatProductCard.tsx
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { ShoppingCart, Check, ArrowRight, Package, AlertCircle } from 'lucide-react';
 import { ChatProductRecommendation, ChatProductVariant } from '../../types/chat';
 import { useCart } from '../../contexts/CartContext';
 import { getProductRoute } from '../../config/routes.constants';
-import { toast } from 'react-toastify';
+import { toast } from 'react-toastify/unstyled';
 import { stripHtml } from '../common/SafeHtml';
 import ResponsiveImage from '../ui/ResponsiveImage';
 import { firstImage, thumbnailUrl } from '../../utils/images';
@@ -46,7 +46,7 @@ export const ChatProductCard: React.FC<ChatProductCardProps> = ({
   const handleCardClick = () => {
     if (product.id) {
       if (onNavigate) onNavigate();
-      navigate(getProductRoute(String(product.id)));
+      navigate(product.slug ? getProductRoute(product.slug) : `/product/${encodeURIComponent(String(product.id))}`);
     }
   };
 

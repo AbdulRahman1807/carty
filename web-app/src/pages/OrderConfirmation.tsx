@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { useParams, useLocation, Link } from 'react-router-dom';
+import { useParams, useLocation, Link } from 'react-router';
 import {
   CheckCircle2, Clock, AlertTriangle, AlertCircle, Package, Truck,
   MapPin, Phone, Mail, ArrowRight, RefreshCw, Copy, Check, ShoppingBag,
@@ -15,7 +15,7 @@ import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import ErrorState from '../components/ui/ErrorState';
 import { Skeleton } from '../components/ui/Skeleton';
-import { toast } from 'react-toastify';
+import { toast } from 'react-toastify/unstyled';
 import { includedGstNote, isTaxInclusive } from '../utils/tax';
 import { firstImage, ImageLike, thumbnailUrl } from '../utils/images';
 

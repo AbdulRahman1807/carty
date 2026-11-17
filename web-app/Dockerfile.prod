@@ -1,20 +1,52 @@
-# Stage 1: Build the Vite app
-FROM node:20-alpine AS builder
+# Production images for the web app, built from one Dockerfile with two targets:
+#
+#   storefront  Node server that renders the pages (react-router-serve). Not exposed publicly.
+#   edge        nginx: TLS, security headers, the built JS/CSS/images, and a reverse proxy to the
+#               storefront (pages) and the backend (/api, /rails, /sitemap.xml, /robots.txt).
+#
+# The Node stages follow React Router's deployment template (dependencies, production
+# dependencies, build, runtime).
 
+# ─── Dependencies (all, for the build)
+FROM node:24-alpine AS dependencies
 WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
 
-COPY package*.json ./
-RUN npm install
+# ─── Production dependencies only (for the runtime image)
+FROM node:24-alpine AS production-dependencies
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 
+# ─── Build: type-check, then build the server and client bundles into /app/build
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
 
-# Stage 2: Serve with nginx
-FROM nginx:alpine
+# ─── Storefront: the server-side rendering service
+FROM node:24-alpine AS storefront
+ENV NODE_ENV=production \
+    PORT=3000
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY --from=production-dependencies /app/node_modules ./node_modules
+COPY --from=build /app/build ./build
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=10s --timeout=5s --retries=3 \
+    CMD wget -q --spider "http://127.0.0.1:${PORT}/healthz" || exit 1
+CMD ["npm", "run", "start"]
+
+# ─── Edge: nginx in front of everything
+FROM nginx:alpine AS edge
 
 RUN apk add --no-cache openssl
 
-COPY --from=builder /app/dist /usr/share/nginx/html
+# The client bundle (hashed assets plus the files from public/), served directly by nginx.
+COPY --from=build /app/build/client /usr/share/nginx/html
 COPY ./nginx.conf /etc/nginx/conf.d/default.conf
 
 # Production ACME/TLS bootstrap and reload tooling

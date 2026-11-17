@@ -1,19 +1,31 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { useLocation, useNavigate, useNavigation } from 'react-router';
 import {
   SlidersHorizontal, X, Search, Tag, Sparkles, Check
 } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
-import { ProductCardSkeleton } from '../components/ui/Skeleton';
-import { productService } from '../services/productService';
-import { Product } from '../types/product';
-import { useCategories } from '../hooks/useCategory';
+import ProductPager from '../components/ProductPager';
+import type { Product } from '../types/product';
 import type { Category } from '../api/category';
-import { useLocation, useNavigate } from 'react-router-dom';
+import type { Page } from '../api/content';
+import { getCategoryRoute, ROUTES } from '../config/routes.constants';
+
+/** How long typing in the search box waits before the results reload. */
+const SEARCH_DELAY_MS = 350;
+
+const SORT_OPTIONS: { value: string; label: string }[] = [
+  { value: 'newest', label: 'Newest' },
+  { value: 'best_selling', label: 'Best selling' },
+  { value: 'price_asc', label: 'Price: Low to High' },
+  { value: 'price_desc', label: 'Price: High to Low' },
+  { value: 'name_asc', label: 'Name: A to Z' },
+];
 
 type FilterSidebarProps = {
   categories: Category[];
+  /** Slugs of the selected categories. */
   selectedCategories: string[];
-  toggleCategory: (v: string) => void;
+  toggleCategory: (slug: string) => void;
   searchQuery: string;
   setSearchQuery: (v: string) => void;
   hasActiveFilters: boolean;
@@ -54,7 +66,7 @@ function FilterSidebar({
       if (rankDiff !== 0) return rankDiff;
 
       const selectedDiff =
-        Number(selectedCategories.includes(b.name)) - Number(selectedCategories.includes(a.name));
+        Number(selectedCategories.includes(b.slug)) - Number(selectedCategories.includes(a.slug));
       if (selectedDiff !== 0) return selectedDiff;
 
       return a.name.localeCompare(b.name);
@@ -116,11 +128,11 @@ function FilterSidebar({
 
         <div ref={categoryListRef} className="space-y-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
           {orderedCategories.map(cat => {
-            const isSelected = selectedCategories.includes(cat.name);
+            const isSelected = selectedCategories.includes(cat.slug);
             return (
               <button
                 key={cat.id}
-                onClick={() => toggleCategory(cat.name)}
+                onClick={() => toggleCategory(cat.slug)}
                 className="w-full flex items-center gap-3 cursor-pointer group text-left"
               >
                 <div className={`w-5 h-5 rounded border flex items-center justify-center transition-all duration-200 ${isSelected
@@ -141,115 +153,84 @@ function FilterSidebar({
   );
 }
 
-export default function Products() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [totalCount, setTotalCount] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [showMobileFilters, setShowMobileFilters] = useState(false);
+interface ProductListingProps {
+  /** One page of products, loaded on the server (routes/products.tsx, routes/category.tsx). */
+  products: Page<Product>;
+  /** Active categories, for the filter list. */
+  categories: Category[];
+  /** On /categories/:slug, the category this page is about. */
+  category?: Category | null;
+}
 
-  const { data: categoriesResponse } = useCategories(1, 100);
-  const categories: Category[] = categoriesResponse?.data ?? [];
+/**
+ * The product listing: /products (search, sort, several categories) and /categories/:slug.
+ * Filters live in the URL, so every filtered page is a real address the server renders, and
+ * the API does the filtering and paging (not the browser).
+ */
+export default function Products({ products: page, categories, category = null }: ProductListingProps) {
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const loading = useNavigation().state === 'loading';
 
   const query = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const selectedCategories = useMemo(() => {
+    const slugs = (query.get('categories') ?? '').split(',').filter(Boolean);
+    return category ? Array.from(new Set([category.slug, ...slugs])) : slugs;
+  }, [query, category]);
+  const searchParam = query.get('search') ?? '';
+  const sortParam = query.get('sort') || 'newest';
 
-  const categoryParam = query.get("categories") ?? "";
-  const selectedCategories = categoryParam ? categoryParam.split(",") : [];
-  const searchParam = query.get("search") ?? "";
-  const sortParam = query.get("sort") || "newest";
-  const previewStoreSlugParam = query.get("preview_store_slug") ?? query.get("preview_tenant_slug") ?? "";
+  // The search box keeps its own text while typing; the URL (and results) follow after a pause.
+  const [searchText, setSearchText] = useState(searchParam);
+  useEffect(() => setSearchText(searchParam), [searchParam]);
 
-  useEffect(() => {
-    const fetchProducts = async () => {
-      setLoading(true);
-      try {
-        const search = searchParam;
-
-        const res = await productService.getProducts({
-          search,
-          sort: sortParam,
-          per_page: 100,
-          ...(previewStoreSlugParam ? { preview_store_slug: previewStoreSlugParam, preview_tenant_slug: previewStoreSlugParam } : {})
-        });
-        setProducts(res?.data?.data ?? []);
-        setTotalCount(res?.data?.meta?.total_count ?? 0);
-      } catch {
-        setProducts([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchProducts();
-  }, [searchParam, categoryParam, sortParam]);
-
-  const displayed = useMemo(() => {
-    let list = [...products];
-
-    if (selectedCategories.length > 0)
-      list = list.filter(p => p.category?.name && selectedCategories.includes(p.category.name));
-
-    return list;
-  }, [products, selectedCategories]);
-
+  const products = page.data;
+  const totalCount = page.meta.total_count;
   const hasActiveFilters = selectedCategories.length > 0 || searchParam !== '';
+  const selectedNames = selectedCategories.map((slug) => categories.find((c) => c.slug === slug)?.name ?? slug);
 
-  const clearAll = () => {
-    navigate('/products');
-  };
-
-  const toggleCategory = (category: string) => {
-    let newCats = [...selectedCategories];
-    if (newCats.includes(category)) {
-      newCats = newCats.filter(c => c !== category);
-    } else {
-      newCats.push(category);
-    }
-
+  /** Same page (or /products), with these query parameters changed; always back to page 1. */
+  const go = (changes: Record<string, string | null>, pathname = location.pathname, replace = false) => {
     const params = new URLSearchParams(location.search);
-    if (newCats.length === 0) {
-      params.delete("categories");
-    } else {
-      params.set("categories", newCats.join(","));
-    }
-
-    navigate(`/products?${params.toString()}`);
+    params.delete('page');
+    Object.entries(changes).forEach(([key, value]) => (value ? params.set(key, value) : params.delete(key)));
+    const qs = params.toString();
+    navigate(`${pathname}${qs ? `?${qs}` : ''}`, { replace, preventScrollReset: replace });
   };
 
-  const handleSortChange = (newSort: string) => {
-    const params = new URLSearchParams(location.search);
-    if (!newSort || newSort === "newest") {
-      params.delete("sort");
+  const clearAll = () => navigate(ROUTES.PRODUCTS);
+
+  const toggleCategory = (slug: string) => {
+    const next = selectedCategories.includes(slug)
+      ? selectedCategories.filter((s) => s !== slug)
+      : [...selectedCategories, slug];
+    // One category has its own page; several are a filter on /products.
+    if (next.length === 1) {
+      const params = new URLSearchParams(location.search);
+      params.delete('categories');
+      params.delete('page');
+      const qs = params.toString();
+      navigate(`${getCategoryRoute(next[0])}${qs ? `?${qs}` : ''}`);
     } else {
-      params.set("sort", newSort);
+      go({ categories: next.length ? next.join(',') : null }, ROUTES.PRODUCTS);
     }
-    navigate(`/products?${params.toString()}`);
   };
 
-  const handleSidebarSearch = (value: string) => {
-    const params = new URLSearchParams(location.search);
-
-    if (!value.trim()) {
-      params.delete("search");
-    } else {
-      params.set("search", value);
-    }
-
-    navigate(`/products?${params.toString()}`, { replace: true });
-  };
+  const handleSortChange = (newSort: string) => go({ sort: newSort === 'newest' ? null : newSort });
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [location]);
+    if (searchText === searchParam) return;
+    const timer = window.setTimeout(() => go({ search: searchText.trim() || null }, location.pathname, true), SEARCH_DELAY_MS);
+    return () => window.clearTimeout(timer);
+    // go reads the current location; only typing should restart the timer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchText]);
 
   // Lock body scroll when mobile filter is open
   useEffect(() => {
-    if (showMobileFilters) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
+    if (!showMobileFilters) return;
+    document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = 'unset';
     };
@@ -259,45 +240,36 @@ export default function Products() {
     categories,
     selectedCategories,
     toggleCategory,
-    searchQuery: searchParam,
-    setSearchQuery: handleSidebarSearch,
+    searchQuery: searchText,
+    setSearchQuery: setSearchText,
     hasActiveFilters,
     clearAll
   };
 
+  const heading = category ? category.name : searchParam ? `Results for "${searchParam}"` : 'All Products';
+
   return (
     <div className="min-h-screen bg-gray-50">
-
       {/* ── Hero Header ── */}
       <section className="relative overflow-hidden bg-gradient-to-br from-neutral-900 via-primary-950 to-neutral-900 text-white">
         <div className="absolute -top-24 -right-24 w-96 h-96 bg-primary-600/20 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-1/4 w-64 h-64 bg-accent-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div
-          className="absolute inset-0 opacity-[0.04] pointer-events-none"
-          style={{
-            backgroundImage:
-              'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)',
-            backgroundSize: '48px 48px',
-          }}
-        />
         <div className="relative max-w-[1400px] mx-auto px-4 lg:px-8 py-10 lg:py-16">
           <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/10 backdrop-blur-md border border-white/10 rounded-full mb-6 shadow-lg shadow-black/10">
             <Sparkles className="w-4 h-4 text-primary-300" />
-            <span className="text-xs font-bold tracking-widest uppercase text-primary-100">Shop Everything</span>
+            <span className="text-xs font-bold tracking-widest uppercase text-primary-100">{category ? 'Category' : 'Shop'}</span>
           </div>
           <h1 className="text-3xl sm:text-5xl lg:text-6xl font-display font-bold tracking-tight leading-tight mb-4 drop-shadow-sm">
-            {searchParam ? `Results for "${searchParam}"` : "All Products"}
+            {heading}
           </h1>
           <p className="text-primary-100/80 mt-2 text-lg font-medium max-w-xl">
-            {loading
-              ? 'Loading collection...'
-              : `Explore ${selectedCategories.length > 0 || searchParam ? displayed.length : totalCount} items handpicked for you.`}
+            {totalCount} {totalCount === 1 ? 'product' : 'products'}
           </p>
-          {selectedCategories.length > 0 && (
+          {!category && selectedNames.length > 0 && (
             <div className="flex flex-wrap gap-2 mt-4">
-              {selectedCategories.map(cat => (
-                <span key={cat} className="inline-flex items-center px-3 py-1 rounded-full bg-white/10 text-white text-sm border border-white/20">
-                  {cat}
+              {selectedNames.map(name => (
+                <span key={name} className="inline-flex items-center px-3 py-1 rounded-full bg-white/10 text-white text-sm border border-white/20">
+                  {name}
                 </span>
               ))}
             </div>
@@ -307,7 +279,6 @@ export default function Products() {
 
       {/* ── Content ── */}
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
-
         {/* Mobile Filter Toggle */}
         <div className="flex items-center justify-between lg:hidden mb-6">
           <button
@@ -323,7 +294,7 @@ export default function Products() {
             )}
           </button>
           <span className="text-sm font-medium text-neutral-500">
-            {displayed.length} Products
+            {totalCount} Products
           </span>
         </div>
 
@@ -338,7 +309,7 @@ export default function Products() {
             {/* Sorting and Count Bar */}
             <div className="flex flex-wrap items-center justify-between gap-4 mb-6 bg-white p-4 rounded-2xl border border-neutral-100 shadow-sm">
               <span className="text-sm font-semibold text-neutral-600">
-                Showing <span className="font-bold text-neutral-900">{displayed.length}</span> {displayed.length === 1 ? 'product' : 'products'}
+                Showing <span className="font-bold text-neutral-900">{products.length}</span> of {totalCount} {totalCount === 1 ? 'product' : 'products'}
               </span>
               <div className="flex items-center gap-2.5">
                 <label htmlFor="product-sort" className="text-xs font-bold text-neutral-500 uppercase tracking-wider">
@@ -350,26 +321,19 @@ export default function Products() {
                   onChange={(e) => handleSortChange(e.target.value)}
                   className="text-xs sm:text-sm font-semibold text-neutral-800 bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500 hover:bg-neutral-100 transition-colors cursor-pointer"
                 >
-                  <option value="newest">Newest</option>
-                  <option value="price_low_to_high">Price: Low to High</option>
-                  <option value="price_high_to_low">Price: High to Low</option>
-                  <option value="name_asc">Name: A to Z</option>
+                  {SORT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
                 </select>
               </div>
             </div>
 
-            {loading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
-                {Array.from({ length: 8 }).map((_, i) => (
-                  <ProductCardSkeleton key={i} />
-                ))}
-              </div>
-            ) : displayed.length === 0 ? (
+            {products.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-32 text-center bg-white rounded-2xl border border-neutral-100 shadow-sm">
                 <div className="w-20 h-20 bg-primary-50 rounded-full flex items-center justify-center mb-6">
                   <Tag className="w-8 h-8 text-primary-400" />
                 </div>
-                <h3 className="text-2xl font-bold text-neutral-900 mb-2">No products found</h3>
+                <h2 className="text-2xl font-bold text-neutral-900 mb-2">No products found</h2>
                 <p className="text-neutral-500 max-w-sm mb-8">We couldn't find anything matching your search criteria. Try adjusting your filters.</p>
                 {hasActiveFilters && (
                   <button
@@ -381,22 +345,26 @@ export default function Products() {
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 sm:gap-6">
-                {displayed.map(product => (
+              <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 sm:gap-6 transition-opacity ${loading ? 'opacity-60' : ''}`} aria-busy={loading}>
+                {products.map(product => (
                   <ProductCard
                     key={product.id}
                     id={product.id.toString()}
+                    slug={product.slug}
                     variantId={product.variants?.[0]?.id}
                     name={product.name}
                     price={product.variants?.[0]?.price ?? 0}
                     stock={product.variants?.[0]?.stock ?? 0}
                     images={product.images}
+                    image={product.image_url}
                     category={product.category?.name ?? 'Uncategorized'}
                     viewMode="grid"
                   />
                 ))}
               </div>
             )}
+
+            <ProductPager page={page.meta.current_page} totalPages={page.meta.total_pages} />
           </div>
         </div>
       </div>
@@ -404,13 +372,10 @@ export default function Products() {
       {/* Mobile Sidebar Overlay */}
       {showMobileFilters && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          {/* Backdrop */}
           <div
             className="fixed inset-0 bg-neutral-900/60 backdrop-blur-sm transition-opacity"
             onClick={() => setShowMobileFilters(false)}
           />
-
-          {/* Drawer Wrapper */}
           <div className="relative mr-auto flex h-full w-full max-w-[280px] flex-col bg-neutral-50 shadow-2xl overflow-hidden animate-in slide-in-from-left duration-300">
             <div className="flex items-center justify-between px-5 pt-6 pb-4 border-b border-neutral-200">
               <h2 className="text-lg font-bold text-neutral-900 flex items-center gap-2">
@@ -419,33 +384,29 @@ export default function Products() {
               </h2>
               <button
                 onClick={() => setShowMobileFilters(false)}
+                aria-label="Close filters"
                 className="p-2 bg-neutral-200 hover:bg-neutral-300 rounded-full transition-colors"
               >
                 <X className="w-4 h-4 text-neutral-700" />
               </button>
             </div>
-
-            {/* Embedded Sidebar Content */}
             <div className="flex-1 overflow-y-auto w-full">
               <FilterSidebar
                 {...SidebarProps}
                 className="flex flex-col h-full bg-white"
               />
             </div>
-
-            {/* Mobile Actions Overlay */}
             <div className="p-4 border-t border-neutral-200 bg-white shadow-[0_-10px_30px_rgba(0,0,0,0.05)]">
               <button
                 onClick={() => setShowMobileFilters(false)}
                 className="w-full px-4 py-3 bg-neutral-900 text-white font-bold rounded-xl shadow-md active:scale-95 transition-all text-sm"
               >
-                Apply Filters ({displayed.length} items)
+                Show {totalCount} {totalCount === 1 ? 'product' : 'products'}
               </button>
             </div>
           </div>
         </div>
       )}
-
     </div>
   );
 }

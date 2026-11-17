@@ -1,0 +1,16 @@
+# friendly_id's slug history for the product and category fixtures. Records created through the
+# models get these rows on save; fixtures are inserted directly, so they are listed here (the
+# slug generator checks this table for slugs already taken in the store).
+tshirt:
+  slug: classic-tee
+  sluggable_id: <%= ActiveRecord::FixtureSet.identify(:tshirt) %>
+  sluggable_type: Product
+  scope: org_id:<%= ActiveRecord::FixtureSet.identify(:default) %>
+  created_at: <%= Time.current.to_fs(:db) %>
+
+clothing:
+  slug: clothing
+  sluggable_id: <%= ActiveRecord::FixtureSet.identify(:clothing) %>
+  sluggable_type: Category
+  scope: org_id:<%= ActiveRecord::FixtureSet.identify(:default) %>
+  created_at: <%= Time.current.to_fs(:db) %>

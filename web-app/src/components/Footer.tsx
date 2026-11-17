@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Package, Mail, Phone, MapPin, Facebook, Twitter, Instagram, Linkedin } from 'lucide-react';
 import { ROUTES } from '../config/routes.constants';
 import { FOOTER, CONTACT, SOCIAL, BRAND } from '../config/ui.config';

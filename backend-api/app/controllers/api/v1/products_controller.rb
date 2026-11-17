@@ -5,7 +5,8 @@ module Api
       include Crudable
 
       allow_unauthenticated_access only: [:index, :show, :autocomplete]
-      load_and_authorize_resource except: [:autocomplete]
+      # Shown by slug (or id, for old links), so show loads its own record (set_resource).
+      load_and_authorize_resource except: [:autocomplete, :show]
       before_action :verify_storefront_access_state!, only: [:index, :show, :autocomplete]
 
       def index
@@ -58,6 +59,7 @@ module Api
 
           {
             id: product.id,
+            slug: product.slug,
             name: product.name,
             category_id: product.category_id,
             category_name: product.category&.name,
@@ -167,6 +169,12 @@ module Api
         end
       end
 
+      # GET /api/v1/products/:slug (an id still works for old links; the response has the slug)
+      def show
+        authorize! :read, @resource
+        render_success(ProductBlueprint.render_as_json(@resource), success_response_key)
+      end
+
       private
 
       def verify_storefront_access_state!
@@ -207,6 +215,10 @@ module Api
             :_destroy
           ]
         )
+      end
+
+      def set_resource
+        @resource = scoped_collection.friendly.find(params[:id])
       end
 
       def scoped_collection

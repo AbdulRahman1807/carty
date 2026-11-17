@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { ImageUp, Trash2 } from 'lucide-react';
-import { toast } from 'react-toastify';
+import { toast } from 'react-toastify/unstyled';
 import Button from '../ui/Button';
 import ResponsiveImage from '../ui/ResponsiveImage';
 import { storefrontApi } from '../../api/storefront';

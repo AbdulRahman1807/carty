@@ -3,6 +3,14 @@ class Product < ApplicationRecord
   belongs_to :organization,class_name:"Organization",foreign_key: :org_id
   belongs_to :category
 
+  # The product's URL (/products/linen-shirt), unique within the store. Made from the name when
+  # the product is created and then kept, like Shopify's handles, so links and search rankings
+  # survive renames; history keeps any earlier slug redirecting.
+  # The API addresses records by id (routes: :default keeps to_param the id); the storefront
+  # builds the slug URLs itself.
+  extend FriendlyId
+  friendly_id :name, use: [:sequentially_slugged, :scoped, :history], scope: :organization, routes: :default
+
   has_many :variants, class_name: 'ProductVariant', dependent: :destroy
   has_many :product_attributes, class_name: 'ProductAttribute', dependent: :destroy
   has_many :cart_items, dependent: :destroy
@@ -71,6 +79,11 @@ class Product < ApplicationRecord
   validate :must_have_at_least_one_variant
   validate :category_belongs_to_same_organization
   validate :validate_image_attachments
+
+  # Only new records (or ones without a slug) get one; renaming keeps the URL.
+  def should_generate_new_friendly_id?
+    slug.blank?
+  end
 
   private
 

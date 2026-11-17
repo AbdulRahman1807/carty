@@ -7,7 +7,8 @@ export const ROUTES = {
     // Customer Routes
     HOME: '/',
     PRODUCTS: '/products',
-    PRODUCT_DETAIL: '/product/:id',
+    PRODUCT_DETAIL: '/products/:slug',
+    CATEGORY: '/categories/:slug',
     COLLECTION: '/collections/:slug',
     CART: '/cart',
     CHECKOUT: '/checkout',
@@ -45,8 +46,11 @@ export const ROUTES = {
     ACCEPT_INVITE: '/accept-invite/:token',
 } as const;
 
-// Helper function to generate product detail route
-export const getProductRoute = (id: string) => `/product/${id}`;
+// A product's page (/products/linen-shirt). Old /product/<id> links redirect here.
+export const getProductRoute = (slug: string) => `/products/${encodeURIComponent(slug)}`;
+
+// A category's page (/categories/shirts).
+export const getCategoryRoute = (slug: string) => `/categories/${encodeURIComponent(slug)}`;
 
 // Helper function to generate order confirmation route
 export const getOrderConfirmationRoute = (orderNumber: string) => `/order-confirmation/${encodeURIComponent(orderNumber)}`;

@@ -1,9 +1,9 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { ArrowRight, BadgeCheck, Gift, Headset, Leaf, RotateCcw, ShieldCheck, Sparkles, Truck, type LucideIcon } from 'lucide-react';
 import type { FeatureItem, HomeSection } from '../../api/content';
 import type { Category } from '../../api/category';
 import type { Product } from '../../types/product';
-import { ROUTES } from '../../config/routes.constants';
+import { getCategoryRoute, ROUTES } from '../../config/routes.constants';
 import ProductCard from '../ProductCard';
 import ResponsiveImage from '../ui/ResponsiveImage';
 import StoreLink from '../ui/StoreLink';
@@ -46,6 +46,7 @@ function ProductRow({ section, products, viewAll }: { section: HomeSection; prod
                         <ProductCard
                             key={product.id}
                             id={String(product.id)}
+                            slug={product.slug}
                             variantId={product.variants?.[0]?.id}
                             name={product.name}
                             price={product.variants?.[0]?.price ?? 0}
@@ -70,7 +71,7 @@ function CategoryGrid({ section, categories }: { section: HomeSection; categorie
                     {categories.map((category) => (
                         <Link
                             key={category.id}
-                            to={`${ROUTES.PRODUCTS}?categories=${encodeURIComponent(category.name)}`}
+                            to={getCategoryRoute(category.slug)}
                             className="group relative h-48 sm:h-64 rounded-2xl overflow-hidden bg-gradient-to-br from-primary-700 to-neutral-900"
                         >
                             {category.image && (

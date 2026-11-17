@@ -48,6 +48,8 @@ services:
       - /app/node_modules
     environment:
       VITE_PROXY_TARGET: http://backend:3000
+      # Where server-side rendering fetches store data from (src/lib/api.server.ts)
+      API_ORIGIN: http://backend:3000
     depends_on:
       - backend
     networks:

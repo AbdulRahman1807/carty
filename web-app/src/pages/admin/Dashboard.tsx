@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import {
   Package, Users, ShoppingBag, Layers,
   ArrowRight, Plus, AlertCircle,

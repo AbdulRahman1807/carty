@@ -1,6 +1,6 @@
 
 import { ShoppingCart, Search, Menu, X, User as UserIcon, Heart, Package, LogOut, Settings, ChevronDown } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import { useState, useRef, useEffect } from 'react';
 import { ROUTES } from '../config/routes.constants';
 import { useAuth } from '../contexts/AuthContext';

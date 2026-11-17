@@ -1,6 +1,10 @@
 class Category < ApplicationRecord
   belongs_to :organization, foreign_key: :org_id
 
+  # The category page's URL (/categories/shirts), unique within the store; see Product.
+  extend FriendlyId
+  friendly_id :name, use: [:sequentially_slugged, :scoped, :history], scope: :organization, routes: :default
+
   belongs_to :parent, class_name: "Category", optional: true
   has_many :children, class_name: "Category", foreign_key: :parent_id, dependent: :destroy
   has_one_attached :image
@@ -13,6 +17,11 @@ class Category < ApplicationRecord
   validates :name, presence: true
   validate :parent_belongs_to_same_organization
   validate :validate_image_attachment
+
+  # Only new records (or ones without a slug) get one; renaming keeps the URL.
+  def should_generate_new_friendly_id?
+    slug.blank?
+  end
 
   private
 

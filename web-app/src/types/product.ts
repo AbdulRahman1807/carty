@@ -28,7 +28,10 @@ export interface Product {
     category?: {
         id: number | string;
         name: string;
+        slug?: string;
     };
+    reviews_count?: number;
+    average_rating?: number | string;
     variants: ProductVariant[];
     product_attributes: ProductAttribute[];
     /** Responsive images from the API (see utils/images); a plain URL in older data. */

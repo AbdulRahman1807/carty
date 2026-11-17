@@ -1,11 +1,11 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import { Mail, Lock, User, ArrowRight, Package, Shield, Sparkles, Phone, Eye, EyeOff } from 'lucide-react';
 import { ROUTES } from '../../config/routes.constants';
 import { UI_CONFIG } from '../../config/ui.config';
 import Input from '../../components/ui/Input';
 import { useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
-import { toast } from 'react-toastify';
+import { toast } from 'react-toastify/unstyled';
 import PasswordStrengthIndicator from '../../components/auth/PasswordStrengthIndicator';
 import { validateEmail, validatePhone, validatePassword } from '../../utils/validators';
 

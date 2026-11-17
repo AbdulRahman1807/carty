@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { Users, UserCog } from "lucide-react";
-import { toast } from "react-toastify";
+import { toast } from "react-toastify/unstyled";
 
 import Card from "../../components/ui/Card";
 import Modal from "../../components/ui/Modal";

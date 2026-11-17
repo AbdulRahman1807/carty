@@ -28,14 +28,24 @@ describe('LEGAL-01 — Legal & Consumer Policy Routes & Navigation', () => {
     assert.equal(typeof contactModule.default, 'function', 'ContactUs must export a default component function');
   });
 
-  it('App.tsx registers all 5 legal routes inside MainLayout', () => {
-    const appTsxContent = fs.readFileSync(path.resolve('src/App.tsx'), 'utf-8');
+  it('routes.ts registers all 5 legal routes inside the storefront layout (MainLayout)', async () => {
+    const { findRoute, readSource, STOREFRONT_LAYOUT } = await import('./support/routeTable.mjs');
+    const { ROUTES } = await import('../src/config/routes.constants.ts');
+    const expected = {
+      [ROUTES.TERMS]: 'pages/legal/TermsOfService.tsx',
+      [ROUTES.PRIVACY]: 'pages/legal/PrivacyPolicy.tsx',
+      [ROUTES.REFUND_POLICY]: 'pages/legal/RefundPolicy.tsx',
+      [ROUTES.SHIPPING_POLICY]: 'pages/legal/ShippingPolicy.tsx',
+      [ROUTES.CONTACT_US]: 'pages/legal/ContactUs.tsx',
+    };
 
-    assert.match(appTsxContent, /<Route\s+path=\{ROUTES\.TERMS\}\s+element=\{<MainLayout><TermsOfService\s*\/>/);
-    assert.match(appTsxContent, /<Route\s+path=\{ROUTES\.PRIVACY\}\s+element=\{<MainLayout><PrivacyPolicy\s*\/>/);
-    assert.match(appTsxContent, /<Route\s+path=\{ROUTES\.REFUND_POLICY\}\s+element=\{<MainLayout><RefundPolicy\s*\/>/);
-    assert.match(appTsxContent, /<Route\s+path=\{ROUTES\.SHIPPING_POLICY\}\s+element=\{<MainLayout><ShippingPolicy\s*\/>/);
-    assert.match(appTsxContent, /<Route\s+path=\{ROUTES\.CONTACT_US\}\s+element=\{<MainLayout><ContactUs\s*\/>/);
+    for (const [routePath, file] of Object.entries(expected)) {
+      const route = await findRoute((candidate) => `/${candidate.path}` === routePath);
+      assert.ok(route, `${routePath} must be registered`);
+      assert.equal(route.file, file);
+      assert.deepEqual(route.ancestors, [STOREFRONT_LAYOUT], `${routePath} must render inside the storefront layout`);
+    }
+    assert.match(readSource(STOREFRONT_LAYOUT), /<MainLayout>/);
   });
 
   it('Footer.tsx links to real legal and customer service routes without dead # placeholders', () => {

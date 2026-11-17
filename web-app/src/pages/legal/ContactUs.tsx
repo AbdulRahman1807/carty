@@ -1,6 +1,6 @@
 import { useStorefront } from '../../contexts/StorefrontContext';
 import { Mail, Phone, MapPin, Clock, Shield, ArrowLeft, MessageSquare, AlertCircle } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { ROUTES } from '../../config/routes.constants';
 
 export default function ContactUs() {

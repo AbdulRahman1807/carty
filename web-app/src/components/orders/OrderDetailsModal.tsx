@@ -13,7 +13,7 @@ import {
     ShieldAlert,
     ArrowDownCircle,
 } from "lucide-react";
-import { toast } from "react-toastify";
+import { toast } from "react-toastify/unstyled";
 import { includedGstNote, isTaxInclusive } from "../../utils/tax";
 import OrderGstDetails from "./OrderGstDetails";
 import { useAuth } from "../../contexts/AuthContext";

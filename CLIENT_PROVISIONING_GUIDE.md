@@ -9,6 +9,7 @@ This guide details the repeatable, production-ready workflow for onboarding, dep
 - **Single Store per Deployment:** Each client deployment runs its own application instance, connected to its own isolated PostgreSQL database, Active Storage volume, Razorpay credentials, and custom domain.
 - **Unified Reusable Codebase:** A single core codebase powers all deployments. Routine branding, layout styling, payment keys, catalog products, and business policies are configuration-driven. Core bug fixes and feature enhancements are applied to the shared repository and pulled by each client deployment.
 - **Zero Shared Runtime State:** No client instance shares database records, customer identities, payment webhooks, or encryption keys with another client.
+- **Services in Each Deployment:** `db` (PostgreSQL), `backend` (Rails API and background jobs), `storefront` (Node.js 24 server that renders the shop's pages for search engines and fast first loads; not exposed publicly) and `frontend` (nginx: TLS, security headers, static assets, and the reverse proxy to `storefront` and `backend`).
 
 ---
 
@@ -83,6 +84,8 @@ Start the dedicated Docker Compose stack:
 ```bash
 docker compose -f docker-compose.prod.yml up --build -d
 ```
+
+`FRONTEND_URL` must be the store's public `https://` address: canonical URLs, share previews, `/sitemap.xml` and `/robots.txt` are built from it.
 
 Run database migrations:
 ```bash
@@ -164,6 +167,8 @@ Then verify the critical paths:
 3. **Cart & Test Checkout:** Place a test order using Razorpay Test Mode card numbers.
 4. **Webhook Processing:** Verify that simulated webhook calls transition the order to `confirmed` and `paid`.
 5. **Customer Registration & Verification:** Verify that customer signups deliver verification emails.
+6. **Server-Rendered Pages:** `curl -s https://store.clientdomain.com/ | grep -o '<title>[^<]*'` shows the store's title, and a product page's source contains its name, price and a `<link rel="canonical">`. `docker compose -f docker-compose.prod.yml ps storefront` reports `healthy`.
+7. **Search Engine Files:** `curl https://store.clientdomain.com/robots.txt` shows `Disallow: /` while the store is a draft, then the private paths and the `Sitemap:` line once it is published; `/sitemap.xml` lists the products after publishing.
 
 ### Step 9: Domain, SSL, & Launch
 1. Point the client's DNS `A` or `CNAME` record to the deployment host IP.
@@ -179,6 +184,7 @@ Then verify the critical paths:
    ```
    *(Alternatively: `docker compose -f docker-compose.prod.yml exec frontend nginx -s reload` or `docker compose -f docker-compose.prod.yml restart frontend`).*
 5. In the Admin Dashboard, publish the storefront. The store is now live!
+6. Add the domain to Google Search Console (and Bing Webmaster Tools, if wanted) and submit `https://store.clientdomain.com/sitemap.xml`. Product slugs are permanent, so links shared from now on keep working.
 
 ---
 
@@ -263,7 +269,7 @@ Schedule daily encrypted backups via cron:
        ```bash
        docker compose -f docker-compose.prod.yml up -d
        ```
-       *Effect:* Restarts `backend` and `frontend`, returning the storefront to service.
+       *Effect:* Restarts `backend`, `storefront` and `frontend`, returning the storefront to service.
      - **Step F (Recovery Steps if Backup Fails While Stopped):**
        If the backup command fails partway through (e.g., storage I/O error or offsite transfer failure):
        1. The automatic exit trap in `db_backup_restore.sh` immediately deletes all temporary `.staging_*` files and terminates exporter sessions.

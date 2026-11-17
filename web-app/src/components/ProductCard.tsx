@@ -1,9 +1,9 @@
 import { ShoppingCart, Heart, Minus, Plus } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import { useEffect, useState } from 'react';
 import { useCart } from '../contexts/CartContext';
 import { useAuth } from '../contexts/AuthContext';
-import { toast } from 'react-toastify';
+import { toast } from 'react-toastify/unstyled';
 import { addWishlistListener, getWishlist, toggleWishlistItem } from '../utils/wishlist';
 import { getProductRoute, ROUTES } from '../config/routes.constants';
 import ResponsiveImage from './ui/ResponsiveImage';
@@ -11,6 +11,8 @@ import { firstImage, ImageLike, thumbnailUrl } from '../utils/images';
 
 interface ProductCardProps {
   id?: string;
+  /** The product's URL slug (/products/<slug>). */
+  slug: string;
   variantId?: string | number;
   name?: string;
   price?: number;
@@ -24,6 +26,7 @@ interface ProductCardProps {
 
 export default function ProductCard({
   id = '1',
+  slug,
   variantId,
   name = "Product Name",
   price = 999,
@@ -36,7 +39,6 @@ export default function ProductCard({
   const { isAuthenticated } = useAuth();
 
   const [isWishlisted, setIsWishlisted] = useState(false);
-  const [isImageLoaded, setIsImageLoaded] = useState(false);
   const { addToCart, items, updateQuantity, removeFromCart } = useCart();
   const [isAdding, setIsAdding] = useState(false);
   const [isUpdatingQty, setIsUpdatingQty] = useState(false);
@@ -158,22 +160,16 @@ export default function ProductCard({
       {/* ── IMAGE ── */}
       <div className="relative aspect-square bg-gray-50 overflow-hidden">
         <Link
-          to={getProductRoute(id)}
+          to={getProductRoute(slug)}
           className="absolute inset-0 block"
         >
-          {/* Skeleton while loading */}
-          {!isImageLoaded && (
-            <div className="absolute inset-0 bg-gray-200 animate-pulse" />
-          )}
-
+          {/* Shown as soon as the browser has it: server-rendered images can finish loading before
+              React attaches handlers, so visibility must not wait for onLoad. */}
           <ResponsiveImage
             image={cardImage}
             alt={name}
             sizes="(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw"
-            onLoad={() => setIsImageLoaded(true)}
-            onError={() => setIsImageLoaded(true)}
-            className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${isImageLoaded ? 'opacity-100' : 'opacity-0'
-              }`}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           />
 
           {isOutOfStock && (
@@ -227,7 +223,7 @@ export default function ProductCard({
       {/* ── CONTENT ── */}
       <div className="p-4 flex flex-col flex-grow">
 
-        <Link to={getProductRoute(id)} className="block mb-3">
+        <Link to={getProductRoute(slug)} className="block mb-3">
           <h3 className="text-sm font-bold text-gray-900
                          hover:text-indigo-600 transition-colors
                          line-clamp-2 min-h-[2.6rem] leading-snug">

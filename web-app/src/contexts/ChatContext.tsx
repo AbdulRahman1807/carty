@@ -55,7 +55,13 @@ function loadInitialMessages(): ChatMessage[] {
 }
 
 export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [messages, setMessages] = useState<ChatMessage[]>(loadInitialMessages);
+  // Restored after mount: session storage only exists in the browser, and the server-rendered
+  // page must match the first client render.
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  useEffect(() => {
+    const stored = loadInitialMessages();
+    if (stored.length) setMessages(stored);
+  }, []);
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { useStorefront } from '../contexts/StorefrontContext';
 import StoreLink from './ui/StoreLink';
@@ -20,7 +20,9 @@ const readDismissed = (): string | null => {
 export default function AnnouncementBar() {
     const { config } = useStorefront();
     const announcement = config?.announcement;
-    const [dismissed, setDismissed] = useState(readDismissed);
+    // Read after mount (session storage is browser-only), so server and first client render agree.
+    const [dismissed, setDismissed] = useState<string | null>(null);
+    useEffect(() => setDismissed(readDismissed()), []);
 
     if (!announcement) return null;
     // Keyed by id and text, so editing the message shows it again.

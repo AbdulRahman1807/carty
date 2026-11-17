@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Package, Plus, Clock, CheckCircle, TrendingUp } from "lucide-react";
-import { toast } from "react-toastify";
+import { toast } from "react-toastify/unstyled";
 import Card from "../../components/ui/Card";
 import Modal from "../../components/ui/Modal";
 import { TableRowSkeleton } from "../../components/ui/Skeleton";

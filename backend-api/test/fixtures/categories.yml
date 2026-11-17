@@ -1,4 +1,5 @@
 clothing:
   name: Clothing
+  slug: clothing
   is_active: true
   organization: default
