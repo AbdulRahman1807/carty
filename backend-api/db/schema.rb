@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_18_100000) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_18_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -454,7 +454,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_18_100000) do
     t.datetime "updated_at", null: false
     t.jsonb "storefront_config", default: {}, null: false
     t.jsonb "business_settings", default: {}, null: false
-    t.string "status", default: "published", null: false
+    t.string "status", default: "draft", null: false
     t.index ["business_settings"], name: "index_organizations_on_business_settings", using: :gin
     t.index ["slug"], name: "index_organizations_on_slug", unique: true
     t.index ["status"], name: "index_organizations_on_status"

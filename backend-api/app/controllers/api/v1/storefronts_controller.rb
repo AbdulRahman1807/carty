@@ -18,9 +18,14 @@ module Api
         org = Current.store || Organization.current_store
         is_store_admin = current_user.present? && current_user.store_team_of?(org)
         if org.draft? && !is_store_admin
+          # Closed to the public: only enough to show a branded "coming soon" page.
           return render json: {
             success: false,
-            error: "Store is currently in draft mode and not open to the public"
+            error: "Store is currently in draft mode and not open to the public",
+            data: {
+              organization: { id: org.id, name: org.name, slug: org.slug, status: org.status },
+              storefront_config: org.coming_soon_storefront_config,
+            },
           }, status: :forbidden
         end
 

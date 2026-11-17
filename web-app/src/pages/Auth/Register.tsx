@@ -1,8 +1,9 @@
 import { Link, useNavigate } from 'react-router';
-import { Mail, Lock, User, ArrowRight, Package, Shield, Sparkles, Phone, Eye, EyeOff } from 'lucide-react';
+import { Mail, Lock, User, ArrowRight, Phone, Eye, EyeOff } from 'lucide-react';
 import { ROUTES } from '../../config/routes.constants';
 import { UI_CONFIG } from '../../config/ui.config';
 import Input from '../../components/ui/Input';
+import AuthSidePanel from '../../components/auth/AuthSidePanel';
 import { useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from 'react-toastify/unstyled';
@@ -247,50 +248,7 @@ export default function Register() {
         </div>
       </div>
 
-      {/* ── RIGHT: Branding panel ── */}
-      <div className="hidden lg:flex flex-1 relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900">
-        <div className="absolute -top-32 -right-32 w-[500px] h-[500px] bg-indigo-600/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-80 h-80 bg-violet-500/15 rounded-full blur-2xl pointer-events-none" />
-        <div
-          className="absolute inset-0 opacity-[0.04] pointer-events-none"
-          style={{
-            backgroundImage:
-              'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)',
-            backgroundSize: '48px 48px',
-          }}
-        />
-
-        <div className="relative z-10 flex flex-col justify-center px-14 text-white">
-          <div className="w-14 h-14 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center mb-8">
-            <Sparkles className="w-7 h-7 text-indigo-300" />
-          </div>
-
-          <h2 className="text-5xl font-bold leading-tight mb-5">
-            Join the Community
-          </h2>
-          <p className="text-slate-400 text-lg leading-relaxed mb-10 max-w-sm">
-            Create an account to unlock exclusive deals, track orders, and get personalised recommendations.
-          </p>
-
-          <div className="space-y-5">
-            {[
-              { icon: <Shield className="w-5 h-5 text-indigo-300" />, title: 'Member Benefits', desc: 'Early access to sales and exclusive member-only discounts' },
-              { icon: <Package className="w-5 h-5 text-indigo-300" />, title: 'Order Tracking', desc: 'Real-time updates on your delivery status' },
-              { icon: <Sparkles className="w-5 h-5 text-indigo-300" />, title: 'Wishlist', desc: 'Save favourites and get notified when prices drop' },
-            ].map((f, i) => (
-              <div key={i} className="flex items-start gap-4">
-                <div className="w-10 h-10 bg-indigo-500/20 border border-indigo-500/30 rounded-xl flex items-center justify-center flex-shrink-0">
-                  {f.icon}
-                </div>
-                <div>
-                  <h3 className="font-bold text-sm mb-0.5">{f.title}</h3>
-                  <p className="text-slate-400 text-sm">{f.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+      <AuthSidePanel intro="An account keeps your orders, addresses and wishlist together." />
 
     </div>
   );

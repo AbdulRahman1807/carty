@@ -12,7 +12,8 @@ import { data } from 'react-router';
 const API_ORIGIN = (process.env.API_ORIGIN || 'http://127.0.0.1:3000').replace(/\/$/, '');
 
 export class ApiError extends Error {
-    constructor(public status: number, message: string) {
+    /** The response's `data`, when an error response carries some (a draft store's branding). */
+    constructor(public status: number, message: string, public data?: unknown) {
         super(message);
     }
 }
@@ -38,7 +39,7 @@ export async function apiGet<T>(request: Request, path: string, params?: Record<
     const response = await fetch(url, { headers });
     if (!response.ok) {
         const body = await response.json().catch(() => null) as Envelope<unknown> | null;
-        throw new ApiError(response.status, body?.error || response.statusText);
+        throw new ApiError(response.status, body?.error || response.statusText, body?.data);
     }
     const body = await response.json() as Envelope<T>;
     return body.data;

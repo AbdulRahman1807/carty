@@ -21,14 +21,6 @@ export const CONTACT = {
     address: SHOP_ADDRESS,
 } as const;
 
-// ==================== SOCIAL ====================
-export const SOCIAL = {
-    facebook: 'https://facebook.com',
-    twitter: 'https://twitter.com',
-    instagram: 'https://instagram.com',
-    linkedin: 'https://linkedin.com',
-} as const;
-
 // ==================== NAVBAR ====================
 export const NAVBAR = {
     searchPlaceholder: 'Search products...',
@@ -49,15 +41,12 @@ export const NAVBAR = {
 
 // ==================== FOOTER ====================
 export const FOOTER = {
-    description: 'Your trusted e-commerce destination for quality products at great prices.',
-
     sections: {
         quickLinks: {
             title: 'Quick Links',
             home: 'Home',
             products: 'Products',
             cart: 'Shopping Cart',
-            about: 'About Us',
         },
         customerService: {
             title: 'Customer Service',
@@ -93,29 +82,6 @@ export const AUTH = {
         createAccount: 'Create account',
         rememberMe: 'Remember me',
         orContinueWith: 'Or continue with',
-
-        hero: {
-            title: 'Discover the Future of Shopping',
-            subtitle: 'Join millions of shoppers and experience a curated marketplace designed for your lifestyle.',
-        },
-
-        features: [
-            {
-                icon: 'Shield',
-                title: 'Secure Shopping',
-                description: 'Your data is protected with industry-leading security',
-            },
-            {
-                icon: 'Package',
-                title: 'Fast Delivery',
-                description: 'Free shipping on orders over ₹999',
-            },
-            {
-                icon: 'Sparkles',
-                title: 'Quality Products',
-                description: 'Verified and authentic items from trusted sellers',
-            },
-        ],
     },
 
     register: {
@@ -129,29 +95,6 @@ export const AUTH = {
         termsOfService: 'Terms of Service',
         and: 'and',
         privacyPolicy: 'Privacy Policy',
-
-        hero: {
-            title: 'Join the Community',
-            subtitle: 'Create an account to unlock exclusive deals, track orders, and personalized recommendations.',
-        },
-
-        features: [
-            {
-                icon: 'Shield',
-                title: 'Member Benefits',
-                description: 'Early access to sales and exclusive member-only discounts',
-            },
-            {
-                icon: 'Package',
-                title: 'Order Tracking',
-                description: 'Real-time updates on your delivery status',
-            },
-            {
-                icon: 'Sparkles',
-                title: 'Wishlist',
-                description: 'Save your favorite items and get notified when they drop in price',
-            },
-        ],
 
         fields: {
             fullName: {
@@ -286,7 +229,6 @@ export const IMAGES = {
 export const UI_CONFIG = {
     brand: BRAND,
     contact: CONTACT,
-    social: SOCIAL,
     navbar: NAVBAR,
     footer: FOOTER,
     auth: AUTH,
@@ -300,7 +242,6 @@ export const UI_CONFIG = {
 export type UIConfig = typeof UI_CONFIG;
 export type BrandConfig = typeof BRAND;
 export type ContactConfig = typeof CONTACT;
-export type SocialConfig = typeof SOCIAL;
 export type NavbarConfig = typeof NAVBAR;
 export type FooterConfig = typeof FOOTER;
 export type AuthConfig = typeof AUTH;

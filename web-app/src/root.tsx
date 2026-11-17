@@ -6,17 +6,17 @@ import {
     Outlet,
     Scripts,
     ScrollRestoration,
-    data,
     useLoaderData,
+    useRouteError,
     useRouteLoaderData,
 } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Route } from './+types/root';
 import stylesheet from './index.css?url';
 import toastStylesheet from 'react-toastify/dist/ReactToastify.css?url';
-import { apiGet, ApiError } from './lib/api.server';
-import { pageMeta } from './lib/seo';
-import { siteInfo, type RootLoaderData } from './lib/site';
+import { loadRootData } from './lib/rootData.server';
+import { pageMeta, privatePageMeta } from './lib/seo';
+import { isComingSoon, siteInfo, type RootLoaderData } from './lib/site';
 import { themeVariables } from './lib/theme';
 import { DEFAULT_STOREFRONT_CONFIG, StorefrontProvider } from './contexts/StorefrontContext';
 import { AuthProvider } from './contexts/AuthContext';
@@ -24,21 +24,15 @@ import { CartProvider } from './contexts/CartContext';
 import { ChatProvider } from './contexts/ChatContext';
 import ToastProvider from './components/ToastProvider';
 import AppErrorBoundary from './components/common/ErrorBoundary';
+import ComingSoon from './components/ComingSoon';
 
-/**
- * The store's public settings, loaded on the server for every page: the header, footer, theme and
- * search metadata all come from it. A draft store refuses them to the public (403); the page then
- * renders with the defaults and is kept out of search engines.
- */
+/** The store's settings for every page; a closed store's shopper pages throw "coming soon". */
 export async function loader({ request }: Route.LoaderArgs): Promise<RootLoaderData> {
-    try {
-        const storefront = await apiGet<NonNullable<RootLoaderData['storefront']>>(request, '/storefront/config');
-        return { storefront, draft: false };
-    } catch (error) {
-        if (error instanceof ApiError && error.status === 403) return { storefront: null, draft: true };
-        throw data('The store is temporarily unavailable. Please try again in a moment.', { status: 503 });
-    }
+    return loadRootData(request);
 }
+
+// A thrown response's headers (Retry-After on "coming soon") reach the page response only through here.
+export const headers: Route.HeadersFunction = ({ errorHeaders, loaderHeaders }) => errorHeaders ?? loaderHeaders;
 
 // Stylesheets are linked (not injected by JavaScript) so the server-rendered page is styled at once.
 // That is also why the app imports react-toastify from 'react-toastify/unstyled': the default entry
@@ -50,12 +44,20 @@ export const links: Route.LinksFunction = () => [
     { rel: 'stylesheet', href: toastStylesheet },
 ];
 
-export const meta: Route.MetaFunction = ({ data: rootData, location }) =>
-    pageMeta(siteInfo(rootData), { path: location.pathname });
+export const meta: Route.MetaFunction = ({ data: rootData, error, location }) => {
+    if (isComingSoon(error)) {
+        return privatePageMeta(error.data.comingSoon?.storefront_config.store_name || DEFAULT_STOREFRONT_CONFIG.store_name, 'Coming soon');
+    }
+    return pageMeta(siteInfo(rootData), { path: location.pathname });
+};
 
 export function Layout({ children }: { children: React.ReactNode }) {
     const rootData = useRouteLoaderData<typeof loader>('root');
-    const config = rootData?.storefront?.storefront_config ?? DEFAULT_STOREFRONT_CONFIG;
+    // When the root loader threw (a closed store's "coming soon"), its branding comes with the error.
+    const error = useRouteError();
+    const config = rootData?.storefront?.storefront_config
+        ?? (isComingSoon(error) ? error.data.comingSoon?.storefront_config : undefined)
+        ?? DEFAULT_STOREFRONT_CONFIG;
     return (
         <html lang="en-IN" data-theme={config.theme || 'modern'} style={themeVariables(config) as React.CSSProperties}>
             <head>
@@ -103,6 +105,7 @@ export default function App() {
 
 /** Errors no route handled: the store being unreachable, or a bug. */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+    if (isComingSoon(error)) return <ComingSoon config={error.data.comingSoon?.storefront_config ?? DEFAULT_STOREFRONT_CONFIG} />;
     const unavailable = isRouteErrorResponse(error) && error.status === 503;
     if (!unavailable && import.meta.env.DEV) console.error(error);
     return (

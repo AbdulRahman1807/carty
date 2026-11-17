@@ -1,13 +1,38 @@
-import type { MetaDescriptor } from 'react-router';
+import { isRouteErrorResponse, type MetaDescriptor } from 'react-router';
 import type { StorefrontConfig, StorefrontOrganization } from '../types/storefront';
 import { DEFAULT_STOREFRONT_CONFIG } from '../contexts/StorefrontContext';
 import type { SiteInfo } from './seo';
 
+export type RootStorefront = { organization: StorefrontOrganization; storefront_config: StorefrontConfig };
+
 /** What the root route's loader returns (root.tsx): the store's public settings. */
 export interface RootLoaderData {
-    storefront: { organization: StorefrontOrganization; storefront_config: StorefrontConfig } | null;
-    /** A draft store, not open to the public: rendered with defaults and never indexed. */
+    storefront: RootStorefront | null;
+    /** The store isn't published yet (or was unpublished): never indexed. */
     draft: boolean;
+    /**
+     * A draft store seen by someone outside the store team: only its branding is known, and
+     * shopper pages show "coming soon" (lib/storeAccess.ts lists the pages that stay open).
+     */
+    closed: boolean;
+}
+
+/** Thrown by the root loader for a shopper page of a closed store; root.tsx shows "coming soon". */
+export interface ComingSoonData {
+    comingSoon: RootStorefront | null;
+}
+
+export const isComingSoon = (error: unknown): error is { status: number; data: ComingSoonData } =>
+    isRouteErrorResponse(error) && error.status === 503 && !!(error.data as ComingSoonData | null)?.comingSoon;
+
+/** A closed store's branding (what the API shares with the 403) over the default settings. */
+export function closedStorefront(data: unknown): RootStorefront | null {
+    const given = data as Partial<RootStorefront> | undefined;
+    if (!given?.organization || !given.storefront_config) return null;
+    return {
+        organization: given.organization,
+        storefront_config: { ...DEFAULT_STOREFRONT_CONFIG, ...given.storefront_config },
+    };
 }
 
 /** Site-wide search info from the root loader's data. */

@@ -8,7 +8,7 @@ import { themeVariables } from '../lib/theme';
 export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   store_name: 'Carty',
   tagline: 'Modern Fashion and Lifestyle',
-  description: 'Your trusted e-commerce destination for quality products at great prices.',
+  description: '',
   logo_url: '/logo.svg',
   favicon_url: '/favicon.ico',
   theme: 'modern',
@@ -42,7 +42,7 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
     { label: 'Products', path: '/products' },
   ],
   footer: {
-    about_text: 'Your trusted e-commerce destination for quality products at great prices.',
+    about_text: '',
     copyright_text: '© 2026 Carty. All rights reserved.',
     quick_links: [
       { label: 'Home', path: '/' },

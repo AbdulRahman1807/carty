@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { useRevalidator } from 'react-router';
 import type { User, AuthResponse } from '../types';
 import authService, { LogoutResult } from '../api/authService';
 import { TokenManager } from '../services/TokenManager';
@@ -25,6 +26,9 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    // The store settings loaded with the page depend on who is signed in (the team sees a draft
+    // store, the public sees "coming soon"), so they are reloaded when that changes.
+    const { revalidate } = useRevalidator();
 
     // Restore session ONCE on mount
     useEffect(() => {
@@ -42,19 +46,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
 
         loadUser();
+    }, []);
 
-        // Listen for force logout events (e.g. 401 from API)
+    // Listen for force logout events (e.g. 401 from API)
+    useEffect(() => {
         const handleAuthLogout = () => {
             setUser(null);
-            // Optionally clear any other local state if needed
+            revalidate();
         };
-        
         window.addEventListener('auth-logout', handleAuthLogout);
-        
         return () => {
             window.removeEventListener('auth-logout', handleAuthLogout);
         };
-    }, []);
+    }, [revalidate]);
 
     const login = async (identifier: string, password: string) => {
         setIsLoading(true);
@@ -62,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const response = await authService.loginUser(identifier, password);
             if (response.success && response.user) {
                 setUser(response.user);
+                revalidate();
             }
             return response;
         } finally {
@@ -98,8 +103,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // 2. Initiate backend logout request asynchronously without blocking UI navigation
         const logoutPromise = authService.logoutUser();
 
-        // 3. Handle backend session invalidation failure explicitly
+        // 3. Handle backend session invalidation failure explicitly; once the session is gone,
+        //    reload the store settings as the public sees them.
         logoutPromise.then((result) => {
+            revalidate();
             if (!result.success) {
                 console.error('[AuthContext] Backend logout session invalidation failed:', result.error);
                 toast.error(result.error || 'Failed to invalidate server session');

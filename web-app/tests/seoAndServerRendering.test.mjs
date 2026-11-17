@@ -66,6 +66,13 @@ describe('SEO-01 — page metadata', () => {
     assert.equal(byKey(bare, 'name', 'twitter:card').content, 'summary');
   });
 
+  it('pageMeta leaves out description tags when neither the page nor the store has one', () => {
+    const tags = seo.pageMeta({ ...SITE, description: '' }, { path: '/' });
+    assert.equal(byKey(tags, 'name', 'description'), undefined);
+    assert.equal(byKey(tags, 'property', 'og:description'), undefined);
+    assert.equal(byKey(tags, 'name', 'twitter:description'), undefined);
+  });
+
   it('pageMeta marks draft stores and noindex pages, and adds JSON-LD as script tags', () => {
     const draft = seo.pageMeta({ ...SITE, noindex: true }, { path: '/' });
     assert.equal(byKey(draft, 'name', 'robots').content, 'noindex, nofollow');

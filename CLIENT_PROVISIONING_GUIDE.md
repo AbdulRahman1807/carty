@@ -97,6 +97,8 @@ Initialize the client store record:
 docker compose -f docker-compose.prod.yml exec backend bin/rails store:setup
 ```
 
+The store starts as a **draft**: visitors see a "coming soon" page with the store's name and logo (HTTP 503, not indexed), while the team can sign in, set everything up and preview the store as it will look. It opens only when the owner publishes it (Step 9).
+
 ### Step 4: Bootstrap the Store Owner
 Securely create the verified store owner account without insecure defaults or frontend exposure:
 ```bash
@@ -163,11 +165,11 @@ bin/rails store:launch_check
 
 Then verify the critical paths:
 1. **Health Check:** `curl -f https://store.clientdomain.com/api/v1/health` (returns 200 OK).
-2. **Storefront Config:** `curl -f https://store.clientdomain.com/api/v1/storefront/config`.
+2. **Storefront Config:** `curl -s https://store.clientdomain.com/api/v1/storefront/config` answers 403 with only the store's branding while it is a draft, and 200 with the full settings once published.
 3. **Cart & Test Checkout:** Place a test order using Razorpay Test Mode card numbers.
 4. **Webhook Processing:** Verify that simulated webhook calls transition the order to `confirmed` and `paid`.
 5. **Customer Registration & Verification:** Verify that customer signups deliver verification emails.
-6. **Server-Rendered Pages:** `curl -s https://store.clientdomain.com/ | grep -o '<title>[^<]*'` shows the store's title, and a product page's source contains its name, price and a `<link rel="canonical">`. `docker compose -f docker-compose.prod.yml ps storefront` reports `healthy`.
+6. **Server-Rendered Pages:** while the store is a draft, `curl -s https://store.clientdomain.com/ | grep -o '<title>[^<]*'` shows "Coming soon | <store name>"; signed in, the team sees the real pages under a preview notice. After publishing, the title is the store's own, and a product page's source contains its name, price and a `<link rel="canonical">`. `docker compose -f docker-compose.prod.yml ps storefront` reports `healthy`.
 7. **Search Engine Files:** `curl https://store.clientdomain.com/robots.txt` shows `Disallow: /` while the store is a draft, then the private paths and the `Sitemap:` line once it is published; `/sitemap.xml` lists the products after publishing.
 
 ### Step 9: Domain, SSL, & Launch
@@ -183,7 +185,7 @@ Then verify the critical paths:
    docker compose -f docker-compose.prod.yml exec frontend nginx-reload
    ```
    *(Alternatively: `docker compose -f docker-compose.prod.yml exec frontend nginx -s reload` or `docker compose -f docker-compose.prod.yml restart frontend`).*
-5. In the Admin Dashboard, publish the storefront. The store is now live!
+5. In Admin › Settings › Store status, publish the storefront (it needs the legal details and a verified owner email). The "coming soon" page is replaced by the store, which is now live!
 6. Add the domain to Google Search Console (and Bing Webmaster Tools, if wanted) and submit `https://store.clientdomain.com/sitemap.xml`. Product slugs are permanent, so links shared from now on keep working.
 
 ---

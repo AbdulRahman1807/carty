@@ -1,0 +1,67 @@
+require "test_helper"
+
+# A store is created as a draft, opens only when published, and shows the public nothing but its
+# branding until then. No stock marketing copy is filled in for a new store.
+class StoreLaunchStateTest < ActionDispatch::IntegrationTest
+  setup do
+    @store = organizations(:default)
+  end
+
+  test "a store created for a new deployment starts as a draft" do
+    with_env("STORE_SLUG" => "fresh-store") do
+      Organization.stub(:find_by, nil) do
+        Organization.stub(:first, nil) do
+          store = Organization.current_store
+          assert_equal "fresh-store", store.slug
+          assert store.draft?, "a new store must not be open to the public before it is published"
+        end
+      end
+    end
+  end
+
+  test "the status column defaults to draft" do
+    assert_equal "draft", Organization.new.status
+  end
+
+  # Requests as the storefront makes them: no store headers (this deployment has one store).
+  test "a draft store shows the public only its branding" do
+    @store.update!(status: "draft")
+
+    without_tenant { get api_v1_storefront_config_url, as: :json }
+    assert_response :forbidden
+    body = response.parsed_body
+    assert_match(/draft mode/i, body["error"])
+    assert_equal "draft", body.dig("data", "organization", "status")
+    config = body.dig("data", "storefront_config")
+    assert_equal "Carty", config["store_name"]
+    assert_equal %w[apple_touch_icon_url colors favicon_url logo logo_url site_url status store_name tagline theme typography],
+                 config.keys.sort, "nothing about the catalogue, policies, contacts or settings"
+  end
+
+  test "the store team sees a draft store's full settings" do
+    @store.update!(status: "draft")
+
+    signed_in = { "Authorization" => auth_headers_for(users(:staff))["Authorization"] }
+    without_tenant { get api_v1_storefront_config_url, headers: signed_in, as: :json }
+    assert_response :success
+    assert_equal "draft", response.parsed_body.dig("data", "organization", "status")
+    assert response.parsed_body.dig("data", "storefront_config").key?("policies")
+  end
+
+  test "a new store has no stock description" do
+    store = Organization.create!(name: "Fresh Store", slug: "fresh-store-2")
+
+    assert_equal "", store.effective_storefront_config["description"]
+    assert_nil store.effective_storefront_config.dig("footer", "about_text")
+  end
+
+  private
+
+  def with_env(values)
+    previous = values.keys.index_with { |key| ENV[key] }
+    values.each { |key, value| ENV[key] = value }
+    yield
+  ensure
+    previous.each { |key, value| ENV[key] = value }
+  end
+end

@@ -21,7 +21,7 @@ export default function CollectionPage({ collection, products }: CollectionPageP
                     <ResponsiveImage image={collection.image} alt="" sizes="100vw" priority className="absolute inset-0 w-full h-full object-cover opacity-50" />
                 )}
                 <div className="relative max-w-[1400px] mx-auto px-4 lg:px-8 py-12 md:py-16">
-                    <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">{collection.name}</h1>
+                    <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">{collection.name}</h1>
                     {collection.description && <p className="mt-3 max-w-2xl text-white/85 whitespace-pre-line">{collection.description}</p>}
                     <p className="mt-4 text-sm text-white/70">{meta.total_count} {meta.total_count === 1 ? 'product' : 'products'}</p>
                 </div>

@@ -129,6 +129,9 @@ Storefront pages are rendered on the server, so search engines and link previews
 - **What stays out of search**: cart, checkout, account, sign-in and admin pages render in the browser only and are marked `noindex`, as are search results and multi-category filters. Missing pages answer with a real 404.
 - **Draft stores** are not indexed at all: `robots.txt` disallows everything and the sitemap is empty until the store is published.
 
+### Draft and published
+A new store starts as a **draft**. The public sees a "coming soon" page with the store's name, logo and colours (HTTP 503 with `Retry-After`); sign-in, password reset, invitations and the admin stay open. The store team, signed in, sees the store as it will look, under a preview notice. The owner publishes it from Admin › Settings › Store status once the legal details are filled in.
+
 ---
 
 ## ⚙️ Store Configuration & Theming

@@ -1,8 +1,9 @@
 import { Link, useNavigate, useLocation } from 'react-router';
-import { Mail, Lock, ArrowRight, Package, Shield, Sparkles, Eye, EyeOff, Phone } from 'lucide-react';
+import { Mail, Lock, ArrowRight, Eye, EyeOff, Phone } from 'lucide-react';
 import { ROUTES } from '../../config/routes.constants';
 import { UI_CONFIG } from '../../config/ui.config';
 import Input from '../../components/ui/Input';
+import AuthSidePanel from '../../components/auth/AuthSidePanel';
 import { useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from 'react-toastify/unstyled';
@@ -160,62 +161,7 @@ export default function Login() {
         </div>
       </div>
 
-      {/* ── RIGHT: Branding panel ── */}
-      <div className="hidden lg:flex flex-1 relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900">
-        {/* Decorative blobs */}
-        <div className="absolute -top-32 -right-32 w-[500px] h-[500px] bg-indigo-600/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-80 h-80 bg-violet-500/15 rounded-full blur-2xl pointer-events-none" />
-        {/* Grid texture */}
-        <div
-          className="absolute inset-0 opacity-[0.04] pointer-events-none"
-          style={{
-            backgroundImage:
-              'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)',
-            backgroundSize: '48px 48px',
-          }}
-        />
-
-        <div className="relative z-10 flex flex-col justify-center px-14 text-white">
-          <div className="w-14 h-14 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center mb-8">
-            <Sparkles className="w-7 h-7 text-indigo-300" />
-          </div>
-
-          <h2 className="text-5xl font-bold leading-tight mb-5">
-            {auth.login.hero.title}
-          </h2>
-          <p className="text-slate-400 text-lg leading-relaxed mb-10 max-w-sm">
-            {auth.login.hero.subtitle}
-          </p>
-
-          <div className="space-y-5">
-            {auth.login.features.map((feature, index) => (
-              <div key={index} className="flex items-start gap-4">
-                <div className="w-10 h-10 bg-indigo-500/20 border border-indigo-500/30 rounded-xl flex items-center justify-center flex-shrink-0">
-                  {feature.icon === 'Shield' && <Shield className="w-5 h-5 text-indigo-300" />}
-                  {feature.icon === 'Package' && <Package className="w-5 h-5 text-indigo-300" />}
-                  {feature.icon === 'Sparkles' && <Sparkles className="w-5 h-5 text-indigo-300" />}
-                </div>
-                <div>
-                  <h3 className="font-bold text-sm mb-0.5">{feature.title}</h3>
-                  <p className="text-slate-400 text-sm">{feature.description}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Social proof */}
-          <div className="mt-12 flex items-center gap-4">
-            <div className="flex -space-x-2">
-              {['bg-indigo-400', 'bg-violet-400', 'bg-pink-400', 'bg-amber-400'].map((c, i) => (
-                <div key={i} className={`w-8 h-8 rounded-full ${c} border-2 border-slate-900`} />
-              ))}
-            </div>
-            <p className="text-sm text-slate-400">
-              <span className="text-white font-semibold">2,400+</span> happy customers
-            </p>
-          </div>
-        </div>
-      </div>
+      <AuthSidePanel intro="Sign in to see your orders and check out faster." />
 
     </div>
   );
