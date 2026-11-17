@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { Package, Mail, Phone, MapPin, Facebook, Twitter, Instagram, Linkedin } from 'lucide-react';
 import { ROUTES } from '../config/routes.constants';
-import { FOOTER, CONTACT, SOCIAL, BRAND } from '../config/ui.config';
+import { FOOTER, CONTACT, BRAND } from '../config/ui.config';
 import { useStorefront } from '../contexts/StorefrontContext';
 
 export default function Footer() {
@@ -9,9 +9,10 @@ export default function Footer() {
   const currentYear = new Date().getFullYear();
 
   const brandName = storefront?.store_name || BRAND.name;
-  const description = storefront?.description || FOOTER.description;
+  // Only what the store has set: no stock description, no placeholder social accounts.
+  const description = storefront?.description;
   const contact = storefront?.contact || CONTACT;
-  const social = storefront?.social_links || SOCIAL;
+  const social = storefront?.social_links ?? {};
   const copyrightText = storefront?.footer?.copyright_text || `© ${currentYear} ${brandName}. All rights reserved.`;
 
   return (
@@ -26,29 +27,31 @@ export default function Footer() {
               </div>
               <span className="text-2xl font-bold text-white">{brandName}</span>
             </Link>
-            <p className="text-sm text-neutral-400 mb-4">
-              {description}
-            </p>
+            {description && (
+              <p className="text-sm text-neutral-400 mb-4">
+                {description}
+              </p>
+            )}
 
             {/* Social Media */}
             <div className="flex gap-3">
-              {(social.facebook || SOCIAL.facebook) && (
-                <a href={social.facebook || SOCIAL.facebook} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
+              {social.facebook && (
+                <a href={social.facebook} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
                   <Facebook className="w-5 h-5" />
                 </a>
               )}
-              {(social.twitter || SOCIAL.twitter) && (
-                <a href={social.twitter || SOCIAL.twitter} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
+              {social.twitter && (
+                <a href={social.twitter} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
                   <Twitter className="w-5 h-5" />
                 </a>
               )}
-              {(social.instagram || SOCIAL.instagram) && (
-                <a href={social.instagram || SOCIAL.instagram} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
+              {social.instagram && (
+                <a href={social.instagram} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
                   <Instagram className="w-5 h-5" />
                 </a>
               )}
-              {(social.linkedin || SOCIAL.linkedin) && (
-                <a href={social.linkedin || SOCIAL.linkedin} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
+              {social.linkedin && (
+                <a href={social.linkedin} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
                   <Linkedin className="w-5 h-5" />
                 </a>
               )}
@@ -72,11 +75,6 @@ export default function Footer() {
               <li>
                 <Link to={ROUTES.CART} className="hover:text-primary-400 transition-colors">
                   {FOOTER.sections.quickLinks.cart}
-                </Link>
-              </li>
-              <li>
-                <Link to="#" className="hover:text-primary-400 transition-colors">
-                  {FOOTER.sections.quickLinks.about}
                 </Link>
               </li>
             </ul>

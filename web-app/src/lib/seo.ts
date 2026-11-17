@@ -69,17 +69,19 @@ export function pageMeta(site: SiteInfo, page: PageSeo): MetaDescriptor[] {
     const image = page.image || site.logoUrl || undefined;
     const tags: MetaDescriptor[] = [
         { title },
-        { name: 'description', content: description },
         { tagName: 'link', rel: 'canonical', href: url },
         { property: 'og:site_name', content: site.storeName },
         { property: 'og:type', content: page.type ?? 'website' },
         { property: 'og:title', content: page.title || site.storeName },
-        { property: 'og:description', content: description },
         { property: 'og:url', content: url },
         { name: 'twitter:card', content: image ? 'summary_large_image' : 'summary' },
         { name: 'twitter:title', content: page.title || site.storeName },
-        { name: 'twitter:description', content: description },
     ];
+    // With no description, search engines write their own snippet; an empty tag would be worse.
+    if (description) {
+        tags.splice(1, 0, { name: 'description', content: description });
+        tags.push({ property: 'og:description', content: description }, { name: 'twitter:description', content: description });
+    }
     if (image) {
         tags.push({ property: 'og:image', content: absoluteUrl(site.siteUrl, image) });
         tags.push({ name: 'twitter:image', content: absoluteUrl(site.siteUrl, image) });

@@ -65,7 +65,7 @@ export default function HeroBanners({ banners, storeName, tagline }: HeroBanners
                 <div className="absolute -top-32 -right-32 w-[500px] h-[500px] bg-primary-600/20 rounded-full blur-3xl pointer-events-none" />
                 <div className="relative max-w-[1400px] mx-auto px-4 lg:px-8 py-16 md:py-28">
                     <div className="max-w-2xl">
-                        <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight leading-[1.1] mb-6">Welcome to {storeName}</h1>
+                        <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight leading-[1.1] mb-6 text-white">Welcome to {storeName}</h1>
                         {tagline && <p className="text-lg text-slate-300 mb-10 leading-relaxed max-w-lg">{tagline}</p>}
                         <Link
                             to={ROUTES.PRODUCTS}
@@ -108,9 +108,9 @@ export default function HeroBanners({ banners, storeName, tagline }: HeroBanners
                         <div className="relative h-full max-w-[1400px] mx-auto px-4 lg:px-8 flex items-center">
                             <div className="max-w-xl">
                                 {i === 0 ? (
-                                    <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-tight mb-4">{banner.title}</h1>
+                                    <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-tight mb-4 text-white">{banner.title}</h1>
                                 ) : (
-                                    <h2 className="text-3xl sm:text-5xl font-bold tracking-tight leading-tight mb-4">{banner.title}</h2>
+                                    <h2 className="text-3xl sm:text-5xl font-bold tracking-tight leading-tight mb-4 text-white">{banner.title}</h2>
                                 )}
                                 {banner.subtitle && <p className="text-base sm:text-lg text-white/85 mb-8">{banner.subtitle}</p>}
                                 {banner.button_label && banner.link_url && (

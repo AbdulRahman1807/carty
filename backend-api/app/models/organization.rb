@@ -22,11 +22,13 @@ class Organization < ApplicationRecord
   def self.current_store
     slug = ENV["STORE_SLUG"].presence
     org = (slug ? find_by(slug: slug) : nil) || find_by(slug: "carty") || first
+    # A new store starts as a draft: it opens to the public only when the owner publishes it
+    # (Admin › Settings), which requires the legal details.
     org ||= create!(
       name: ENV.fetch("STORE_NAME", "Carty"),
       slug: slug.presence || "carty",
       is_active: true,
-      status: "published"
+      status: "draft"
     )
     org
   end
@@ -61,7 +63,8 @@ class Organization < ApplicationRecord
   DEFAULT_STOREFRONT_CONFIG = {
     "store_name" => nil,
     "tagline" => "Modern Fashion and Lifestyle",
-    "description" => "Your trusted e-commerce destination for quality products at great prices.",
+    # Left empty rather than filled with stock copy: it is the store's search description.
+    "description" => "",
     "logo_url" => "/logo.svg",
     "favicon_url" => "/favicon.ico",
     "theme" => "modern",
@@ -113,7 +116,7 @@ class Organization < ApplicationRecord
       { "label" => "Products", "path" => "/products" }
     ],
     "footer" => {
-      "about_text" => "Your trusted e-commerce destination for quality products at great prices.",
+      "about_text" => nil,
       "copyright_text" => nil,
       "quick_links" => [
         { "label" => "Home", "path" => "/" },
@@ -283,6 +286,27 @@ class Organization < ApplicationRecord
 
     icon = ResponsiveImage.new(favicon.attachment, :favicon)
     { icon: icon.version_url(32, :png), apple_touch_icon: icon.version_url(180, :png), large: icon.version_url(512, :png) }
+  end
+
+  # What a draft store shows the public on its "coming soon" page: who the store is and how it
+  # looks, nothing about its catalogue, policies or settings.
+  def coming_soon_storefront_config
+    eff_store = effective_storefront_config
+    logo = logo_image
+    icons = favicon_urls
+    {
+      store_name: eff_store["store_name"] || name,
+      site_url: Rails.configuration.client_url.to_s.chomp("/"),
+      status: status,
+      tagline: eff_store["tagline"],
+      logo_url: logo ? logo[:url] : eff_store["logo_url"],
+      logo: logo,
+      favicon_url: icons ? icons[:icon] : eff_store["favicon_url"],
+      apple_touch_icon_url: icons&.dig(:apple_touch_icon),
+      theme: eff_store["theme"],
+      colors: eff_store["colors"],
+      typography: eff_store["typography"],
+    }
   end
 
   def public_storefront_config

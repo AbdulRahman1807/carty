@@ -9,6 +9,7 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
     @org_b = Organization.find_or_create_by!(slug: "boutique-b") do |org|
       org.name = "Boutique B"
       org.is_active = true
+      org.status = "published"
       org.storefront_config = {
         "store_name" => "Boutique B Store",
         "tagline" => "Exclusive Boutique Styles",
