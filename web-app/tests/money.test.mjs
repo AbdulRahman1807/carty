@@ -67,24 +67,26 @@ describe('MONEY-02 — showing amounts', () => {
 });
 
 describe('MONEY-03 — where money is calculated', () => {
-  it('the cart and checkout add up totals in paise, never with float arithmetic on amounts', () => {
+  it('the cart and checkout show the server\'s totals and add nothing up', () => {
     const context = read('src/contexts/CartContext.tsx');
-    assert.match(context, /subtotalPaise = sumPaise\(items\.map\(\(item\) => item\.total\)\)/);
+    assert.match(context, /const summary = isAuthenticated \? cart\?\.summary \?\? null : guestSummary;/);
+    assert.match(context, /cartService\.summary\(lines\)/, 'a guest cart is priced by the server');
+    assert.doesNotMatch(context, /sumPaise|subtotalPaise/);
 
     const cart = read('src/pages/Cart.tsx');
-    assert.match(cart, /const totalPaise = subtotalPaise \+ shippingPaise;/);
-    assert.doesNotMatch(cart, /toLocaleString|toFixed|Free shipping at ₹1,000/);
+    assert.match(cart, /formatMoney\(summary\.total\)/);
+    assert.match(cart, /formatMoney\(summary\.free_shipping_remaining\)/);
+    assert.doesNotMatch(cart, /toLocaleString|toFixed|Free shipping at ₹1,000|policies|flatRate/);
 
     const checkout = read('src/pages/Checkout.tsx');
+    assert.match(checkout, /const shown = authoritativeQuote \?\? summary;/);
     assert.match(checkout, /expected_total: paiseToDecimal\(totalPaise\)/);
-    assert.doesNotMatch(checkout, /toFixed\(|Number\(authoritativeQuote/);
+    assert.doesNotMatch(checkout, /toFixed\(|taxRate|flatRatePaise|thresholdPaise/);
   });
 
-  it('shipping is free only above a threshold the store actually set, matching the server', () => {
-    const cart = read('src/pages/Cart.tsx');
-    assert.match(cart, /thresholdPaise > 0 && subtotalPaise >= thresholdPaise/);
+  it('a price change at checkout is about the items, not the delivery charge for the address', () => {
     const checkout = read('src/pages/Checkout.tsx');
-    assert.match(checkout, /thresholdPaise > 0 && subtotalPaise >= thresholdPaise \? 0 : flatRatePaise/);
+    assert.match(checkout, /if \(summary && quoteSubtotalPaise !== toPaise\(summary\.subtotal\)\)/);
   });
 
   it('the guest cart stores exact decimal strings and computes line totals in paise', () => {
