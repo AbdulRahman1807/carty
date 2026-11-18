@@ -148,7 +148,27 @@ class Organization < ApplicationRecord
     "order_notification_emails" => []
   }.freeze
 
-  STATUSES = %w[draft published archived].freeze
+  STATUSES = %w[draft published].freeze
+
+  include AASM
+  include StatusLifecycle
+
+  # The store's launch state (AASM on status; change it through these events, see
+  # StatusLifecycle). New stores start as drafts behind a "coming soon" page; the owner
+  # publishes once the legal details are in, and can take the store back to draft. Both are
+  # safe to repeat. (Turning a store off entirely is is_active, not a status.)
+  aasm column: :status, whiny_transitions: true, whiny_persistence: true, create_scopes: false do
+    state :draft, initial: true
+    state :published
+
+    event :publish do
+      transitions from: %i[draft published], to: :published
+    end
+
+    event :unpublish do
+      transitions from: %i[published draft], to: :draft
+    end
+  end
   MAX_ORDER_NOTIFICATION_EMAILS = 5
   SLUG_REGEX = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
   RESERVED_SLUGS = %w[www api app admin mail localhost test static assets ingress system superadmin].freeze
@@ -165,26 +185,6 @@ class Organization < ApplicationRecord
   validate :slug_not_reserved
   validate :validate_storefront_config
   validate :validate_business_settings
-
-  def draft?
-    status == "draft"
-  end
-
-  def published?
-    status == "published"
-  end
-
-  def archived?
-    status == "archived"
-  end
-
-  def publish!
-    update!(status: "published")
-  end
-
-  def unpublish!
-    update!(status: "draft")
-  end
 
   def effective_storefront_config
     base = deep_dup(DEFAULT_STOREFRONT_CONFIG)

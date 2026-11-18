@@ -166,14 +166,14 @@ class RefundReconciliationService
                 return :pending_at_gateway
               else
                 # Unresolved for > 10 min: mark reconciliation_needed, retain reservation
-                refund_op.update!(
-                  status: "reconciliation_needed",
+                refund_op.assign_attributes(
                   observation_generation: refund_op.observation_generation + 1,
                   last_gateway_observed_at: Time.current,
                   claim_token: nil,
                   claim_expires_at: nil,
                   next_reconciliation_at: 15.minutes.from_now
                 )
+                refund_op.require_reconciliation!
                 return :reconciliation_needed
               end
             end
@@ -203,8 +203,7 @@ class RefundReconciliationService
               refund_op.mark_failed!(err_msg, gateway_resp)
               :failed
             when "pending", "created", "queued"
-              refund_op.update!(
-                status: "submitted",
+              refund_op.assign_attributes(
                 last_gateway_status: gateway_status,
                 last_gateway_observed_at: Time.current,
                 observation_generation: refund_op.observation_generation + 1,
@@ -212,11 +211,11 @@ class RefundReconciliationService
                 claim_expires_at: nil,
                 next_reconciliation_at: 5.minutes.from_now
               )
+              refund_op.submit!
               :retained_submitted
             else
               # Unknown provider status: quarantine into reconciliation_needed
-              refund_op.update!(
-                status: "reconciliation_needed",
+              refund_op.assign_attributes(
                 last_gateway_status: gateway_status,
                 last_gateway_observed_at: Time.current,
                 observation_generation: refund_op.observation_generation + 1,
@@ -226,6 +225,7 @@ class RefundReconciliationService
                 claim_expires_at: nil,
                 next_reconciliation_at: 30.minutes.from_now
               )
+              refund_op.require_reconciliation!
               :unknown_quarantined
             end
           end
@@ -257,14 +257,14 @@ class RefundReconciliationService
         payment.with_lock do
           refund_op.with_lock do
             refund_op.reload
-            refund_op.update!(
-              status: "reconciliation_needed",
+            refund_op.assign_attributes(
               requires_manual_review: true,
               manual_review_reason: "Duplicate gateway refund ID collision with operation ##{existing_owner&.id}",
               claim_token: nil,
               claim_expires_at: nil,
               next_reconciliation_at: 1.hour.from_now
             )
+            refund_op.require_reconciliation!
           end
         end
       end

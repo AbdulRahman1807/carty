@@ -14,6 +14,32 @@ class Payment < ApplicationRecord
   STATUSES = %w[pending completed failed refunded partially_refunded].freeze
   PROVIDERS = %w[razorpay cod].freeze
 
+  include AASM
+  include StatusLifecycle
+
+  # A payment's lifecycle (AASM on status; change it through these events, see StatusLifecycle).
+  # Razorpay may report a failed attempt and then a successful one on the same order, so a
+  # failed payment can still complete. Refunds move a completed payment to partially refunded
+  # or refunded; an over-refund (a discrepancy) is recorded as partially refunded, so a
+  # refunded payment can step back to partial.
+  aasm column: :status, whiny_transitions: true, whiny_persistence: true, create_scopes: false do
+    state :pending, initial: true
+    state :completed, :failed, :partially_refunded, :refunded
+
+    event :complete do
+      transitions from: %i[pending failed], to: :completed
+    end
+
+    event :fail do
+      transitions from: %i[pending failed], to: :failed
+    end
+
+    # payment.record_refund!(:refunded) / payment.record_refund!(:partially_refunded)
+    event :record_refund do
+      transitions from: %i[completed partially_refunded refunded], to: %i[partially_refunded refunded]
+    end
+  end
+
   validates :amount, presence: true, numericality: { greater_than: 0 }
   validates :status, inclusion: { in: STATUSES }
 
@@ -62,26 +88,6 @@ class Payment < ApplicationRecord
       .distinct
   }
 
-  def pending?
-    status == "pending"
-  end
-
-  def completed?
-    status == "completed"
-  end
-
-  def failed?
-    status == "failed"
-  end
-
-  def refunded?
-    status == "refunded"
-  end
-
-  def partially_refunded?
-    status == "partially_refunded"
-  end
-
   def total_refunded_amount
     refund_operations.processed.sum(:amount)
   end
@@ -98,25 +104,19 @@ class Payment < ApplicationRecord
     pay_id = gateway_data[:gateway_payment_id] || gateway_data["gateway_payment_id"] || gateway_data["id"] || gateway_payment_id
     new_response = gateway_response.to_h.merge(gateway_data)
     scrub_pii_hash!(new_response) if order&.user&.deleted?
-    update!(
-      status: "completed",
-      gateway_payment_id: pay_id,
-      gateway_response: new_response
-    )
+    assign_attributes(gateway_payment_id: pay_id, gateway_response: new_response)
+    complete!
   end
 
   def mark_failed!(reason = nil, gateway_data = {})
-    # State machine rule: An already completed or refunded payment must never be downgraded by a delayed failure event
-    return false if completed? || refunded? || partially_refunded?
+    # A delayed failure never downgrades a completed or refunded payment.
+    return false unless may_fail?
 
     pay_id = gateway_data[:gateway_payment_id] || gateway_data["gateway_payment_id"] || gateway_data["id"] || gateway_payment_id
     new_response = gateway_response.to_h.merge(gateway_data).merge("failure_reason" => reason)
     scrub_pii_hash!(new_response) if order&.user&.deleted?
-    update!(
-      status: "failed",
-      gateway_payment_id: pay_id,
-      gateway_response: new_response
-    )
+    assign_attributes(gateway_payment_id: pay_id, gateway_response: new_response)
+    fail!
   end
 
   # rubocop:disable Rails/SkipsModelValidations

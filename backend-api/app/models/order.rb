@@ -60,6 +60,7 @@ class Order < ApplicationRecord
   # "return_rejected" is kept for orders saved before rejected returns went straight back to
   # "delivered"; nothing enters it any more.
   include AASM
+  include StatusLifecycle
 
   aasm column: :status, whiny_transitions: true, whiny_persistence: true, create_scopes: false do
     state :pending, initial: true
@@ -139,11 +140,26 @@ class Order < ApplicationRecord
     resolve_review: "payment_review_resolved",
   }.freeze
 
-  # Every status change the events allow, as { from => [to, ...] }. Also checked when status is
-  # written directly (#status_transition_allowed), so nothing can skip the lifecycle.
-  ALLOWED_TRANSITIONS = aasm.events.each_with_object(Hash.new { |h, k| h[k] = [] }) { |event, table|
-    event.transitions.each { |t| table[t.from.to_s] |= Array(t.to).map(&:to_s) }
-  }.then { |table| STATUSES.index_with { |name| table[name].freeze } }.freeze
+  # The order's payment, a second state machine on payment_status. It follows the order's
+  # Razorpay payments: paid when one is captured (PaymentConfirmation), then partly or fully
+  # refunded as refunds are processed (RefundService). An over-refund leaves it "partially
+  # refunded" and flags the order for review, so a refunded order can step back to partial.
+  aasm :payment, column: :payment_status, whiny_transitions: true, whiny_persistence: true, create_scopes: false do
+    state :unpaid, initial: true
+    state :paid, :partially_refunded, :refunded
+
+    event :receive_payment do
+      transitions from: %i[unpaid paid], to: :paid
+    end
+
+    # order.record_refund!(:refunded) / order.record_refund!(:partially_refunded)
+    event :record_refund do
+      transitions from: %i[paid partially_refunded refunded], to: %i[partially_refunded refunded]
+    end
+  end
+
+  # Every status change the order lifecycle allows, as { from => [to, ...] } (StatusLifecycle).
+  ALLOWED_TRANSITIONS = allowed_transitions
 
   # The events the store team fires from the order screen's status buttons; payments, returns
   # and reviews have their own workflows.
@@ -157,21 +173,6 @@ class Order < ApplicationRecord
     TEAM_EVENTS.select { |event| aasm.may_fire_event?(event) }.flat_map { |event| self.class.statuses_reached_by(event) }.uniq
   end
 
-  # The statuses an event may start from.
-  def self.statuses_allowing(event_name)
-    aasm.events.find { |event| event.name == event_name.to_sym }.transitions.map { |t| t.from.to_s }.uniq
-  end
-
-  # The statuses an event can lead to.
-  def self.statuses_reached_by(event_name)
-    aasm.events.find { |event| event.name == event_name.to_sym }.transitions.flat_map { |t| Array(t.to) }.map(&:to_s).uniq
-  end
-
-  # "'confirmed' or 'processing'", for error messages.
-  def self.allowed_statuses_sentence(event_name)
-    statuses_allowing(event_name).map { |s| "'#{s}'" }.to_sentence(two_words_connector: " or ", last_word_connector: " or ")
-  end
-
   validates :order_number, presence: true, uniqueness: true
   validates :status, inclusion: { in: STATUSES }
   validates :payment_status, inclusion: { in: PAYMENT_STATUSES }
@@ -182,7 +183,6 @@ class Order < ApplicationRecord
   validates :discount, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   validates :tracking_url, format: { with: URI::DEFAULT_PARSER.make_regexp(%w[http https]), message: "must be a valid URL" }, allow_blank: true
   validate :prevent_financial_mutation_when_locked, on: :update
-  validate :status_transition_allowed, on: :update, if: :will_save_change_to_status?
 
   scope :requires_review, -> { where(status: "payment_requires_review") }
   scope :processing, -> { where(status: "processing") }
@@ -501,13 +501,6 @@ class Order < ApplicationRecord
 
     self.invoiced_at = Time.current
     self.invoice_number = InvoiceSequence.next_number!(organization, at: invoiced_at)
-  end
-
-  def status_transition_allowed
-    from, to = status_change_to_be_saved
-    return if from.nil? || ALLOWED_TRANSITIONS.fetch(from, []).include?(to)
-
-    errors.add(:status, "cannot transition from '#{from}' to '#{to}'")
   end
 
   def prevent_financial_mutation_when_locked

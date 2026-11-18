@@ -60,7 +60,7 @@ class CustomerNotificationJobTest < ActiveJob::TestCase
   end
 
   test "delivers payment_failed email idempotently" do
-    @payment.update!(status: "failed", gateway_response: { "description" => "Payment expired" })
+    @payment.update_columns(status: "failed", gateway_response: { "description" => "Payment expired" }) # a declined attempt
 
     assert_emails 1 do
       CustomerNotificationJob.perform_now("payment_failed", "Payment", @payment.id)

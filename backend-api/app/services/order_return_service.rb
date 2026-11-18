@@ -138,16 +138,16 @@ class OrderReturnService
           return order_return # Idempotent no-op
         end
 
-        unless order_return.status == "requested"
+        unless order_return.may_approve?
           raise ReturnError.new("Cannot approve return in status '#{order_return.status}'", :unprocessable_entity)
         end
 
-        order_return.update!(
-          status: "approved",
+        order_return.assign_attributes(
           actioned_at: Time.current,
           actioned_by: admin,
           admin_notes: notes.presence || order_return.admin_notes
         )
+        order_return.approve!
 
         order.approve_return!(
           actor: admin,
@@ -172,16 +172,16 @@ class OrderReturnService
           return order_return # Idempotent no-op
         end
 
-        unless order_return.status == "requested"
+        unless order_return.may_reject?
           raise ReturnError.new("Cannot reject return in status '#{order_return.status}'", :unprocessable_entity)
         end
 
-        order_return.update!(
-          status: "rejected",
+        order_return.assign_attributes(
           actioned_at: Time.current,
           actioned_by: admin,
           admin_notes: reason.presence || order_return.admin_notes
         )
+        order_return.reject!
 
         # The order goes back to delivered.
         order.reject_return!(actor: admin, notes: reason, metadata: { "return_id" => order_return.id, "rejection_reason" => reason })
@@ -205,7 +205,7 @@ class OrderReturnService
           return { order_return: order_return, already_completed: true }
         end
 
-        unless order_return.status == "approved"
+        unless order_return.may_complete?
           raise ReturnError.new(
             "Return must be approved before receiving items (current status: '#{order_return.status}')",
             :unprocessable_entity
@@ -234,13 +234,13 @@ class OrderReturnService
           )
         end
 
-        order_return.update!(
-          status: "completed",
+        order_return.assign_attributes(
           received_at: Time.current,
           received_by: admin,
           refund_amount: final_refund,
           admin_notes: notes.presence || order_return.admin_notes
         )
+        order_return.complete!
 
         # "returned" once every item has come back (Order#all_items_returned?), else "delivered".
         order.complete_return!(
@@ -314,7 +314,7 @@ class OrderReturnService
   private_class_method def self.active_return_quantity_for(order_item)
     OrderReturnItem.joins(:order_return)
                    .where(order_item_id: order_item.id)
-                   .where(order_returns: { status: %w[requested approved received completed] })
+                   .where(order_returns: { status: %w[requested approved completed] })
                    .sum(:quantity)
   end
 

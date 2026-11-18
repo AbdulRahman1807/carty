@@ -10,8 +10,31 @@ class OrderReturn < ApplicationRecord
 
   has_many :order_return_items, dependent: :destroy
 
-  STATUSES = %w[requested approved rejected received completed cancelled].freeze
+  STATUSES = %w[requested approved rejected completed].freeze
   RETURN_WINDOW = 14.days
+
+  include AASM
+  include StatusLifecycle
+
+  # A return's lifecycle (AASM on status; change it through these events, see StatusLifecycle):
+  # the customer requests it, the team approves or rejects it, and an approved return is
+  # completed when the items arrive (restocked and refunded in one step, OrderReturnService).
+  aasm column: :status, whiny_transitions: true, whiny_persistence: true, create_scopes: false do
+    state :requested, initial: true
+    state :approved, :rejected, :completed
+
+    event :approve do
+      transitions from: :requested, to: :approved
+    end
+
+    event :reject do
+      transitions from: :requested, to: :rejected
+    end
+
+    event :complete do
+      transitions from: :approved, to: :completed
+    end
+  end
 
   validates :status, inclusion: { in: STATUSES }
   validates :reason, presence: true, length: { maximum: 200 }
@@ -24,27 +47,11 @@ class OrderReturn < ApplicationRecord
   scope :completed, -> { where(status: "completed") }
   scope :recent_first, -> { order(created_at: :desc) }
 
-  def requested?
-    status == "requested"
-  end
-
-  def approved?
-    status == "approved"
-  end
-
-  def rejected?
-    status == "rejected"
-  end
-
-  def completed?
-    status == "completed"
-  end
-
   def eligible_for_decision?
-    requested?
+    may_approve?
   end
 
   def eligible_for_receipt?
-    approved?
+    may_complete?
   end
 end

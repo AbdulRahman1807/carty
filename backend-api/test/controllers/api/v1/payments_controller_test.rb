@@ -39,6 +39,14 @@ module Api
         )
       end
 
+      # A captured payment and its order marked paid, as checkout leaves them
+      # (PaymentConfirmation), for tests that start from a paid order.
+      def capture_payment!(payment, gateway_payment_id)
+        payment.mark_completed!({ "id" => gateway_payment_id })
+        payment.order.update_columns(status: "confirmed", payment_status: "paid")
+        payment
+      end
+
       def checkout_signature(order_id, payment_id)
         OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::KEY_SECRET, "#{order_id}|#{payment_id}")
       end
@@ -1181,7 +1189,7 @@ module Api
         admin_headers = auth_headers_for(@admin)
         rzp_order_id = "order_test_rf_idem"
         payment = create_pending_payment(@order, rzp_order_id)
-        payment.mark_completed!({ "id" => "pay_test_rf_idem" })
+        capture_payment!(payment, "pay_test_rf_idem")
         idempotency_key = "rfnd_idem_unique_123"
 
         # Attempt 1
@@ -1214,7 +1222,7 @@ module Api
       test "Admin refund: retrying same idempotency_key with altered amount is rejected with 422" do
         admin_headers = auth_headers_for(@admin)
         payment = create_pending_payment(@order, "order_test_rf_alter")
-        payment.mark_completed!({ "id" => "pay_test_rf_alter" })
+        capture_payment!(payment, "pay_test_rf_alter")
         idempotency_key = "rfnd_idem_alter_amount"
 
         # Attempt 1: ₹40 refund
@@ -1350,7 +1358,7 @@ module Api
 
       test "Webhooks: refund.processed correlates by notes.idempotency_key when gateway_refund_id is not yet set" do
         payment = create_pending_payment(@order, "order_wh_corr_1")
-        payment.mark_completed!({ "id" => "pay_wh_corr_1" })
+        capture_payment!(payment, "pay_wh_corr_1")
         refund_intent_key = "rfnd_intent_wh_corr_#{SecureRandom.hex(6)}"
 
         # Operation created in submitted state with NO gateway_refund_id yet
@@ -1400,7 +1408,7 @@ module Api
 
       test "Webhooks: refund.processed ingests external gateway refund directly created in dashboard" do
         payment = create_pending_payment(@order, "order_wh_ext_1")
-        payment.mark_completed!({ "id" => "pay_wh_ext_1" })
+        capture_payment!(payment, "pay_wh_ext_1")
 
         gw_ext_refund_id = "rfnd_ext_dashboard_#{SecureRandom.hex(4)}"
         wh_payload = {

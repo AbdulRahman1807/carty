@@ -146,6 +146,12 @@ Amounts are exact everywhere; floating-point numbers never carry money.
 
 ---
 
+## 🔁 Lifecycles
+
+Every status with a lifecycle is a state machine ([AASM](https://github.com/aasm/aasm)): orders and their payment status, payments, refund operations, returns, coupon reservations, email deliveries, the store's draft/published state and review moderation. A status changes only through its machine's events (`order.ship!(actor: user)`, `payment.record_refund!(:refunded)`), each of which knows the statuses it may start from. `StatusLifecycle` (`app/models/concerns/status_lifecycle.rb`) reads the allowed changes from the events and holds any direct write to the same rules. Order events also record the order's timeline (who, from, to, why).
+
+---
+
 ## ⚙️ Store Configuration & Theming
 
 ### Configurable Without Code Changes

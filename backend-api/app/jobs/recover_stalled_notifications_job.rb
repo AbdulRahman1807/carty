@@ -21,7 +21,8 @@ class RecoverStalledNotificationsJob < ApplicationJob
             delivery.mark_failed!("Abandoned worker execution exceeded max attempts (#{NotificationDelivery::MAX_ATTEMPTS})")
           else
             Rails.logger.warn("[RecoverStalledNotificationsJob] Recovering abandoned notification ##{delivery.id} (#{delivery.notification_type} on #{delivery.record_type}##{delivery.record_id})")
-            delivery.update!(status: "pending", last_attempted_at: Time.current)
+            delivery.last_attempted_at = Time.current
+            delivery.requeue!
             redispatch(delivery)
             stalled_count += 1
           end
