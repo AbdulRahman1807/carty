@@ -94,6 +94,11 @@ jobs:
           cd web-app
           npm run build
 
+      - name: Check Storefront Bundle (no admin code, size budget)
+        run: |
+          cd web-app
+          npm run check:bundle
+
   operations-syntax:
     name: Operations & Security Scripts Syntax
     runs-on: ubuntu-24.04
