@@ -58,5 +58,5 @@ export type { EmptyStateProps } from './EmptyState';
 export { default as ErrorState } from './ErrorState';
 export type { ErrorStateProps } from './ErrorState';
 
-export { default as Price, formatCurrency } from './Price';
+export { default as Price } from './Price';
 export type { PriceProps } from './Price';

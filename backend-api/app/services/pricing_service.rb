@@ -1,6 +1,9 @@
 # app/services/pricing_service.rb
 # frozen_string_literal: true
 
+# Every amount is BigDecimal rupees, rounded half-up to the paisa, from the price lookup to the
+# returned totals; Float never enters the arithmetic. The pricing_details snapshot is stored in
+# its JSON form, where amounts are decimal strings (see .snapshot).
 class PricingService
   class PricingError < StandardError; end
 
@@ -44,15 +47,15 @@ class PricingService
 
         items_breakdown << {
           product_id: item[:product_id] || item["product_id"] || variant&.product_id,
-          gst_rate: item_gst_rate&.to_f,
+          gst_rate: item_gst_rate.nil? ? nil : BigDecimal(item_gst_rate.to_s),
           hsn_code: item_hsn,
           product_variant_id: variant&.id,
           product_name: item[:product_name] || item["product_name"] || variant&.product&.name || "Product",
           variant_name: item[:variant_name] || item["variant_name"] || variant&.name,
           product_description: item[:product_description] || item["product_description"] || variant&.product&.description,
-          price: price_bd.to_f,
+          price: price_bd,
           quantity: qty,
-          total: line_total_bd.to_f
+          total: line_total_bd
         }
       end
 
@@ -82,11 +85,11 @@ class PricingService
           coupon_id: applied_coupon.id,
           code: applied_coupon.code,
           discount_type: applied_coupon.discount_type,
-          discount_value: applied_coupon.discount_value.to_f,
-          discount_amount: discount_bd.to_f,
-          eligible_subtotal: validation.eligible_subtotal.to_f,
-          max_discount: applied_coupon.max_discount&.to_f,
-          min_subtotal: applied_coupon.min_subtotal.to_f
+          discount_value: applied_coupon.discount_value,
+          discount_amount: discount_bd,
+          eligible_subtotal: validation.eligible_subtotal,
+          max_discount: applied_coupon.max_discount,
+          min_subtotal: applied_coupon.min_subtotal
         }
       elsif discount.present?
         # Direct discount passed (used when recalculating historical orders or explicit service calls)
@@ -99,8 +102,8 @@ class PricingService
               coupon_id: coupon_target.id,
               code: coupon_target.code,
               discount_type: coupon_target.discount_type,
-              discount_value: coupon_target.discount_value.to_f,
-              discount_amount: discount_bd.to_f
+              discount_value: coupon_target.discount_value,
+              discount_amount: discount_bd
             }
             applied_coupon = coupon_target
           end
@@ -120,13 +123,14 @@ class PricingService
       # representing the qualifying cart value.
       shipping_result = if shipping_fee.present?
         ship_details = (shipping_details.is_a?(Hash) ? shipping_details : {}).stringify_keys
+        persisted_fee = BigDecimal(shipping_fee.to_s)
         ShippingCalculator::CalculationResult.new(
-          shipping_fee: BigDecimal(shipping_fee.to_s),
-          free_shipping: ship_details["free_shipping"] || BigDecimal(shipping_fee.to_s).zero?,
+          shipping_fee: persisted_fee,
+          free_shipping: ship_details["free_shipping"] || persisted_fee.zero?,
           rule_applied: ship_details["rule_applied"] || "standard_flat_rate",
           serviceable: true,
           error_message: nil,
-          details: ship_details.presence || { persisted: true, shipping_fee: BigDecimal(shipping_fee.to_s).to_f }
+          details: ship_details.presence || { persisted: true, shipping_fee: persisted_fee }
         )
       else
         ShippingCalculator.calculate(
@@ -141,7 +145,7 @@ class PricingService
         lines: items_breakdown.each_with_index.map { |it, i|
           {
             key: it[:product_variant_id] || it[:product_id],
-            gross: BigDecimal(it[:total].to_s),
+            gross: it[:total],
             rate: it[:gst_rate],
             hsn_code: it[:hsn_code],
             discount_eligible: discount_eligible_indexes.nil? || discount_eligible_indexes.include?(i)
@@ -166,15 +170,15 @@ class PricingService
       end
 
       # 7. Pricing Details Snapshot (stored in order.pricing_details)
-      pricing_details = {
+      pricing_details = snapshot(
         currency: "INR",
-        subtotal: subtotal_bd.to_f,
-        discount: discount_bd.to_f,
+        subtotal: subtotal_bd,
+        discount: discount_bd,
         coupon: coupon_details,
-        shipping_fee: shipping_result.shipping_fee.to_f,
-        tax: tax_result.tax_amount.to_f,
+        shipping_fee: shipping_result.shipping_fee,
+        tax: tax_result.tax_amount,
         tax_inclusive: tax_result.inclusive,
-        total: total_bd.to_f,
+        total: total_bd,
         tax_details: tax_result.details,
         shipping_details: (shipping_result.details || {}).merge(
           rule_applied: shipping_result.rule_applied,
@@ -185,19 +189,19 @@ class PricingService
           estimated_delivery_label: shipping_result.estimated_delivery_label,
         ),
         items: items_breakdown,
-      }
+      )
 
       {
-        subtotal: subtotal_bd.to_f,
-        discount: discount_bd.to_f,
+        subtotal: subtotal_bd,
+        discount: discount_bd,
         coupon: coupon_details,
         coupon_id: applied_coupon&.id,
         coupon_code: applied_coupon&.code,
-        shipping_fee: shipping_result.shipping_fee.to_f,
-        tax: tax_result.tax_amount.to_f,
+        shipping_fee: shipping_result.shipping_fee,
+        tax: tax_result.tax_amount,
         tax_inclusive: tax_result.inclusive,
         tax_details: tax_result.details,
-        total: total_bd.to_f,
+        total: total_bd,
         currency: "INR",
         serviceable: shipping_result.serviceable,
         error_message: shipping_result.error_message,
@@ -294,6 +298,14 @@ class PricingService
     end
 
     private
+
+    # The order's pricing_details column is jsonb. Storing the snapshot in its JSON form (string
+    # keys, BigDecimal amounts as decimal strings such as "1899.5") keeps the in-memory value
+    # identical to what is read back, and keeps every amount exact. Snapshots written before
+    # this stored amounts as JSON numbers; readers accept both (BigDecimal(value.to_s)).
+    def snapshot(details)
+      details.as_json
+    end
 
     def parse_address(address)
       return {} if address.blank?

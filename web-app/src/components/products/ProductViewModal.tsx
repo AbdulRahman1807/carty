@@ -70,8 +70,9 @@ const variantSchema = z.object({
   price: z
     .string()
     .min(1, "Price is required")
-    .refine((v) => !isNaN(parseFloat(v)) && parseFloat(v) > 0, {
-      message: "Price must be > 0",
+    // Rupees with at most two decimals (whole paise), above zero.
+    .refine((v) => /^\d+(\.\d{1,2})?$/.test(v.trim()) && Number(v) > 0, {
+      message: "Enter a price above ₹0 with at most two decimals",
     }),
   sku: z.string().min(1, "SKU is required"),
   stock: z
@@ -286,7 +287,7 @@ export default function ProductModal({
         id: v.id,
         name: v.name ?? "Default",
         sku: v.sku,
-        price: v.price === "" ? undefined : parseFloat(v.price),
+        price: v.price === "" ? undefined : v.price.trim(),
         stock: v.stock,
         _destroy: v._destroy ?? false,
       }));

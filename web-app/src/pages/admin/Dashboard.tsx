@@ -13,6 +13,7 @@ import { useOrders } from '../../hooks/useOrder';
 import { useProducts } from '../../hooks/useProduct';
 import { ROUTES } from '../../config/routes.constants';
 import { firstImage, thumbnailUrl } from '../../utils/images';
+import { formatMoney } from '../../lib/money';
 
 /* ─────────────────────────────────────────
    Skeleton Helpers
@@ -165,9 +166,7 @@ function getProductStatusDot(status: string) {
 /* ─────────────────────────────────────────
    Format Helpers
 ───────────────────────────────────────── */
-function formatCurrency(val: number | string) {
-  return `₹${Number(val).toLocaleString('en-IN', { minimumFractionDigits: 0 })}`;
-}
+
 
 function formatDate(dateStr: string) {
   try {
@@ -342,7 +341,7 @@ export default function Dashboard() {
                       </td>
                       <td className="px-6 py-3.5 whitespace-nowrap">
                         <span className="text-sm font-bold text-neutral-900">
-                          {formatCurrency(order.total ?? 0)}
+                          {formatMoney(order.total)}
                         </span>
                       </td>
                       <td className="px-6 py-3.5 whitespace-nowrap">

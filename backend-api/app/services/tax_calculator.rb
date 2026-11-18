@@ -73,9 +73,9 @@ class TaxCalculator
         rate: effective_rate,
         tax_name: effective_name,
         details: {
-          rate: effective_rate.to_f,
-          taxable_amount: taxable_bd.to_f,
-          tax_amount: tax_amount.to_f,
+          rate: effective_rate,
+          taxable_amount: taxable_bd,
+          tax_amount: tax_amount,
           rounding: "ROUND_HALF_UP",
           currency: "INR"
         }

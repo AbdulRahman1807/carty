@@ -317,9 +317,9 @@ module Api
         json = JSON.parse(response.body)
         data = json["data"]
         assert_equal true, data["serviceable"]
-        assert_equal (2 * @variant.price).round(2).to_f, data["subtotal"]
-        assert_equal 50.0, data["shipping_fee"]
-        assert_equal (inclusive_gst(2 * @variant.price) + inclusive_gst(50.0)).round(2), data["tax"]
+        assert_equal (2 * @variant.price).round(2), BigDecimal(data["subtotal"])
+        assert_equal BigDecimal("50"), BigDecimal(data["shipping_fee"])
+        assert_equal (inclusive_gst(2 * @variant.price) + inclusive_gst(50.0)).round(2), BigDecimal(data["tax"])
         assert_equal initial_orders_count, Order.count # No order created
       end
 

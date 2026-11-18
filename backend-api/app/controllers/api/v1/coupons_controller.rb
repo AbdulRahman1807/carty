@@ -47,9 +47,9 @@ module Api
             items_breakdown << {
               product_id: variant.product_id,
               product_variant_id: variant.id,
-              price: variant.price.to_f,
+              price: variant.price,
               quantity: qty,
-              total: line_total.to_f
+              total: line_total
             }
           end
         rescue PricingService::PricingError => e
@@ -76,11 +76,11 @@ module Api
               code: coupon.code,
               description: coupon.description,
               discount_type: coupon.discount_type,
-              discount_value: coupon.discount_value.to_f,
-              discount_amount: result.discount_amount.to_f,
-              eligible_subtotal: result.eligible_subtotal.to_f,
-              max_discount: coupon.max_discount&.to_f,
-              min_subtotal: coupon.min_subtotal.to_f
+              discount_value: coupon.discount_value,
+              discount_amount: result.discount_amount,
+              eligible_subtotal: result.eligible_subtotal,
+              max_discount: coupon.max_discount,
+              min_subtotal: coupon.min_subtotal
             },
             "coupons.valid"
           )

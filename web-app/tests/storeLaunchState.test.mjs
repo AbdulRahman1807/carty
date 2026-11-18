@@ -121,7 +121,7 @@ describe('LAUNCH-04 — no made-up claims', () => {
 
   it('free shipping is mentioned only when the store offers it, at its own threshold', () => {
     const panel = read('src/components/auth/AuthSidePanel.tsx');
-    assert.match(panel, /freeShippingOver > 0/);
+    assert.match(panel, /freeShippingOverPaise > 0/);
     assert.doesNotMatch(panel, /999/);
   });
 });

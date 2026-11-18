@@ -9,6 +9,8 @@ import { toast } from 'react-toastify/unstyled';
 import { stripHtml } from '../common/SafeHtml';
 import ResponsiveImage from '../ui/ResponsiveImage';
 import { firstImage, thumbnailUrl } from '../../utils/images';
+import { formatPaise } from '../../lib/money';
+import { pricesInPaise } from '../../lib/seo';
 
 interface ChatProductCardProps {
   product: ChatProductRecommendation;
@@ -32,9 +34,7 @@ export const ChatProductCard: React.FC<ChatProductCardProps> = ({
   const isOutOfStock = activeVariants.length === 0 || totalStock <= 0;
 
   // Determine pricing from authoritative variant records
-  const prices = activeVariants
-    .map((v) => parseFloat(String(v.price)))
-    .filter((p) => Number.isFinite(p) && p >= 0);
+  const prices = pricesInPaise(activeVariants).filter((p) => p >= 0);
 
   const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
   const maxPrice = prices.length > 0 ? Math.max(...prices) : 0;
@@ -68,7 +68,7 @@ export const ChatProductCard: React.FC<ChatProductCardProps> = ({
           {
             productName: product.name,
             variantName: singleVariant.name,
-            price: parseFloat(String(singleVariant.price)),
+            price: singleVariant.price,
             image: imageUrl
           }
         );
@@ -141,7 +141,7 @@ export const ChatProductCard: React.FC<ChatProductCardProps> = ({
           <div className="flex flex-col">
             <span className="text-[10px] text-neutral-400 font-medium">Price</span>
             <span className="text-xs font-bold text-neutral-900">
-              {isPriceRange ? `From $${minPrice.toFixed(2)}` : `$${minPrice.toFixed(2)}`}
+              {isPriceRange ? `From ${formatPaise(minPrice)}` : formatPaise(minPrice)}
             </span>
           </div>
 

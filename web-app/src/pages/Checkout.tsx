@@ -17,6 +17,7 @@ import CountrySelector, { getFlagEmoji } from '../components/ui/CountrySelector'
 import CityAutocomplete from '../components/ui/CityAutocomplete';
 import { addressMetadataService, CountryDetails, PinStateCheck } from '../services/addressMetadataService';
 import { includedGstNote } from '../utils/tax';
+import { formatMoney, formatPaise, paiseToDecimal, toPaise, type Money } from '../lib/money';
 import { addressService, Address } from '../services/addressService';
 
 type CheckoutStep = 'shipping' | 'review';
@@ -41,13 +42,14 @@ export default function Checkout() {
   const [pinStateCheck, setPinStateCheck] = useState<PinStateCheck | null>(null);
   const [validatingQuote, setValidatingQuote] = useState(false);
   const [placingOrder, setPlacingOrder] = useState(false);
+  // The server's price for this cart and address. Amounts are exact decimal strings.
   const [authoritativeQuote, setAuthoritativeQuote] = useState<{
-    subtotal: number;
-    shipping_fee: number;
-    tax: number;
+    subtotal: Money;
+    shipping_fee: Money;
+    tax: Money;
     tax_inclusive?: boolean;
-    total: number;
-    discount?: number;
+    total: Money;
+    discount?: Money;
     serviceable?: boolean;
     error_message?: string | null;
     items?: any[];
@@ -56,8 +58,8 @@ export default function Checkout() {
     estimated_delivery_label?: string;
   } | null>(null);
   const [priceChangeNotice, setPriceChangeNotice] = useState<{
-    oldTotal: number;
-    newTotal: number;
+    oldTotalPaise: number;
+    newTotalPaise: number;
     acknowledged: boolean;
   } | null>(null);
 
@@ -66,7 +68,7 @@ export default function Checkout() {
     { id: 'review' as CheckoutStep, label: 'Review', icon: CheckCircle2 },
   ];
 
-  const { items, subtotal, removePurchasedItems, cart } = useCart();
+  const { items, subtotalPaise, removePurchasedItems, cart } = useCart();
   const { user } = useAuth();
   const { config: storefront, organization } = useStorefront();
   const navigate = useNavigate();
@@ -78,28 +80,28 @@ export default function Checkout() {
     }
   }, [items, cart, navigate]);
 
-  const freeShippingThreshold = storefront?.policies?.free_shipping_threshold ?? 999;
-  const shippingFlatRate = storefront?.policies?.shipping_flat_rate ?? 50;
-  const taxRate = storefront?.policies?.tax_rate ?? 0.18;
+  // Until the delivery address is priced by the server, show an estimate from the store's
+  // policies (same shipping rule as the server's ShippingCalculator; GST at the store rate).
+  // All amounts are integer paise (see lib/money).
+  const thresholdPaise = toPaise(storefront?.policies?.free_shipping_threshold ?? 999);
+  const flatRatePaise = toPaise(storefront?.policies?.shipping_flat_rate ?? 50);
+  const taxRate = Number(storefront?.policies?.tax_rate ?? 0.18) || 0;
   // Indian B2C prices are GST-inclusive by default: GST is contained in prices, not added on top.
   const pricesIncludeTax = storefront?.policies?.prices_include_tax !== false;
 
-  const initialShipping = subtotal >= freeShippingThreshold ? 0 : shippingFlatRate;
-  const initialTax = pricesIncludeTax
-    ? Number(((subtotal + initialShipping) - (subtotal + initialShipping) / (1 + taxRate)).toFixed(2))
-    : Number(((subtotal + initialShipping) * taxRate).toFixed(2));
-  const initialTotal = Number((subtotal + initialShipping + (pricesIncludeTax ? 0 : initialTax)).toFixed(2));
+  const estimateShippingPaise = thresholdPaise > 0 && subtotalPaise >= thresholdPaise ? 0 : flatRatePaise;
+  const estimateGrossPaise = subtotalPaise + estimateShippingPaise;
+  const estimateTaxPaise = pricesIncludeTax
+    ? Math.round(estimateGrossPaise - estimateGrossPaise / (1 + taxRate))
+    : Math.round(estimateGrossPaise * taxRate);
+  const estimateTotalPaise = estimateGrossPaise + (pricesIncludeTax ? 0 : estimateTaxPaise);
 
-  const effectiveSubtotal = authoritativeQuote ? Number(authoritativeQuote.subtotal) : subtotal;
-  const effectiveShipping = authoritativeQuote ? Number(authoritativeQuote.shipping_fee) : initialShipping;
-  const effectiveTax = authoritativeQuote ? Number(authoritativeQuote.tax) : initialTax;
-  const rawQuoteTotal = authoritativeQuote ? Number(authoritativeQuote.total) : initialTotal;
-  const quoteDiscount = authoritativeQuote ? Number((authoritativeQuote as any).discount || 0) : 0;
+  const subtotalShownPaise = authoritativeQuote ? toPaise(authoritativeQuote.subtotal) : subtotalPaise;
+  const shippingPaise = authoritativeQuote ? toPaise(authoritativeQuote.shipping_fee) : estimateShippingPaise;
+  const taxPaise = authoritativeQuote ? toPaise(authoritativeQuote.tax) : estimateTaxPaise;
+  const discountPaise = authoritativeQuote ? toPaise(authoritativeQuote.discount) : 0;
+  const totalPaise = authoritativeQuote ? toPaise(authoritativeQuote.total) : estimateTotalPaise;
   const taxIsInclusive = authoritativeQuote?.tax_inclusive ?? pricesIncludeTax;
-  const computedSum = Math.max(0, effectiveSubtotal - quoteDiscount + effectiveShipping + (taxIsInclusive ? 0 : effectiveTax));
-  const effectiveTotal = (rawQuoteTotal <= 0 && effectiveSubtotal > 0 && quoteDiscount < effectiveSubtotal)
-    ? Number(computedSum.toFixed(2))
-    : rawQuoteTotal;
 
   // Load country details whenever country changes
   useEffect(() => {
@@ -408,12 +410,12 @@ export default function Checkout() {
         return;
       }
 
-      const quoteTotal = Number(quote.total);
-      const quoteSubtotal = Number(quote.subtotal || 0);
-      const quoteDiscount = Number((quote as any).discount || 0);
+      const quoteTotalPaise = toPaise(quote.total);
+      const quoteSubtotalPaise = toPaise(quote.subtotal);
+      const quoteDiscountPaise = toPaise(quote.discount);
 
       // Guard against invalid or 0 total when items have non-zero value
-      if (quoteTotal <= 0 && quoteSubtotal > 0 && quoteDiscount < quoteSubtotal) {
+      if (quoteTotalPaise <= 0 && quoteSubtotalPaise > 0 && quoteDiscountPaise < quoteSubtotalPaise) {
         toast.error('Store pricing calculation returned an invalid zero total. Please review your cart.');
         setAuthoritativeQuote(null);
         setPriceChangeNotice(null);
@@ -422,10 +424,12 @@ export default function Checkout() {
 
       setAuthoritativeQuote(quote);
 
-      if (Math.abs(quoteTotal - initialTotal) > 0.05) {
+      // The estimate taxes at the store rate; the server taxes each product at its own rate and
+      // rounds per line, so a few paise apart is not a price change.
+      if (Math.abs(quoteTotalPaise - estimateTotalPaise) > 5) {
         setPriceChangeNotice({
-          oldTotal: initialTotal,
-          newTotal: quoteTotal,
+          oldTotalPaise: estimateTotalPaise,
+          newTotalPaise: quoteTotalPaise,
           acknowledged: false,
         });
       } else {
@@ -487,7 +491,7 @@ export default function Checkout() {
       return;
     }
 
-    if (effectiveTotal <= 0 && effectiveSubtotal > 0) {
+    if (totalPaise <= 0 && subtotalShownPaise > 0) {
       toast.error('Order total cannot be zero when items have a non-zero value. Please review your cart.');
       return;
     }
@@ -501,9 +505,8 @@ export default function Checkout() {
     try {
       const payload = {
         order: {
-          tax: Math.round(effectiveTax),
-          shipping_fee: effectiveShipping,
-          expected_total: effectiveTotal,
+          // The server prices the order itself and refuses it if the total differs from this.
+          expected_total: paiseToDecimal(totalPaise),
           address_id: selectedAddressId && !useNewAddress ? selectedAddressId : undefined,
           shipping_address: {
             full_name: shippingInfo.fullName.trim(),
@@ -1033,7 +1036,7 @@ export default function Checkout() {
             {currentStep === 'review' && (
               <div className="space-y-4">
                 {/* Price Change Warning & Acceptance Banner */}
-                {priceChangeNotice && !priceChangeNotice.acknowledged && (priceChangeNotice.newTotal > 0 || effectiveSubtotal === 0 || quoteDiscount >= effectiveSubtotal) && (
+                {priceChangeNotice && !priceChangeNotice.acknowledged && (priceChangeNotice.newTotalPaise > 0 || subtotalShownPaise === 0 || discountPaise >= subtotalShownPaise) && (
                   <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 shadow-sm text-amber-950">
                     <div className="flex items-start gap-3.5">
                       <div className="w-9 h-9 rounded-xl bg-amber-200 text-amber-800 flex items-center justify-center flex-shrink-0 mt-0.5">
@@ -1043,15 +1046,15 @@ export default function Checkout() {
                         <h4 className="font-bold text-sm text-amber-950">Notice: Item Pricing Has Changed</h4>
                         <p className="text-xs text-amber-900 mt-1 leading-relaxed">
                           The catalog price for one or more items changed after being added to your cart. 
-                          Your previous estimated total was <strong>₹{priceChangeNotice.oldTotal.toFixed(0)}</strong>. 
-                          The authoritative store total is now <strong>₹{priceChangeNotice.newTotal.toFixed(0)}</strong>.
+                          Your previous estimated total was <strong>{formatPaise(priceChangeNotice.oldTotalPaise)}</strong>. 
+                          The authoritative store total is now <strong>{formatPaise(priceChangeNotice.newTotalPaise)}</strong>.
                         </p>
                         <button
                           type="button"
                           onClick={() => setPriceChangeNotice(prev => prev ? { ...prev, acknowledged: true } : null)}
                           className="mt-3.5 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all"
                         >
-                          I understand and accept the updated total of ₹{priceChangeNotice.newTotal.toFixed(0)}
+                          I understand and accept the updated total of {formatPaise(priceChangeNotice.newTotalPaise)}
                         </button>
                       </div>
                     </div>
@@ -1061,7 +1064,7 @@ export default function Checkout() {
                 {priceChangeNotice?.acknowledged && (
                   <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs flex items-center gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                    <span>Updated total of <strong>₹{priceChangeNotice.newTotal.toFixed(0)}</strong> has been reviewed and accepted.</span>
+                    <span>Updated total of <strong>{formatPaise(priceChangeNotice.newTotalPaise)}</strong> has been reviewed and accepted.</span>
                   </div>
                 )}
 
@@ -1140,7 +1143,7 @@ export default function Checkout() {
                         {item.variant_name ? ` · ${item.variant_name}` : ''}
                       </p>
                     </div>
-                    <p className="text-sm font-bold text-gray-900 flex-shrink-0">₹{Number(item.total).toLocaleString()}</p>
+                    <p className="text-sm font-bold text-gray-900 flex-shrink-0">{formatMoney(item.total)}</p>
                   </div>
                 ))}
               </div>
@@ -1148,7 +1151,7 @@ export default function Checkout() {
               <div className="px-6 py-4 space-y-3 border-b border-gray-100">
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Subtotal</span>
-                  <span className="font-semibold text-gray-900">₹{effectiveSubtotal.toLocaleString()}</span>
+                  <span className="font-semibold text-gray-900">{formatPaise(subtotalShownPaise)}</span>
                 </div>
                 <div className="flex justify-between items-start text-sm text-gray-600">
                   <div className="flex flex-col">
@@ -1159,16 +1162,16 @@ export default function Checkout() {
                       </span>
                     )}
                   </div>
-                  {effectiveShipping === 0 ? (
+                  {shippingPaise === 0 ? (
                     <span className="text-emerald-600 font-bold text-xs px-2 py-0.5 bg-emerald-50 border border-emerald-200 rounded-full">FREE</span>
                   ) : (
-                    <span className="font-semibold text-gray-900">₹{effectiveShipping}</span>
+                    <span className="font-semibold text-gray-900">{formatPaise(shippingPaise)}</span>
                   )}
                 </div>
                 {!taxIsInclusive && (
                   <div className="flex justify-between text-sm text-gray-600">
                     <span>GST</span>
-                    <span className="font-semibold text-gray-900">₹{effectiveTax.toFixed(2)}</span>
+                    <span className="font-semibold text-gray-900">{formatPaise(taxPaise, { showPaise: true })}</span>
                   </div>
                 )}
               </div>
@@ -1176,10 +1179,10 @@ export default function Checkout() {
               <div className="px-6 py-4 border-b border-gray-100">
                 <div className="flex justify-between items-center">
                   <span className="text-sm font-bold text-gray-900">Total</span>
-                  <span className="text-2xl font-bold text-indigo-600">₹{effectiveTotal.toFixed(2)}</span>
+                  <span className="text-2xl font-bold text-indigo-600">{formatPaise(totalPaise, { showPaise: true })}</span>
                 </div>
-                {taxIsInclusive && effectiveTax > 0 && (
-                  <p className="mt-1 text-right text-xs text-gray-500">{includedGstNote(effectiveTax)}</p>
+                {taxIsInclusive && taxPaise > 0 && (
+                  <p className="mt-1 text-right text-xs text-gray-500">{includedGstNote(paiseToDecimal(taxPaise))}</p>
                 )}
               </div>
 

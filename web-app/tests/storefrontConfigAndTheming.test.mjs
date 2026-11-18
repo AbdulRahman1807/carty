@@ -45,7 +45,7 @@ describe('White-Label Storefront Theming & Dynamic Branding Tokens', () => {
     assert.deepEqual(Object.keys(DEFAULT_STOREFRONT_CONFIG.layout).sort(), ['banner_style', 'product_grid_columns']);
 
     // Business policies default to reasonable thresholds
-    assert.equal(DEFAULT_STOREFRONT_CONFIG.policies.free_shipping_threshold, 999.0);
+    assert.equal(DEFAULT_STOREFRONT_CONFIG.policies.free_shipping_threshold, '999');
     assert.equal(DEFAULT_STOREFRONT_CONFIG.policies.return_window_days, 14);
 
     // Navigation and footer sections are present

@@ -18,6 +18,7 @@ import { includedGstNote, isTaxInclusive } from "../../utils/tax";
 import OrderGstDetails from "./OrderGstDetails";
 import OrderReturnsPanel from "./OrderReturnsPanel";
 import { useAuth } from "../../contexts/AuthContext";
+import { formatMoney, toPaise } from "../../lib/money";
 
 interface Props {
     order: Order;
@@ -206,7 +207,7 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
                                     </td>
 
                                     <td className="px-4 py-4 text-right text-neutral-600">
-                                        ₹{(Number(item.price) || 0).toFixed(2)}
+                                        {formatMoney(item.price, { showPaise: true })}
                                     </td>
 
                                     <td className="px-4 py-4 text-center text-neutral-600">
@@ -214,7 +215,7 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
                                     </td>
 
                                     <td className="px-4 py-4 text-right font-bold text-neutral-900">
-                                        ₹{(Number(item.total) || 0).toFixed(2)}
+                                        {formatMoney(item.total, { showPaise: true })}
                                     </td>
                                 </tr>
                             ))}
@@ -226,36 +227,36 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
                                     Subtotal
                                 </td>
                                 <td className="px-4 py-2 text-right text-xs font-semibold text-neutral-900">
-                                    ₹{(Number(order?.subtotal) || 0).toFixed(2)}
+                                    {formatMoney(order?.subtotal, { showPaise: true })}
                                 </td>
                             </tr>
-                            {Number(order?.shipping_fee) > 0 && (
+                            {toPaise(order?.shipping_fee) > 0 && (
                                 <tr>
                                     <td colSpan={3} className="px-4 py-1.5 text-right text-xs text-neutral-500">
                                         Shipping Fee
                                     </td>
                                     <td className="px-4 py-1.5 text-right text-xs font-semibold text-neutral-900">
-                                        ₹{(Number(order?.shipping_fee) || 0).toFixed(2)}
+                                        {formatMoney(order?.shipping_fee, { showPaise: true })}
                                     </td>
                                 </tr>
                             )}
-                            {Number(order?.discount) > 0 && (
+                            {toPaise(order?.discount) > 0 && (
                                 <tr>
                                     <td colSpan={3} className="px-4 py-1.5 text-right text-xs text-emerald-600">
                                         Discount {order?.coupon_code ? `(${order.coupon_code})` : ""}
                                     </td>
                                     <td className="px-4 py-1.5 text-right text-xs font-semibold text-emerald-600">
-                                        -₹{(Number(order?.discount) || 0).toFixed(2)}
+                                        -{formatMoney(order?.discount, { showPaise: true })}
                                     </td>
                                 </tr>
                             )}
-                            {Number(order?.tax) > 0 && !isTaxInclusive(order) && (
+                            {toPaise(order?.tax) > 0 && !isTaxInclusive(order) && (
                                 <tr>
                                     <td colSpan={3} className="px-4 py-1.5 text-right text-xs text-neutral-500">
                                         GST
                                     </td>
                                     <td className="px-4 py-1.5 text-right text-xs font-semibold text-neutral-900">
-                                        ₹{(Number(order?.tax) || 0).toFixed(2)}
+                                        {formatMoney(order?.tax, { showPaise: true })}
                                     </td>
                                 </tr>
                             )}
@@ -264,10 +265,10 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
                                     Total Amount
                                 </td>
                                 <td className="px-4 py-3 text-right text-lg text-primary-600">
-                                    ₹{(Number(order?.total) || 0).toFixed(2)}
+                                    {formatMoney(order?.total, { showPaise: true })}
                                 </td>
                             </tr>
-                            {Number(order?.tax) > 0 && isTaxInclusive(order) && (
+                            {toPaise(order?.tax) > 0 && isTaxInclusive(order) && (
                                 <tr>
                                     <td colSpan={4} className="px-4 pb-3 -mt-1 text-right text-xs text-neutral-500">
                                         {includedGstNote(order?.tax)}
@@ -330,7 +331,7 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
                                 <div className="space-y-1">
                                     <div className="flex items-center gap-2 flex-wrap">
                                         <span className="font-bold text-sm text-neutral-900">
-                                            ₹{(Number(refund.amount) || 0).toFixed(2)}
+                                            {formatMoney(refund.amount, { showPaise: true })}
                                         </span>
                                         <span className={`px-2 py-0.5 rounded-full text-xs font-medium uppercase tracking-wider ${
                                             refund.status === "processed"
@@ -348,7 +349,7 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
                                         {refund.financial_discrepancy && (
                                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200">
                                                 <ShieldAlert className="w-3 h-3" />
-                                                Discrepancy: ₹{(Number(refund.discrepancy_amount) || 0).toFixed(2)}
+                                                Discrepancy: {formatMoney(refund.discrepancy_amount, { showPaise: true })}
                                             </span>
                                         )}
                                         {refund.requires_manual_review && (

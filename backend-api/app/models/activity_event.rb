@@ -79,7 +79,7 @@ class ActivityEvent < ApplicationRecord
   end
 
   def self.money(amount)
-    format("%.2f", amount.to_d)
+    Inr.decimal(amount)
   end
 
   def self.label_for(subject)

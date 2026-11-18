@@ -152,7 +152,7 @@ class GstCalculatorTest < ActiveSupport::TestCase
     # Adding the line prices the order and snapshots its terms (pricing_details), locking them.
     order.reload
     assert order.financial_locked?
-    assert_equal 0.05, order.pricing_details.dig("tax_details", "lines", 0, "rate")
+    assert_equal "0.05", order.pricing_details.dig("tax_details", "lines", 0, "rate")
     snapshot = order.attributes.slice("subtotal", "tax", "shipping_fee", "total", "pricing_details")
 
     # Merchant later reclassifies the product and changes store tax settings
@@ -175,8 +175,8 @@ class GstCalculatorTest < ActiveSupport::TestCase
     result = PricingService.calculate(items: [{ product_variant_id: variant.id, quantity: 2 }], shipping_address: @blr.merge("zip_code" => "560001", "city" => "Bengaluru"), organization: @org)
 
     assert_equal ((variant.price * 2) + 50).round(2).to_f, result[:total]
-    assert result[:pricing_details][:tax_inclusive]
-    assert_equal 0.05, result[:pricing_details][:tax_details][:lines].first[:rate]
+    assert result[:pricing_details]["tax_inclusive"]
+    assert_equal "0.05", result[:pricing_details]["tax_details"]["lines"].first["rate"]
   end
 end
 

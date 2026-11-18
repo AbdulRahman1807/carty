@@ -139,7 +139,7 @@ describe('End-to-End Shopper AI Assistant Journey & Cart Flow', () => {
         quantity: 1,
         productName: singleProduct.name,
         variantName: singleVariant.name,
-        price: parseFloat(singleVariant.price),
+        price: singleVariant.price,
         image: singleProduct.images[0].url
       }, storeSlug);
 
@@ -147,9 +147,9 @@ describe('End-to-End Shopper AI Assistant Journey & Cart Flow', () => {
       assert.equal(updatedCart.items.length, 1);
       assert.equal(updatedCart.items[0].product_id, 501);
       assert.equal(updatedCart.items[0].product_variant_id, 1001);
-      assert.equal(updatedCart.items[0].price, 189.50);
+      assert.equal(updatedCart.items[0].price, '189.50');
       assert.equal(updatedCart.items[0].quantity, 1);
-      assert.equal(updatedCart.items[0].total, 189.50);
+      assert.equal(updatedCart.items[0].total, '189.50');
     } finally {
       apiClient.post = originalPost;
     }
@@ -193,8 +193,8 @@ describe('End-to-End Shopper AI Assistant Journey & Cart Flow', () => {
 
       // But authoritative product variant price remains strictly $450.00
       const recommendedProduct = result.data.products[0];
-      const authoritativePrice = parseFloat(recommendedProduct.variants[0].price);
-      assert.equal(authoritativePrice, 450.00);
+      const authoritativePrice = recommendedProduct.variants[0].price;
+      assert.equal(authoritativePrice, '450.00');
 
       // Adding to cart uses the authoritative price, completely immune to prose claims
       const cart = guestCart.addItem({
@@ -205,9 +205,9 @@ describe('End-to-End Shopper AI Assistant Journey & Cart Flow', () => {
         price: authoritativePrice
       }, storeSlug);
 
-      assert.equal(cart.items[0].price, 450.00);
-      assert.equal(cart.items[0].total, 450.00);
-      assert.notEqual(cart.items[0].total, 0.01);
+      assert.equal(cart.items[0].price, '450.00');
+      assert.equal(cart.items[0].total, '450.00');
+      assert.notEqual(cart.items[0].total, '0.01');
     } finally {
       apiClient.post = originalPost;
     }

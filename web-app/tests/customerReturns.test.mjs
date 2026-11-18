@@ -64,7 +64,7 @@ describe('RETURNS-02 — where returns appear', () => {
     assert.match(details, /<OrderReturnsPanel returns=\{order\?\.order_returns \?\? \[\]\}/);
     assert.match(details, /"return_requested", "return_approved", "return_rejected", "returned"/);
     const panel = read('src/components/orders/OrderReturnsPanel.tsx');
-    assert.match(panel, /!isOwner && amount > Number\(ret\.refund_amount\)/, 'staff cannot refund more than the items\' value');
+    assert.match(panel, /!isOwner && toPaise\(refund\) > toPaise\(ret\.refund_amount\)/, 'staff cannot refund more than the items\' value');
     assert.match(panel, /step\.kind === 'reject' && note\.trim\(\) === ''/, 'declining needs a reason for the customer');
   });
 

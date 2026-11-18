@@ -25,6 +25,7 @@ import { getFlagEmoji } from '../components/ui/CountrySelector';
 import { includedGstNote, isTaxInclusive } from '../utils/tax';
 import ReturnRequestModal from '../components/orders/ReturnRequestModal';
 import OrderReturnSummary from '../components/orders/OrderReturnSummary';
+import { formatMoney, toPaise } from '../lib/money';
 
 type Tab = 'profile' | 'orders' | 'wishlist' | 'addresses';
 
@@ -634,7 +635,7 @@ export default function Profile() {
                               <div className="flex items-center justify-between border-t border-neutral-100 pt-4 mt-2">
                                 <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 text-xs font-medium text-neutral-500">
                                   <span className="text-base text-neutral-900">
-                                    Total: <span className="font-bold text-xl ml-1">₹{parseFloat(order.total).toLocaleString("en-IN")}</span>
+                                    Total: <span className="font-bold text-xl ml-1">{formatMoney(order.total)}</span>
                                   </span>
                                   {order.created_at && (
                                     <span className="sm:border-l sm:border-neutral-200 sm:pl-4">
@@ -741,11 +742,11 @@ export default function Profile() {
                                               </p>
                                             )}
                                             <p className="text-xs font-medium text-neutral-500 mt-0.5">
-                                              Qty: {item.quantity} · Rate: ₹{Number(item.price).toLocaleString("en-IN")}
+                                              Qty: {item.quantity} · Rate: {formatMoney(item.price)}
                                             </p>
                                           </div>
                                           <p className="text-base font-bold text-neutral-900 whitespace-nowrap">
-                                            ₹{Number(item.total).toLocaleString("en-IN")}
+                                            {formatMoney(item.total)}
                                           </p>
                                         </div>
                                       ))}
@@ -758,31 +759,31 @@ export default function Profile() {
                                   <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-100 text-xs space-y-1.5">
                                     <div className="flex justify-between text-neutral-600">
                                       <span>Subtotal</span>
-                                      <span className="font-semibold text-neutral-800">₹{Number(order.subtotal || 0).toLocaleString("en-IN")}</span>
+                                      <span className="font-semibold text-neutral-800">{formatMoney(order.subtotal)}</span>
                                     </div>
-                                    {Number(order.shipping_fee) > 0 && (
+                                    {toPaise(order.shipping_fee) > 0 && (
                                       <div className="flex justify-between text-neutral-600">
                                         <span>Shipping Fee</span>
-                                        <span className="font-semibold text-neutral-800">₹{Number(order.shipping_fee).toLocaleString("en-IN")}</span>
+                                        <span className="font-semibold text-neutral-800">{formatMoney(order.shipping_fee)}</span>
                                       </div>
                                     )}
-                                    {Number(order.discount) > 0 && (
+                                    {toPaise(order.discount) > 0 && (
                                       <div className="flex justify-between text-emerald-600 font-medium">
                                         <span>Discount {order.coupon_code ? `(${order.coupon_code})` : ""}</span>
-                                        <span>-₹{Number(order.discount).toLocaleString("en-IN")}</span>
+                                        <span>-{formatMoney(order.discount)}</span>
                                       </div>
                                     )}
-                                    {Number(order.tax) > 0 && !isTaxInclusive(order) && (
+                                    {toPaise(order.tax) > 0 && !isTaxInclusive(order) && (
                                       <div className="flex justify-between text-neutral-600">
                                         <span>GST</span>
-                                        <span className="font-semibold text-neutral-800">₹{Number(order.tax).toLocaleString("en-IN")}</span>
+                                        <span className="font-semibold text-neutral-800">{formatMoney(order.tax)}</span>
                                       </div>
                                     )}
                                     <div className="flex justify-between text-sm font-bold text-neutral-900 pt-1.5 border-t border-neutral-200">
                                       <span>Total</span>
-                                      <span className="text-primary-600">₹{parseFloat(order.total).toLocaleString("en-IN")}</span>
+                                      <span className="text-primary-600">{formatMoney(order.total)}</span>
                                     </div>
-                                    {Number(order.tax) > 0 && isTaxInclusive(order) && (
+                                    {toPaise(order.tax) > 0 && isTaxInclusive(order) && (
                                       <p className="text-right text-xs text-neutral-500">{includedGstNote(order.tax)}</p>
                                     )}
                                   </div>

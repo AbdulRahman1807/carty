@@ -174,19 +174,18 @@ class GstCalculator
       net = [line.gross - allocations[i], ZERO].max
       taxable, tax = split(net, line.rate)
       {
-        key: line.key, hsn_code: line.hsn_code, rate: line.rate.to_f,
-        gross: line.gross.to_f, discount: allocations[i].to_f,
-        taxable_value: taxable.to_f, tax: tax.to_f
-      }.tap { |h| h[:_tax] = tax; h[:_taxable] = taxable }
+        key: line.key, hsn_code: line.hsn_code, rate: line.rate,
+        gross: line.gross, discount: allocations[i],
+        taxable_value: taxable, tax: tax
+      }
     end
 
     shipping_method = self.class.shipping_tax_method(@organization)
     shipping_rate = @lines.map(&:rate).max || @default_rate
     ship_taxable, ship_tax, ship_parts = shipping_tax(line_details, shipping_method, shipping_rate)
 
-    total_tax = line_details.sum(ZERO) { |d| d[:_tax] } + ship_tax
-    total_taxable = line_details.sum(ZERO) { |d| d[:_taxable] } + ship_taxable
-    line_details.each { |d| d.delete(:_tax); d.delete(:_taxable) }
+    total_tax = line_details.sum(ZERO) { |d| d[:tax] } + ship_tax
+    total_taxable = line_details.sum(ZERO) { |d| d[:taxable_value] } + ship_taxable
 
     seller = self.class.seller_state(@organization)
     destination_country = @address["country"].to_s.strip.upcase.presence || "IN"
@@ -199,11 +198,11 @@ class GstCalculator
 
     components = if supply_type == "intra_state"
                    cgst = (total_tax / 2).round(2, BigDecimal::ROUND_HALF_UP)
-                   { cgst: cgst.to_f, sgst: (total_tax - cgst).to_f, igst: 0.0 }
+                   { cgst: cgst, sgst: total_tax - cgst, igst: ZERO }
                  elsif supply_type.in?(%w[inter_state export])
-                   { cgst: 0.0, sgst: 0.0, igst: total_tax.to_f }
+                   { cgst: ZERO, sgst: ZERO, igst: total_tax }
                  else
-                   { cgst: 0.0, sgst: 0.0, igst: 0.0, unsplit: total_tax.to_f }
+                   { cgst: ZERO, sgst: ZERO, igst: ZERO, unsplit: total_tax }
                  end
 
     Result.new(
@@ -213,18 +212,18 @@ class GstCalculator
         regime: "GST",
         inclusive: @inclusive,
         exempt: @exempt,
-        rate: @default_rate.to_f,
-        taxable_amount: total_taxable.to_f,
-        tax_amount: total_tax.to_f,
+        rate: @default_rate,
+        taxable_amount: total_taxable,
+        tax_amount: total_tax,
         supply_type: supply_type,
         seller_state: seller,
         place_of_supply: buyer || (destination_country == "IN" ? nil : destination_country),
         components: components,
         lines: line_details,
         shipping: {
-          amount: @shipping_fee.to_f, method: shipping_method,
-          rate: (shipping_method == "highest_rate" ? shipping_rate.to_f : nil),
-          taxable_value: ship_taxable.to_f, tax: ship_tax.to_f, parts: ship_parts
+          amount: @shipping_fee, method: shipping_method,
+          rate: (shipping_method == "highest_rate" ? shipping_rate : nil),
+          taxable_value: ship_taxable, tax: ship_tax, parts: ship_parts
         },
         warnings: warnings(seller, buyer, destination_country),
         pin_state_check: pin_check(buyer, destination_country)&.then { |c| c.mismatch? ? { pin: c.pin, listed_states: c.expected_states } : nil },
@@ -261,7 +260,7 @@ class GstCalculator
     return [ZERO, ZERO, []] if @shipping_fee <= 0
 
     if method == "proportional" && @lines.any?
-      weights = line_details.map { |d| BigDecimal(d[:_taxable].to_s) + BigDecimal(d[:_tax].to_s) }
+      weights = line_details.map { |d| d[:taxable_value] + d[:tax] }
       base = weights.sum(ZERO)
       if base.positive?
         remaining = @shipping_fee
@@ -270,11 +269,10 @@ class GstCalculator
           share = [share, remaining].min
           remaining -= share
           taxable, tax = split(share, line.rate)
-          { key: line.key, rate: line.rate.to_f, amount: share.to_f, taxable_value: taxable.to_f, tax: tax.to_f, _t: taxable, _x: tax }
+          { key: line.key, rate: line.rate, amount: share, taxable_value: taxable, tax: tax }
         end
-        taxable = parts.sum(ZERO) { |p| p[:_t] }
-        tax = parts.sum(ZERO) { |p| p[:_x] }
-        parts.each { |p| p.delete(:_t); p.delete(:_x) }
+        taxable = parts.sum(ZERO) { |p| p[:taxable_value] }
+        tax = parts.sum(ZERO) { |p| p[:tax] }
         return [taxable, tax, parts]
       end
     end

@@ -1,4 +1,5 @@
 import type { ImageLike } from '../utils/images';
+import type { Money } from '../lib/money';
 
 export interface ProductAttribute {
     id?: number | string;
@@ -11,7 +12,8 @@ export interface ProductVariant {
     id?: number | string;
     name: string;
     sku: string;
-    price: number;
+    /** Rupees as an exact decimal string from the API (a number while being edited). */
+    price: Money;
     stock: number;
     _destroy?: boolean;
 }
@@ -19,7 +21,7 @@ export interface ProductVariant {
 export interface Product {
     id: number | string;
     name: string;
-    price:number;
+    price: Money;
     slug: string;
     description?: string;
     status: 'active' | 'inactive' | 'archived';

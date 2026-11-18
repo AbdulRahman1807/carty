@@ -43,7 +43,7 @@ module Api
             return render_error("payments.order_expired", "Order has expired and inventory has been released", :unprocessable_entity)
           end
 
-          if order.total.to_f <= 0
+          unless order.total.to_d.positive?
             return render_error("payments.invalid_amount", "Order total must be greater than zero", :unprocessable_entity)
           end
 
@@ -53,7 +53,7 @@ module Api
             return render_success(
               {
                 razorpay_order_id: existing_payment.payment_reference,
-                amount: (order.total.to_d * 100).round.to_i,
+                amount: Inr.to_paise(order.total),
                 currency: existing_payment.currency || "INR",
                 key_id: gateway.key_id,
                 order_id: order.id,
@@ -65,7 +65,7 @@ module Api
           end
 
           # 3. Create new Razorpay gateway order
-          amount_paise = (order.total.to_d * 100).round.to_i
+          amount_paise = Inr.to_paise(order.total)
           gateway_order = gateway.create_order(
             amount_paise: amount_paise,
             currency: "INR",
@@ -103,7 +103,7 @@ module Api
           render_success(
             {
               razorpay_order_id: existing_payment.payment_reference,
-              amount: (order.total.to_d * 100).round.to_i,
+              amount: Inr.to_paise(order.total),
               currency: existing_payment.currency || "INR",
               key_id: gateway.key_id,
               order_id: order.id,
@@ -167,7 +167,7 @@ module Api
 
         # Reconcile amount and currency using exact integer minor units
         if params[:amount].present?
-          expected_paise = (payment.amount.to_d * 100).round.to_i
+          expected_paise = Inr.to_paise(payment.amount)
           if params[:amount].to_i != expected_paise
             return render_error("payments.amount_mismatch", "Payment amount mismatch", :unprocessable_entity)
           end
@@ -341,7 +341,7 @@ module Api
                 # 3. Currency & Amount integer minor-unit reconciliation
                 event_amount = payment_entity["amount"]
                 event_currency = payment_entity["currency"].to_s.upcase
-                expected_paise = (payment.amount.to_d * 100).round.to_i
+                expected_paise = Inr.to_paise(payment.amount)
                 expected_currency = payment.currency.to_s.upcase
 
                 # Replays / late duplicates of an already-applied capture are no-ops (checked
@@ -487,9 +487,12 @@ module Api
         order = payment.order
         return render_error("common.forbidden", "Not authorized for this store", :forbidden) unless order.org_id == current_user.org_id
 
-        amount_paise = params[:amount_paise].presence
-        amount = if amount_paise.present?
-          (amount_paise.to_d / 100).round(2)
+        amount = if params[:amount_paise].present?
+          begin
+            Inr.from_paise(params[:amount_paise])
+          rescue ArgumentError
+            return render_error("common.validation_error", "amount_paise must be a whole number of paise", :unprocessable_entity)
+          end
         elsif params[:amount].present?
           params[:amount].to_d.round(2)
         else

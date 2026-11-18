@@ -1,6 +1,7 @@
 import type { MetaDescriptor } from 'react-router';
 import type { Product } from '../types/product';
 import { firstImage, type ImageLike } from '../utils/images';
+import { paiseToDecimal, toPaise, type Money } from './money';
 
 /**
  * Search and share metadata for storefront pages: the title and description, a canonical URL,
@@ -103,10 +104,17 @@ const imageUrl = (image: ImageLike): string | undefined => {
     return typeof image === 'string' ? image : image.url;
 };
 
+/** Variant prices in paise, skipping variants without one. */
+export function pricesInPaise(variants: ReadonlyArray<{ price?: Money | null }>): number[] {
+    return variants
+        .filter((v) => v.price !== null && v.price !== undefined && String(v.price).trim() !== '')
+        .map((v) => toPaise(v.price));
+}
+
 export function productJsonLd(product: Product, site: SiteInfo, path: string): Record<string, unknown> {
     const url = absoluteUrl(site.siteUrl, path);
     const variants = product.variants ?? [];
-    const prices = variants.map((v) => Number(v.price)).filter((p) => Number.isFinite(p));
+    const prices = pricesInPaise(variants);
     const inStock = variants.some((v) => Number(v.stock) > 0);
     const availability = `https://schema.org/${inStock ? 'InStock' : 'OutOfStock'}`;
     const images = (product.images ?? []).map(imageUrl).filter((u): u is string => !!u);
@@ -115,8 +123,8 @@ export function productJsonLd(product: Product, site: SiteInfo, path: string): R
         ? {
             '@type': 'AggregateOffer',
             priceCurrency: 'INR',
-            lowPrice: Math.min(...prices).toFixed(2),
-            highPrice: Math.max(...prices).toFixed(2),
+            lowPrice: paiseToDecimal(Math.min(...prices)),
+            highPrice: paiseToDecimal(Math.max(...prices)),
             offerCount: prices.length,
             availability,
             url,
@@ -124,7 +132,7 @@ export function productJsonLd(product: Product, site: SiteInfo, path: string): R
         : {
             '@type': 'Offer',
             priceCurrency: 'INR',
-            price: (prices[0] ?? 0).toFixed(2),
+            price: paiseToDecimal(prices[0] ?? 0),
             availability,
             itemCondition: 'https://schema.org/NewCondition',
             url,

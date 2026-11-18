@@ -1,3 +1,5 @@
+import { formatMoney, toPaise, type Money } from '../lib/money';
+
 /**
  * Label for an order's tax line. Orders priced GST-inclusive carry
  * pricing_details.tax_inclusive (or tax_details.inclusive); their GST is already
@@ -19,9 +21,8 @@ export function isTaxInclusive(order: { pricing_details?: unknown } | null | und
  * Included GST is never shown as a separate line above the total, where it reads like an
  * extra charge that the total forgot to add.
  */
-export function includedGstNote(amount: number | string | null | undefined): string {
-  const value = (Number(amount) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `Includes ₹${value} GST`;
+export function includedGstNote(amount: Money | null | undefined): string {
+  return `Includes ${formatMoney(amount, { showPaise: true })} GST`;
 }
 
 // ---------------------------------------------------------------------------
@@ -33,7 +34,7 @@ export type SupplyType = 'intra_state' | 'inter_state' | 'export' | 'unknown';
 
 export interface GstComponent {
   label: 'CGST' | 'SGST' | 'IGST' | 'GST (not split)';
-  amount: number;
+  amount: Money;
 }
 
 export interface GstNotice {
@@ -48,8 +49,8 @@ export interface GstSummary {
   sellerState: string | null;
   placeOfSupply: string | null;
   inclusive: boolean;
-  taxableAmount: number;
-  taxAmount: number;
+  taxableAmount: Money;
+  taxAmount: Money;
   components: GstComponent[];
   notices: GstNotice[];
 }
@@ -61,10 +62,9 @@ const SUPPLY_TYPE_LABELS: Record<SupplyType, string> = {
   unknown: 'Unknown: tax not split',
 };
 
-const num = (v: unknown): number => {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : 0;
-};
+// Amounts in the snapshot are decimal strings (older orders: numbers).
+const money = (v: unknown): Money => (typeof v === 'string' || typeof v === 'number' ? v : 0);
+const positive = (v: unknown): boolean => toPaise(money(v)) > 0;
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
@@ -118,12 +118,12 @@ export function gstSummary(order: { pricing_details?: unknown } | null | undefin
   const c = asObject(td.components) ?? {};
 
   const components: GstComponent[] = [];
-  if (num(c.unsplit) > 0) {
-    components.push({ label: 'GST (not split)', amount: num(c.unsplit) });
+  if (positive(c.unsplit)) {
+    components.push({ label: 'GST (not split)', amount: money(c.unsplit) });
   } else {
-    if (num(c.cgst) > 0) components.push({ label: 'CGST', amount: num(c.cgst) });
-    if (num(c.sgst) > 0) components.push({ label: 'SGST', amount: num(c.sgst) });
-    if (num(c.igst) > 0) components.push({ label: 'IGST', amount: num(c.igst) });
+    if (positive(c.cgst)) components.push({ label: 'CGST', amount: money(c.cgst) });
+    if (positive(c.sgst)) components.push({ label: 'SGST', amount: money(c.sgst) });
+    if (positive(c.igst)) components.push({ label: 'IGST', amount: money(c.igst) });
   }
 
   const warnings = Array.isArray(td.warnings) ? td.warnings.filter((w): w is string => typeof w === 'string') : [];
@@ -134,8 +134,8 @@ export function gstSummary(order: { pricing_details?: unknown } | null | undefin
     sellerState: str(td.seller_state),
     placeOfSupply,
     inclusive: td.inclusive === true,
-    taxableAmount: num(td.taxable_amount),
-    taxAmount: num(td.tax_amount),
+    taxableAmount: money(td.taxable_amount),
+    taxAmount: money(td.tax_amount),
     components,
     notices: warnings.map((w) => noticeFor(w, td, placeOfSupply)),
   };

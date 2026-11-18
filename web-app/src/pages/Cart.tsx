@@ -8,11 +8,12 @@ import { cartService } from '../services/cartService';
 import { toast } from 'react-toastify/unstyled';
 import { CartItemSkeleton } from '../components/ui/Skeleton';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
+import { formatMoney, formatPaise, toPaise } from '../lib/money';
 
 export default function Cart() {
   const {
     items,
-    subtotal,
+    subtotalPaise,
     cart,
     refreshCart,
     isLoading,
@@ -45,14 +46,17 @@ export default function Cart() {
     }
   };
 
-  const freeShippingThreshold = storefront?.policies?.free_shipping_threshold ?? 999;
-  const shippingFlatRate = storefront?.policies?.shipping_flat_rate ?? 50;
-  const shipping = subtotal >= freeShippingThreshold ? 0 : shippingFlatRate;
-  const total = subtotal + shipping;
+  // An estimate until checkout prices the delivery address; the same rule as the server's
+  // ShippingCalculator: free once the subtotal reaches a (non-zero) threshold, else the flat rate.
+  const thresholdPaise = toPaise(storefront?.policies?.free_shipping_threshold ?? 999);
+  const flatRatePaise = toPaise(storefront?.policies?.shipping_flat_rate ?? 50);
+  const qualifiesForFreeShipping = thresholdPaise > 0 && subtotalPaise >= thresholdPaise;
+  const shippingPaise = qualifiesForFreeShipping ? 0 : flatRatePaise;
+  const totalPaise = subtotalPaise + shippingPaise;
 
-  const freeShippingLeft = Math.max(0, freeShippingThreshold - subtotal);
-  const freeShippingProgress = freeShippingThreshold > 0
-    ? Math.min((subtotal / freeShippingThreshold) * 100, 100)
+  const freeShippingLeftPaise = Math.max(0, thresholdPaise - subtotalPaise);
+  const freeShippingProgress = thresholdPaise > 0
+    ? Math.min((subtotalPaise / thresholdPaise) * 100, 100)
     : 100;
 
   const hasUnavailableItems = Boolean(cart?.has_unavailable_items || items.some(i => i.is_available === false));
@@ -256,7 +260,7 @@ export default function Cart() {
             Shopping Cart
           </h1>
           <p className="text-primary-100/80 mt-2 text-lg font-medium max-w-xl">
-            {items.length} items · ₹{subtotal.toLocaleString('en-IN')}
+            {items.length} items · {formatPaise(subtotalPaise)}
           </p>
         </div>
       </section>
@@ -380,7 +384,7 @@ export default function Cart() {
           )}
 
           {/* Free shipping */}
-          {shipping > 0 ? (
+          {thresholdPaise > 0 && !qualifiesForFreeShipping ? (
             <div className="bg-white border border-primary-100 rounded-3xl p-6 shadow-md shadow-primary-500/5 relative overflow-hidden">
               <div className="absolute top-0 left-0 w-1 h-full bg-primary-500" />
               <div className="flex justify-between items-center mb-3 text-sm font-bold text-neutral-800">
@@ -388,10 +392,10 @@ export default function Cart() {
                   <div className="w-6 h-6 rounded-full bg-primary-50 text-primary-600 flex items-center justify-center">
                     <Tag className="w-3.5 h-3.5" />
                   </div>
-                  Free shipping at ₹1,000
+                  Free shipping at {formatPaise(thresholdPaise)}
                 </span>
                 <span className="text-primary-600 bg-primary-50 px-3 py-1 rounded-full">
-                  ₹{freeShippingLeft.toLocaleString('en-IN')} away
+                  {formatPaise(freeShippingLeftPaise)} away
                 </span>
               </div>
 
@@ -404,14 +408,14 @@ export default function Cart() {
                 </div>
               </div>
             </div>
-          ) : (
+          ) : qualifiesForFreeShipping ? (
             <div className="bg-gradient-to-r from-green-500/10 to-emerald-500/10 border border-emerald-200/50 rounded-3xl p-5 shadow-sm flex items-center gap-4 text-emerald-800 font-bold">
               <div className="w-10 h-10 rounded-full bg-emerald-500 shadow-lg shadow-emerald-500/30 flex items-center justify-center text-white flex-shrink-0">
                 <Check className="w-5 h-5" />
               </div>
               <p>You've unlocked Free Shipping!</p>
             </div>
-          )}
+          ) : null}
 
           {/* Items List */}
           <div className="space-y-4">
@@ -488,16 +492,16 @@ export default function Cart() {
                       {/* Price */}
                       <div className="text-right">
                         <p className="text-xl font-bold text-neutral-900 tracking-tight">
-                          ₹{item.total.toLocaleString('en-IN')}
+                          {formatMoney(item.total)}
                         </p>
                         {item.price_changed && item.previous_price && (
                           <p className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full mt-1 inline-block">
-                            Was ₹{item.previous_price.toLocaleString('en-IN')}
+                            Was {formatMoney(item.previous_price)}
                           </p>
                         )}
                         {item.quantity > 1 && (
                           <p className="text-xs font-medium text-neutral-500 mt-0.5">
-                            ₹{item.price.toLocaleString('en-IN')} each
+                            {formatMoney(item.price)} each
                           </p>
                         )}
                       </div>
@@ -535,17 +539,17 @@ export default function Cart() {
             <div className="space-y-4 mb-6 text-sm font-medium text-neutral-600">
               <div className="flex justify-between items-center">
                 <span>Subtotal ({items.length} items)</span>
-                <span className="text-neutral-900 font-bold">₹{subtotal.toLocaleString('en-IN')}</span>
+                <span className="text-neutral-900 font-bold">{formatPaise(subtotalPaise)}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span>Shipping cost</span>
-                <span className={`font-bold ${shipping === 0 ? 'text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md' : 'text-neutral-900'}`}>{shipping === 0 ? 'FREE' : `₹${shipping}`}</span>
+                <span className={`font-bold ${shippingPaise === 0 ? 'text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md' : 'text-neutral-900'}`}>{shippingPaise === 0 ? 'FREE' : formatPaise(shippingPaise)}</span>
               </div>
             </div>
 
             <div className="flex justify-between items-end font-display font-bold text-neutral-900 border-t border-neutral-100 pt-6">
               <span className="text-lg">Total</span>
-              <span className="text-3xl text-primary-600 tracking-tight">₹{total.toLocaleString('en-IN')}</span>
+              <span className="text-3xl text-primary-600 tracking-tight">{formatPaise(totalPaise)}</span>
             </div>
             
             <p className="text-xs text-neutral-500 text-right mt-2 font-medium">Including all taxes</p>

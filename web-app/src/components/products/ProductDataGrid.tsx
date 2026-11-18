@@ -1,6 +1,7 @@
 import { DataGrid, GridColDef } from "@mui/x-data-grid";
 import { Edit, Trash2, Package } from "lucide-react";
 import { firstImage, ImageLike, thumbnailUrl } from '../../utils/images';
+import { formatPaise, toPaise } from "../../lib/money";
 
 type Product = {
     id: number;
@@ -150,20 +151,14 @@ export default function ProductDataGrid({
                     return <span className="text-neutral-400">N/A</span>;
                 }
 
-                const prices = variants?.map((v: any) => Number(v.price)) || [];
+                const prices: number[] = variants?.map((v: any) => toPaise(v.price)) || [];
                 const min = Math.min(...prices);
                 const max = Math.max(...prices);
 
-                const format = (val: number) =>
-                    `₹${val.toLocaleString("en-IN", {
-                        minimumFractionDigits: 0,
-                        maximumFractionDigits: 2,
-                    })}`;
-
                 const display =
                     min === max
-                        ? format(min)
-                        : `${format(min)} - ${format(max)}`;
+                        ? formatPaise(min)
+                        : `${formatPaise(min)} - ${formatPaise(max)}`;
 
                 return (
                     <span className="font-semibold text-neutral-900">

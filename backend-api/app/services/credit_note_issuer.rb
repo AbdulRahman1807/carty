@@ -106,8 +106,8 @@ class CreditNoteIssuer
     l = line.to_h.stringify_keys
     {
       "key" => l["key"], "hsn_code" => l["hsn_code"], "rate" => l["rate"],
-      "taxable_value" => portion(l["taxable_value"], ratio_before, ratio_after).to_f,
-      "tax" => portion(l["tax"], ratio_before, ratio_after).to_f
+      "taxable_value" => portion(l["taxable_value"], ratio_before, ratio_after),
+      "tax" => portion(l["tax"], ratio_before, ratio_after)
     }
   end
 end

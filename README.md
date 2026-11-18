@@ -134,6 +134,17 @@ A new store starts as a **draft**. The public sees a "coming soon" page with the
 
 ---
 
+## 💰 Money
+
+Amounts are exact everywhere; floating-point numbers never carry money.
+
+- **Database and Ruby**: `decimal(12, 2)` columns and `BigDecimal`, rounded half-up to the paisa (`ROUND_HALF_UP`). `PricingService`, `GstCalculator`, `ShippingCalculator` and the coupon checks return `BigDecimal`.
+- **API**: every amount is a decimal string in rupees (`"1899.5"`), the way Rails serialises `BigDecimal`. This covers orders, products, the cart, checkout quotes, coupons and store policies. The stored price breakdown (`orders.pricing_details`) holds the same strings; breakdowns saved before held numbers, and readers accept both.
+- **Razorpay**: amounts go to and come back from the gateway in whole paise. `Inr.to_paise` and `Inr.from_paise` (`app/models/inr.rb`) are the only conversions; `Inr.format` writes `₹12,34,567.50` for emails and messages.
+- **Frontend**: `src/lib/money.ts` reads amounts with `toPaise`, adds them in integer paise and shows them with `formatMoney` (`₹1,899`, or `₹1,899.50`; `showPaise` for invoices and order breakdowns). Prices typed in the admin are sent exactly as typed, with at most two decimals.
+
+---
+
 ## ⚙️ Store Configuration & Theming
 
 ### Configurable Without Code Changes

@@ -105,8 +105,7 @@ class CouponValidator
       # 6. Minimum eligible order subtotal
       min_subtotal_bd = BigDecimal((coupon.min_subtotal || 0).to_s)
       if eligible_subtotal_bd < min_subtotal_bd
-        formatted_min = format("%.2f", min_subtotal_bd)
-        return invalid_result(:minimum_not_met, "Order subtotal must be at least ₹#{formatted_min} to use this coupon", coupon)
+        return invalid_result(:minimum_not_met, "Order subtotal must be at least #{Inr.format(min_subtotal_bd)} to use this coupon", coupon)
       end
 
       # 7. Discount calculation

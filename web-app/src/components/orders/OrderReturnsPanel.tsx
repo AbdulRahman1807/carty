@@ -4,8 +4,11 @@ import { Undo2 } from 'lucide-react';
 import Button from '../ui/Button';
 import { useAuth } from '../../contexts/AuthContext';
 import { RETURN_STATUS_LABELS, ReturnsAPI, type OrderReturn } from '../../api/returns';
+import { formatMoney, paiseToDecimal, toPaise, type Money } from '../../lib/money';
 
-const money = (value: number | string) => `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (value: Money) => formatMoney(value, { showPaise: true });
+// The refund field accepts rupees with at most two decimals.
+const REFUND_INPUT = /^\d+(\.\d{1,2})?$/;
 const when = (iso?: string | null) =>
     iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 
@@ -58,7 +61,7 @@ export default function OrderReturnsPanel({ returns, onChanged }: { returns: Ord
                 await ReturnsAPI.reject(ret.id, note.trim());
                 toast.success('Return declined. The customer has been emailed the reason.');
             } else {
-                await ReturnsAPI.receive(ret.id, { restock: step.restock, refund_amount: Number(step.refund), notes: note.trim() || undefined });
+                await ReturnsAPI.receive(ret.id, { restock: step.restock, refund_amount: paiseToDecimal(toPaise(step.refund)), notes: note.trim() || undefined });
                 toast.success('Return received. The refund has been started.');
             }
             close();
@@ -72,9 +75,9 @@ export default function OrderReturnsPanel({ returns, onChanged }: { returns: Ord
 
     const refundInvalid = (ret: OrderReturn) => {
         if (step?.kind !== 'receive') return false;
-        const amount = Number(step.refund);
-        if (!Number.isFinite(amount) || amount < 0) return true;
-        return !isOwner && amount > Number(ret.refund_amount);
+        const refund = step.refund.trim();
+        if (!REFUND_INPUT.test(refund)) return true;
+        return !isOwner && toPaise(refund) > toPaise(ret.refund_amount);
     };
 
     return (
@@ -184,7 +187,7 @@ export default function OrderReturnsPanel({ returns, onChanged }: { returns: Ord
                                 {ret.status === 'approved' && (
                                     <Button
                                         size="sm"
-                                        onClick={() => start(ret, { kind: 'receive', refund: String(Number(ret.refund_amount).toFixed(2)), restock: true })}
+                                        onClick={() => start(ret, { kind: 'receive', refund: paiseToDecimal(toPaise(ret.refund_amount)), restock: true })}
                                     >
                                         Items received
                                     </Button>

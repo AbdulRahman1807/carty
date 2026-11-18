@@ -7,11 +7,12 @@ export interface CartItem {
     product_name: string;
     variant_name?: string;
     quantity: number;
-    price: number;
-    total: number;
+    /** Rupees as an exact decimal string ("1899.5"); see lib/money. */
+    price: string;
+    total: string;
     image?: string;
     price_changed?: boolean;
-    previous_price?: number;
+    previous_price?: string | null;
     is_available?: boolean;
     unavailable_reason?: string;
 }

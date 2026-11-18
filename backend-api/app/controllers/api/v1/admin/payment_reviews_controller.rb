@@ -40,7 +40,7 @@ module Api
             payment_id: payment.id,
             order_id: payment.order_id,
             order_number: payment.order.order_number,
-            amount: payment.amount.to_f,
+            amount: payment.amount,
             currency: payment.currency,
             status: payment.status,
             gateway_payment_id: payment.gateway_payment_id,
@@ -48,7 +48,7 @@ module Api
             requires_manual_review: payment.requires_manual_review,
             financial_discrepancy: payment.financial_discrepancy,
             review_reason: payment.gateway_response.to_h["review_reason"],
-            refundable_amount: payment.remaining_refundable_amount.to_f,
+            refundable_amount: payment.remaining_refundable_amount,
             created_at: payment.created_at,
           }
         end

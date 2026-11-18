@@ -8,6 +8,7 @@ import { addWishlistListener, getWishlist, toggleWishlistItem } from '../utils/w
 import { getProductRoute, ROUTES } from '../config/routes.constants';
 import ResponsiveImage from './ui/ResponsiveImage';
 import { firstImage, ImageLike, thumbnailUrl } from '../utils/images';
+import { formatMoney, type Money } from '../lib/money';
 
 interface ProductCardProps {
   id?: string;
@@ -15,7 +16,7 @@ interface ProductCardProps {
   slug: string;
   variantId?: string | number;
   name?: string;
-  price?: number;
+  price: Money;
   stock?: number;
   image?: string;
   images?: ImageLike[];
@@ -29,7 +30,7 @@ export default function ProductCard({
   slug,
   variantId,
   name = "Product Name",
-  price = 999,
+  price,
   stock = 0,
   image,
   images,
@@ -235,7 +236,7 @@ export default function ProductCard({
 
           {/* Price */}
           <span className="text-xl font-bold text-indigo-600 whitespace-nowrap">
-            ₹{price.toLocaleString('en-IN')}
+            {formatMoney(price)}
           </span>
 
           {/* Add to Cart */}

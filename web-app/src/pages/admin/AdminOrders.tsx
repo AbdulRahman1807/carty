@@ -12,6 +12,7 @@ import OrderDetailsModal from "../../components/orders/OrderDetailsModal";
 import AddOrderModal from "../../components/orders/AddOrderModal";
 import OrderAPI, { Order } from "../../api/order";
 import { apiErrorMessage } from "../../utils/apiError";
+import { formatPaise, sumPaise, toPaise } from "../../lib/money";
 
 export default function AdminOrders() {
     const [page, setPage] = useState(1);
@@ -64,7 +65,9 @@ export default function AdminOrders() {
     const totalOrders = meta?.total_count ?? 0;
     const pendingOrders = meta?.pending_count ?? orders.filter(o => o?.status === "pending").length;
     const completedOrders = meta?.completed_count ?? orders.filter(o => o?.status === "delivered").length;
-    const totalRevenue = meta?.total_revenue ?? orders.filter(o => o?.payment_status === "paid").reduce((acc, o) => acc + Number(o?.total ?? 0), 0);
+    const totalRevenuePaise = meta?.total_revenue != null
+        ? toPaise(meta.total_revenue)
+        : sumPaise(orders.filter(o => o?.payment_status === "paid").map(o => o.total));
 
     return (
         <div className="space-y-6">
@@ -129,8 +132,8 @@ export default function AdminOrders() {
                     <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 to-indigo-400 opacity-80`} />
                     <div className="flex items-start justify-between">
                         <div>
-                            <p className="text-sm font-medium text-neutral-500 mb-1">Revenue (Page)</p>
-                            <p className="text-3xl font-display font-bold text-neutral-900 tracking-tight">₹{totalRevenue.toFixed(2)}</p>
+                            <p className="text-sm font-medium text-neutral-500 mb-1">Revenue from paid orders</p>
+                            <p className="text-3xl font-display font-bold text-neutral-900 tracking-tight">{formatPaise(totalRevenuePaise, { showPaise: true })}</p>
                         </div>
                         <div className="p-3 rounded-xl bg-indigo-50 transition-transform duration-300 group-hover:scale-110">
                             <TrendingUp className="w-6 h-6 text-indigo-600" />

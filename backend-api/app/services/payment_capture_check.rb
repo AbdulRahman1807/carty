@@ -54,7 +54,7 @@ class PaymentCaptureCheck
   private
 
   def expected_paise
-    (@payment.amount.to_d * 100).round.to_i
+    Inr.to_paise(@payment.amount)
   end
 
   # Strict: id, order_id, amount and currency must all be present and match.

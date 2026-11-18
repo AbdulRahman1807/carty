@@ -1,5 +1,9 @@
 import type { OrderReturn } from './returns';
 import { apiService } from "./apiService";
+import type { Money } from '../lib/money';
+
+// Amounts are rupees as exact decimal strings ("1899.5"), as Rails serialises decimal columns;
+// read them with lib/money (toPaise / formatMoney), never with arithmetic on the raw value.
 
 export interface OrderItem {
     id: number;
@@ -8,9 +12,9 @@ export interface OrderItem {
     product_name: string;
     variant_name?: string;
     product_description?: string;
-    price: number;
+    price: Money;
     quantity: number;
-    total: number;
+    total: Money;
     product?: any;
 }
 
@@ -19,14 +23,14 @@ export interface RefundOperation {
     payment_id: number;
     order_id?: number;
     order_number?: string;
-    amount: number;
+    amount: Money;
     currency: string;
     status: "requested" | "submitted" | "rate_limited" | "reconciliation_needed" | "processed" | "failed";
     gateway_refund_id?: string;
     reason?: string;
     idempotency_key?: string;
     financial_discrepancy: boolean;
-    discrepancy_amount: number;
+    discrepancy_amount: Money;
     requires_manual_review: boolean;
     manual_review_reason?: string;
     last_gateway_status?: string;
@@ -40,14 +44,14 @@ export interface RefundOperation {
 export interface Payment {
     id: number;
     order_id: number;
-    amount: number;
+    amount: Money;
     currency: string;
     status: string;
     provider: string;
     gateway_payment_id?: string;
     payment_reference?: string;
     gateway_order_id?: string;
-    total_refunded_amount: number;
+    total_refunded_amount: Money;
     financial_discrepancy: boolean;
     requires_manual_review: boolean;
     last_refund_audited_at?: string;
@@ -61,12 +65,12 @@ export interface CreditNote {
     credit_note_number: string;
     issued_at: string;
     original_invoice_number: string;
-    amount: number | string;
-    taxable_value: number | string;
-    tax_amount: number | string;
-    cgst: number | string;
-    sgst: number | string;
-    igst: number | string;
+    amount: Money;
+    taxable_value: Money;
+    tax_amount: Money;
+    cgst: Money;
+    sgst: Money;
+    igst: Money;
     reason?: string | null;
 }
 
@@ -76,12 +80,12 @@ export interface Order {
     status: "pending" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled" | "payment_requires_review"
         | "return_requested" | "return_approved" | "return_rejected" | "returned";
     payment_status: "unpaid" | "paid" | "refunded" | "partially_refunded";
-    subtotal: number;
-    discount?: number;
+    subtotal: Money;
+    discount?: Money;
     coupon_code?: string;
-    tax: number;
-    shipping_fee: number;
-    total: number;
+    tax: Money;
+    shipping_fee: Money;
+    total: Money;
     pricing_details?: any;
     invoice_number?: string | null;
     invoiced_at?: string | null;
@@ -125,7 +129,7 @@ const OrderAPI = {
                 per_page: number;
                 total_pages: number;
                 total_count: number;
-                total_revenue?: number;
+                total_revenue?: Money;
                 pending_count?: number;
                 completed_count?: number;
             };

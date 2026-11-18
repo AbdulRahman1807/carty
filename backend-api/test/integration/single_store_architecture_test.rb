@@ -434,8 +434,8 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
     assert_not_nil meta
 
     # Revenue must only sum paid orders (109.00 + 88.50 = 197.50), NOT unpaid (118.00)
-    expected_paid_revenue = (order_paid_confirmed.total + order_delivered.total).to_f
-    assert_in_delta expected_paid_revenue, meta["total_revenue"], 0.01
+    expected_paid_revenue = order_paid_confirmed.total + order_delivered.total
+    assert_equal expected_paid_revenue, BigDecimal(meta["total_revenue"])
 
     assert meta["pending_count"] >= 1
     assert meta["completed_count"] >= 1

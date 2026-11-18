@@ -75,12 +75,12 @@ describe('Store Guest Cart Storage Namespacing & Isolation', () => {
     assert.equal(alphaCart.items.length, 1);
     assert.equal(alphaCart.items[0].product_name, 'Alpha Wireless Headset');
     assert.equal(alphaCart.items[0].quantity, 2);
-    assert.equal(alphaCart.items[0].total, 3000);
+    assert.equal(alphaCart.items[0].total, '3000.00');
 
     assert.equal(betaCart.items.length, 1);
     assert.equal(betaCart.items[0].product_name, 'Beta Sound Pro');
     assert.equal(betaCart.items[0].quantity, 1);
-    assert.equal(betaCart.items[0].total, 2500);
+    assert.equal(betaCart.items[0].total, '2500.00');
   });
 
   it('clearing one store guest cart does not affect another store cart', () => {

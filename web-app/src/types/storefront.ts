@@ -1,3 +1,4 @@
+import type { Money } from '../lib/money';
 // web-app/src/types/storefront.ts
 
 import type { ResponsiveImageData } from '../utils/images';
@@ -77,10 +78,12 @@ export interface StorefrontLegal {
 }
 
 export interface StorefrontPolicies {
-  free_shipping_threshold: number;
+  /** Amounts are rupees as exact decimal strings ("999.0"); read them with lib/money. */
+  free_shipping_threshold: Money;
   return_window_days: number;
-  shipping_flat_rate?: number;
-  tax_rate?: number;
+  shipping_flat_rate?: Money;
+  /** GST rate as a fraction ("0.18"). */
+  tax_rate?: string | number;
   prices_include_tax?: boolean;
 }
 
