@@ -14,6 +14,7 @@ import { getCategoryRoute, ROUTES } from '../config/routes.constants';
 import { SafeHtml } from '../components/common/SafeHtml';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
 import { ResponsiveImageData, thumbnailUrl, toImageData } from '../utils/images';
+import { formatMoney, toPaise } from '../lib/money';
 
 const NO_IMAGE = 'https://placehold.co/600x600?text=No+Image';
 
@@ -23,7 +24,7 @@ interface ProductDetailProps {
 }
 
 const cheapestVariant = (product: Product): ProductVariant | null =>
-  [...(product.variants ?? [])].sort((a, b) => Number(a.price) - Number(b.price))[0] ?? null;
+  [...(product.variants ?? [])].sort((a, b) => toPaise(a.price) - toPaise(b.price))[0] ?? null;
 
 export default function ProductDetail({ product }: ProductDetailProps) {
   const id = String(product.id);
@@ -225,7 +226,7 @@ export default function ProductDetail({ product }: ProductDetailProps) {
             {/* Price */}
             <div className="flex items-baseline gap-3 mb-5">
               <span className="text-2xl sm:text-3xl font-bold text-indigo-600">
-                {selectedVariant ? `₹${selectedVariant.price.toLocaleString('en-IN')}` : 'Unavailable'}
+                {selectedVariant ? formatMoney(selectedVariant.price) : 'Unavailable'}
               </span>
               {selectedVariant && selectedVariant.stock <= 5 && selectedVariant.stock > 0 && (
                 <span className="text-xs text-amber-600 font-bold px-2 py-0.5 bg-amber-50 border border-amber-200 rounded-full">
@@ -333,7 +334,7 @@ export default function ProductDetail({ product }: ProductDetailProps) {
             {/* Trust badges */}
             <div className="grid grid-cols-3 gap-3 border-t border-gray-100 pt-6">
               {[
-                { icon: Truck, label: 'Free Delivery', sub: `On orders over ₹${freeShippingThreshold}`, color: 'text-indigo-500 bg-indigo-50' },
+                { icon: Truck, label: 'Free Delivery', sub: `On orders over ${formatMoney(freeShippingThreshold)}`, color: 'text-indigo-500 bg-indigo-50' },
                 { icon: Shield, label: 'Secure Payment', sub: '100% protected', color: 'text-emerald-500 bg-emerald-50' },
                 { icon: RotateCcw, label: 'Easy Returns', sub: `${returnWindowDays}-day policy`, color: 'text-amber-500 bg-amber-50' },
               ].map((b, i) => (

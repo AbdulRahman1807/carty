@@ -6,6 +6,7 @@ import type {
   CartMergeRejectedItem,
 } from './cartService';
 import { getStoreSlugFromLocation } from '../utils/storeResolution';
+import { lineTotalPaise, paiseToDecimal, toPaise, type Money } from '../lib/money';
 
 const GUEST_CART_PREFIX = 'carty-guest-cart:';
 const GUEST_MIGRATION_ID_PREFIX = 'carty-migration-id:';
@@ -30,7 +31,7 @@ interface AddGuestCartItemInput {
   quantity: number;
   productName?: string;
   variantName?: string;
-  price?: number;
+  price?: Money;
   image?: string;
 }
 
@@ -71,13 +72,23 @@ function normalizeNumber(value: string | number | undefined, fallback = 0) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+// Prices are kept as the API sends them: exact decimal strings in rupees. Carts saved before
+// that held numbers, so stored values are normalised on read.
+function normalizeMoney(value: Money | null | undefined): string {
+  return paiseToDecimal(toPaise(value));
+}
+
+function lineTotal(price: Money, quantity: number): string {
+  return paiseToDecimal(lineTotalPaise(price, quantity));
+}
+
 function normalizeCart(items: GuestCartItem[]): CartResponse {
   return {
     id: 0,
     items: items.map((item, index) => ({
       ...item,
       id: index + 1,
-      total: Number((item.price * item.quantity).toFixed(2)),
+      total: lineTotal(item.price, item.quantity),
     })),
   };
 }
@@ -131,8 +142,8 @@ function readItems(tenantSlug?: string | null): GuestCartItem[] {
         product_name: item.product_name ?? 'Product',
         variant_name: item.variant_name ?? '',
         quantity,
-        price: normalizeNumber(item.price),
-        total: normalizeNumber(item.total),
+        price: normalizeMoney(item.price),
+        total: normalizeMoney(item.total),
         image: item.image ?? '',
         attempted_quantity: attemptedQty,
       };
@@ -165,7 +176,7 @@ export function consolidateGuestItems(items: GuestCartItem[]): GuestCartItem[] {
     const pvId = normalizeNumber(item.product_variant_id);
     const key = `${pId}:${pvId}`;
     const qty = Math.max(1, normalizeNumber(item.quantity, 1));
-    const price = normalizeNumber(item.price);
+    const price = normalizeMoney(item.price);
 
     let itemAttempted = 0;
     if (item.attempted_quantity !== undefined && item.attempted_quantity !== null) {
@@ -181,7 +192,7 @@ export function consolidateGuestItems(items: GuestCartItem[]): GuestCartItem[] {
 
     if (existing) {
       existing.quantity += qty;
-      existing.total = Number((existing.price * existing.quantity).toFixed(2));
+      existing.total = lineTotal(existing.price, existing.quantity);
       // Accumulate attempted quantities across duplicate entries
       existing.attempted_quantity = (existing.attempted_quantity || 0) + itemAttempted;
       existing.attempted_quantity = Math.max(0, Math.min(existing.quantity, existing.attempted_quantity));
@@ -192,7 +203,7 @@ export function consolidateGuestItems(items: GuestCartItem[]): GuestCartItem[] {
         product_variant_id: pvId,
         quantity: qty,
         price,
-        total: Number((price * qty).toFixed(2)),
+        total: lineTotal(price, qty),
         attempted_quantity: itemAttempted,
       });
       delete (map.get(key) as any).attempted;
@@ -229,7 +240,7 @@ export const guestCart = {
 
     if (existingItem) {
       existingItem.quantity += input.quantity;
-      existingItem.total = Number((existingItem.price * existingItem.quantity).toFixed(2));
+      existingItem.total = lineTotal(existingItem.price, existingItem.quantity);
       // Invariant: preserve existing attempted_quantity, do not reset!
       existingItem.attempted_quantity = Math.max(
         0,
@@ -243,8 +254,8 @@ export const guestCart = {
         product_name: input.productName ?? 'Product',
         variant_name: input.variantName,
         quantity: Math.max(1, input.quantity),
-        price: normalizeNumber(input.price),
-        total: Number((normalizeNumber(input.price) * Math.max(1, input.quantity)).toFixed(2)),
+        price: normalizeMoney(input.price),
+        total: lineTotal(input.price ?? 0, Math.max(1, input.quantity)),
         image: input.image,
         attempted_quantity: 0,
       });
@@ -269,7 +280,7 @@ export const guestCart = {
       return {
         ...item,
         quantity: newQty,
-        total: Number((item.price * newQty).toFixed(2)),
+        total: lineTotal(item.price, newQty),
         attempted_quantity: Math.max(0, Math.min(newQty, item.attempted_quantity || 0)),
       };
     });
@@ -327,7 +338,7 @@ export const guestCart = {
       if (!bought) return [item];
       const left = item.quantity - bought;
       remaining.set(item.product_variant_id, Math.max(0, bought - item.quantity));
-      return left > 0 ? [{ ...item, quantity: left, total: Number((item.price * left).toFixed(2)) }] : [];
+      return left > 0 ? [{ ...item, quantity: left, total: lineTotal(item.price, left) }] : [];
     });
 
     writeItems(items, tenantSlug);
@@ -594,7 +605,7 @@ export const guestCart = {
       reconciled.push({
         ...item,
         quantity: qNew,
-        total: Number((item.price * qNew).toFixed(2)),
+        total: lineTotal(item.price, qNew),
         attempted_quantity: aNew,
       });
     }
@@ -660,7 +671,7 @@ export const guestCart = {
           consolidated.splice(targetIndex, 1);
         } else {
           item.quantity -= qtyAdded;
-          item.total = Number((item.price * item.quantity).toFixed(2));
+          item.total = lineTotal(item.price, item.quantity);
           if (item.attempted_quantity !== undefined) {
             item.attempted_quantity = Math.max(0, Math.min(item.quantity, item.attempted_quantity - qtyAdded));
           }

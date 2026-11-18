@@ -3,7 +3,8 @@ import { ArrowDown, ArrowUp, Plus, Search, X } from 'lucide-react';
 import { toast } from 'react-toastify/unstyled';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
-import { formatCurrency } from '../ui/Price';
+import { formatPaise } from '../../lib/money';
+import { pricesInPaise } from '../../lib/seo';
 import {
     adminContentApi,
     AdminCollection,
@@ -25,8 +26,9 @@ interface CollectionEditorProps {
     onCancel: () => void;
 }
 
+// Lowest variant price in paise, or null when no variant has one.
 const lowestPrice = (product: Product) => {
-    const prices = (product.variants ?? []).map((v) => Number(v.price)).filter((p) => Number.isFinite(p));
+    const prices = pricesInPaise(product.variants ?? []);
     return prices.length ? Math.min(...prices) : null;
 };
 
@@ -41,7 +43,7 @@ function ProductLine({ product, children }: { product: Product; children?: React
             <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-neutral-900 truncate">{product.name}</p>
                 <p className="text-xs text-neutral-500">
-                    {price !== null ? formatCurrency(price) : 'No price'}
+                    {price !== null ? formatPaise(price) : 'No price'}
                     {product.status !== 'active' && <span className="ml-2 text-amber-700">Hidden from shoppers ({product.status})</span>}
                 </p>
             </div>

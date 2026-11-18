@@ -1,5 +1,6 @@
 import { Undo2 } from 'lucide-react';
 import { RETURN_STATUS_LABELS, type OrderReturn } from '../../api/returns';
+import { formatMoney, type Money } from '../../lib/money';
 
 /** What happens next, per status, in the customer's words. */
 const NEXT_STEP: Partial<Record<OrderReturn['status'], string>> = {
@@ -18,7 +19,7 @@ const STATUS_STYLE: Record<OrderReturn['status'], string> = {
     cancelled: 'bg-neutral-50 text-neutral-600 border-neutral-200',
 };
 
-const money = (value: number | string) => `₹${Number(value).toLocaleString('en-IN')}`;
+const money = (value: Money) => formatMoney(value);
 
 /** The customer's return requests for one order, newest first, inside the order card. */
 export default function OrderReturnSummary({ returns }: { returns: OrderReturn[] }) {

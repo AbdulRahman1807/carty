@@ -139,7 +139,7 @@ class RefundService
     end
 
     # PHASE 2: Remote Gateway HTTP Dispatch OUTSIDE database row locks
-    amount_paise = (refund_op.amount * 100).round.to_i
+    amount_paise = Inr.to_paise(refund_op.amount)
     refund_resp = nil
 
     begin

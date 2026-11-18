@@ -18,6 +18,7 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { toast } from 'react-toastify/unstyled';
 import { includedGstNote, isTaxInclusive } from '../utils/tax';
 import { firstImage, ImageLike, thumbnailUrl } from '../utils/images';
+import { formatMoney, toPaise, type Money } from '../lib/money';
 
 export interface OrderItem {
   id: number;
@@ -279,11 +280,7 @@ export default function OrderConfirmation() {
     }
   };
 
-  const formatPrice = (val: string | number | undefined) => {
-    const num = Number(val);
-    if (!Number.isFinite(num)) return '₹0.00';
-    return `₹${num.toFixed(2)}`;
-  };
+  const formatPrice = (val: Money | undefined) => formatMoney(val, { showPaise: true });
 
   const getItemImage = (item: OrderItem) => thumbnailUrl(firstImage(item.product?.images)) ?? null;
 
@@ -585,7 +582,7 @@ export default function OrderConfirmation() {
                   <span className="font-medium text-neutral-900">{formatPrice(order.subtotal)}</span>
                 </div>
 
-                {Number(order.discount) > 0 && (
+                {toPaise(order.discount) > 0 && (
                   <div className="flex justify-between text-emerald-600 font-medium">
                     <span>Discount {order.coupon_code ? `(${order.coupon_code})` : ''}</span>
                     <span>-{formatPrice(order.discount)}</span>
@@ -602,7 +599,7 @@ export default function OrderConfirmation() {
                 <div className="flex justify-between text-neutral-600">
                   <span>Shipping & Delivery</span>
                   <span className="font-medium text-neutral-900">
-                    {Number(order.shipping_fee) === 0 ? (
+                    {toPaise(order.shipping_fee) === 0 ? (
                       <span className="text-emerald-600 font-bold uppercase text-xs">Free Shipping</span>
                     ) : (
                       formatPrice(order.shipping_fee)
@@ -616,7 +613,7 @@ export default function OrderConfirmation() {
                     {formatPrice(order.total)}
                   </span>
                 </div>
-                {Number(order.tax) > 0 && isTaxInclusive(order) && (
+                {toPaise(order.tax) > 0 && isTaxInclusive(order) && (
                   <p className="-mt-1 text-right text-xs text-neutral-500">{includedGstNote(order.tax)}</p>
                 )}
               </div>

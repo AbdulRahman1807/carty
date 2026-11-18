@@ -63,8 +63,8 @@ module Api
             name: product.name,
             category_id: product.category_id,
             category_name: product.category&.name,
-            min_price: min_price&.to_f,
-            max_price: max_price&.to_f,
+            min_price: min_price,
+            max_price: max_price,
             image_url: thumbnail_url
           }
         end

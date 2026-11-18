@@ -1,57 +1,30 @@
 import { HTMLAttributes } from 'react';
+import { formatPaise, toPaise, type Money } from '../../lib/money';
 
 export interface PriceProps extends HTMLAttributes<HTMLDivElement> {
-  amount: number | string;
-  originalAmount?: number | string;
-  currency?: string;
-  locale?: string;
+  amount: Money;
+  originalAmount?: Money;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   showDiscountBadge?: boolean;
-}
-
-export function formatCurrency(
-  value: number | string,
-  currency: string = 'INR',
-  locale: string = 'en-IN'
-): string {
-  const num = typeof value === 'string' ? parseFloat(value) : value;
-  if (isNaN(num)) return '₹0.00';
-
-  try {
-    return new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency: currency,
-      maximumFractionDigits: 2,
-      minimumFractionDigits: num % 1 === 0 ? 0 : 2,
-    }).format(num);
-  } catch {
-    return `₹${num.toFixed(2)}`;
-  }
 }
 
 export default function Price({
   amount,
   originalAmount,
-  currency = 'INR',
-  locale = 'en-IN',
   size = 'md',
   showDiscountBadge = false,
   className = '',
   ...props
 }: PriceProps) {
-  const currentNum = typeof amount === 'string' ? parseFloat(amount) : amount;
-  const originalNum = originalAmount !== undefined
-    ? typeof originalAmount === 'string'
-      ? parseFloat(originalAmount)
-      : originalAmount
-    : undefined;
+  const currentPaise = toPaise(amount);
+  const originalPaise = originalAmount !== undefined ? toPaise(originalAmount) : undefined;
 
-  const formattedCurrent = formatCurrency(currentNum, currency, locale);
-  const formattedOriginal = originalNum !== undefined ? formatCurrency(originalNum, currency, locale) : null;
+  const formattedCurrent = formatPaise(currentPaise);
+  const formattedOriginal = originalPaise !== undefined ? formatPaise(originalPaise) : null;
 
-  const hasDiscount = originalNum !== undefined && originalNum > currentNum;
+  const hasDiscount = originalPaise !== undefined && originalPaise > currentPaise;
   const discountPercent = hasDiscount
-    ? Math.round(((originalNum - currentNum) / originalNum) * 100)
+    ? Math.round(((originalPaise - currentPaise) / originalPaise) * 100)
     : 0;
 
   const sizeClasses = {

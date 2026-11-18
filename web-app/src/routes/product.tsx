@@ -3,9 +3,10 @@ import type { Route } from './+types/product';
 import ProductDetail from '../pages/ProductDetail';
 import type { Product } from '../types/product';
 import { apiGetOrNotFound } from '../lib/api.server';
-import { privatePageMeta, breadcrumbJsonLd, pageMeta, plainText, productJsonLd, productShareImage } from '../lib/seo';
+import { privatePageMeta, breadcrumbJsonLd, pageMeta, plainText, pricesInPaise, productJsonLd, productShareImage } from '../lib/seo';
 import { siteFromMatches } from '../lib/site';
 import { getCategoryRoute, getProductRoute } from '../config/routes.constants';
+import { paiseToDecimal } from '../lib/money';
 
 /**
  * /products/:slug. The API also accepts an old slug or an id; those answer with a permanent
@@ -29,7 +30,7 @@ export const meta: Route.MetaFunction = ({ data, matches }) => {
     if (product.category?.slug) crumbs.push({ name: product.category.name, path: getCategoryRoute(product.category.slug) });
     crumbs.push({ name: product.name, path });
 
-    const prices = (product.variants ?? []).map((v) => Number(v.price)).filter(Number.isFinite);
+    const prices = pricesInPaise(product.variants ?? []);
     const tags = pageMeta(site, {
         title: product.name,
         description: plainText(product.description) || `Buy ${product.name} at ${site.storeName}.`,
@@ -39,7 +40,7 @@ export const meta: Route.MetaFunction = ({ data, matches }) => {
         jsonLd: [productJsonLd(product, site, path), breadcrumbJsonLd(site, crumbs)],
     });
     if (prices.length) {
-        tags.push({ property: 'product:price:amount', content: Math.min(...prices).toFixed(2) });
+        tags.push({ property: 'product:price:amount', content: paiseToDecimal(Math.min(...prices)) });
         tags.push({ property: 'product:price:currency', content: 'INR' });
     }
     return tags;

@@ -34,7 +34,7 @@ class Api::V1::CouponsControllerTest < ActionDispatch::IntegrationTest
     assert_equal true, body["data"]["valid"]
     assert_equal coupon.id, body["data"]["coupon_id"]
     assert_equal "VALID15", body["data"]["code"]
-    assert_equal 15.0, body["data"]["discount_value"]
+    assert_equal BigDecimal("15"), BigDecimal(body["data"]["discount_value"])
 
     # Verify NO redemption was persisted
     assert_equal initial_redemptions, coupon.reload.redemptions_count

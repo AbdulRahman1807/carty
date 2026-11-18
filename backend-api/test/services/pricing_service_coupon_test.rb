@@ -44,9 +44,9 @@ class PricingServiceCouponTest < ActiveSupport::TestCase
 
     # Verify snapshot
     snapshot = result[:pricing_details]
-    assert_equal "DISCOUNT10", snapshot[:coupon][:code]
-    assert_equal 6.00, snapshot[:coupon][:discount_amount]
-    assert_equal "percentage", snapshot[:coupon][:discount_type]
+    assert_equal "DISCOUNT10", snapshot["coupon"]["code"]
+    assert_equal BigDecimal("6.00"), BigDecimal(snapshot["coupon"]["discount_amount"])
+    assert_equal "percentage", snapshot["coupon"]["discount_type"]
   end
 
   test "calculates order with fixed amount coupon" do
@@ -95,7 +95,7 @@ class PricingServiceCouponTest < ActiveSupport::TestCase
     assert_equal 119.96, result[:subtotal]
     assert_equal 30.0, result[:discount]
     assert_equal 0.0, result[:shipping_fee], "Free shipping must qualify based on gross subtotal"
-    assert result[:pricing_details][:shipping_details][:free_shipping]
+    assert result[:pricing_details]["shipping_details"]["free_shipping"]
   end
 
   test "invalid or expired coupon raises PricingError and cannot reduce payable amount" do
@@ -148,6 +148,6 @@ class PricingServiceCouponTest < ActiveSupport::TestCase
     # Must preserve the historical discount and not fail on inactive coupon
     assert_equal 59.98, recalc[:subtotal]
     assert_equal 15.0, recalc[:discount]
-    assert_equal "OLDCOUPON", recalc[:pricing_details][:coupon][:code]
+    assert_equal "OLDCOUPON", recalc[:pricing_details]["coupon"]["code"]
   end
 end

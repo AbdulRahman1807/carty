@@ -1,5 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const read = (file) => fs.readFileSync(path.resolve(file), 'utf-8');
 
 describe('Design System UI Primitives', () => {
   it('exports all UI primitives from central barrel index.ts', async () => {
@@ -26,28 +30,13 @@ describe('Design System UI Primitives', () => {
     assert.ok(UI.EmptyState, 'EmptyState should be exported');
     assert.ok(UI.ErrorState, 'ErrorState should be exported');
     assert.ok(UI.Price, 'Price should be exported');
-    assert.ok(UI.formatCurrency, 'formatCurrency should be exported');
+    assert.equal(UI.formatCurrency, undefined, 'money is formatted by lib/money, not a second formatter');
   });
 
-  it('formatCurrency correctly formats INR amounts and handles invalid values safely', async () => {
-    const { formatCurrency } = await import('../src/components/ui/Price.tsx');
-
-    // Numbers
-    const price1 = formatCurrency(49.99);
-    assert.match(price1, /49\.99/);
-    assert.match(price1, /₹/);
-
-    // Integer amounts
-    const price2 = formatCurrency(100);
-    assert.match(price2, /100/);
-
-    // String input
-    const price3 = formatCurrency('1499.50');
-    assert.match(price3, /1,499\.5/);
-
-    // Invalid or zero input
-    const price4 = formatCurrency('invalid');
-    assert.match(price4, /0\.00/);
+  it('Price formats through lib/money', () => {
+    const price = read('src/components/ui/Price.tsx');
+    assert.match(price, /from '\.\.\/\.\.\/lib\/money'/);
+    assert.doesNotMatch(price, /parseFloat|toFixed/);
   });
 
   it('Card subcomponents are valid functions', async () => {

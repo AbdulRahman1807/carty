@@ -1,6 +1,7 @@
 import { DataGrid, GridColDef } from "@mui/x-data-grid";
 import { Eye, Clock, CheckCircle, Truck, Check, XCircle, CreditCard, User } from "lucide-react";
 import { Order } from "../../api/order";
+import { formatMoney } from "../../lib/money";
 
 type Props = {
     rows: Order[];
@@ -77,7 +78,7 @@ export default function OrderDataGrid({
             width: 120,
             renderCell: (params) => (
                 <span className="font-bold text-neutral-900">
-                    ₹{Number(params.value ?? 0).toFixed(2)}
+                    {formatMoney(params.value, { showPaise: true })}
                 </span>
             ),
         },

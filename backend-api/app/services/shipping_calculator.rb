@@ -195,8 +195,8 @@ class ShippingCalculator
           serviceable: true,
           error_message: nil,
           details: {
-            threshold: effective_threshold.to_f,
-            subtotal: subtotal_bd.to_f,
+            threshold: effective_threshold,
+            subtotal: subtotal_bd,
           },
           logistics_tier: tier,
           estimated_delivery_days: sla[:days],
@@ -215,8 +215,8 @@ class ShippingCalculator
           error_message: nil,
           details: {
             zone: state,
-            base_rate: effective_flat_rate.to_f,
-            surcharge: effective_surcharge.to_f,
+            base_rate: effective_flat_rate,
+            surcharge: effective_surcharge,
           },
           logistics_tier: :remote,
           estimated_delivery_days: sla[:days],
@@ -232,8 +232,8 @@ class ShippingCalculator
         serviceable: true,
         error_message: nil,
         details: {
-          rate: effective_flat_rate.to_f,
-          free_shipping_threshold: effective_threshold&.to_f,
+          rate: effective_flat_rate,
+          free_shipping_threshold: effective_threshold,
         },
         logistics_tier: tier,
         estimated_delivery_days: sla[:days],

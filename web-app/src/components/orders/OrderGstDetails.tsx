@@ -1,8 +1,10 @@
 import { AlertTriangle, Info, Receipt } from "lucide-react";
 import type { Order } from "../../api/order";
 import { gstSummary } from "../../utils/tax";
+import { formatMoney, type Money } from "../../lib/money";
 
-const inr = (v: unknown) => `₹${(Number(v) || 0).toFixed(2)}`;
+// Tax documents always show paise.
+const inr = (v: Money | null | undefined) => formatMoney(v, { showPaise: true });
 
 const formatDate = (value?: string | null) => {
     if (!value) return null;

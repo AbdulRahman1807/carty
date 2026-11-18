@@ -555,7 +555,7 @@ module Api
         assert_equal "Premium Merino Wool Hoodie", first["name"]
         assert_equal @child_category.id, first["category_id"]
         assert_equal "Hoodies & Sweatshirts", first["category_name"]
-        assert_equal 89.99, first["min_price"]
+        assert_equal "89.99", first["min_price"]
       end
 
       test "autocomplete returns empty list when query is shorter than 2 chars" do

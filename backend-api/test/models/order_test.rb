@@ -313,7 +313,7 @@ class OrderTest < ActiveSupport::TestCase
     assert_equal 50.0, result[:shipping_fee], "Historical shipping fee must be preserved from pricing_details"
     assert_equal 16.2, result[:tax], "Historical tax rate must be preserved from pricing_details"
     assert_equal 156.2, result[:total]
-    assert_equal "standard_flat_rate", result[:pricing_details][:shipping_details][:rule_applied]
+    assert_equal "standard_flat_rate", result[:pricing_details]["shipping_details"]["rule_applied"]
   end
 
   test "cannot mutate price, quantity, or variant of order items on a paid or locked order" do

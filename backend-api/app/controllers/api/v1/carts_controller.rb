@@ -187,10 +187,10 @@ module Api
             product_name: product&.name,
             variant_name: variant&.name,
             quantity: item.quantity,
-            price: effective_price.to_f,
-            total: effective_total.to_f,
+            price: effective_price.to_d,
+            total: effective_total,
             price_changed: price_changed,
-            previous_price: (price_changed ? stored_price.to_f : nil),
+            previous_price: (price_changed ? stored_price.to_d : nil),
             is_available: is_available,
             unavailable_reason: unavailable_reason,
             image: (

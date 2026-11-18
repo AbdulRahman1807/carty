@@ -283,7 +283,7 @@ describe('Guest-to-User Cart Migration Flow & Failure Safety', () => {
     const itemA = updatedGuestCart.items.find((i) => i.product_id === 101 && i.product_variant_id === 201);
     assert.ok(itemA, 'Product A must remain in guest cart');
     assert.equal(itemA.quantity, 2, 'Product A quantity must be updated to unfulfilled remainder (5 - 3 = 2)');
-    assert.equal(itemA.total, 20, 'Product A line total must reflect remaining quantity (2 * 10 = 20)');
+    assert.equal(itemA.total, '20.00', 'Product A line total must reflect remaining quantity (2 * 10 = 20)');
 
     const itemB = updatedGuestCart.items.find((i) => i.product_id === 102 && i.product_variant_id === 202);
     assert.ok(itemB, 'Product B must remain in guest cart');
@@ -340,7 +340,7 @@ describe('Guest-to-User Cart Migration Flow & Failure Safety', () => {
     const item = cart.items[0];
     assert.equal(item.quantity, 3, 'Total quantity must be 2 + 1 = 3');
     assert.equal(item.attempted_quantity, 2, 'attempted_quantity must remain 2');
-    assert.equal(item.total, 30, 'Line total must be recalculated to 3 * 10 = 30');
+    assert.equal(item.total, '30.00', 'Line total must be recalculated to 3 * 10 = 30');
 
     // Calculate auto-migratable payload (quantity - attempted_quantity)
     const autoPayload = cart.items
@@ -381,7 +381,7 @@ describe('Guest-to-User Cart Migration Flow & Failure Safety', () => {
     const item = updated.items[0];
     assert.equal(item.quantity, 3, '4 - 1 = 3 remaining');
     assert.equal(item.attempted_quantity, 3, 'All remaining unfulfilled units are now marked attempted');
-    assert.equal(item.total, 30);
+    assert.equal(item.total, '30.00');
   });
 
   it('fully rejected fresh additions become attempted without changing previous residual quantities incorrectly', () => {
@@ -480,7 +480,7 @@ describe('Guest-to-User Cart Migration Flow & Failure Safety', () => {
     assert.equal(consolidated.length, 1, 'Must consolidate into a single line');
     assert.equal(consolidated[0].quantity, 6, 'Total quantity = 2 + 3 + 1 = 6');
     assert.equal(consolidated[0].attempted_quantity, 3, 'Accumulated attempted quantity = 2 + 0 + 1 = 3');
-    assert.equal(consolidated[0].total, 600);
+    assert.equal(consolidated[0].total, '600.00');
 
     const autoQty = consolidated[0].quantity - (consolidated[0].attempted_quantity || 0);
     assert.equal(autoQty, 3, 'Auto-migratable portion must be exactly 6 - 3 = 3');
@@ -669,7 +669,7 @@ describe('Comprehensive Guest-Cart Migration Reconciliation & Guard Tests', () =
     const item = reconciled.items[0];
     assert.equal(item.quantity, 1, 'Remaining quantity must be 2 - 1 = 1');
     assert.equal(item.attempted_quantity, 0, 'Fresh addition must not be marked attempted');
-    assert.equal(item.total, 10);
+    assert.equal(item.total, '10.00');
     assert.equal(item.quantity - (item.attempted_quantity || 0), 1, 'Must remain eligible for auto-migration');
 
     // Migration records cleared
@@ -753,7 +753,7 @@ describe('Comprehensive Guest-Cart Migration Reconciliation & Guard Tests', () =
     assert.equal(item.quantity, 4);
     // A_new = min(4, 2 + 1) = 3
     assert.equal(item.attempted_quantity, 3);
-    assert.equal(item.total, 60);
+    assert.equal(item.total, '60.00');
     // Remaining auto-migratable: 4 - 3 = 1
     assert.equal(item.quantity - (item.attempted_quantity || 0), 1);
   });
@@ -893,7 +893,7 @@ describe('Comprehensive Guest-Cart Migration Reconciliation & Guard Tests', () =
     const item = reconciled.items[0];
     assert.equal(item.quantity, 4, '5 - 1 = 4');
     assert.equal(item.attempted_quantity, 4, '3 + 1 = 4');
-    assert.equal(item.total, 40);
+    assert.equal(item.total, '40.00');
     assert.equal(item.quantity - (item.attempted_quantity || 0), 0);
   });
 

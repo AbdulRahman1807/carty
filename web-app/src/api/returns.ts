@@ -1,3 +1,4 @@
+import type { Money } from '../lib/money';
 import { apiService } from './apiService';
 
 /** A return request, as the customer and the store team see it. */
@@ -8,7 +9,7 @@ export interface OrderReturn {
     reason: string;
     /** What the customer wrote with the request. */
     customer_note?: string | null;
-    refund_amount: number | string;
+    refund_amount: Money;
     requested_at: string;
     actioned_at?: string | null;
     received_at?: string | null;
@@ -17,7 +18,7 @@ export interface OrderReturn {
         order_item_id: number;
         product_name: string;
         quantity: number;
-        price: number | string;
+        price: Money;
         reason?: string | null;
     }[];
     /** Store team only. */
@@ -75,7 +76,7 @@ export const ReturnsAPI = {
     },
 
     /** Store team: the items are back; restock them and refund. */
-    receive(returnId: number, payload: { restock: boolean; refund_amount?: number; notes?: string }) {
+    receive(returnId: number, payload: { restock: boolean; refund_amount?: string; notes?: string }) {
         return apiService.patch<OrderReturn>(`/order_returns/${returnId}/receive`, payload);
     },
 };

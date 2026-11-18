@@ -138,7 +138,7 @@ class PaymentRefundAuditService
 
     gateway_id = gateway_item["id"].to_s
     gateway_status = gateway_item["status"].to_s.downcase
-    amount = (gateway_item["amount"].to_d / 100).round(2)
+    amount = Inr.from_paise(gateway_item["amount"])
     notes = gateway_item["notes"] || {}
 
     order = payment.order

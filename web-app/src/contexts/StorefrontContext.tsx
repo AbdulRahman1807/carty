@@ -56,7 +56,7 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
     ],
   },
   policies: {
-    free_shipping_threshold: 999.0,
+    free_shipping_threshold: '999',
     return_window_days: 14,
   },
 };

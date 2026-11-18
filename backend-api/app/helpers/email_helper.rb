@@ -4,16 +4,7 @@
 module EmailHelper
   # ₹ with Indian digit grouping: 1234567.5 -> "₹12,34,567.50".
   def inr(amount)
-    value = BigDecimal((amount || 0).to_s).round(2, BigDecimal::ROUND_HALF_UP)
-    sign = value.negative? ? "-" : ""
-    rupees, paise = format("%.2f", value.abs).split(".")
-    grouped = if rupees.length > 3
-                head = rupees[0...-3].reverse.scan(/\d{1,2}/).join(",").reverse
-                "#{head},#{rupees[-3..]}"
-    else
-                rupees
-    end
-    "#{sign}₹#{grouped}.#{paise}"
+    Inr.format(amount)
   end
 
   def email_date(time)

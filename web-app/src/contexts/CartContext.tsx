@@ -3,11 +3,12 @@ import { cartService, CartResponse, CartItem, CartMergePayloadItem, CartMergeRej
 import { guestCart, GuestCartItem, PendingMigrationRecord } from '../services/guestCart';
 import { useAuth } from './AuthContext';
 import { useStorefront } from './StorefrontContext';
+import { sumPaise, type Money } from '../lib/money';
 
 interface AddToCartOptions {
     productName?: string;
     variantName?: string;
-    price?: number;
+    price?: Money;
     image?: string;
 }
 
@@ -20,7 +21,8 @@ interface CartContextType {
     cart: CartResponse | null;
     items: CartItem[];
     itemCount: number;
-    subtotal: number;
+    /** Sum of the line totals, in integer paise (see lib/money). */
+    subtotalPaise: number;
     isLoading: boolean;
     error: string | null;
     migrationNotice: MigrationNotice | null;
@@ -413,9 +415,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     const items = cart?.items || [];
     const itemCount = items.reduce((acc, item) => acc + item.quantity, 0);
-    // Backend provides totals already, but we can sum if needed.
-    // The cart items from backend have 'total' (price * qty).
-    const subtotal = items.reduce((acc, item) => acc + item.total, 0);
+    // Each line's total comes from the API (or the guest cart) as an exact decimal string.
+    const subtotalPaise = sumPaise(items.map((item) => item.total));
 
     return (
         <CartContext.Provider
@@ -423,7 +424,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 cart,
                 items,
                 itemCount,
-                subtotal,
+                subtotalPaise,
                 isLoading,
                 error,
                 migrationNotice,

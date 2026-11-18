@@ -72,7 +72,7 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "modern", config["theme"]
     assert_equal "#7c3aed", config["colors"]["primary"]
     assert_equal "Inter", config["typography"]["font_family"]
-    assert_equal 999.0, config["policies"]["free_shipping_threshold"]
+    assert_equal BigDecimal("999"), BigDecimal(config["policies"]["free_shipping_threshold"])
     assert_equal 14, config["policies"]["return_window_days"]
   end
 
@@ -285,7 +285,7 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     json = JSON.parse(response.body)
-    assert_match(/shipping_flat_rate must be non-negative/i, json["errors"].join)
+    assert_match(/shipping_flat_rate must be a non-negative amount/i, json["errors"].join)
     assert_match(/return_window_days must be a whole number between 0 and 90/i, json["errors"].join)
   end
 end

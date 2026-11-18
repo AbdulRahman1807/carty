@@ -15,6 +15,7 @@ import { z } from "zod";
 import { useUsers } from "../../hooks/useUsers";
 import { useProducts } from "../../hooks/useProduct";
 import { includedGstNote } from "../../utils/tax";
+import { formatPaise, lineTotalPaise, paiseToDecimal, toPaise, type Money } from "../../lib/money";
 
 /* ─── Schemas ───────────────────────────────────── */
 const orderItemSchema = z.object({
@@ -176,27 +177,27 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
   };
 
   /* ── Totals ── */
-  const subtotal = useMemo(() => {
+  const subtotalPaise = useMemo(() => {
     return draft.items.reduce((sum, item) => {
       const prod = products.find((p) => p.id === item.product_id);
       if (!prod) return sum;
-      let price = Number(prod.base_price ?? 0);
+      let price: Money = prod.base_price ?? 0;
       if (item.product_variant_id) {
         const variant = prod.variants?.find((v: any) => v.id === item.product_variant_id);
-        if (variant?.price) price = Number(variant.price);
+        if (variant?.price) price = variant.price;
       }
-      return sum + price * item.quantity;
+      return sum + lineTotalPaise(price, item.quantity);
     }, 0);
   }, [draft.items, products]);
 
   // Estimate only; the server computes authoritative GST. Prices are GST-inclusive.
-  const grossWithShipping = subtotal + draft.shipping_fee;
-  const taxAmount = grossWithShipping - grossWithShipping / 1.18;
-  const total = grossWithShipping;
+  const grossWithShippingPaise = subtotalPaise + toPaise(draft.shipping_fee);
+  const taxAmountPaise = Math.round(grossWithShippingPaise - grossWithShippingPaise / 1.18);
+  const totalPaise = grossWithShippingPaise;
 
   /* ── Save ── */
   const handleSave = () => {
-    const result = orderSchema.safeParse({ ...draft, tax: Math.round(taxAmount) });
+    const result = orderSchema.safeParse({ ...draft, tax: Math.round(taxAmountPaise / 100) });
     if (!result.success) {
       setErrors(result.error.flatten().fieldErrors);
       return;
@@ -206,7 +207,7 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
         user_id: draft.user_id,
         status: draft.status,
         payment_status: draft.payment_status,
-        tax: Math.round(taxAmount),
+        tax: Math.round(taxAmountPaise / 100),
         shipping_fee: draft.shipping_fee,
       },
       items: draft.items.map((i) => ({
@@ -454,7 +455,7 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
                     <div className="flex items-center justify-between text-slate-600">
                       <span>Subtotal</span>
                       <span className="font-semibold text-slate-900">
-                        ₹{subtotal.toFixed(2)}
+                        {formatPaise(subtotalPaise, { showPaise: true })}
                       </span>
                     </div>
 
@@ -480,12 +481,12 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
                   <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
                     <span className="text-sm font-bold text-slate-900">Total</span>
                     <span className="text-xl font-bold text-slate-900">
-                      ₹{total.toFixed(2)}
+                      {formatPaise(totalPaise, { showPaise: true })}
                     </span>
                   </div>
-                  {taxAmount > 0 && (
+                  {taxAmountPaise > 0 && (
                     <p className="mt-1 text-right text-xs text-slate-500">
-                      {includedGstNote(taxAmount)} (estimated at 18%)
+                      {includedGstNote(paiseToDecimal(taxAmountPaise))} (estimated at 18%)
                     </p>
                   )}
                 </div>

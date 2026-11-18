@@ -340,9 +340,9 @@ class Organization < ApplicationRecord
       missing_legal_disclosures: missing_legal_disclosures,
       announcement: (current = Announcement.current(id)) && AnnouncementBlueprint.render_as_hash(current),
       policies: {
-        free_shipping_threshold: eff_biz["free_shipping_threshold"].to_f,
-        shipping_flat_rate: eff_biz["shipping_flat_rate"].to_f,
-        tax_rate: eff_biz["tax_rate"].to_f,
+        free_shipping_threshold: decimal_setting(eff_biz["free_shipping_threshold"]),
+        shipping_flat_rate: decimal_setting(eff_biz["shipping_flat_rate"]),
+        tax_rate: decimal_setting(eff_biz["tax_rate"]),
         prices_include_tax: eff_biz["prices_include_tax"].nil? ? true : ActiveModel::Type::Boolean.new.cast(eff_biz["prices_include_tax"]),
         return_window_days: eff_biz["return_window_days"].to_i
       }
@@ -350,6 +350,11 @@ class Organization < ApplicationRecord
   end
 
   private
+
+  # A numeric store setting (an amount or a rate) as BigDecimal; unset or unreadable is zero.
+  def decimal_setting(value)
+    BigDecimal(value.to_s, exception: false) || BigDecimal("0")
+  end
 
   def normalize_slug
     self.slug = slug.to_s.strip.downcase if slug.present?
@@ -565,22 +570,20 @@ class Organization < ApplicationRecord
     end
 
     if business_settings.key?("shipping_flat_rate")
-      val = business_settings["shipping_flat_rate"]
-      if val.nil? || val.to_f < 0
-        errors.add(:business_settings, "shipping_flat_rate must be non-negative")
+      unless Inr.valid_amount?(business_settings["shipping_flat_rate"])
+        errors.add(:business_settings, "shipping_flat_rate must be a non-negative amount with at most two decimals")
       end
     end
 
     if business_settings.key?("free_shipping_threshold")
-      val = business_settings["free_shipping_threshold"]
-      if val.nil? || val.to_f < 0
-        errors.add(:business_settings, "free_shipping_threshold must be non-negative")
+      unless Inr.valid_amount?(business_settings["free_shipping_threshold"])
+        errors.add(:business_settings, "free_shipping_threshold must be a non-negative amount with at most two decimals")
       end
     end
 
     if business_settings.key?("tax_rate")
-      val = business_settings["tax_rate"]
-      if val.nil? || val.to_f < 0.0 || val.to_f > 1.0
+      rate = BigDecimal(business_settings["tax_rate"].to_s, exception: false)
+      if rate.nil? || rate.negative? || rate > 1
         errors.add(:business_settings, "tax_rate must be between 0.0 and 1.0")
       end
     end

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, History } from 'lucide-react';
 import { toast } from 'react-toastify/unstyled';
 import Button from '../ui/Button';
-import { formatCurrency } from '../ui/Price';
+import { formatMoney, type Money } from '../../lib/money';
 import { activityApi, ActivityCategory, ActivityEvent, ActivityPage } from '../../api/activity';
 import { apiErrorMessage } from '../../utils/apiError';
 import { ROLE_LABELS } from '../../utils/roles';
@@ -50,7 +50,7 @@ const details = (event: ActivityEvent): string[] => {
   const lines: string[] = [];
   Object.entries(MONEY_KEYS).forEach(([key, label]) => {
     const value = event.metadata[key];
-    if (value !== undefined && value !== null) lines.push(`${label}: ${formatCurrency(String(value))}`);
+    if (value !== undefined && value !== null) lines.push(`${label}: ${formatMoney(value as Money, { showPaise: true })}`);
   });
   if (typeof event.metadata.order_number === 'string' && event.subject?.type !== 'Order') lines.push(`Order ${event.metadata.order_number}`);
   if (typeof event.metadata.role === 'string') lines.push(`Role: ${ROLE_LABELS[event.metadata.role as UserRole] ?? event.metadata.role}`);

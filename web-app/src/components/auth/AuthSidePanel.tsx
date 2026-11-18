@@ -1,5 +1,6 @@
 import { Heart, MapPin, Package, Truck } from 'lucide-react';
 import { useStorefront } from '../../contexts/StorefrontContext';
+import { formatPaise, toPaise } from '../../lib/money';
 
 interface AuthSidePanelProps {
     /** One line under the store's name, e.g. what signing in is for. */
@@ -13,15 +14,15 @@ interface AuthSidePanelProps {
  */
 export default function AuthSidePanel({ intro }: AuthSidePanelProps) {
     const { config } = useStorefront();
-    const freeShippingOver = Number(config.policies?.free_shipping_threshold);
+    const freeShippingOverPaise = toPaise(config.policies?.free_shipping_threshold);
 
     const benefits = [
         { icon: Package, title: 'Your orders in one place', text: 'See every order and follow it from payment to delivery.' },
         { icon: MapPin, title: 'Faster checkout', text: 'Save your delivery addresses for next time.' },
         { icon: Heart, title: 'Your wishlist', text: 'Keep the products you like and come back to them later.' },
     ];
-    if (Number.isFinite(freeShippingOver) && freeShippingOver > 0) {
-        benefits.push({ icon: Truck, title: 'Free shipping', text: `On orders over ₹${freeShippingOver.toLocaleString('en-IN')}.` });
+    if (freeShippingOverPaise > 0) {
+        benefits.push({ icon: Truck, title: 'Free shipping', text: `On orders over ${formatPaise(freeShippingOverPaise)}.` });
     }
 
     return (

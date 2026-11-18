@@ -48,7 +48,7 @@ module Api
               per_page: orders.per_page,
               total_pages: orders.total_pages,
               total_count: orders.total_entries,
-              total_revenue: scope.where(payment_status: "paid").sum(:total).to_f,
+              total_revenue: scope.where(payment_status: "paid").sum(:total),
               pending_count: scope.where(status: "pending").count,
               completed_count: scope.where(status: "delivered").count
             }
@@ -356,7 +356,7 @@ module Api
             if expected_total_bd != actual_total_bd
               @order.errors.add(
                 :base,
-                "Price update detected: The total amount has changed from ₹#{expected_total_bd.to_f} to ₹#{actual_total_bd.to_f}. Please review the updated amount before completing payment."
+                "Price update detected: The total amount has changed from #{Inr.format(expected_total_bd)} to #{Inr.format(actual_total_bd)}. Please review the updated amount before completing payment."
               )
               raise ActiveRecord::Rollback
             end

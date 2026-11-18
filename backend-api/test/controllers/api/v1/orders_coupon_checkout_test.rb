@@ -33,8 +33,8 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
     subtotal = (29.99 * 2).round(2)
     expected_discount = (subtotal * 0.20).round(2)
 
-    assert_equal subtotal, body["data"]["subtotal"]
-    assert_equal expected_discount, body["data"]["discount"]
+    assert_equal subtotal.to_d, BigDecimal(body["data"]["subtotal"])
+    assert_equal expected_discount.to_d, BigDecimal(body["data"]["discount"])
     assert_equal "PREVIEW20", body["data"]["pricing_details"]["coupon"]["code"]
 
     # Invariant: No database redemptions created during preview

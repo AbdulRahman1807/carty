@@ -68,7 +68,7 @@ class PricingServiceTest < ActiveSupport::TestCase
     assert_equal expected_total, total
 
     assert result[:pricing_details].present?
-    assert_equal "INR", result[:pricing_details][:currency]
+    assert_equal "INR", result[:pricing_details]["currency"]
   end
 
   test "clamps discount so it cannot exceed subtotal" do

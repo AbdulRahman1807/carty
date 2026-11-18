@@ -2,9 +2,8 @@ import api from '../api/apiService';
 
 export interface PlaceOrderPayload {
   order: {
-    tax: number;
-    shipping_fee: number;
-    expected_total?: number;
+    /** The total the customer saw, as a decimal string; the server refuses the order if its own total differs. */
+    expected_total?: string;
     address_id?: number;
     shipping_address?: {
       full_name: string;
