@@ -62,7 +62,8 @@ describe('RETURNS-02 — where returns appear', () => {
   it('the admin order view handles returns, and its status buttons leave returns alone', () => {
     const details = read('src/components/orders/OrderDetailsModal.tsx');
     assert.match(details, /<OrderReturnsPanel returns=\{order\?\.order_returns \?\? \[\]\}/);
-    assert.match(details, /"return_requested", "return_approved", "return_rejected", "returned"/);
+    // The buttons offer only the server's next statuses (Order#team_next_statuses), which never include returns.
+    assert.match(details, /order\?\.next_statuses/);
     const panel = read('src/components/orders/OrderReturnsPanel.tsx');
     assert.match(panel, /!isOwner && toPaise\(refund\) > toPaise\(ret\.refund_amount\)/, 'staff cannot refund more than the items\' value');
     assert.match(panel, /step\.kind === 'reject' && note\.trim\(\) === ''/, 'declining needs a reason for the customer');

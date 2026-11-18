@@ -38,6 +38,8 @@ class OrderBlueprint < Blueprinter::Base
   association :order_returns, blueprint: OrderReturnBlueprint, view: :customer
 
   view :admin do
+    # What the status buttons offer, from the order lifecycle (Order#team_next_statuses).
+    field(:next_statuses) { |order, _options| order.team_next_statuses }
     association :order_fulfillment_events, blueprint: OrderFulfillmentEventBlueprint, view: :admin
     association :order_returns, blueprint: OrderReturnBlueprint, view: :admin
     association :payments, blueprint: PaymentBlueprint, view: :admin

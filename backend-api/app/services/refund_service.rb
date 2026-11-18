@@ -356,11 +356,12 @@ class RefundService
         is_over_refund = total_refunded > payment.amount
         is_full_refund = total_refunded == payment.amount
 
+        review_reason = nil
         if is_over_refund
           new_payment_status = "partially_refunded" # NEVER mark refunded if over-refunded
           new_order_payment_status = "partially_refunded"
           payment.financial_discrepancy = true
-          order.status = "payment_requires_review"
+          review_reason = "Refunds exceed the payment by #{Inr.format(total_refunded - payment.amount)}"
           # rubocop:disable Rails/SkipsModelValidations
           refund_op.update_columns(
             financial_discrepancy: true,
@@ -376,7 +377,7 @@ class RefundService
           overcommitment = [0, total_refunded + prospective_reserved - payment.amount].max
           if overcommitment > 0
             payment.financial_discrepancy = true
-            order.status = "payment_requires_review"
+            review_reason = "Refunds in progress exceed the payment by #{Inr.format(overcommitment)}"
           end
         end
 
@@ -386,11 +387,9 @@ class RefundService
           gateway_response: payment.gateway_response.to_h.merge("refund" => gateway_response)
         )
 
-        newly_flagged_for_review = order.will_save_change_to_status? && order.payment_requires_review?
-        order.update!(
-          status: order.status,
-          payment_status: new_order_payment_status
-        )
+        order.update!(payment_status: new_order_payment_status)
+        newly_flagged_for_review = review_reason.present? &&
+                                   order.flag_payment_review!(reason: review_reason, actor: actor || :system, metadata: { "refund_operation_id" => refund_op.id })
         Notifications.deliver_later("staff_payment_review", order, reason: "refund_discrepancy") if newly_flagged_for_review
 
         unless order.order_fulfillment_events.where(event_type: "refund_completed").exists?(["metadata->>'refund_operation_id' = ?", refund_op.id.to_s])

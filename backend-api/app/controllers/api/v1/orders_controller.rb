@@ -210,23 +210,23 @@ module Api
 
           case new_status
           when "processing"
-            OrderFulfillmentService.mark_processing!(@order, actor: current_user, notes: params[:notes])
+            OrderFulfillmentService.mark_processing!(@order, actor: current_user, notes: update_detail(:notes))
           when "shipped"
-            carrier_name = params[:carrier_name].presence || @order.carrier_name
-            tracking_number = params[:tracking_number].presence || @order.tracking_number
-            tracking_url = params[:tracking_url].presence || @order.tracking_url
+            carrier_name = update_detail(:carrier_name) || @order.carrier_name
+            tracking_number = update_detail(:tracking_number) || @order.tracking_number
+            tracking_url = update_detail(:tracking_url) || @order.tracking_url
             OrderFulfillmentService.ship!(
               @order,
               carrier_name: carrier_name,
               tracking_number: tracking_number,
               tracking_url: tracking_url,
               actor: current_user,
-              notes: params[:notes]
+              notes: update_detail(:notes)
             )
           when "delivered"
-            OrderFulfillmentService.deliver!(@order, actor: current_user, notes: params[:notes])
+            OrderFulfillmentService.deliver!(@order, actor: current_user, notes: update_detail(:notes))
           when "cancelled"
-            OrderCancellationService.cancel!(@order, actor: current_user, reason: params[:notes])
+            OrderCancellationService.cancel!(@order, actor: current_user, reason: update_detail(:notes))
           else
             # Payment confirmation and return states are owned by the payment and return
             # workflows; admins must not be able to set them directly.
@@ -369,7 +369,7 @@ module Api
           return false
         end
 
-        unless Order::ALLOWED_TRANSITIONS["payment_requires_review"].include?(new_status)
+        unless Order.statuses_reached_by(:resolve_review).include?(new_status) && @order.may_resolve_review?
           render_error("common.operation_failed", "Cannot resolve payment review to '#{new_status}'", :unprocessable_entity)
           return false
         end
@@ -381,21 +381,14 @@ module Api
 
         @order.with_lock do
           from = @order.status
-          @order.update!(status: new_status)
-          @order.record_fulfillment_event!(
-            event_type: "payment_review_resolved",
-            from_status: from,
-            to_status: new_status,
-            actor: current_user,
-            notes: params[:notes]
-          )
+          @order.resolve_review!(new_status.to_sym, actor: current_user, notes: update_detail(:notes))
           ActivityEvent.record!(
             action: "payment_review.resolved",
             actor: current_user,
             subject: @order,
             store: @order.organization,
             changes: { "status" => { "from" => from, "to" => new_status } },
-            metadata: { notes: params[:notes].presence }.compact
+            metadata: { notes: update_detail(:notes) }.compact
           )
           # The customer was told the payment is under review; now confirm the order. Sent at
           # most once per order, so an order confirmed before it was flagged isn't re-confirmed.
@@ -466,7 +459,12 @@ module Api
       end
 
       def update_params
-        params.require(:order).permit(:status)
+        params.require(:order).permit(:status, :carrier_name, :tracking_number, :tracking_url, :notes)
+      end
+
+      # A detail sent with a status change, inside "order" or (older clients) at the top level.
+      def update_detail(key)
+        update_params[key].presence || params[key].presence
       end
 
       def assign_order_owner!
