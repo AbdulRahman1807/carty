@@ -10,8 +10,9 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_18_140000) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_19_100000) do
   # These are extensions that must be enabled in order to support this database
+  enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
   enable_extension "vector"
@@ -539,19 +540,23 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_18_140000) do
     t.string "image_url"
     t.integer "reviews_count", default: 0, null: false
     t.decimal "average_rating", precision: 3, scale: 2, default: "0.0", null: false
-    t.vector "embedding", limit: 1536
+    t.vector "embedding", limit: 384
     t.string "embedding_source_hash"
     t.datetime "embedded_at"
     t.string "embedding_model"
     t.decimal "gst_rate", precision: 6, scale: 4
     t.string "hsn_code"
     t.string "slug", null: false
+    t.text "search_terms"
+    t.virtual "search_vector", type: :tsvector, as: "((setweight(to_tsvector('english'::regconfig, (COALESCE(name, ''::character varying))::text), 'A'::\"char\") || setweight(to_tsvector('english'::regconfig, COALESCE(search_terms, ''::text)), 'B'::\"char\")) || setweight(to_tsvector('english'::regconfig, COALESCE(description, ''::text)), 'C'::\"char\"))", stored: true
+    t.index "lower((((name)::text || ' '::text) || COALESCE(search_terms, ''::text))) gin_trgm_ops", name: "index_products_on_search_text_trgm", using: :gin
     t.index ["category_id"], name: "index_products_on_category_id"
     t.index ["embedding"], name: "index_products_on_embedding_cosine", opclass: :vector_cosine_ops, using: :hnsw
     t.index ["embedding_model"], name: "index_products_on_embedding_model"
     t.index ["name"], name: "index_products_on_name_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["org_id", "slug"], name: "index_products_on_org_id_and_slug", unique: true
     t.index ["org_id"], name: "index_products_on_org_id"
+    t.index ["search_vector"], name: "index_products_on_search_vector", using: :gin
     t.index ["status", "created_at"], name: "index_products_on_status_and_created_at"
     t.index ["status"], name: "index_products_on_status"
     t.check_constraint "gst_rate IS NULL OR gst_rate >= 0::numeric AND gst_rate <= 0.40", name: "check_products_gst_rate_range"

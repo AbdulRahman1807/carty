@@ -8,11 +8,11 @@ class ProductEmbeddingSchemaTest < ActiveSupport::TestCase
     @category = categories(:clothing)
   end
 
-  test "product table has nullable embedding column with vector(1536) type" do
+  test "product table has nullable embedding column with vector(384) type" do
     column = Product.columns.find { |c| c.name == "embedding" }
     assert_not_nil column, "Product must have an embedding column"
     assert_equal :vector, column.type
-    assert_equal 1536, column.limit
+    assert_equal 384, column.limit
     assert column.null, "Embedding column must be nullable"
   end
 
@@ -47,18 +47,18 @@ class ProductEmbeddingSchemaTest < ActiveSupport::TestCase
     assert product.embedding_stale?
   end
 
-  test "embedding column stores and retrieves a 1536-dimensional vector array" do
-    # Generate deterministic 1536-dim vector float values
-    vector_data = Array.new(1536) { |i| (i * 0.001).round(4) }
+  test "embedding column stores and retrieves a 384-dimensional vector array" do
+    # Generate deterministic 384-dim vector float values
+    vector_data = Array.new(384) { |i| (i * 0.001).round(4) }
 
     product = Product.create!(
       name: "Vector Storage Product",
-      description: "Verifying 1536-dim array persistence",
+      description: "Verifying 384-dim array persistence",
       status: "active",
       organization: @org,
       category: @category,
       variants_attributes: [
-        { name: "Standard", sku: "VEC-DIM-1536", price: 1299.00, stock: 5, is_active: true }
+        { name: "Standard", sku: "VEC-DIM-384", price: 1299.00, stock: 5, is_active: true }
       ]
     )
 
@@ -70,7 +70,7 @@ class ProductEmbeddingSchemaTest < ActiveSupport::TestCase
 
     reloaded = Product.find(product.id)
     assert_kind_of Array, reloaded.embedding
-    assert_equal 1536, reloaded.embedding.length
+    assert_equal 384, reloaded.embedding.length
     assert_in_delta vector_data.first, reloaded.embedding.first, 0.0001
     assert_in_delta vector_data.last, reloaded.embedding.last, 0.0001
     assert_equal "mock-hash-12345", reloaded.embedding_source_hash
@@ -87,7 +87,7 @@ class ProductEmbeddingSchemaTest < ActiveSupport::TestCase
     assert_equal :vector_cosine_ops, cosine_index.opclasses
   end
 
-  test "vector type enforces exact 1536 dimensions and raises ArgumentError on dimension mismatch" do
+  test "vector type enforces exact 384 dimensions and raises ArgumentError on dimension mismatch" do
     product = Product.create!(
       name: "Dimension Test Product",
       status: "active",
@@ -96,13 +96,13 @@ class ProductEmbeddingSchemaTest < ActiveSupport::TestCase
       variants_attributes: [{ name: "Var", sku: "DIM-ERR", price: 10, stock: 1 }]
     )
 
-    # 10 dimensions instead of 1536
+    # 10 dimensions instead of 384
     invalid_array = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
 
     error = assert_raises ArgumentError do
       product.update!(embedding: invalid_array)
     end
-    assert_match(/1536 dimensions/i, error.message)
+    assert_match(/384 dimensions/i, error.message)
   end
 
   test "vector type enforces numeric elements and rejects non-numeric inputs" do
@@ -114,7 +114,7 @@ class ProductEmbeddingSchemaTest < ActiveSupport::TestCase
       variants_attributes: [{ name: "Var", sku: "NUM-ERR", price: 10, stock: 1 }]
     )
 
-    invalid_array = Array.new(1536) { "invalid_number" }
+    invalid_array = Array.new(384) { "invalid_number" }
 
     error = assert_raises ArgumentError do
       product.update!(embedding: invalid_array)
@@ -140,7 +140,7 @@ class ProductEmbeddingSchemaTest < ActiveSupport::TestCase
     dim_error = assert_raises ArgumentError do
       product.update!(embedding: "[0.1, 0.2, 0.3]")
     end
-    assert_match(/1536 dimensions/i, dim_error.message)
+    assert_match(/384 dimensions/i, dim_error.message)
   end
 
   test "vector type registration is preserved across database connection reconnects" do
@@ -152,6 +152,6 @@ class ProductEmbeddingSchemaTest < ActiveSupport::TestCase
 
     type_after = Product.type_for_attribute("embedding")
     assert_equal :vector, type_after.type
-    assert_equal 1536, type_after.limit
+    assert_equal 384, type_after.limit
   end
 end

@@ -7,7 +7,7 @@ module Ai
     setup do
       @api_key = "sk-test-secret-key-12345"
       @provider = OpenaiEmbeddingProvider.new(api_key: @api_key)
-      @valid_1536_vector = Array.new(1536) { |i| (i * 0.0001).round(6) }
+      @valid_384_vector = Array.new(384) { |i| (i * 0.0001).round(6) }
     end
 
     test "raises ConfigurationError when API key is completely missing" do
@@ -32,14 +32,14 @@ module Ai
       end
     end
 
-    test "generates valid 1536-dimensional float vector on successful 200 response" do
+    test "generates valid 384-dimensional float vector on successful 200 response" do
       response_body = {
         object: "list",
         data: [
           {
             object: "embedding",
             index: 0,
-            embedding: @valid_1536_vector
+            embedding: @valid_384_vector
           }
         ],
         model: "text-embedding-3-small",
@@ -51,9 +51,9 @@ module Ai
       fake_http_response.body = response_body
 
       stub_request_and_assert(fake_http_response) do |result, requested_body, headers|
-        assert_equal 1536, result.length
-        assert_equal @valid_1536_vector.first, result.first
-        assert_equal @valid_1536_vector.last, result.last
+        assert_equal 384, result.length
+        assert_equal @valid_384_vector.first, result.first
+        assert_equal @valid_384_vector.last, result.last
         assert(result.all? { |v| v.is_a?(Float) && v.finite? })
 
         # Check request payload and headers
@@ -77,12 +77,12 @@ module Ai
         error = assert_raises ValidationError do
           @provider.generate_embedding("Sample document")
         end
-        assert_match(/Expected 1536 dimensions, but OpenAI returned 3/i, error.message)
+        assert_match(/Expected 384 dimensions, but OpenAI returned 3/i, error.message)
       end
     end
 
     test "raises ValidationError when vector contains non-finite values like NaN or Infinity" do
-      nan_vector = Array.new(1536) { 0.1 }
+      nan_vector = Array.new(384) { 0.1 }
       nan_vector[10] = "NaN" # JSON parse can produce NaN/Infinity depending on payload
 
       # Simulate non-numeric element

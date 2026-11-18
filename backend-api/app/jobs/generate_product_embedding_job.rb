@@ -67,11 +67,12 @@ class GenerateProductEmbeddingJob < ApplicationJob
     end
 
     # Request embedding from the configured or injected provider
-    vector = active_provider.generate_embedding(canonical_doc)
+    vector = active_provider.generate_embedding(canonical_doc, input_type: :document)
 
     # Validate vector before persisting
-    unless vector.is_a?(Array) && vector.length == 1536 && vector.all? { |v| v.is_a?(Numeric) && v.to_f.finite? }
-      raise Ai::ValidationError, "Invalid vector: expected 1536 finite numbers, got #{vector&.length}"
+    expected = ::Ai.configuration.embedding_dimensions
+    unless vector.is_a?(Array) && vector.length == expected && vector.all? { |v| v.is_a?(Numeric) && v.to_f.finite? }
+      raise Ai::ValidationError, "Invalid vector: expected #{expected} finite numbers, got #{vector&.length}"
     end
 
     # Persist with row lock and re-verify source data to prevent stale overwrites

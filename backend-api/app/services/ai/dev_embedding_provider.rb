@@ -10,7 +10,7 @@ module Ai
   # Catalog-agnostic: tokenizes words and maps tokens deterministically into the vector space.
   class DevEmbeddingProvider < EmbeddingProvider
     MODEL_ID = "dev-keyword-v1"
-    DIMENSIONS = 1536
+    DIMENSIONS = 384
 
     KEYWORD_MAP = {
       "jacket" => 0,
@@ -38,7 +38,7 @@ module Ai
       @dimensions = dimensions || DIMENSIONS
     end
 
-    def generate_embedding(text)
+    def generate_embedding(text, input_type: :query) # rubocop:disable Lint/UnusedMethodArgument
       raise ValidationError, "Input text cannot be blank" if text.blank?
 
       vec = Array.new(@dimensions, 0.0)

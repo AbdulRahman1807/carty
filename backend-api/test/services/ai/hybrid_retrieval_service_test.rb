@@ -57,7 +57,7 @@ module Ai
     test "discovers products by category name even when un-embedded" do
       result = HybridRetrievalService.call(
         organization: @org_a,
-        query: "show all clothing"
+        query: "clothing"
       )
 
       assert result.success?
@@ -175,6 +175,60 @@ module Ai
       assert res_cross.success?
       refute_includes res_cross.products.map(&:id), p_child_b.id
       assert_empty res_cross.products
+    end
+    test "corrects misspellings against the store's own catalogue" do
+      result = HybridRetrievalService.call(organization: @org_a, query: "wireles hedphones")
+
+      assert result.success?
+      assert_equal @p_headphones.id, result.products.first&.id
+      assert_includes result.hits.first.matched_by, :keyword
+    end
+
+    test "keyword search needs every term of a two-term query" do
+      # Only "linen" matches the shorts, which have no embedding, so nothing else can find them.
+      result = HybridRetrievalService.call(organization: @org_a, query: "linen trousers")
+
+      assert result.success?
+      refute_includes result.products.map(&:id), @p_unembedded.id
+    end
+
+    test "a product found by several retrievers ranks by their fused reciprocal ranks" do
+      GenerateProductEmbeddingJob.perform_now(@p_shirt.id)
+      result = HybridRetrievalService.call(organization: @org_a, query: "cotton shirt")
+
+      hit = result.hits.first
+      assert_equal @p_shirt.id, hit.product.id
+      assert_includes hit.matched_by, :keyword
+      assert_includes hit.matched_by, :semantic
+      assert_in_delta hit.matched_by.size / 61.0, hit.score, 1e-6, "each retriever ranked it first: 1 / (60 + 1) apiece"
+      assert_equal 0.0, hit.cosine_distance
+    end
+
+    test "falls back to keyword search when the embedding model fails" do
+      failing = FakeEmbeddingProvider.new
+      failing.error_to_raise = TransientError.new("model unavailable")
+
+      result = HybridRetrievalService.call(organization: @org_a, query: "noise cancelling headphones", provider: failing)
+
+      assert result.success?
+      assert_equal [@p_headphones.id], result.products.map(&:id)
+      assert_not_includes result.hits.first.matched_by, :semantic
+    end
+
+    test "finds products under a renamed category with no code change" do
+      @cat_electronics.update!(name: "Audio Gear")
+
+      result = HybridRetrievalService.call(organization: @org_a, query: "audio gear")
+
+      assert_equal [@p_headphones.id], result.products.map(&:id)
+    end
+
+    test "includes the products the conversation is about" do
+      result = HybridRetrievalService.call(organization: @org_a, query: "is it in stock",
+                                           filters: { referenced_product_ids: [@p_headphones.id, @p_competitor.id] })
+
+      assert_includes result.products.map(&:id), @p_headphones.id
+      refute_includes result.products.map(&:id), @p_competitor.id, "another store's product is never included"
     end
   end
 end

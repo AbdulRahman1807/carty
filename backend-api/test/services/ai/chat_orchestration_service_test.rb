@@ -10,11 +10,11 @@ module Ai
 
       @category = Category.create!(name: "Outerwear", organization: @org_a)
 
-      # 1536-dim unit vectors
-      @vec_jacket = Array.new(1536) { 0.0 }
+      # 384-dim unit vectors
+      @vec_jacket = Array.new(384) { 0.0 }
       @vec_jacket[0] = 1.0
 
-      @vec_boots = Array.new(1536) { 0.0 }
+      @vec_boots = Array.new(384) { 0.0 }
       @vec_boots[1] = 1.0
 
       @p_jacket = Product.create!(
@@ -191,7 +191,7 @@ module Ai
 
     test "handles catalog with no matching products gracefully" do
       # Query vector perpendicular to all products
-      perpendicular_vec = Array.new(1536) { 0.0 }
+      perpendicular_vec = Array.new(384) { 0.0 }
       perpendicular_vec[500] = 1.0
 
       unmatched_embedding = FakeEmbeddingProvider.new(default_vector: perpendicular_vec)
@@ -286,20 +286,21 @@ module Ai
       assert_match(/AI completion provider failed/i, result.error)
     end
 
-    test "handles product retrieval error gracefully" do
+    test "keeps answering from keyword search when the embedding model is unavailable" do
       failing_embedding = FakeEmbeddingProvider.new
       failing_embedding.error_to_raise = TransientError.new("Embedding service offline")
 
       result = ChatOrchestrationService.call(
-        message: "Any jackets?",
+        message: "hiking boots",
         organization: @org_a,
         llm_provider: @fake_llm,
         embedding_provider: failing_embedding
       )
 
-      refute result.success?
-      assert_equal :provider_error, result.error_type
-      assert_match(/Product retrieval service failed/i, result.error)
+      assert result.success?
+      assert_equal 1, failing_embedding.call_count
+      prompt = @fake_llm.calls.last[:messages].map { |m| m[:content] }.join("\n")
+      assert_includes prompt, "Product ID: #{@p_boots.id}", "keyword search must still find the boots"
     end
 
     test "gracefully handles plain text LLM response without crashing" do

@@ -12,6 +12,7 @@ class Category < ApplicationRecord
 
   attr_accessor :remove_image
   before_save :purge_image_if_requested
+  after_commit :refresh_products_search_terms, on: :update, if: -> { saved_change_to_name? || saved_change_to_parent_id? }
   after_commit :sync_products_embedding, on: :update
 
   validates :name, presence: true
@@ -24,6 +25,11 @@ class Category < ApplicationRecord
   end
 
   private
+
+  # Products list their category and its parent among their search terms.
+  def refresh_products_search_terms
+    Product.refresh_search_terms(Product.where(category_id: self_and_descendant_ids).ids)
+  end
 
   def sync_products_embedding
     return unless defined?(::Ai) && ::Ai.respond_to?(:enabled?) && ::Ai.enabled?

@@ -40,6 +40,8 @@ ActiveRecord::Base.transaction do
     attrs.each do |k, v|
       ProductAttribute.create!(product: p, key: k.to_s, value: v.to_s)
     end
+    # The keyword index is refreshed after commit, which never comes in this rolled-back run.
+    Product.refresh_search_terms(p.id)
 
     if embed
       GenerateProductEmbeddingJob.perform_now(p.id)

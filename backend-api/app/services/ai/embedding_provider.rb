@@ -19,6 +19,9 @@ module Ai
         provider = (provider_name || ::Ai.configuration.embedding_provider).to_s.strip.downcase
 
         case provider
+        when "local"
+          require_relative "local_embedding_provider"
+          LocalEmbeddingProvider.new(**overrides)
         when "openai"
           require_relative "openai_embedding_provider"
           OpenaiEmbeddingProvider.new(**overrides)
@@ -69,15 +72,25 @@ module Ai
       raise NotImplementedError, "#{self.class.name} must implement #model_id"
     end
 
-    # Abstract method: must return the integer dimension count (e.g. 1536).
+    # The vector size every provider returns: the products.embedding column's (384).
     def dimensions
-      1536
+      ::Ai::Configuration::DEFAULT_EMBEDDING_DIMENSIONS
     end
 
-    # Abstract method: must return an Array of Floats matching the provider's dimensions.
-    # Raises subclasses of Ai::EmbeddingError on failure.
-    def generate_embedding(text)
-      raise NotImplementedError, "#{self.class.name} must implement #generate_embedding(text)"
+    # The cosine distance beyond which a product isn't a relevant match for a query. It belongs to
+    # the model, since each model spreads its similarities differently, and is calibrated on the
+    # retrieval benchmark (script/rag_holdout_benchmark.rb).
+    DEFAULT_MAX_RELEVANT_DISTANCE = 0.48
+
+    def max_relevant_distance
+      DEFAULT_MAX_RELEVANT_DISTANCE
+    end
+
+    # Must return an Array of Floats matching #dimensions; raises Ai::EmbeddingError subclasses.
+    # input_type: :query for what a shopper searched for, :document for a product being indexed.
+    # Some models (E5) embed the two differently; others ignore it.
+    def generate_embedding(text, input_type: :query)
+      raise NotImplementedError, "#{self.class.name} must implement #generate_embedding(text, input_type:)"
     end
   end
 end

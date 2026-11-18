@@ -15,7 +15,6 @@ module Ai
   class ProductRetrievalService
     DEFAULT_LIMIT = 8
     MAX_LIMIT = 50
-    DEFAULT_MAX_DISTANCE = 0.48
     MAX_QUERY_LENGTH = 500
 
     Hit = Struct.new(:product, :cosine_distance, :cosine_similarity, keyword_init: true)
@@ -58,7 +57,7 @@ module Ai
       query_model: nil,
       filters: {},
       limit: DEFAULT_LIMIT,
-      max_distance: DEFAULT_MAX_DISTANCE,
+      max_distance: nil,
       exclude_stale: true,
       provider: nil
     )
@@ -96,6 +95,8 @@ module Ai
 
       vector = vector_result.vector
       active_prov = @provider || ::Ai::EmbeddingProvider.current
+      # Beyond the model's calibrated distance a product isn't a relevant match.
+      @max_distance ||= active_prov.max_relevant_distance
       active_model = @query_model || (active_prov.respond_to?(:model_id) ? active_prov.model_id : nil)
 
       payload = {
@@ -156,7 +157,7 @@ module Ai
     end
 
     def validate_embedding(embedding, expected_dim = nil)
-      active_dim = expected_dim || (@provider&.dimensions rescue nil) || (defined?(::Ai.configuration) ? ::Ai.configuration.embedding_dimensions : 1536)
+      active_dim = expected_dim || (@provider&.dimensions rescue nil) || ::Ai.configuration.embedding_dimensions
 
       unless embedding.is_a?(Array) && embedding.length == active_dim
         return VectorResult.new(
@@ -189,7 +190,7 @@ module Ai
       active_provider = @provider || ::Ai::EmbeddingProvider.current
 
       begin
-        vector = active_provider.generate_embedding(truncated)
+        vector = active_provider.generate_embedding(truncated, input_type: :query)
         validate_embedding(vector, active_provider.respond_to?(:dimensions) ? active_provider.dimensions : nil)
       rescue ::Ai::EmbeddingError => e
         VectorResult.new(false, nil, "Embedding provider failed: #{e.message}", :provider_error)
@@ -217,14 +218,8 @@ module Ai
         scope = scope.where.not(products: { embedding_model: nil })
       end
 
-      # Dynamic price constraints against current ProductVariant records
-      scope = apply_price_constraints(scope)
-
-      # Dynamic inventory constraints against current ProductVariant records
-      scope = apply_stock_constraints(scope)
-
-      # Category constraints
-      scope = apply_category_constraints(scope)
+      # Price, stock and category constraints against current variants and categories
+      scope = ProductFilters.apply(scope, @filters, org_id: @org_id)
 
       # Vector distance expression using pgvector cosine distance operator <=>
       serialized_vec =
@@ -251,66 +246,6 @@ module Ai
 
       # Eager load associations to eliminate N+1 queries during serialization
       scope.includes(:category, :variants, :product_attributes, images_attachments: :blob)
-    end
-
-    def apply_price_constraints(scope)
-      min_price = parse_decimal(filters[:min_price])
-      max_price = parse_decimal(filters[:max_price])
-
-      return scope if min_price.nil? && max_price.nil?
-
-      variant_scope = ProductVariant.where(is_active: true)
-      variant_scope = variant_scope.where("product_variants.price >= ?", min_price) if min_price
-      variant_scope = variant_scope.where("product_variants.price <= ?", max_price) if max_price
-
-      scope.where(id: variant_scope.select(:product_id))
-    end
-
-    def apply_stock_constraints(scope)
-      raw_stock = filters[:in_stock].nil? ? filters[:in_stock_only] : filters[:in_stock]
-      return scope if raw_stock.nil?
-
-      if is_truthy?(raw_stock)
-        in_stock_variants = ProductVariant.where(is_active: true).where("product_variants.stock > 0")
-        scope.where(id: in_stock_variants.select(:product_id))
-      else
-        scope
-      end
-    end
-
-    def apply_category_constraints(scope)
-      raw_cat = filters[:category_id] || filters[:category_ids]
-      return scope if raw_cat.blank?
-
-      category_ids = parse_ids(raw_cat)
-      return scope if category_ids.empty?
-
-      # Include subcategories for consistent catalog browsing
-      child_ids = Category.where(parent_id: category_ids).pluck(:id)
-      all_cat_ids = (category_ids + child_ids).uniq
-
-      scope.where(category_id: all_cat_ids)
-    end
-
-    def parse_ids(value)
-      items = value.is_a?(Array) ? value : value.to_s.split(",")
-      items.map { |item| item.to_s.strip.to_i }.reject { |id| id <= 0 }
-    end
-
-    def parse_decimal(value)
-      return nil if value.blank?
-
-      str = value.to_s.strip
-      return nil unless str.match?(/\A\d+(\.\d+)?\z/)
-
-      dec = BigDecimal(str)
-      dec >= 0 ? dec : nil
-    rescue ArgumentError, TypeError
-      nil
-    end
-
-    def is_truthy?(value)
-      value.to_s.strip.downcase.in?(%w[true 1 yes t])
     end
   end
 end

@@ -278,7 +278,6 @@ module Ai
         query: test_case.query_text,
         filters: test_case.filters,
         limit: 5,
-        max_distance: 0.48,
         provider: provider
       )
       semantic_ids = semantic_result.success? ? semantic_result.products.map(&:id) : []

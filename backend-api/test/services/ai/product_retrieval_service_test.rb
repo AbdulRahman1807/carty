@@ -12,22 +12,22 @@ module Ai
       @cat_child = Category.create!(name: "Winter Jackets", parent: @cat_parent, organization: @org_a)
       @cat_unrelated = Category.create!(name: "Footwear", organization: @org_a)
 
-      # Create distinct 1536-dim unit vectors to test ranking accurately
+      # Create distinct 384-dim unit vectors to test ranking accurately
       # Vector 1: heavily weighted at index 0 (closest to target query)
-      @vec_jacket = Array.new(1536) { 0.0 }
+      @vec_jacket = Array.new(384) { 0.0 }
       @vec_jacket[0] = 1.0
 
       # Vector 2: moderately weighted at index 0, also index 1
-      @vec_hoodie = Array.new(1536) { 0.0 }
+      @vec_hoodie = Array.new(384) { 0.0 }
       @vec_hoodie[0] = 0.7
       @vec_hoodie[1] = 0.7
 
       # Vector 3: perpendicular / distant (weighted at index 2)
-      @vec_distant = Array.new(1536) { 0.0 }
+      @vec_distant = Array.new(384) { 0.0 }
       @vec_distant[2] = 1.0
 
       # Query Vector: heavily matches index 0
-      @query_vec = Array.new(1536) { 0.0 }
+      @query_vec = Array.new(384) { 0.0 }
       @query_vec[0] = 1.0
 
       # Product 1 in Store A: Perfect match, active, in-stock
@@ -291,7 +291,7 @@ module Ai
       # Unmatchable max_distance of 0.0 (except exact identical vector with margin)
       result_empty = ProductRetrievalService.call(
         organization: @org_a,
-        query_embedding: Array.new(1536) { 0.5 },
+        query_embedding: Array.new(384) { 0.5 },
         max_distance: 0.05
       )
       assert result_empty.success?
@@ -375,7 +375,7 @@ module Ai
       refute res_blank.success?
       assert_equal :invalid_query, res_blank.error_type
 
-      # 2. Wrong dimensions (512 instead of 1536)
+      # 2. Wrong dimensions (512 instead of 384)
       res_dim = ProductRetrievalService.call(
         organization: @org_a,
         query_embedding: [0.1, 0.2, 0.3]
@@ -384,7 +384,7 @@ module Ai
       assert_equal :invalid_embedding, res_dim.error_type
 
       # 3. Non-numeric elements
-      bad_vec = Array.new(1536) { 0.1 }
+      bad_vec = Array.new(384) { 0.1 }
       bad_vec[5] = "not_a_number"
       res_nan = ProductRetrievalService.call(
         organization: @org_a,

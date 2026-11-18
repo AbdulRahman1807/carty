@@ -58,11 +58,11 @@ namespace :staging do
       end
 
       # Smoke test vector operator (<=>)
-      test_vector = Array.new(1536, 0.001).to_s
+      test_vector = Array.new(Ai.configuration.embedding_dimensions, 0.001).to_s
       conn.execute("SELECT id FROM products WHERE embedding IS NOT NULL ORDER BY embedding <=> '#{test_vector}' LIMIT 1")
 
       msg = "PostgreSQL (#{db_version.split.first(2).join(' ')}), pgvector v#{vector_ext['extversion']}, " \
-            "products.embedding vector(1536), HNSW cosine index verified."
+            "products.embedding vector(#{Ai.configuration.embedding_dimensions}), HNSW cosine index verified."
       puts "    ✅ [PASSED] #{msg}"
       results[:passed] << { dimension: "RDS / pgvector", message: msg }
     rescue StandardError => e
@@ -127,45 +127,27 @@ namespace :staging do
     puts
 
     # ------------------------------------------------------------------
-    # 3. Real OpenAI Embeddings Verification
+    # 3. Embedding model verification (the configured provider)
     # ------------------------------------------------------------------
-    puts "--> Dimension 3: OpenAI Embeddings Integration (text-embedding-3-small)"
-    openai_key = ENV["OPENAI_API_KEY"].presence || ENV["EMBEDDING_API_KEY"].presence
-    if openai_key.blank? || openai_key.start_with?("gsk_")
-      msg = "OPENAI_API_KEY / EMBEDDING_API_KEY is not configured with a valid OpenAI key (must start with 'sk-'). " \
-            "Live OpenAI embedding vector verification is blocked."
-      puts "    ⚠️  [BLOCKED] #{msg}"
-      results[:blocked] << { dimension: "OpenAI Embeddings", message: msg }
-    else
-      begin
-        require_relative "../../app/services/ai/openai_embedding_provider"
-        provider = Ai::OpenaiEmbeddingProvider.new(
-          api_key: openai_key,
-          model: "text-embedding-3-small"
-        )
-
-        vector = nil
-        elapsed = Benchmark.realtime do
-          vector = provider.generate_embedding("Carty staging verification probe text")
-        end
-
-        # Calculate Euclidean norm (should be ~1.0 for normalized OpenAI embeddings)
-        norm = Math.sqrt(vector.sum { |v| v**2 })
-        dim_count = vector.length
-
-        unless dim_count == 1536
-          raise "Expected 1536 dimensions, got #{dim_count}"
-        end
-
-        msg = "OpenAI model 'text-embedding-3-small' generated #{dim_count}-dim float vector in " \
-              "#{(elapsed * 1000).round(1)}ms. Vector norm: #{norm.round(4)}."
-        puts "    ✅ [PASSED] #{msg}"
-        results[:passed] << { dimension: "OpenAI Embeddings", message: msg }
-      rescue StandardError => e
-        msg = "OpenAI embeddings live probe failed: #{e.class.name} - #{e.message}"
-        puts "    ❌ [FAILED] #{msg}"
-        results[:failed] << { dimension: "OpenAI Embeddings", message: msg }
+    provider = Ai::EmbeddingProvider.current
+    expected_dims = Ai.configuration.embedding_dimensions
+    puts "--> Dimension 3: Embedding model (#{provider.model_id})"
+    begin
+      vector = nil
+      elapsed = Benchmark.realtime do
+        vector = provider.generate_embedding("Carty staging verification probe text", input_type: :query)
       end
+      raise "Expected #{expected_dims} dimensions, got #{vector.length}" unless vector.length == expected_dims
+
+      norm = Math.sqrt(vector.sum { |v| v**2 })
+      msg = "#{provider.model_id} generated a #{vector.length}-dimension vector in " \
+            "#{(elapsed * 1000).round(1)}ms. Vector norm: #{norm.round(4)}."
+      puts "    ✅ [PASSED] #{msg}"
+      results[:passed] << { dimension: "Embeddings", message: msg }
+    rescue StandardError => e
+      msg = "Embedding probe failed: #{e.class.name} - #{e.message}"
+      puts "    ❌ [FAILED] #{msg}"
+      results[:failed] << { dimension: "Embeddings", message: msg }
     end
     puts
 

@@ -36,7 +36,7 @@ class GenerateProductEmbeddingJobTest < ActiveJob::TestCase
 
     @product.reload
     assert_equal 1, @fake_provider.call_count
-    assert_equal 1536, @product.embedding.length
+    assert_equal 384, @product.embedding.length
     assert_equal expected_hash, @product.embedding_source_hash
     assert_not_nil @product.embedded_at
     assert @product.embedding_synced?
@@ -65,10 +65,10 @@ class GenerateProductEmbeddingJobTest < ActiveJob::TestCase
     in_flight_provider = Object.new
     product_to_modify = @product
 
-    in_flight_provider.define_singleton_method(:generate_embedding) do |_doc|
+    in_flight_provider.define_singleton_method(:generate_embedding) do |_doc, input_type: :query|
       # In the middle of the API call, another process or admin edits the product!
       product_to_modify.update_columns(name: "Ultra Smart Audio Headphones v2")
-      Array.new(1536) { 0.1234 }
+      Array.new(384) { 0.1234 }
     end
 
     assert_enqueued_with(job: GenerateProductEmbeddingJob, args: [@product.id]) do
@@ -97,7 +97,7 @@ class GenerateProductEmbeddingJobTest < ActiveJob::TestCase
   test "safely cleans up and skips embedding when product is inactive or archived" do
     # Pre-populate embedding metadata
     @product.update_columns(
-      embedding: Array.new(1536) { 0.5 },
+      embedding: Array.new(384) { 0.5 },
       embedding_source_hash: "old_hash",
       embedded_at: 1.day.ago,
       status: "inactive"
