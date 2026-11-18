@@ -14,7 +14,8 @@ class OrderReturn < ApplicationRecord
   RETURN_WINDOW = 14.days
 
   validates :status, inclusion: { in: STATUSES }
-  validates :reason, presence: true
+  validates :reason, presence: true, length: { maximum: 200 }
+  validates :customer_note, length: { maximum: 1000 }
   validates :refund_amount, numericality: { greater_than_or_equal_to: 0 }
 
   scope :requested, -> { where(status: "requested") }

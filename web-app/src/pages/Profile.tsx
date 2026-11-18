@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
   User, Package, Heart, ChevronDown, ChevronUp, Mail, Pencil, Check, X, Image as ImageIcon, CreditCard, MapPin,
-  Trash2, Plus
+  Trash2, Plus, Undo2
 } from 'lucide-react';
 
 import { useAuth } from '../contexts/AuthContext';
@@ -23,6 +23,8 @@ import { addressService, Address, AddressPayload } from '../services/addressServ
 import AddressFormModal from '../components/address/AddressFormModal';
 import { getFlagEmoji } from '../components/ui/CountrySelector';
 import { includedGstNote, isTaxInclusive } from '../utils/tax';
+import ReturnRequestModal from '../components/orders/ReturnRequestModal';
+import OrderReturnSummary from '../components/orders/OrderReturnSummary';
 
 type Tab = 'profile' | 'orders' | 'wishlist' | 'addresses';
 
@@ -39,6 +41,15 @@ const ORDER_STATUS_COLORS: Record<string, string> = {
   shipped: 'bg-blue-50 text-blue-700 border-blue-200',
   delivered: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   cancelled: 'bg-red-50 text-red-700 border-red-200',
+  return_requested: 'bg-amber-50 text-amber-700 border-amber-200',
+  return_approved: 'bg-blue-50 text-blue-700 border-blue-200',
+  returned: 'bg-neutral-50 text-neutral-600 border-neutral-200',
+};
+
+/** Order statuses as customers read them ("return_requested" → "Return requested"). */
+const orderStatusLabel = (status: string) => {
+  const text = (status || '').replace(/_/g, ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
 const getOrderItemImage = (item: any) => {
@@ -72,6 +83,7 @@ export default function Profile() {
   const [payingOrderId, setPayingOrderId] = useState<number | null>(null);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [orderToCancel, setOrderToCancel] = useState<number | null>(null);
+  const [returnOrder, setReturnOrder] = useState<any | null>(null);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState({ name: '', email: '' });
@@ -614,7 +626,7 @@ export default function Profile() {
 
                                 <div className="flex items-center gap-3 self-start sm:self-auto">
                                   <span className={`inline-flex items-center px-3 py-1 text-xs font-bold rounded-xl border uppercase tracking-wider ${statusClass}`}>
-                                    {order.status}
+                                    {orderStatusLabel(order.status)}
                                   </span>
                                 </div>
                               </div>
@@ -664,6 +676,22 @@ export default function Profile() {
                                     }
                                     return null;
                                   })()}
+
+                                  {order.return_options?.eligible && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setReturnOrder(order)}
+                                      className="inline-flex items-center gap-1.5 text-xs font-bold text-primary-700 bg-primary-50 hover:bg-primary-100 px-4 py-2 rounded-xl transition-colors"
+                                    >
+                                      <Undo2 className="w-3.5 h-3.5" />
+                                      Request return
+                                    </button>
+                                  )}
+                                  {order.status === "delivered" && !order.return_options?.eligible && order.return_options?.deadline && new Date(order.return_options.deadline) < new Date() && (
+                                    <span className="text-xs text-neutral-500">
+                                      Returns closed {new Date(order.return_options.deadline).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                                    </span>
+                                  )}
 
                                   {order.status === "pending" && !(order.is_expired || (order.expires_at && new Date(order.expires_at) <= new Date())) && (
                                     <button
@@ -723,6 +751,8 @@ export default function Profile() {
                                       ))}
                                     </div>
                                   </div>
+
+                                  <OrderReturnSummary returns={order.order_returns || []} />
 
                                   {/* Itemized Pricing Breakdown */}
                                   <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-100 text-xs space-y-1.5">
@@ -967,6 +997,16 @@ export default function Profile() {
         onSave={handleSaveAddress}
         initialAddress={editingAddress}
       />
+
+      {returnOrder && (
+        <ReturnRequestModal
+          key={returnOrder.id}
+          isOpen
+          order={returnOrder}
+          onClose={() => setReturnOrder(null)}
+          onRequested={fetchOrders}
+        />
+      )}
 
       <ConfirmDialog
         isOpen={isConfirmModalOpen}

@@ -121,22 +121,22 @@ export default function RefundPolicy() {
               <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200">
                 <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-700 font-bold flex items-center justify-center mb-2">1</span>
                 <p className="font-bold text-neutral-900">Submit Request</p>
-                <p className="text-neutral-500 mt-1">Navigate to your Profile &gt; Orders &gt; Click &quot;Request Return&quot; and state your reason.</p>
+                <p className="text-neutral-500 mt-1">Go to your account &gt; Orders, click &quot;Request return&quot;, choose the items and tell us why.</p>
               </div>
               <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200">
                 <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-700 font-bold flex items-center justify-center mb-2">2</span>
                 <p className="font-bold text-neutral-900">Review & Approval</p>
-                <p className="text-neutral-500 mt-1">Our support team reviews and approves the request within 24–48 hours.</p>
+                <p className="text-neutral-500 mt-1">We review your request and email you our decision.</p>
               </div>
               <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200">
                 <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-700 font-bold flex items-center justify-center mb-2">3</span>
-                <p className="font-bold text-neutral-900">Courier Pickup</p>
-                <p className="text-neutral-500 mt-1">Our reverse logistics partner collects the packaged return item from your address.</p>
+                <p className="font-bold text-neutral-900">Send It Back</p>
+                <p className="text-neutral-500 mt-1">Once approved, pack the items and send them to the return address in our email.</p>
               </div>
               <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200">
                 <span className="w-6 h-6 rounded-full bg-primary-100 text-primary-700 font-bold flex items-center justify-center mb-2">4</span>
                 <p className="font-bold text-neutral-900">Refund Dispatched</p>
-                <p className="text-neutral-500 mt-1">Upon receipt and verification at our warehouse, the refund is released immediately.</p>
+                <p className="text-neutral-500 mt-1">When the items arrive and are checked, we refund your original payment method; it can take 5–7 business days to reach you.</p>
               </div>
             </div>
           </section>

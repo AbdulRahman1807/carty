@@ -31,6 +31,12 @@ class OrderBlueprint < Blueprinter::Base
   association :order_items, blueprint: OrderItemBlueprint
   association :credit_notes, blueprint: CreditNoteBlueprint
 
+  # For the customer's account: whether (and what) they can still return, and their requests.
+  field :return_options do |order|
+    order.return_options
+  end
+  association :order_returns, blueprint: OrderReturnBlueprint, view: :customer
+
   view :admin do
     association :order_fulfillment_events, blueprint: OrderFulfillmentEventBlueprint, view: :admin
     association :order_returns, blueprint: OrderReturnBlueprint, view: :admin

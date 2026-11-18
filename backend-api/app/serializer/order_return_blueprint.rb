@@ -4,7 +4,7 @@
 class OrderReturnBlueprint < Blueprinter::Base
   identifier :id
 
-  fields :order_id, :status, :reason, :refund_amount, :requested_at, :actioned_at, :received_at, :created_at
+  fields :order_id, :status, :reason, :customer_note, :refund_amount, :requested_at, :actioned_at, :received_at, :created_at
 
   field :return_items do |order_return|
     order_return.order_return_items.includes(order_item: :product).map do |item|

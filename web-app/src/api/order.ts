@@ -1,3 +1,4 @@
+import type { OrderReturn } from './returns';
 import { apiService } from "./apiService";
 
 export interface OrderItem {
@@ -72,7 +73,8 @@ export interface CreditNote {
 export interface Order {
     id: number;
     order_number: string;
-    status: "pending" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled" | "payment_requires_review";
+    status: "pending" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled" | "payment_requires_review"
+        | "return_requested" | "return_approved" | "return_rejected" | "returned";
     payment_status: "unpaid" | "paid" | "refunded" | "partially_refunded";
     subtotal: number;
     discount?: number;
@@ -105,6 +107,8 @@ export interface Order {
     order_items: OrderItem[];
     payments?: Payment[];
     refund_operations?: RefundOperation[];
+    /** Return requests (the store team's view includes internal notes). */
+    order_returns?: OrderReturn[];
 }
 
 const BASE_PATH = "/orders";
