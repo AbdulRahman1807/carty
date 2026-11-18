@@ -184,7 +184,9 @@ export function clearRefundIntents(options?: {
                         keysToRemove.push(key);
                         continue;
                     }
-                } catch {}
+                } catch {
+                    // Not a JSON refund intent (another app's key): leave it alone.
+                }
             }
         }
 

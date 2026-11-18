@@ -27,6 +27,8 @@
 # Tax is computed and rounded per line (half-up to paise), then summed.
 class GstCalculator
   MAX_RATE = BigDecimal("0.40")
+  # Used when neither the product nor the store sets a rate (business_settings["tax_rate"]).
+  DEFAULT_RATE = BigDecimal("0.18")
   ZERO = BigDecimal("0")
   # Official rates after the Sept 2025 rationalisation: nil, 5%, 18%, 40%, plus special rates
   # (0.25% rough diamonds, 1.5% cut/polished diamonds, 3% gold/silver/jewellery).
@@ -111,7 +113,7 @@ class GstCalculator
 
     def store_default_rate(organization)
       raw = business_settings(organization)["tax_rate"]
-      raw.present? ? BigDecimal(raw.to_s) : TaxCalculator.default_rate
+      raw.present? ? BigDecimal(raw.to_s) : DEFAULT_RATE
     end
 
     def gst_exempt?(organization)

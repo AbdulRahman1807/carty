@@ -1,7 +1,7 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { guestCart, resolveGuestCartKey } from '../src/services/guestCart.ts';
-import { getStoreSlugFromLocation, getTenantSlugFromLocation } from '../src/utils/storeResolution.ts';
+import { getStoreSlugFromLocation } from '../src/utils/storeResolution.ts';
 
 // In-memory localStorage mock for node environment
 function createLocalStorageMock() {
@@ -117,7 +117,6 @@ describe('Frontend Store Slug Resolution & Fail-Closed Rules', () => {
       location: { hostname: 'acme-electronics.cartyshop.store', search: '' }
     };
     assert.equal(getStoreSlugFromLocation(), 'acme-electronics');
-    assert.equal(getTenantSlugFromLocation(), 'acme-electronics');
   });
 
   it('fails closed on reserved subdomains in production', () => {
@@ -127,7 +126,6 @@ describe('Frontend Store Slug Resolution & Fail-Closed Rules', () => {
         location: { hostname: `${sub}.cartyshop.store`, search: '' }
       };
       assert.equal(getStoreSlugFromLocation(), null, `Subdomain ${sub} must fail closed`);
-      assert.equal(getTenantSlugFromLocation(), null, `Subdomain ${sub} compatibility alias must fail closed`);
     }
   });
 
@@ -140,7 +138,6 @@ describe('Frontend Store Slug Resolution & Fail-Closed Rules', () => {
     };
     // Non-dev host must ignore ?store=store-alpha and fail closed
     assert.equal(getStoreSlugFromLocation(), null);
-    assert.equal(getTenantSlugFromLocation(), null);
   });
 });
 

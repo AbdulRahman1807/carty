@@ -10,7 +10,6 @@ class ExactMoneyTest < ActionDispatch::IntegrationTest
     @customer = users(:customer)
     @variant = product_variants(:tshirt_medium)
     ShippingCalculator.reset_configuration!
-    TaxCalculator.reset_configuration!
   end
 
   # Every leaf of a nested Hash/Array.

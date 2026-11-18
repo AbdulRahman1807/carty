@@ -612,7 +612,7 @@ export default function Checkout() {
                 toast.warning('Payment requires review. Please check your order status.');
                 goToConfirmation({ paymentReview: true });
               }
-            } catch (verifyErr: any) {
+            } catch {
               toast.error('Payment verification encountered an issue. Please verify status on your receipt.');
               goToConfirmation({ paymentVerifyError: true });
             }

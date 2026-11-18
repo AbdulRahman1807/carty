@@ -10,7 +10,6 @@ class CartSummaryTest < ActionDispatch::IntegrationTest
     @customer = users(:customer)
     @variant = product_variants(:tshirt_medium) # ₹29.99
     ShippingCalculator.reset_configuration!
-    TaxCalculator.reset_configuration!
   end
 
   def guest_summary(items)

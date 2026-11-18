@@ -522,7 +522,7 @@ class RefundServiceTest < ActiveSupport::TestCase
     assert_equal 1, rec_result[:recovered_pending]
 
     # Deliver job
-    CustomerNotificationJob.new.perform("refund_processed", "RefundOperation", op.id)
+    NotificationJob.new.perform("refund_processed", "RefundOperation", op.id)
     assert_equal "delivered", delivery.reload.status
     assert_not_nil delivery.delivered_at
   end

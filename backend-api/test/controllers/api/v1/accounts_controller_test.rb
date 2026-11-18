@@ -462,7 +462,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "INR", payment.gateway_response["currency"]
   end
 
-  test "CustomerNotificationJob gracefully skips deleted user account" do
+  test "NotificationJob gracefully skips deleted user account" do
     order = Order.create!(
       user: @user,
       organization: @org,
@@ -481,9 +481,9 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert @user.reload.deleted?
 
-    # Running CustomerNotificationJob for this order must not send mail and must not throw
+    # Running NotificationJob for this order must not send mail and must not throw
     assert_no_emails do
-      CustomerNotificationJob.perform_now("order_confirmation", "Order", order.id)
+      NotificationJob.perform_now("order_confirmation", "Order", order.id)
     end
   end
 

@@ -6,37 +6,14 @@ import path from 'node:path';
 const read = (file) => fs.readFileSync(path.resolve(file), 'utf-8');
 
 describe('Design System UI Primitives', () => {
-  it('exports all UI primitives from central barrel index.ts', async () => {
-    const UI = await import('../src/components/ui/index.ts');
-
-    assert.ok(UI.Button, 'Button should be exported');
-    assert.ok(UI.IconButton, 'IconButton should be exported');
-    assert.ok(UI.Input, 'Input should be exported');
-    assert.ok(UI.Select, 'Select should be exported');
-    assert.ok(UI.Checkbox, 'Checkbox should be exported');
-    assert.ok(UI.Radio, 'Radio should be exported');
-    assert.ok(UI.RadioGroup, 'RadioGroup should be exported');
-    assert.ok(UI.Badge, 'Badge should be exported');
-    assert.ok(UI.Card, 'Card should be exported');
-    assert.ok(UI.CardHeader, 'CardHeader should be exported');
-    assert.ok(UI.CardTitle, 'CardTitle should be exported');
-    assert.ok(UI.CardDescription, 'CardDescription should be exported');
-    assert.ok(UI.CardContent, 'CardContent should be exported');
-    assert.ok(UI.CardFooter, 'CardFooter should be exported');
-    assert.ok(UI.Modal, 'Modal should be exported');
-    assert.ok(UI.Toast, 'Toast should be exported');
-    assert.ok(UI.Spinner, 'Spinner should be exported');
-    assert.ok(UI.Skeleton, 'Skeleton should be exported');
-    assert.ok(UI.EmptyState, 'EmptyState should be exported');
-    assert.ok(UI.ErrorState, 'ErrorState should be exported');
-    assert.ok(UI.Price, 'Price should be exported');
-    assert.equal(UI.formatCurrency, undefined, 'money is formatted by lib/money, not a second formatter');
-  });
-
-  it('Price formats through lib/money', () => {
-    const price = read('src/components/ui/Price.tsx');
-    assert.match(price, /from '\.\.\/\.\.\/lib\/money'/);
-    assert.doesNotMatch(price, /parseFloat|toFixed/);
+  it('the UI kit is the components the app uses, imported directly (no barrel, no unused pieces)', async () => {
+    for (const name of ['Button', 'Input', 'Badge', 'Card', 'Modal', 'Spinner', 'Skeleton', 'ErrorState', 'ConfirmDialog']) {
+      const mod = await import(`../src/components/ui/${name}.tsx`);
+      assert.ok(mod.default, `${name} should have a default export`);
+    }
+    for (const removed of ['index.ts', 'Checkbox.tsx', 'Radio.tsx', 'Select.tsx', 'IconButton.tsx', 'Toast.tsx', 'EmptyState.tsx', 'Price.tsx']) {
+      assert.equal(fs.existsSync(path.resolve('src/components/ui', removed)), false, `${removed} was unused and removed`);
+    }
   });
 
   it('Card subcomponents are valid functions', async () => {

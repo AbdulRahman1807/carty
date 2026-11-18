@@ -15,7 +15,6 @@ class StaffCreatedOrdersTest < ActionDispatch::IntegrationTest
     @staff = users(:staff)
     @variant = product_variants(:tshirt_medium) # ₹29.99, stock 50
     ShippingCalculator.reset_configuration!
-    TaxCalculator.reset_configuration!
   end
 
   def create_order(as: @staff, **body)

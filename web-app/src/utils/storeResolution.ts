@@ -111,9 +111,3 @@ export function clearStoreSlug(): void {
     // ignore
   }
 }
-
-// Backward-compatibility aliases
-export const getPreviewTenantSlugFromLocation = getPreviewStoreSlugFromLocation;
-export const getTenantSlugFromLocation = getStoreSlugFromLocation;
-export const setTenantSlug = setStoreSlug;
-export const clearTenantSlug = clearStoreSlug;
