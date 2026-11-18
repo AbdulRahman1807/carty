@@ -16,15 +16,21 @@ import {
 import { toast } from "react-toastify/unstyled";
 import { includedGstNote, isTaxInclusive } from "../../utils/tax";
 import OrderGstDetails from "./OrderGstDetails";
+import OrderReturnsPanel from "./OrderReturnsPanel";
 import { useAuth } from "../../contexts/AuthContext";
 
 interface Props {
     order: Order;
     onUpdateStatus: (status: string) => void;
+    /** Reload the order after a change made inside the modal (a return being handled). */
+    onChanged?: () => void;
     isLoading?: boolean;
 }
 
-export default function OrderDetailsModal({ order, onUpdateStatus, isLoading }: Props) {
+/** Statuses the status buttons don't change: final ones, and returns (handled in the Returns section). */
+const LOCKED_STATUSES = ["cancelled", "delivered", "return_requested", "return_approved", "return_rejected", "returned"];
+
+export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, isLoading }: Props) {
     const [reconcilingId, setReconcilingId] = useState<number | null>(null);
     // Resolving a payment review and reconciling refunds are the owner's; staff can still cancel.
     const { isOwner } = useAuth();
@@ -37,7 +43,7 @@ export default function OrderDetailsModal({ order, onUpdateStatus, isLoading }: 
         { value: "delivered", label: "Delivered", icon: CheckCircle, color: "text-green-600 bg-green-50" },
         { value: "cancelled", label: "Cancelled", icon: XCircle, color: "text-red-600 bg-red-50" },
     ];
-    const isLocked = order?.status === "cancelled" || order?.status === "delivered";
+    const isLocked = LOCKED_STATUSES.includes(order?.status);
 
     const refundOperations: RefundOperation[] = [
         ...(order?.refund_operations || []),
@@ -129,7 +135,7 @@ export default function OrderDetailsModal({ order, onUpdateStatus, isLoading }: 
                             : "N/A"}
                     </p>
                     <p className="text-xs text-neutral-500 capitalize mt-1">
-                        Status: <span className="font-semibold text-neutral-800">{order?.status}</span> · Payment: <span className="font-semibold text-neutral-800">{order?.payment_status}</span>
+                        Status: <span className="font-semibold text-neutral-800">{order?.status?.replace(/_/g, " ")}</span> · Payment: <span className="font-semibold text-neutral-800">{order?.payment_status}</span>
                     </p>
                 </div>
             </div>
@@ -301,6 +307,8 @@ export default function OrderDetailsModal({ order, onUpdateStatus, isLoading }: 
                 </div>
 
             </div>
+
+            <OrderReturnsPanel returns={order?.order_returns ?? []} onChanged={() => onChanged?.()} />
 
             {/* Refund Ledger & Reconciliation Section */}
             <div className="space-y-4">

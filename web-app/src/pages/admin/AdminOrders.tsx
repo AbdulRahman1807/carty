@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Package, Plus, Clock, CheckCircle, TrendingUp } from "lucide-react";
 import { toast } from "react-toastify/unstyled";
 import Card from "../../components/ui/Card";
@@ -9,12 +10,13 @@ import { useOrders, useUpdateOrder, useCreateOrder } from "../../hooks/useOrder"
 import OrderDataGrid from "../../components/orders/OrderDataGrid";
 import OrderDetailsModal from "../../components/orders/OrderDetailsModal";
 import AddOrderModal from "../../components/orders/AddOrderModal";
-import { Order } from "../../api/order";
+import OrderAPI, { Order } from "../../api/order";
 import { apiErrorMessage } from "../../utils/apiError";
 
 export default function AdminOrders() {
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
+    const queryClient = useQueryClient();
     const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
     const [isAddOpen, setIsAddOpen] = useState(false);
@@ -38,6 +40,18 @@ export default function AdminOrders() {
             setSelectedOrder((prev: any) => prev ? { ...prev, status } : null);
         } catch (error) {
             toast.error(apiErrorMessage(error, "Failed to update status"));
+        }
+    };
+
+    // After a return is approved, declined or received: fresh order (statuses, refunds) and list.
+    const reloadSelectedOrder = async () => {
+        if (!selectedOrder) return;
+        queryClient.invalidateQueries({ queryKey: ["orders"] });
+        try {
+            const res = await OrderAPI.get(selectedOrder.id);
+            if (res.data) setSelectedOrder(res.data);
+        } catch {
+            // The list refresh above still shows the new state.
         }
     };
 
@@ -164,6 +178,7 @@ export default function AdminOrders() {
                     <OrderDetailsModal
                         order={selectedOrder}
                         onUpdateStatus={handleUpdateStatus}
+                        onChanged={reloadSelectedOrder}
                         isLoading={updateMutation.isPending}
                     />
                 )}

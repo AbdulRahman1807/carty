@@ -108,6 +108,21 @@ class Order < ApplicationRecord
     delivery_time >= return_window.ago
   end
 
+  # The last moment a return can be requested: the return window after delivery.
+  def return_deadline
+    return nil unless delivered_at || %w[delivered return_requested return_approved return_rejected returned].include?(status)
+
+    (delivered_at || updated_at) + return_window
+  end
+
+  # What the customer may still send back: per order item, the units not already in a return.
+  # Empty unless the order is delivered and inside its return window.
+  def return_options
+    items = can_return? ? order_items.map { |item| { order_item_id: item.id, returnable_quantity: OrderReturnService.returnable_quantity(item) } } : []
+    returnable = items.select { |item| item[:returnable_quantity].positive? }
+    { eligible: returnable.any?, deadline: return_deadline, items: returnable }
+  end
+
   def return_window_expired?
     return true unless status == "delivered"
     delivery_time = delivered_at || updated_at

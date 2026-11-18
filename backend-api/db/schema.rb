@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_18_120000) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_18_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -391,6 +391,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_18_120000) do
     t.bigint "received_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "customer_note"
     t.index ["actioned_by_id"], name: "index_order_returns_on_actioned_by_id"
     t.index ["order_id", "status"], name: "index_order_returns_on_order_id_and_status"
     t.index ["order_id"], name: "index_order_returns_on_order_id"

@@ -101,7 +101,7 @@ class OrderReturnService
         user: user,
         status: "requested",
         reason: reason,
-        admin_notes: notes,
+        customer_note: notes.presence,
         refund_amount: estimated_refund,
         requested_at: Time.current
       )
@@ -349,6 +349,11 @@ class OrderReturnService
   # Idempotency key of the refund a received return issues (also used to find it).
   def self.refund_idempotency_key(order_return, payment)
     "return_rfnd_#{order_return.id}_#{payment.id}"
+  end
+
+  # Units of an order item still free to return (not in a pending or finished return).
+  def self.returnable_quantity(order_item)
+    order_item.quantity - active_return_quantity_for(order_item)
   end
 
   private_class_method def self.active_return_quantity_for(order_item)
