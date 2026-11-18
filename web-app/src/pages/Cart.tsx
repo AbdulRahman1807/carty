@@ -3,17 +3,17 @@ import { Trash2, Plus, Minus, ShoppingBag, ArrowRight, Tag, Check, AlertCircle, 
 import { Link } from 'react-router';
 import { ROUTES } from '../config/routes.constants';
 import { useCart } from '../contexts/CartContext';
-import { useStorefront } from '../contexts/StorefrontContext';
 import { cartService } from '../services/cartService';
 import { toast } from 'react-toastify/unstyled';
 import { CartItemSkeleton } from '../components/ui/Skeleton';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
-import { formatMoney, formatPaise, toPaise } from '../lib/money';
+import { formatMoney, toPaise } from '../lib/money';
+import { includedGstNote } from '../utils/tax';
 
 export default function Cart() {
   const {
     items,
-    subtotalPaise,
+    summary,
     cart,
     refreshCart,
     isLoading,
@@ -25,7 +25,6 @@ export default function Cart() {
     clearRejectedGuestItems,
     isMigrationPending,
   } = useCart();
-  const { config: storefront } = useStorefront();
 
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
@@ -46,18 +45,14 @@ export default function Cart() {
     }
   };
 
-  // An estimate until checkout prices the delivery address; the same rule as the server's
-  // ShippingCalculator: free once the subtotal reaches a (non-zero) threshold, else the flat rate.
-  const thresholdPaise = toPaise(storefront?.policies?.free_shipping_threshold ?? 999);
-  const flatRatePaise = toPaise(storefront?.policies?.shipping_flat_rate ?? 50);
-  const qualifiesForFreeShipping = thresholdPaise > 0 && subtotalPaise >= thresholdPaise;
-  const shippingPaise = qualifiesForFreeShipping ? 0 : flatRatePaise;
-  const totalPaise = subtotalPaise + shippingPaise;
-
-  const freeShippingLeftPaise = Math.max(0, thresholdPaise - subtotalPaise);
-  const freeShippingProgress = thresholdPaise > 0
-    ? Math.min((subtotalPaise / thresholdPaise) * 100, 100)
+  // Every amount here is the server's (CartSummary); shipping and GST are estimates until
+  // checkout knows the delivery address. Nothing is added up in the browser.
+  const offersFreeShipping = summary?.free_shipping_threshold != null;
+  const qualifiesForFreeShipping = offersFreeShipping && toPaise(summary?.free_shipping_remaining) === 0;
+  const freeShippingProgress = offersFreeShipping
+    ? Math.min((toPaise(summary?.subtotal) / toPaise(summary?.free_shipping_threshold)) * 100, 100)
     : 100;
+  const pending = '…';
 
   const hasUnavailableItems = Boolean(cart?.has_unavailable_items || items.some(i => i.is_available === false));
   const hasPriceChanges = Boolean(cart?.has_price_changes || items.some(i => i.price_changed));
@@ -260,7 +255,7 @@ export default function Cart() {
             Shopping Cart
           </h1>
           <p className="text-primary-100/80 mt-2 text-lg font-medium max-w-xl">
-            {items.length} items · {formatPaise(subtotalPaise)}
+            {items.length} items{summary ? ` · ${formatMoney(summary.subtotal)}` : ''}
           </p>
         </div>
       </section>
@@ -384,7 +379,7 @@ export default function Cart() {
           )}
 
           {/* Free shipping */}
-          {thresholdPaise > 0 && !qualifiesForFreeShipping ? (
+          {summary && offersFreeShipping && !qualifiesForFreeShipping ? (
             <div className="bg-white border border-primary-100 rounded-3xl p-6 shadow-md shadow-primary-500/5 relative overflow-hidden">
               <div className="absolute top-0 left-0 w-1 h-full bg-primary-500" />
               <div className="flex justify-between items-center mb-3 text-sm font-bold text-neutral-800">
@@ -392,10 +387,10 @@ export default function Cart() {
                   <div className="w-6 h-6 rounded-full bg-primary-50 text-primary-600 flex items-center justify-center">
                     <Tag className="w-3.5 h-3.5" />
                   </div>
-                  Free shipping at {formatPaise(thresholdPaise)}
+                  Free shipping at {formatMoney(summary.free_shipping_threshold)}
                 </span>
                 <span className="text-primary-600 bg-primary-50 px-3 py-1 rounded-full">
-                  {formatPaise(freeShippingLeftPaise)} away
+                  {formatMoney(summary.free_shipping_remaining)} away
                 </span>
               </div>
 
@@ -408,7 +403,7 @@ export default function Cart() {
                 </div>
               </div>
             </div>
-          ) : qualifiesForFreeShipping ? (
+          ) : summary && qualifiesForFreeShipping ? (
             <div className="bg-gradient-to-r from-green-500/10 to-emerald-500/10 border border-emerald-200/50 rounded-3xl p-5 shadow-sm flex items-center gap-4 text-emerald-800 font-bold">
               <div className="w-10 h-10 rounded-full bg-emerald-500 shadow-lg shadow-emerald-500/30 flex items-center justify-center text-white flex-shrink-0">
                 <Check className="w-5 h-5" />
@@ -539,20 +534,33 @@ export default function Cart() {
             <div className="space-y-4 mb-6 text-sm font-medium text-neutral-600">
               <div className="flex justify-between items-center">
                 <span>Subtotal ({items.length} items)</span>
-                <span className="text-neutral-900 font-bold">{formatPaise(subtotalPaise)}</span>
+                <span className="text-neutral-900 font-bold">{summary ? formatMoney(summary.subtotal) : pending}</span>
               </div>
               <div className="flex justify-between items-center">
-                <span>Shipping cost</span>
-                <span className={`font-bold ${shippingPaise === 0 ? 'text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md' : 'text-neutral-900'}`}>{shippingPaise === 0 ? 'FREE' : formatPaise(shippingPaise)}</span>
+                <span>Shipping (estimate)</span>
+                {summary && toPaise(summary.shipping_fee) === 0 ? (
+                  <span className="font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">FREE</span>
+                ) : (
+                  <span className="font-bold text-neutral-900">{summary ? formatMoney(summary.shipping_fee) : pending}</span>
+                )}
               </div>
+              {summary && !summary.tax_inclusive && (
+                <div className="flex justify-between items-center">
+                  <span>GST (estimate)</span>
+                  <span className="text-neutral-900 font-bold">{formatMoney(summary.tax, { showPaise: true })}</span>
+                </div>
+              )}
             </div>
 
             <div className="flex justify-between items-end font-display font-bold text-neutral-900 border-t border-neutral-100 pt-6">
               <span className="text-lg">Total</span>
-              <span className="text-3xl text-primary-600 tracking-tight">{formatPaise(totalPaise)}</span>
+              <span className="text-3xl text-primary-600 tracking-tight">{summary ? formatMoney(summary.total) : pending}</span>
             </div>
-            
-            <p className="text-xs text-neutral-500 text-right mt-2 font-medium">Including all taxes</p>
+
+            <p className="text-xs text-neutral-500 text-right mt-2 font-medium">
+              {summary?.tax_inclusive && toPaise(summary.tax) > 0 ? `${includedGstNote(summary.tax)}. ` : ''}
+              Shipping is confirmed at checkout.
+            </p>
 
             {hasUnavailableItems ? (
               <div className="mt-8 space-y-2">

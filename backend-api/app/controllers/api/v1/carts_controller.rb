@@ -3,6 +3,10 @@ module Api
     class CartsController < ApplicationController
       include ResponseRenderingConcern
 
+      # Guests keep their cart in the browser; the server still prices it for them.
+      allow_unauthenticated_access only: [:summary]
+      before_action :verify_storefront_open!, only: [:summary]
+
       def show
         cart = find_or_create_cart
         render_success(cart_json(cart))
@@ -134,7 +138,27 @@ module Api
         render_success(cart_json(cart.reload), nil, "Prices acknowledged and updated")
       end
 
+      # POST /api/v1/cart/summary { items: [{ product_variant_id, quantity }] }
+      # Prices a guest's cart (kept in the browser) the same way a signed-in cart is priced.
+      def summary
+        lines = params.fetch(:items, [])
+        return render_error("common.validation_error", "items must be a list", :unprocessable_entity) unless lines.is_a?(Array)
+
+        lines = lines.map { |line| line.respond_to?(:permit) ? line.permit(:product_variant_id, :quantity).to_h : {} }
+        render_success(CartSummary.call(lines: lines, organization: current_store))
+      end
+
       private
+
+      # A draft store's catalogue is visible to its team only.
+      def verify_storefront_open!
+        store = current_store
+        return render_error("common.not_found", "Store not found", :not_found) unless store
+        return unless store.draft?
+        return if current_user&.store_team_of?(store)
+
+        render json: { success: false, error: "Store is currently in draft mode and not open to the public" }, status: :forbidden
+      end
 
       def find_or_create_cart
         cart = current_user.cart
@@ -208,7 +232,11 @@ module Api
           id: cart.id,
           has_price_changes: has_price_changes,
           has_unavailable_items: has_unavailable_items,
-          items: items_payload
+          items: items_payload,
+          summary: CartSummary.call(
+            lines: items_payload.map { |i| { product_variant_id: i[:product_variant_id], quantity: i[:quantity] } },
+            organization: cart.organization
+          )
         }
       end
     end

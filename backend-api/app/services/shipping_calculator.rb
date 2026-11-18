@@ -125,6 +125,33 @@ class ShippingCalculator
       { serviceable: true, error_message: nil }
     end
 
+    # The store's shipping rates: its own settings, else the deployment defaults.
+    def rates_for(organization = nil)
+      store_biz = store_settings(organization)
+      {
+        flat_rate: store_biz["shipping_flat_rate"].present? ? BigDecimal(store_biz["shipping_flat_rate"].to_s) : BigDecimal(flat_rate.to_s),
+        free_shipping_threshold: store_biz["free_shipping_threshold"].present? ? BigDecimal(store_biz["free_shipping_threshold"].to_s) : free_shipping_threshold&.then { |t| BigDecimal(t.to_s) },
+        remote_surcharge: store_biz["remote_surcharge"].present? ? BigDecimal(store_biz["remote_surcharge"].to_s) : BigDecimal(remote_surcharge.to_s)
+      }
+    end
+
+    # Shipping before the delivery address is known, for the cart: the same rule as #calculate
+    # for a standard address (free at or above a threshold the store set, else the flat rate).
+    # A remote-area surcharge, if any, is added at checkout once the address is known.
+    def estimate(subtotal:, organization: nil)
+      subtotal_bd = BigDecimal(subtotal.to_s).round(2, BigDecimal::ROUND_HALF_UP)
+      rates = rates_for(organization)
+      threshold = rates[:free_shipping_threshold]&.positive? ? rates[:free_shipping_threshold] : nil
+      free = !threshold.nil? && subtotal_bd >= threshold
+
+      {
+        shipping_fee: free ? BigDecimal("0") : rates[:flat_rate].round(2, BigDecimal::ROUND_HALF_UP),
+        free_shipping: free,
+        free_shipping_threshold: threshold,
+        free_shipping_remaining: threshold && [threshold - subtotal_bd, BigDecimal("0")].max
+      }
+    end
+
     # Authoritative calculation of shipping fee based on subtotal and address
     def calculate(subtotal:, address: nil, organization: nil)
       subtotal_bd = BigDecimal(subtotal.to_s).round(2, BigDecimal::ROUND_HALF_UP)
@@ -164,27 +191,13 @@ class ShippingCalculator
       state = addr["state"].to_s.strip
       tier = resolve_logistics_tier(state)
 
-      store = organization || (defined?(Current) ? Current.store : nil)
-      store_biz = store&.business_settings.is_a?(Hash) ? store.business_settings : {}
+      store_biz = store_settings(organization)
       sla = delivery_sla_for_tier(tier, store_biz)
 
-      effective_flat_rate = if store_biz["shipping_flat_rate"].present?
-        BigDecimal(store_biz["shipping_flat_rate"].to_s)
-      else
-        flat_rate
-      end
-
-      effective_threshold = if store_biz["free_shipping_threshold"].present?
-        BigDecimal(store_biz["free_shipping_threshold"].to_s)
-      else
-        free_shipping_threshold
-      end
-
-      effective_surcharge = if store_biz["remote_surcharge"].present?
-        BigDecimal(store_biz["remote_surcharge"].to_s)
-      else
-        remote_surcharge
-      end
+      rates = rates_for(organization)
+      effective_flat_rate = rates[:flat_rate]
+      effective_threshold = rates[:free_shipping_threshold]
+      effective_surcharge = rates[:remote_surcharge]
 
       # 3. Check for Free Shipping Threshold
       if effective_threshold.present? && effective_threshold > 0 && subtotal_bd >= effective_threshold
@@ -242,6 +255,11 @@ class ShippingCalculator
     end
 
     private
+
+    def store_settings(organization)
+      store = organization || (defined?(Current) ? Current.store : nil)
+      store&.business_settings.is_a?(Hash) ? store.business_settings : {}
+    end
 
     def normalize_address(address)
       return {} if address.blank?

@@ -68,7 +68,7 @@ export default function Checkout() {
     { id: 'review' as CheckoutStep, label: 'Review', icon: CheckCircle2 },
   ];
 
-  const { items, subtotalPaise, removePurchasedItems, cart } = useCart();
+  const { items, summary, removePurchasedItems, cart } = useCart();
   const { user } = useAuth();
   const { config: storefront, organization } = useStorefront();
   const navigate = useNavigate();
@@ -80,28 +80,16 @@ export default function Checkout() {
     }
   }, [items, cart, navigate]);
 
-  // Until the delivery address is priced by the server, show an estimate from the store's
-  // policies (same shipping rule as the server's ShippingCalculator; GST at the store rate).
-  // All amounts are integer paise (see lib/money).
-  const thresholdPaise = toPaise(storefront?.policies?.free_shipping_threshold ?? 999);
-  const flatRatePaise = toPaise(storefront?.policies?.shipping_flat_rate ?? 50);
-  const taxRate = Number(storefront?.policies?.tax_rate ?? 0.18) || 0;
+  // Every amount shown is the server's: the cart's estimate (CartSummary) until the delivery
+  // address is priced, then the quote for that address. The browser adds nothing up.
+  const shown = authoritativeQuote ?? summary;
+  const subtotalShownPaise = toPaise(shown?.subtotal);
+  const shippingPaise = toPaise(shown?.shipping_fee);
+  const taxPaise = toPaise(shown?.tax);
+  const discountPaise = toPaise(authoritativeQuote?.discount);
+  const totalPaise = toPaise(shown?.total);
   // Indian B2C prices are GST-inclusive by default: GST is contained in prices, not added on top.
-  const pricesIncludeTax = storefront?.policies?.prices_include_tax !== false;
-
-  const estimateShippingPaise = thresholdPaise > 0 && subtotalPaise >= thresholdPaise ? 0 : flatRatePaise;
-  const estimateGrossPaise = subtotalPaise + estimateShippingPaise;
-  const estimateTaxPaise = pricesIncludeTax
-    ? Math.round(estimateGrossPaise - estimateGrossPaise / (1 + taxRate))
-    : Math.round(estimateGrossPaise * taxRate);
-  const estimateTotalPaise = estimateGrossPaise + (pricesIncludeTax ? 0 : estimateTaxPaise);
-
-  const subtotalShownPaise = authoritativeQuote ? toPaise(authoritativeQuote.subtotal) : subtotalPaise;
-  const shippingPaise = authoritativeQuote ? toPaise(authoritativeQuote.shipping_fee) : estimateShippingPaise;
-  const taxPaise = authoritativeQuote ? toPaise(authoritativeQuote.tax) : estimateTaxPaise;
-  const discountPaise = authoritativeQuote ? toPaise(authoritativeQuote.discount) : 0;
-  const totalPaise = authoritativeQuote ? toPaise(authoritativeQuote.total) : estimateTotalPaise;
-  const taxIsInclusive = authoritativeQuote?.tax_inclusive ?? pricesIncludeTax;
+  const taxIsInclusive = shown?.tax_inclusive ?? (storefront?.policies?.prices_include_tax !== false);
 
   // Load country details whenever country changes
   useEffect(() => {
@@ -424,11 +412,12 @@ export default function Checkout() {
 
       setAuthoritativeQuote(quote);
 
-      // The estimate taxes at the store rate; the server taxes each product at its own rate and
-      // rounds per line, so a few paise apart is not a price change.
-      if (Math.abs(quoteTotalPaise - estimateTotalPaise) > 5) {
+      // The cart was priced at the store's prices when it loaded; if the items now cost
+      // something else, the customer confirms the new total. (A different shipping charge for
+      // the address shows in the breakdown and is not a price change.)
+      if (summary && quoteSubtotalPaise !== toPaise(summary.subtotal)) {
         setPriceChangeNotice({
-          oldTotalPaise: estimateTotalPaise,
+          oldTotalPaise: toPaise(summary.total),
           newTotalPaise: quoteTotalPaise,
           acknowledged: false,
         });
@@ -1155,7 +1144,7 @@ export default function Checkout() {
                 </div>
                 <div className="flex justify-between items-start text-sm text-gray-600">
                   <div className="flex flex-col">
-                    <span>Shipping</span>
+                    <span>{authoritativeQuote ? 'Shipping' : 'Shipping (estimate)'}</span>
                     {authoritativeQuote?.estimated_delivery_label && (
                       <span className="text-[11px] text-indigo-600 font-medium">
                         {authoritativeQuote.estimated_delivery_label}
@@ -1170,7 +1159,7 @@ export default function Checkout() {
                 </div>
                 {!taxIsInclusive && (
                   <div className="flex justify-between text-sm text-gray-600">
-                    <span>GST</span>
+                    <span>{authoritativeQuote ? 'GST' : 'GST (estimate)'}</span>
                     <span className="font-semibold text-gray-900">{formatPaise(taxPaise, { showPaise: true })}</span>
                   </div>
                 )}

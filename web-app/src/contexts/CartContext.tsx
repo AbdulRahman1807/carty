@@ -1,9 +1,9 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { cartService, CartResponse, CartItem, CartMergePayloadItem, CartMergeRejectedItem } from '../services/cartService';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { cartService, CartResponse, CartItem, CartMergePayloadItem, CartMergeRejectedItem, type CartSummary } from '../services/cartService';
 import { guestCart, GuestCartItem, PendingMigrationRecord } from '../services/guestCart';
 import { useAuth } from './AuthContext';
 import { useStorefront } from './StorefrontContext';
-import { sumPaise, type Money } from '../lib/money';
+import type { Money } from '../lib/money';
 
 interface AddToCartOptions {
     productName?: string;
@@ -21,8 +21,12 @@ interface CartContextType {
     cart: CartResponse | null;
     items: CartItem[];
     itemCount: number;
-    /** Sum of the line totals, in integer paise (see lib/money). */
-    subtotalPaise: number;
+    /**
+     * The cart's totals as priced by the server (subtotal, estimated shipping and GST, total,
+     * free-shipping progress). Pages show these; the browser does no money arithmetic.
+     * null while a guest cart is being priced, or when the cart is empty.
+     */
+    summary: CartSummary | null;
     isLoading: boolean;
     error: string | null;
     migrationNotice: MigrationNotice | null;
@@ -49,6 +53,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const [migrationNotice, setMigrationNotice] = useState<MigrationNotice | null>(null);
     const [isMigrationPending, setIsMigrationPending] = useState<boolean>(() => guestCart.hasPendingMigration(tenantSlug));
     const isMigratingRef = useRef(false);
+    const [guestSummary, setGuestSummary] = useState<CartSummary | null>(null);
+    const guestSummaryRequest = useRef(0);
 
     const clearCart = useCallback(() => {
         setCart(null);
@@ -413,10 +419,51 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
     };
 
-    const items = cart?.items || [];
+    // A guest's cart lives in the browser, so the server prices it on request; a signed-in
+    // cart arrives with its summary. Only the latest request's answer is kept.
+    const guestLinesKey = !isAuthenticated
+        ? JSON.stringify((cart?.items ?? []).map((item) => [item.product_variant_id, item.quantity]))
+        : '';
+    useEffect(() => {
+        if (isAuthenticated) return;
+        const lines = (JSON.parse(guestLinesKey || '[]') as [number | undefined, number][])
+            .filter(([variantId]) => variantId)
+            .map(([variantId, quantity]) => ({ product_variant_id: Number(variantId), quantity }));
+        const request = ++guestSummaryRequest.current;
+        if (lines.length === 0) {
+            setGuestSummary(null);
+            return;
+        }
+        cartService.summary(lines)
+            .then((response) => {
+                if (request === guestSummaryRequest.current && response.success && response.data) setGuestSummary(response.data);
+            })
+            .catch(() => {
+                if (request === guestSummaryRequest.current) setGuestSummary(null);
+            });
+    }, [isAuthenticated, guestLinesKey]);
+
+    const summary = isAuthenticated ? cart?.summary ?? null : guestSummary;
+
+    // Guest lines show the store's current price and availability from the summary, not the
+    // price saved in the browser when the item was added.
+    const items = useMemo(() => {
+        const list = cart?.items || [];
+        if (isAuthenticated || !guestSummary) return list;
+        const byVariant = new Map(guestSummary.lines.map((line) => [line.product_variant_id, line]));
+        return list.map((item) => {
+            const line = item.product_variant_id ? byVariant.get(item.product_variant_id) : undefined;
+            if (!line) return item;
+            return {
+                ...item,
+                price: line.price ?? item.price,
+                total: line.total ?? item.total,
+                is_available: line.available,
+                unavailable_reason: line.available ? undefined : 'This item is no longer available',
+            };
+        });
+    }, [cart, isAuthenticated, guestSummary]);
     const itemCount = items.reduce((acc, item) => acc + item.quantity, 0);
-    // Each line's total comes from the API (or the guest cart) as an exact decimal string.
-    const subtotalPaise = sumPaise(items.map((item) => item.total));
 
     return (
         <CartContext.Provider
@@ -424,7 +471,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 cart,
                 items,
                 itemCount,
-                subtotalPaise,
+                summary,
                 isLoading,
                 error,
                 migrationNotice,
