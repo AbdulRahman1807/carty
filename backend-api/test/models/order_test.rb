@@ -605,13 +605,15 @@ class OrderTest < ActiveSupport::TestCase
     assert order.update(status: "shipped", tracking_number: "TRK-VALID-123")
     assert order.update(status: "delivered")
 
-    # 3. Return / Refund / Cancellation transitions
+    # 3. Return and refund transitions (an approved return ends "returned", never "cancelled")
     assert order.update(status: "return_requested")
     assert order.update(status: "return_approved")
-    assert order.update(status: "cancelled", payment_status: "refunded")
+    assert_not order.update(status: "cancelled")
+    order.restore_attributes
+    assert order.update(status: "returned", payment_status: "refunded")
 
     assert_equal 168.0, order.reload.total.to_f
-    assert_equal "cancelled", order.status
+    assert_equal "returned", order.status
     assert_equal "refunded", order.payment_status
   end
 

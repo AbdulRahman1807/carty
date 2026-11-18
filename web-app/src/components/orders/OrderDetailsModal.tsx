@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Order, RefundOperation } from "../../api/order";
+import { Order, RefundOperation, type StatusChange } from "../../api/order";
 import { AdminRefundAPI } from "../../api/adminRefund";
 import Button from "../ui/Button";
 import {
@@ -19,32 +19,47 @@ import OrderGstDetails from "./OrderGstDetails";
 import OrderReturnsPanel from "./OrderReturnsPanel";
 import { useAuth } from "../../contexts/AuthContext";
 import { formatMoney, toPaise } from "../../lib/money";
+import ConfirmDialog from "../ui/ConfirmDialog";
 
 interface Props {
     order: Order;
-    onUpdateStatus: (status: string) => void;
+    onUpdateStatus: (change: StatusChange) => void;
     /** Reload the order after a change made inside the modal (a return being handled). */
     onChanged?: () => void;
     isLoading?: boolean;
 }
 
-/** Statuses the status buttons don't change: final ones, and returns (handled in the Returns section). */
-const LOCKED_STATUSES = ["cancelled", "delivered", "return_requested", "return_approved", "return_rejected", "returned"];
+/**
+ * The status buttons offer only what the order lifecycle allows next (order.next_statuses, from
+ * the server's state machine). Payment, return and review statuses follow their own workflows.
+ */
+const ACTIONS: Record<string, { label: string; icon: typeof Truck }> = {
+    processing: { label: "Mark processing", icon: Clock },
+    confirmed: { label: "Back to confirmed", icon: CheckCircle },
+    shipped: { label: "Mark shipped", icon: Truck },
+    delivered: { label: "Mark delivered", icon: CheckCircle },
+    cancelled: { label: "Cancel order", icon: XCircle },
+};
 
 export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, isLoading }: Props) {
     const [reconcilingId, setReconcilingId] = useState<number | null>(null);
     // Resolving a payment review and reconciling refunds are the owner's; staff can still cancel.
     const { isOwner } = useAuth();
     const awaitingPaymentReview = order?.status === "payment_requires_review";
+    const nextStatuses = (order?.next_statuses ?? []).filter((status) => ACTIONS[status]);
 
-    const statuses = [
-        { value: "pending", label: "Pending", icon: Clock, color: "text-amber-600 bg-amber-50" },
-        { value: "confirmed", label: "Confirmed", icon: CheckCircle, color: "text-blue-600 bg-blue-50" },
-        { value: "shipped", label: "Shipped", icon: Truck, color: "text-indigo-600 bg-indigo-50" },
-        { value: "delivered", label: "Delivered", icon: CheckCircle, color: "text-green-600 bg-green-50" },
-        { value: "cancelled", label: "Cancelled", icon: XCircle, color: "text-red-600 bg-red-50" },
-    ];
-    const isLocked = LOCKED_STATUSES.includes(order?.status);
+    const [shipping, setShipping] = useState<{ carrier_name: string; tracking_number: string; tracking_url: string } | null>(null);
+    const [cancelling, setCancelling] = useState(false);
+
+    const choose = (status: string) => {
+        if (status === "shipped") {
+            setShipping({ carrier_name: order?.carrier_name ?? "", tracking_number: order?.tracking_number ?? "", tracking_url: order?.tracking_url ?? "" });
+        } else if (status === "cancelled") {
+            setCancelling(true);
+        } else {
+            onUpdateStatus({ status });
+        }
+    };
 
     const refundOperations: RefundOperation[] = [
         ...(order?.refund_operations || []),
@@ -151,29 +166,84 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
                         Only the store owner can resolve a payment review. You can still cancel the order, which refunds the customer.
                     </p>
                 )}
-                <div className="flex flex-wrap gap-2">
-                    {statuses.map((s) => {
-                        const Icon = s.icon;
-                        const isActive = order?.status === s.value;
-                        const ownerOnly = awaitingPaymentReview && !isOwner && s.value !== "cancelled";
+                {nextStatuses.length === 0 ? (
+                    <p className="text-sm text-neutral-500">
+                        {order?.status === "pending"
+                            ? "Waiting for the customer to pay. The order is confirmed when the payment arrives."
+                            : "Nothing to change here: this order's next steps come from its returns, payments or refunds."}
+                    </p>
+                ) : (
+                    <div className="flex flex-wrap gap-2">
+                        {nextStatuses.map((status) => {
+                            const { label, icon: Icon } = ACTIONS[status];
+                            const ownerOnly = awaitingPaymentReview && !isOwner && status !== "cancelled";
+                            return (
+                                <button
+                                    key={status}
+                                    onClick={() => choose(status)}
+                                    disabled={isLoading || ownerOnly}
+                                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all border bg-white disabled:opacity-50 ${
+                                        status === "cancelled"
+                                            ? "border-red-200 text-red-700 hover:bg-red-50"
+                                            : "border-neutral-200 text-neutral-700 hover:border-neutral-300 hover:bg-neutral-50"
+                                    }`}
+                                >
+                                    <Icon className="w-4 h-4" />
+                                    {label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                )}
 
-                        return (
-                            <button
-                                key={s.value}
-                                onClick={() => onUpdateStatus(s.value)}
-                                disabled={isLoading || isActive || isLocked || ownerOnly}
-                                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all border ${
-                                    isActive
-                                        ? `${s.color} border-current shadow-sm`
-                                        : "bg-white border-neutral-200 text-neutral-600 hover:border-neutral-300 hover:bg-neutral-50"
-                                } disabled:opacity-50`}
+                {shipping && (
+                    <div className="mt-4 rounded-xl border border-neutral-200 bg-white p-4 space-y-3">
+                        <p className="text-sm font-semibold text-neutral-900">Shipping details (emailed to the customer)</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <input aria-label="Carrier" placeholder="Carrier (e.g. Delhivery)" className="rounded-lg border border-neutral-300 px-3 py-2 text-sm" value={shipping.carrier_name} onChange={(e) => setShipping({ ...shipping, carrier_name: e.target.value })} />
+                            <input aria-label="Tracking number" placeholder="Tracking number" className="rounded-lg border border-neutral-300 px-3 py-2 text-sm" value={shipping.tracking_number} onChange={(e) => setShipping({ ...shipping, tracking_number: e.target.value })} />
+                            <input aria-label="Tracking link" placeholder="Tracking link (optional)" className="rounded-lg border border-neutral-300 px-3 py-2 text-sm" value={shipping.tracking_url} onChange={(e) => setShipping({ ...shipping, tracking_url: e.target.value })} />
+                        </div>
+                        <div className="flex justify-end gap-2">
+                            <Button size="sm" variant="outline" onClick={() => setShipping(null)} disabled={isLoading}>Back</Button>
+                            <Button
+                                size="sm"
+                                isLoading={isLoading}
+                                disabled={!shipping.carrier_name.trim() || !shipping.tracking_number.trim()}
+                                onClick={() => {
+                                    onUpdateStatus({
+                                        status: "shipped",
+                                        carrier_name: shipping.carrier_name.trim(),
+                                        tracking_number: shipping.tracking_number.trim(),
+                                        tracking_url: shipping.tracking_url.trim() || undefined,
+                                    });
+                                    setShipping(null);
+                                }}
                             >
-                                <Icon className="w-4 h-4" />
-                                {s.label}
-                            </button>
-                        );
-                    })}
-                </div>
+                                Mark shipped
+                            </Button>
+                        </div>
+                    </div>
+                )}
+
+                <ConfirmDialog
+                    isOpen={cancelling}
+                    onClose={() => setCancelling(false)}
+                    onConfirm={() => {
+                        onUpdateStatus({ status: "cancelled", notes: "Cancelled by the store team" });
+                        setCancelling(false);
+                    }}
+                    title={`Cancel order ${order?.order_number ?? ""}?`}
+                    message={
+                        order?.payment_status === "paid" || order?.payment_status === "partially_refunded"
+                            ? "The items go back into stock and the customer is refunded in full. This can't be undone."
+                            : "The items go back into stock. This can't be undone."
+                    }
+                    confirmText="Cancel order"
+                    cancelText="Keep order"
+                    variant="danger"
+                    isLoading={isLoading}
+                />
             </div>
 
             {/* Items List */}

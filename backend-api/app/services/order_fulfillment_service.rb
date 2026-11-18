@@ -20,25 +20,14 @@ class OrderFulfillmentService
         return order # Idempotent no-op
       end
 
-      unless order.status == "confirmed"
+      unless order.may_start_processing?
         raise FulfillmentError.new(
-          "Order cannot transition to processing from status '#{order.status}'. Must be 'confirmed'.",
+          "Order cannot transition to processing from status '#{order.status}'. Must be #{Order.allowed_statuses_sentence(:start_processing)}.",
           :unprocessable_entity
         )
       end
 
-      from = order.status
-      order.update!(status: "processing")
-
-      order.record_fulfillment_event!(
-        event_type: "processing",
-        from_status: from,
-        to_status: "processing",
-        actor: actor,
-        notes: notes,
-        metadata: { "transition" => "#{from} -> processing" }
-      )
-
+      order.start_processing!(actor: actor, notes: notes)
       order
     end
   end
@@ -56,38 +45,23 @@ class OrderFulfillmentService
         return order
       end
 
-      unless %w[confirmed processing].include?(order.status)
+      unless order.may_ship?
         raise FulfillmentError.new(
-          "Order cannot be marked as shipped from status '#{order.status}'. Must be 'confirmed' or 'processing'.",
+          "Order cannot be marked as shipped from status '#{order.status}'. Must be #{Order.allowed_statuses_sentence(:ship)}.",
           :unprocessable_entity
         )
       end
 
-      from = order.status
       cleaned_carrier = carrier_name.to_s.strip
       cleaned_tracking = tracking_number.to_s.strip
       cleaned_url = tracking_url.presence&.strip
 
-      order.update!(
-        status: "shipped",
-        carrier_name: cleaned_carrier,
-        tracking_number: cleaned_tracking,
-        tracking_url: cleaned_url,
-        shipped_at: Time.current
-      )
-
-      order.record_fulfillment_event!(
-        event_type: "shipped",
-        from_status: from,
-        to_status: "shipped",
+      # Saved with the status change (the ship event sets shipped_at).
+      order.assign_attributes(carrier_name: cleaned_carrier, tracking_number: cleaned_tracking, tracking_url: cleaned_url)
+      order.ship!(
         actor: actor,
         notes: notes,
-        metadata: {
-          "carrier_name" => cleaned_carrier,
-          "tracking_number" => cleaned_tracking,
-          "tracking_url" => cleaned_url,
-          "shipped_at" => order.shipped_at.iso8601
-        }
+        metadata: { "carrier_name" => cleaned_carrier, "tracking_number" => cleaned_tracking, "tracking_url" => cleaned_url }
       )
       Notifications.deliver_later("order_shipped", order)
 
@@ -104,29 +78,14 @@ class OrderFulfillmentService
         return order # Idempotent no-op
       end
 
-      unless order.status == "shipped"
+      unless order.may_deliver?
         raise FulfillmentError.new(
-          "Order cannot be marked as delivered from status '#{order.status}'. Must be 'shipped'.",
+          "Order cannot be marked as delivered from status '#{order.status}'. Must be #{Order.allowed_statuses_sentence(:deliver)}.",
           :unprocessable_entity
         )
       end
 
-      from = order.status
-      order.update!(
-        status: "delivered",
-        delivered_at: Time.current
-      )
-
-      order.record_fulfillment_event!(
-        event_type: "delivered",
-        from_status: from,
-        to_status: "delivered",
-        actor: actor,
-        notes: notes,
-        metadata: {
-          "delivered_at" => order.delivered_at.iso8601
-        }
-      )
+      order.deliver!(actor: actor, notes: notes)
       Notifications.deliver_later("order_delivered", order)
 
       order

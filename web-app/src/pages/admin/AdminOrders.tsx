@@ -10,7 +10,7 @@ import { useOrders, useUpdateOrder, useCreateOrder } from "../../hooks/useOrder"
 import OrderDataGrid from "../../components/orders/OrderDataGrid";
 import OrderDetailsModal from "../../components/orders/OrderDetailsModal";
 import AddOrderModal from "../../components/orders/AddOrderModal";
-import OrderAPI, { Order } from "../../api/order";
+import OrderAPI, { Order, type StatusChange } from "../../api/order";
 import { apiErrorMessage } from "../../utils/apiError";
 import { formatPaise, sumPaise, toPaise } from "../../lib/money";
 
@@ -29,16 +29,13 @@ export default function AdminOrders() {
     const updateMutation = useUpdateOrder();
     const createMutation = useCreateOrder();
 
-    const handleUpdateStatus = async (status: string) => {
+    const handleUpdateStatus = async (change: StatusChange) => {
         if (!selectedOrder) return;
         try {
-            await updateMutation.mutateAsync({
-                id: selectedOrder.id,
-                payload: { status },
-            });
-            toast.success(`Order ${status}`);
-            // Update local selected state if still open
-            setSelectedOrder((prev: any) => prev ? { ...prev, status } : null);
+            const updated = await updateMutation.mutateAsync({ id: selectedOrder.id, payload: change });
+            toast.success(`Order ${change.status.replace(/_/g, " ")}`);
+            // The server's copy carries the new status and what can come next.
+            if (updated) setSelectedOrder(updated);
         } catch (error) {
             toast.error(apiErrorMessage(error, "Failed to update status"));
         }

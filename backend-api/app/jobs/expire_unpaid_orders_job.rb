@@ -40,9 +40,8 @@ class ExpireUnpaidOrdersJob < ApplicationJob
           next unless order.expires_at.present? && Time.current > order.expires_at
           next if order.inventory_released?
 
-          # Release inventory back to product variants atomically and idempotently
-          order.release_inventory!
-          order.update!(status: "cancelled")
+          # Release inventory back to product variants atomically and idempotently, and cancel
+          order.expire!
           expired_count += 1
           Rails.logger.info("[ExpireUnpaidOrdersJob] Expired Order ##{order.id} (#{order.order_number}) and released inventory.")
         end

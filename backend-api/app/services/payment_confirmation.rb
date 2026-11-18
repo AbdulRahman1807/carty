@@ -33,23 +33,25 @@ class PaymentConfirmation
       return apply_duplicate!(order, payment, original, gateway_data)
     end
 
-    from_status = order.status
     reason = review_reason(order)
     if reason
-      order.update!(status: "payment_requires_review") unless order.payment_requires_review?
       order.update!(payment_status: "paid") unless order.payment_status == "paid"
       payment.mark_completed!(gateway_data.merge("review_reason" => reason))
-      record_event!(order, from_status, payment, source, reason)
+      order.flag_payment_review!(
+        reason: reason,
+        notes: "Payment received; order flagged for review (#{reason})",
+        metadata: event_metadata(payment, source)
+      )
       remove_purchased_from_cart(order)
       Notifications.deliver_later("payment_requires_review", order, payment_id: payment.id, reason: reason)
       Notifications.deliver_later("staff_payment_review", order, reason: reason)
       return :requires_review
     end
 
-    order.update!(status: "confirmed", payment_status: "paid")
+    order.payment_status = "paid" # saved with the status change; the invoice number is issued on it
+    order.confirm!(actor: :system, notes: "Payment captured", metadata: event_metadata(payment, source))
     order.confirm_coupon_redemption!
     payment.mark_completed!(gateway_data)
-    record_event!(order, from_status, payment, source, nil)
     remove_purchased_from_cart(order)
     Notifications.deliver_later("order_confirmation", order)
     Notifications.deliver_later("staff_new_order", order)
@@ -69,16 +71,9 @@ class PaymentConfirmation
     Rails.logger.error("[PaymentConfirmation] Could not update cart for order #{order.id}: #{e.message}")
   end
 
-  # Order timeline entry for the payment-driven status change.
-  def self.record_event!(order, from_status, payment, source, reason)
-    order.record_fulfillment_event!(
-      event_type: "status_change",
-      from_status: from_status,
-      to_status: order.status,
-      actor: :system,
-      notes: reason ? "Payment received; order flagged for review (#{reason})" : "Payment captured",
-      metadata: { "payment_id" => payment.id, "gateway_payment_id" => payment.gateway_payment_id, "source" => source, "review_reason" => reason }.compact
-    )
+  # What the order timeline records about the payment behind a status change.
+  def self.event_metadata(payment, source)
+    { "payment_id" => payment.id, "gateway_payment_id" => payment.gateway_payment_id, "source" => source }.compact
   end
 
   # The earliest non-duplicate payment that already settled this order, if any.

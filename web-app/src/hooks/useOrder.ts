@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import OrderAPI from "../api/order";
+import OrderAPI, { type StatusChange } from "../api/order";
 import { StaffOrderAPI, type StaffOrderPayload } from "../api/staffOrders";
 
 export const useOrders = (page: number = 1, perPage: number = 10) => {
@@ -35,7 +35,7 @@ export const useUpdateOrder = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: async ({ id, payload }: { id: number; payload: { status?: string; payment_status?: string } }) => {
+        mutationFn: async ({ id, payload }: { id: number; payload: StatusChange }) => {
             const res = await OrderAPI.update(id, payload);
             if (!res.success) {
                 throw new Error(res.message || "Failed to update order");

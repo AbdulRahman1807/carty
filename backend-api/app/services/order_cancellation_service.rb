@@ -37,7 +37,7 @@ class OrderCancellationService
         )
       end
 
-      unless %w[pending confirmed processing payment_requires_review].include?(order.status)
+      unless order.may_cancel?
         raise CancellationError.new(
           "Order in status '#{order.status}' cannot be cancelled",
           :unprocessable_entity
@@ -52,26 +52,9 @@ class OrderCancellationService
       # 3. Release inventory and reserved coupon capacity (strictly once via inventory_released lock)
       order.release_inventory!
 
-      # 4. Update order state to cancelled
-      order.update!(
-        status: "cancelled",
-        cancelled_at: Time.current,
-        cancellation_reason: reason
-      )
-
-      # 5. Record fulfillment event
-      order.record_fulfillment_event!(
-        event_type: "cancelled",
-        from_status: from_status,
-        to_status: "cancelled",
-        actor: actor,
-        notes: reason,
-        metadata: {
-          "previous_status" => from_status,
-          "cancelled_at" => order.cancelled_at.iso8601,
-          "inventory_released" => true
-        }
-      )
+      # 4. Cancel (the event sets cancelled_at and records the timeline entry)
+      order.cancellation_reason = reason
+      order.cancel!(actor: actor, notes: reason, metadata: { "previous_status" => from_status, "inventory_released" => true })
 
       # 6. Queue the refund for a paid order (see method comment)
       refund_amount = refundable_payment(order)&.remaining_refundable_amount || BigDecimal("0")

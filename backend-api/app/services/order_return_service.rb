@@ -114,19 +114,10 @@ class OrderReturnService
         )
       end
 
-      order.update!(status: "return_requested")
-
-      order.record_fulfillment_event!(
-        event_type: "return_requested",
-        from_status: "delivered",
-        to_status: "return_requested",
+      order.request_return!(
         actor: user,
         notes: reason,
-        metadata: {
-          "return_id" => order_return.id,
-          "refund_amount" => estimated_refund.to_s,
-          "items_count" => items_to_process.size
-        }
+        metadata: { "return_id" => order_return.id, "refund_amount" => estimated_refund.to_s, "items_count" => items_to_process.size }
       )
       Notifications.deliver_later("return_requested", order_return)
       Notifications.deliver_later("staff_return_requested", order_return)
@@ -158,18 +149,10 @@ class OrderReturnService
           admin_notes: notes.presence || order_return.admin_notes
         )
 
-        order.update!(status: "return_approved")
-
-        order.record_fulfillment_event!(
-          event_type: "return_approved",
-          from_status: "return_requested",
-          to_status: "return_approved",
+        order.approve_return!(
           actor: admin,
           notes: notes,
-          metadata: {
-            "return_id" => order_return.id,
-            "approved_at" => order_return.actioned_at.iso8601
-          }
+          metadata: { "return_id" => order_return.id, "approved_at" => order_return.actioned_at.iso8601 }
         )
         Notifications.deliver_later("return_approved", order_return)
 
@@ -200,20 +183,8 @@ class OrderReturnService
           admin_notes: reason.presence || order_return.admin_notes
         )
 
-        # Return order back to delivered status
-        order.update!(status: "delivered")
-
-        order.record_fulfillment_event!(
-          event_type: "return_rejected",
-          from_status: "return_requested",
-          to_status: "delivered",
-          actor: admin,
-          notes: reason,
-          metadata: {
-            "return_id" => order_return.id,
-            "rejection_reason" => reason
-          }
-        )
+        # The order goes back to delivered.
+        order.reject_return!(actor: admin, notes: reason, metadata: { "return_id" => order_return.id, "rejection_reason" => reason })
         Notifications.deliver_later("return_rejected", order_return, reason: reason.presence)
 
         order_return
@@ -271,27 +242,11 @@ class OrderReturnService
           admin_notes: notes.presence || order_return.admin_notes
         )
 
-        # Check if entire order is returned or partial
-        total_items_in_order = order.order_items.sum(:quantity)
-        total_returned_items = OrderReturnItem.joins(:order_return)
-                                              .where(order_returns: { order_id: order.id, status: "completed" })
-                                              .sum(:quantity)
-
-        new_order_status = total_returned_items >= total_items_in_order ? "returned" : "delivered"
-        order.update!(status: new_order_status)
-
-        order.record_fulfillment_event!(
-          event_type: "returned",
-          from_status: "return_approved",
-          to_status: new_order_status,
+        # "returned" once every item has come back (Order#all_items_returned?), else "delivered".
+        order.complete_return!(
           actor: admin,
           notes: notes,
-          metadata: {
-            "return_id" => order_return.id,
-            "restocked" => restock,
-            "refund_amount" => final_refund.to_s,
-            "order_status" => new_order_status
-          }
+          metadata: { "return_id" => order_return.id, "restocked" => restock, "refund_amount" => final_refund.to_s }
         )
         ActivityEvent.record!(
           action: "return.completed",

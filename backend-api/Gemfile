@@ -44,6 +44,9 @@ gem "image_processing", "~> 1.2"
 # redirecting when one changes
 gem "friendly_id", "~> 5.7"
 
+# Order lifecycle as a state machine (Order#aasm): named events, allowed transitions
+gem "aasm", "~> 5.5"
+
 # Use Rack CORS for handling Cross-Origin Resource Sharing (CORS), making cross-origin Ajax possible
   gem 'will_paginate', '~> 3.3'
 group :development, :test do

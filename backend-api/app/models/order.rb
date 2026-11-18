@@ -16,6 +16,7 @@ class Order < ApplicationRecord
   attr_accessor :raw_guest_token, :expected_total
 
   EXPIRES_AFTER = 30.minutes
+  EXPIRY_NOTE = "Not paid in time; the reserved items were released"
   # An order the store team creates for a customer waits this long for the customer to pay
   # from the emailed link, holding its stock, before it expires like an abandoned checkout.
   PAYMENT_REQUEST_VALID_FOR = 3.days
@@ -40,27 +41,136 @@ class Order < ApplicationRecord
 
   PAYMENT_STATUSES = %w[unpaid paid refunded partially_refunded].freeze
 
-  # Single source of truth for order lifecycle. Enforced on every update (see
-  # #status_transition_allowed). "payment_requires_review" is a system flag that payment and
-  # refund reconciliation may raise from any live state (late capture, amount mismatch,
-  # refund discrepancy); resolving it goes through ALLOWED_TRANSITIONS["payment_requires_review"].
-  REVIEW_FLAGGABLE = %w[pending confirmed processing shipped delivered return_requested return_approved returned cancelled].freeze
+  # The order lifecycle (AASM state machine on the status column). Status changes go through
+  # these events, never by writing status: each event knows which statuses it may start from,
+  # and every transition is recorded on the order's timeline (OrderFulfillmentEvent) with who
+  # made it. Services own the rest of each step (locking, stock, refunds, emails).
+  #
+  # Call an event with one options hash: order.ship!(actor: user, notes: "...", metadata: {...}).
+  # actor is a User, or :system for gateway and scheduled changes.
+  #
+  #   pending ──confirm──▶ confirmed ──start_processing──▶ processing ──ship──▶ shipped ──deliver──▶ delivered
+  #      │                    │  └──────────────ship────────────────────────────▲                       │
+  #      └──────cancel────────┴──────────cancel─────────▶ cancelled              request_return ◀──────┘
+  #   delivered ──request_return──▶ return_requested ──approve_return──▶ return_approved ──complete_return──▶ returned
+  #                                       └──reject_return──▶ delivered        (partial return) └──────────▶ delivered
+  #   any other status ──flag_for_review──▶ payment_requires_review ──resolve_review(to)──▶ confirmed|processing|shipped|delivered
+  #                                                                  └──cancel──▶ cancelled
+  #
+  # "return_rejected" is kept for orders saved before rejected returns went straight back to
+  # "delivered"; nothing enters it any more.
+  include AASM
 
-  ALLOWED_TRANSITIONS = {
-    "pending" => %w[confirmed cancelled],
-    "confirmed" => %w[processing shipped cancelled],
-    "processing" => %w[shipped cancelled],
-    "shipped" => %w[delivered],
-    "delivered" => %w[return_requested],
-    "return_requested" => %w[return_approved return_rejected delivered],
-    "return_approved" => %w[returned delivered cancelled],
-    "return_rejected" => %w[delivered],
-    "returned" => [],
-    "cancelled" => [],
-    "payment_requires_review" => %w[confirmed processing shipped delivered cancelled],
-  }.each_with_object({}) { |(from, tos), h|
-    h[from] = (REVIEW_FLAGGABLE.include?(from) ? tos + ["payment_requires_review"] : tos).freeze
+  aasm column: :status, whiny_transitions: true, whiny_persistence: true, create_scopes: false do
+    state :pending, initial: true
+    (STATUSES - ["pending"]).each { |name| state name.to_sym }
+
+    # Payment captured (PaymentConfirmation).
+    event :confirm do
+      transitions from: :pending, to: :confirmed
+    end
+
+    event :start_processing do
+      transitions from: :confirmed, to: :processing
+    end
+
+    event :ship do
+      before { self.shipped_at = Time.current }
+      transitions from: %i[confirmed processing], to: :shipped
+    end
+
+    event :deliver do
+      before { self.delivered_at = Time.current }
+      transitions from: :shipped, to: :delivered
+    end
+
+    # By the customer or the team before shipment (OrderCancellationService), or by the expiry
+    # job for an unpaid order (Order#expire!).
+    event :cancel do
+      before { self.cancelled_at ||= Time.current }
+      transitions from: %i[pending confirmed processing payment_requires_review], to: :cancelled
+    end
+
+    event :request_return do
+      transitions from: :delivered, to: :return_requested
+    end
+
+    event :approve_return do
+      transitions from: :return_requested, to: :return_approved
+    end
+
+    event :reject_return do
+      transitions from: %i[return_requested return_rejected], to: :delivered
+    end
+
+    # The returned items arrived: the whole order came back, or part of it (still delivered).
+    event :complete_return do
+      transitions from: :return_approved, to: :returned, guard: :all_items_returned?
+      transitions from: :return_approved, to: :delivered
+    end
+
+    # Payment or refund reconciliation found something the owner must check (late capture,
+    # amount mismatch, refund discrepancy). See #flag_payment_review!.
+    event :flag_for_review do
+      transitions from: (STATUSES - ["payment_requires_review"]).map(&:to_sym), to: :payment_requires_review
+    end
+
+    # The owner resolves a review to the status the order should be in:
+    # order.resolve_review!(:shipped, actor: owner).
+    event :resolve_review do
+      transitions from: :payment_requires_review, to: %i[confirmed processing shipped delivered]
+    end
+
+    after_all_events :record_transition_event
+  end
+
+  # Timeline entry type for each event (OrderFulfillmentEvent::EVENT_TYPES).
+  EVENT_TIMELINE_TYPES = {
+    confirm: "status_change",
+    start_processing: "processing",
+    ship: "shipped",
+    deliver: "delivered",
+    cancel: "cancelled",
+    request_return: "return_requested",
+    approve_return: "return_approved",
+    reject_return: "return_rejected",
+    complete_return: "returned",
+    flag_for_review: "status_change",
+    resolve_review: "payment_review_resolved",
   }.freeze
+
+  # Every status change the events allow, as { from => [to, ...] }. Also checked when status is
+  # written directly (#status_transition_allowed), so nothing can skip the lifecycle.
+  ALLOWED_TRANSITIONS = aasm.events.each_with_object(Hash.new { |h, k| h[k] = [] }) { |event, table|
+    event.transitions.each { |t| table[t.from.to_s] |= Array(t.to).map(&:to_s) }
+  }.then { |table| STATUSES.index_with { |name| table[name].freeze } }.freeze
+
+  # The events the store team fires from the order screen's status buttons; payments, returns
+  # and reviews have their own workflows.
+  TEAM_EVENTS = %i[start_processing ship deliver cancel].freeze
+
+  # The statuses the store team can move this order to from the order screen. An order under
+  # payment review is resolved (by the owner) to where it should be, or cancelled.
+  def team_next_statuses
+    return self.class.statuses_reached_by(:resolve_review) + ["cancelled"] if payment_requires_review?
+
+    TEAM_EVENTS.select { |event| aasm.may_fire_event?(event) }.flat_map { |event| self.class.statuses_reached_by(event) }.uniq
+  end
+
+  # The statuses an event may start from.
+  def self.statuses_allowing(event_name)
+    aasm.events.find { |event| event.name == event_name.to_sym }.transitions.map { |t| t.from.to_s }.uniq
+  end
+
+  # The statuses an event can lead to.
+  def self.statuses_reached_by(event_name)
+    aasm.events.find { |event| event.name == event_name.to_sym }.transitions.flat_map { |t| Array(t.to) }.map(&:to_s).uniq
+  end
+
+  # "'confirmed' or 'processing'", for error messages.
+  def self.allowed_statuses_sentence(event_name)
+    statuses_allowing(event_name).map { |s| "'#{s}'" }.to_sentence(two_words_connector: " or ", last_word_connector: " or ")
+  end
 
   validates :order_number, presence: true, uniqueness: true
   validates :status, inclusion: { in: STATUSES }
@@ -93,11 +203,7 @@ class Order < ApplicationRecord
   end
 
   def can_cancel?
-    status.in?(%w[pending confirmed processing payment_requires_review])
-  end
-
-  def cancelled?
-    status == "cancelled"
+    may_cancel?
   end
 
   def return_window
@@ -148,8 +254,16 @@ class Order < ApplicationRecord
     )
   end
 
-  def payment_requires_review?
-    status == "payment_requires_review"
+  # Flags the order for the owner to check (the flag_for_review event), recording why. An order
+  # already under review stays so, and the new reason is added to its timeline as a note.
+  def flag_payment_review!(reason:, notes: nil, actor: :system, metadata: {})
+    metadata = { "review_reason" => reason }.merge(metadata.to_h.transform_keys(&:to_s))
+    if payment_requires_review?
+      record_fulfillment_event!(event_type: "note_added", to_status: status, actor: actor, notes: notes || reason, metadata: metadata)
+      return false
+    end
+
+    flag_for_review!(actor: actor, notes: notes || reason, metadata: metadata)
   end
 
   def expired?
@@ -192,10 +306,11 @@ class Order < ApplicationRecord
   # Expires an unpaid pending order and releases its inventory and coupon reservation
   def expire!
     with_lock do
-      return false unless status == "pending"
+      return false unless pending?
 
       release_inventory!
-      update!(status: "cancelled")
+      self.cancellation_reason = EXPIRY_NOTE
+      cancel!(actor: :system, notes: EXPIRY_NOTE, metadata: { "reason" => "payment_expired" })
     end
   end
 
@@ -451,6 +566,29 @@ class Order < ApplicationRecord
 
   def generate_order_number
     self.order_number ||= "ORD-#{Time.current.to_i}-#{SecureRandom.hex(3).upcase}"
+  end
+
+  # Guard for complete_return: every unit of the order has come back in completed returns.
+  def all_items_returned?
+    returned = OrderReturnItem.joins(:order_return).where(order_returns: { order_id: id, status: "completed" }).sum(:quantity)
+    returned >= order_items.sum(:quantity)
+  end
+
+  # after_all_events: one timeline entry per status change, saying who made it. Only the
+  # persisting (bang) events change the stored status, so only they are recorded.
+  def record_transition_event(*args)
+    event_name = aasm.current_event.to_s
+    return unless event_name.end_with?("!")
+
+    options = args.last.is_a?(Hash) ? args.last : {}
+    record_fulfillment_event!(
+      event_type: EVENT_TIMELINE_TYPES.fetch(event_name.delete_suffix("!").to_sym),
+      from_status: aasm.from_state.to_s,
+      to_status: aasm.current_state.to_s, # the state reached (to_state lists every target of a multi-target event)
+      actor: options[:actor],
+      notes: options[:notes],
+      metadata: (options[:metadata] || {}).to_h.transform_keys(&:to_s)
+    )
   end
 
   def record_initial_event

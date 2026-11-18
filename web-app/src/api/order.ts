@@ -74,6 +74,16 @@ export interface CreditNote {
     reason?: string | null;
 }
 
+/** What the store team sends to change an order's status (PATCH /orders/:id). */
+export interface StatusChange {
+    status: string;
+    carrier_name?: string;
+    tracking_number?: string;
+    tracking_url?: string;
+    /** Shown on the order's timeline; for a cancellation, the reason. */
+    notes?: string;
+}
+
 export interface Order {
     id: number;
     order_number: string;
@@ -87,6 +97,11 @@ export interface Order {
     shipping_fee: Money;
     total: Money;
     pricing_details?: any;
+    carrier_name?: string | null;
+    tracking_number?: string | null;
+    tracking_url?: string | null;
+    /** Admin view: the statuses the store team can move this order to (the order lifecycle). */
+    next_statuses?: string[];
     invoice_number?: string | null;
     invoiced_at?: string | null;
     credit_notes?: CreditNote[];
@@ -140,7 +155,8 @@ const OrderAPI = {
         return apiService.get<Order>(`${BASE_PATH}/${id}`);
     },
 
-    update(id: number, payload: { status?: string; payment_status?: string }) {
+    /** A status change from the order screen; shipping needs the carrier and tracking number. */
+    update(id: number, payload: StatusChange) {
         return apiService.patch<Order>(`${BASE_PATH}/${id}`, { order: payload });
     },
 };

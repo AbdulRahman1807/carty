@@ -191,7 +191,7 @@ module Api
                 # A concurrent webhook may have applied a valid capture meanwhile; never override it.
                 next if payment.completed?
 
-                order.update!(status: "payment_requires_review") unless order.payment_requires_review?
+                order.flag_payment_review!(reason: capture.message, metadata: { "payment_id" => payment.id, "source" => "verify" })
                 payment.update!(
                   gateway_payment_id: razorpay_payment_id,
                   gateway_response: payment.gateway_response.to_h.merge("mismatch" => capture.message, "gateway_payment" => capture.gateway_data)
@@ -366,7 +366,7 @@ module Api
                   end
 
                 if mismatch
-                  order.update!(status: "payment_requires_review") unless order.payment_requires_review?
+                  order.flag_payment_review!(reason: mismatch, metadata: { "payment_id" => payment.id, "source" => "webhook", "event" => event })
                   payment.update!(
                     gateway_payment_id: payment.gateway_payment_id.presence || gateway_payment_id,
                     gateway_response: payment.gateway_response.to_h.merge("mismatch" => mismatch, "mismatch_event" => event_payload)
