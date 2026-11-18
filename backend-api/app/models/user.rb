@@ -13,7 +13,6 @@ class User < ApplicationRecord
     [password_salt&.last(10), role, invited_at&.to_i]
   end
   has_many :addresses, dependent: :destroy
-  has_many :sessions, dependent: :destroy
   has_many :user_sessions, dependent: :delete_all
   has_many :orders, dependent: :restrict_with_error
   has_many :coupon_redemptions, dependent: :destroy
@@ -170,7 +169,6 @@ class User < ApplicationRecord
       # 1. Destroy transient user shopping data, address book entries, and user reviews
       cart&.destroy
       addresses.destroy_all
-      sessions.destroy_all
       reviews.find_each(&:destroy)
 
       # 2. Revoke active JWT user sessions and scrub identifying telemetry

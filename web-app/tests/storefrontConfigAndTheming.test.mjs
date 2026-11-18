@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_STOREFRONT_CONFIG } from '../src/contexts/StorefrontContext.tsx';
 import { hexToRgbValues } from '../src/lib/theme.ts';
-import { getTenantSlugFromLocation } from '../src/utils/tenant.ts';
+import { getStoreSlugFromLocation } from '../src/utils/storeResolution.ts';
 
 describe('White-Label Storefront Theming & Dynamic Branding Tokens', () => {
   it('hexToRgbValues correctly converts 6-digit hex color to RGB space', () => {
@@ -54,8 +54,8 @@ describe('White-Label Storefront Theming & Dynamic Branding Tokens', () => {
     assert.ok(DEFAULT_STOREFRONT_CONFIG.footer.copyright_text.includes('Carty'));
   });
 
-  it('getTenantSlugFromLocation fails closed and returns null when no tenant context or window present', () => {
-    const slug = getTenantSlugFromLocation();
+  it('getStoreSlugFromLocation fails closed and returns null when no tenant context or window present', () => {
+    const slug = getStoreSlugFromLocation();
     assert.equal(slug, null);
   });
 

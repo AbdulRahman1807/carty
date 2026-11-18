@@ -7,7 +7,6 @@ class PricingServiceCouponTest < ActiveSupport::TestCase
     @product = products(:tshirt)
     @variant = product_variants(:tshirt_medium)
     ShippingCalculator.reset_configuration!
-    TaxCalculator.reset_configuration!
   end
 
   test "calculates order with percentage coupon and snapshots coupon metadata" do

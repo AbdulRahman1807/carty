@@ -7,7 +7,6 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
     @product = products(:tshirt)
     @variant = product_variants(:tshirt_medium)
     ShippingCalculator.reset_configuration!
-    TaxCalculator.reset_configuration!
   end
 
   test "POST /api/v1/orders/preview calculates coupon discount without creating redemption" do

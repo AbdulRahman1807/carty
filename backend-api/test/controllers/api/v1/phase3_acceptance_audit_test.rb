@@ -8,7 +8,6 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
     @product = products(:tshirt)
     @variant = product_variants(:tshirt_medium)
     ShippingCalculator.reset_configuration!
-    TaxCalculator.reset_configuration!
   end
 
   # =========================================================================

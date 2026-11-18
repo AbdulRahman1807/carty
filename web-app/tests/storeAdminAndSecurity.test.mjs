@@ -142,8 +142,8 @@ describe('Draft Storefront Preview Parameter Resolution', () => {
     }
   });
 
-  test('extracts preview_tenant_slug from location URL parameters via compatibility shim', async () => {
-    const { getPreviewTenantSlugFromLocation, getTenantSlugFromLocation } = await import('../src/utils/tenant.ts');
+  test('still reads the older preview_tenant_slug URL parameter (links shared before the rename)', async () => {
+    const { getPreviewStoreSlugFromLocation, getStoreSlugFromLocation } = await import('../src/utils/storeResolution.ts');
 
     const originalWindow = global.window;
     global.window = {
@@ -153,8 +153,8 @@ describe('Draft Storefront Preview Parameter Resolution', () => {
       }
     };
 
-    assert.equal(getPreviewTenantSlugFromLocation(), 'artisan-draft');
-    assert.equal(getTenantSlugFromLocation(), 'artisan-draft');
+    assert.equal(getPreviewStoreSlugFromLocation(), 'artisan-draft');
+    assert.equal(getStoreSlugFromLocation(), 'artisan-draft');
 
     if (originalWindow) {
       global.window = originalWindow;

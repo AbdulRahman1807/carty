@@ -10,13 +10,6 @@ module StoreResolution
     before_action :resolve_store!
   end
 
-  class_methods do
-    def allow_unresolved_store(**options)
-      # Retained for controller interface compatibility
-    end
-    alias_method :allow_unresolved_tenant, :allow_unresolved_store
-  end
-
   private
 
   def resolve_store!
@@ -57,7 +50,5 @@ module StoreResolution
     Current.store
   end
 
-  alias_method :resolve_tenant!, :resolve_store!
 end
 
-TenantResolution = StoreResolution

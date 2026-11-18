@@ -5,7 +5,6 @@ class PricingServiceTest < ActiveSupport::TestCase
     @product = products(:tshirt)
     @variant = product_variants(:tshirt_medium)
     ShippingCalculator.reset_configuration!
-    TaxCalculator.reset_configuration!
   end
 
   test "calculates authoritative subtotal from database variant prices and ignores client-supplied prices" do

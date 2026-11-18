@@ -270,14 +270,10 @@ describe('Storefront AI Chat UI & RAG Integration', () => {
     });
 
     it('ChatWidget exports valid React components with accessible identifiers', async () => {
-      const chatBarrel = await import('../src/components/chat/index.ts');
-
-      assert.ok(chatBarrel.ChatWidget, 'ChatWidget should be exported');
-      assert.ok(chatBarrel.ChatLauncher, 'ChatLauncher should be exported');
-      assert.ok(chatBarrel.ChatPanel, 'ChatPanel should be exported');
-      assert.ok(chatBarrel.ChatMessageList, 'ChatMessageList should be exported');
-      assert.ok(chatBarrel.ChatInput, 'ChatInput should be exported');
-      assert.ok(chatBarrel.ChatProductCard, 'ChatProductCard should be exported');
+      for (const name of ['ChatWidget', 'ChatLauncher', 'ChatPanel', 'ChatMessageList', 'ChatInput', 'ChatProductCard']) {
+        const mod = await import(`../src/components/chat/${name}.tsx`);
+        assert.ok(mod[name], `${name} should be exported`);
+      }
     });
 
     it('ChatPanel template includes proper accessibility roles, live regions, and IDs', () => {

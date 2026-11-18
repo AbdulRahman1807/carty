@@ -3,6 +3,8 @@ web-app/dist/
 # React Router build output and generated route types
 web-app/build/
 web-app/.react-router/
+# TypeScript incremental build state (rewritten on every typecheck)
+*.tsbuildinfo
 
 # Ignore bundler config.
 backend-api/.bundle/

@@ -1,6 +1,6 @@
 require "test_helper"
 
-class CustomerNotificationJobTest < ActiveJob::TestCase
+class NotificationJobTest < ActiveJob::TestCase
   include ActionMailer::TestHelper
 
   setup do
@@ -32,7 +32,7 @@ class CustomerNotificationJobTest < ActiveJob::TestCase
 
   test "delivers order_confirmation email and creates NotificationDelivery record" do
     assert_emails 1 do
-      CustomerNotificationJob.perform_now("order_confirmation", "Order", @order.id)
+      NotificationJob.perform_now("order_confirmation", "Order", @order.id)
     end
 
     delivery = NotificationDelivery.find_by(
@@ -47,13 +47,13 @@ class CustomerNotificationJobTest < ActiveJob::TestCase
   test "idempotent delivery: running job twice sends email exactly once" do
     # Run 1: Sends email
     assert_emails 1 do
-      CustomerNotificationJob.perform_now("order_confirmation", "Order", @order.id)
+      NotificationJob.perform_now("order_confirmation", "Order", @order.id)
     end
     assert_equal 1, NotificationDelivery.where(notification_type: "order_confirmation", record: @order).count
 
     # Run 2: Duplicate invocation must be safely skipped!
     assert_no_emails do
-      CustomerNotificationJob.perform_now("order_confirmation", "Order", @order.id)
+      NotificationJob.perform_now("order_confirmation", "Order", @order.id)
     end
     # Still exactly 1 delivery record in database
     assert_equal 1, NotificationDelivery.where(notification_type: "order_confirmation", record: @order).count
@@ -63,7 +63,7 @@ class CustomerNotificationJobTest < ActiveJob::TestCase
     @payment.update_columns(status: "failed", gateway_response: { "description" => "Payment expired" }) # a declined attempt
 
     assert_emails 1 do
-      CustomerNotificationJob.perform_now("payment_failed", "Payment", @payment.id)
+      NotificationJob.perform_now("payment_failed", "Payment", @payment.id)
     end
 
     delivery = NotificationDelivery.find_by(notification_type: "payment_failed", record: @payment)
@@ -72,7 +72,7 @@ class CustomerNotificationJobTest < ActiveJob::TestCase
 
     # Retry duplicate should not send email
     assert_no_emails do
-      CustomerNotificationJob.perform_now("payment_failed", "Payment", @payment.id)
+      NotificationJob.perform_now("payment_failed", "Payment", @payment.id)
     end
   end
 
@@ -80,7 +80,7 @@ class CustomerNotificationJobTest < ActiveJob::TestCase
     @order.update!(status: "payment_requires_review")
 
     assert_emails 1 do
-      CustomerNotificationJob.perform_now("payment_requires_review", "Order", @order.id, { "payment_id" => @payment.id })
+      NotificationJob.perform_now("payment_requires_review", "Order", @order.id, { "payment_id" => @payment.id })
     end
 
     delivery = NotificationDelivery.find_by(notification_type: "payment_requires_review", record: @order)
@@ -89,7 +89,7 @@ class CustomerNotificationJobTest < ActiveJob::TestCase
 
     # Duplicate invocation
     assert_no_emails do
-      CustomerNotificationJob.perform_now("payment_requires_review", "Order", @order.id, { "payment_id" => @payment.id })
+      NotificationJob.perform_now("payment_requires_review", "Order", @order.id, { "payment_id" => @payment.id })
     end
   end
 
@@ -103,7 +103,7 @@ class CustomerNotificationJobTest < ActiveJob::TestCase
     )
 
     assert_emails 1 do
-      CustomerNotificationJob.perform_now("refund_processed", "RefundOperation", refund_op.id)
+      NotificationJob.perform_now("refund_processed", "RefundOperation", refund_op.id)
     end
 
     delivery = NotificationDelivery.find_by(notification_type: "refund_processed", record: refund_op)
@@ -112,7 +112,7 @@ class CustomerNotificationJobTest < ActiveJob::TestCase
 
     # Duplicate invocation
     assert_no_emails do
-      CustomerNotificationJob.perform_now("refund_processed", "RefundOperation", refund_op.id)
+      NotificationJob.perform_now("refund_processed", "RefundOperation", refund_op.id)
     end
   end
 end

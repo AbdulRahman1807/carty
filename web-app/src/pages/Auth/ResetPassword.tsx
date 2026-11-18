@@ -50,7 +50,7 @@ export default function ResetPassword() {
             } else {
                 toast.error(response.message);
             }
-        } catch (error) {
+        } catch {
             toast.error('An error occurred. Please try again.');
         } finally {
             setIsLoading(false);
