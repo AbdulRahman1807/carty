@@ -5,10 +5,12 @@ import { useChat } from '../../contexts/ChatContext';
 
 interface ChatLauncherProps {
   onClick: () => void;
+  /** Called when the shopper is about to open the chat (hover or keyboard focus). */
+  onIntent?: () => void;
 }
 
 export const ChatLauncher = forwardRef<HTMLButtonElement, ChatLauncherProps>(
-  ({ onClick }, ref) => {
+  ({ onClick, onIntent }, ref) => {
     const { isOpen, hasUnread } = useChat();
 
     return (
@@ -16,6 +18,8 @@ export const ChatLauncher = forwardRef<HTMLButtonElement, ChatLauncherProps>(
         ref={ref}
         type="button"
         onClick={onClick}
+        onPointerEnter={onIntent}
+        onFocus={onIntent}
         id="carty-chat-launcher"
         aria-label={isOpen ? 'Close AI Shopping Assistant' : 'Open AI Shopping Assistant'}
         aria-expanded={isOpen}

@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "typecheck": "react-router typegen && tsc --noEmit -p tsconfig.app.json",
     "test": "npx tsx --test tests/*.test.mjs",
+    "check:bundle": "node scripts/check-bundle.mjs",
     "start": "react-router-serve ./build/server/index.js"
   },
   "dependencies": {
