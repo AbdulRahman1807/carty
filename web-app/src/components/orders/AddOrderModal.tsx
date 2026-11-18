@@ -1,501 +1,397 @@
-import React, { useState, useMemo, useEffect } from "react";
-import {
-  X,
-  Check,
-  Plus,
-  Trash2,
-  Package,
-  User,
-  CreditCard,
-  DollarSign,
-  AlertCircle,
-  ChevronDown,
-} from "lucide-react";
-import { z } from "zod";
-import { useUsers } from "../../hooks/useUsers";
-import { useProducts } from "../../hooks/useProduct";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { AlertCircle, MapPin, Package, Search, Trash2, User as UserIcon } from "lucide-react";
+import Modal from "../ui/Modal";
+import Button from "../ui/Button";
+import UserAPI, { type User } from "../../api/users";
+import { StaffOrderAPI, addressSnapshot, type CustomerAddress, type StaffOrderPayload, type TypedAddress } from "../../api/staffOrders";
+import { productService } from "../../services/productService";
+import { orderService } from "../../services/orderService";
+import { addressMetadataService } from "../../services/addressMetadataService";
+import { useDebouncedValue } from "../../hooks/useDebouncedValue";
+import { formatMoney, toPaise, type Money } from "../../lib/money";
 import { includedGstNote } from "../../utils/tax";
-import { formatPaise, lineTotalPaise, paiseToDecimal, toPaise, type Money } from "../../lib/money";
+import type { Product } from "../../types/product";
 
-/* ─── Schemas ───────────────────────────────────── */
-const orderItemSchema = z.object({
-  product_id: z.number().min(1, "Select a product"),
-  product_variant_id: z.number().nullish(),
-  quantity: z.number().min(1, "Qty must be at least 1"),
-});
+/**
+ * The store team creates an order for a customer (a phone or WhatsApp order, say), like a
+ * Shopify draft order: choose the customer, where to deliver and what they're buying. The
+ * server prices it (the same quote checkout uses) and, once created, takes the items out of
+ * stock and emails the customer a link to pay online. The team never sets prices, status or
+ * payment.
+ */
 
-export const orderSchema = z.object({
-  user_id: z.number().min(1, "Select a customer"),
-  status: z.enum(["pending", "confirmed", "shipped", "delivered", "cancelled"]),
-  payment_status: z.enum(["unpaid", "paid", "refunded"]),
-  shipping_fee: z.number().min(0, "Invalid shipping fee"),
-  tax: z.number().min(0),
-  items: z.array(orderItemSchema).min(1, "Add at least one item"),
-});
-
-type OrderErrors = z.inferFlattenedErrors<typeof orderSchema>["fieldErrors"];
-
-/* ─── Types ─────────────────────────────────────── */
-interface OrderItem {
-  product_id: number;
-  product_variant_id?: number | null;
-  quantity: number;
-  _id: number;
+interface SellableVariant {
+    id: number;
+    name: string;
+    price: Money;
+    stock: number;
 }
 
-interface DraftState {
-  user_id: number;
-  status: string;
-  payment_status: string;
-  shipping_fee: number;
-  tax: number;
-  items: OrderItem[];
+interface Line {
+    productId: number;
+    productName: string;
+    variants: SellableVariant[];
+    variantId: number;
+    quantity: number;
+}
+
+interface Quote {
+    subtotal: Money;
+    shipping_fee: Money;
+    tax: Money;
+    tax_inclusive?: boolean;
+    total: Money;
+    serviceable?: boolean;
+    error_message?: string | null;
+}
+
+const MAX_PER_LINE = 25; // Order::MAX_QUANTITY_PER_LINE
+const NEW_ADDRESS = "new";
+const EMPTY_ADDRESS: TypedAddress = { full_name: "", phone: "", address: "", city: "", state: "", zip_code: "", country: "IN" };
+
+const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-100";
+
+function Section({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+    return (
+        <section className="space-y-3">
+            <h3 className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-slate-500">
+                <span className="text-slate-400">{icon}</span>
+                {title}
+            </h3>
+            {children}
+        </section>
+    );
+}
+
+/** A product's variants that can be sold now: active and in stock. */
+function sellableVariants(product: Product): SellableVariant[] {
+    return (product.variants ?? [])
+        .filter((v) => (v as { is_active?: boolean }).is_active !== false && Number(v.stock) > 0 && v.id !== undefined)
+        .map((v) => ({ id: Number(v.id), name: v.name, price: v.price, stock: Number(v.stock) }));
+}
+
+function lowestPrice(variants: SellableVariant[]): Money {
+    return variants.reduce<Money>((min, v) => (toPaise(v.price) < toPaise(min) ? v.price : min), variants[0].price);
+}
+
+function addressReady(address: TypedAddress) {
+    return Boolean(
+        address.full_name.trim() && address.phone.trim() && address.address.trim() && address.city.trim() &&
+        address.state && /^\d{6}$/.test(address.zip_code.trim()),
+    );
 }
 
 interface Props {
-  isOpen: boolean;
-  onClose: () => void;
-  onSave: (payload: any) => void;
-  isLoading?: boolean;
+    isOpen: boolean;
+    onClose: () => void;
+    onSave: (payload: StaffOrderPayload, customerName: string) => Promise<void> | void;
+    isLoading?: boolean;
 }
 
-/* ─── Sub-components ────────────────────────────── */
-function FieldError({ error }: { error?: string[] | string }) {
-  if (!error || (Array.isArray(error) && error.length === 0)) return null;
-  const msg = Array.isArray(error) ? error[0] : error;
-  return (
-    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-rose-500">
-      <AlertCircle className="h-3 w-3 shrink-0" />
-      {msg}
-    </p>
-  );
-}
-
-function SectionLabel({
-  children,
-  icon,
-}: {
-  children: React.ReactNode;
-  icon?: React.ReactNode;
-}) {
-  return (
-    <div className="mb-4 flex items-center gap-2.5">
-      {icon && <span className="text-slate-400">{icon}</span>}
-      <h3 className="whitespace-nowrap text-[11px] font-bold uppercase tracking-widest text-slate-500">
-        {children}
-      </h3>
-      <span className="h-px flex-1 bg-slate-100" />
-    </div>
-  );
-}
-
-const inputCls = (err?: boolean) =>
-  `w-full rounded-lg border px-3 py-2.5 text-sm outline-none transition-all focus:ring-2
-  ${err
-    ? "border-rose-300 bg-rose-50/40 text-rose-700 focus:border-rose-400 focus:ring-rose-100"
-    : "border-slate-200 bg-white text-slate-800 hover:border-slate-300 focus:border-slate-400 focus:ring-slate-100"
-  }`;
-
-const selectCls = (err?: boolean) =>
-  `w-full appearance-none rounded-lg border px-3 py-2.5 text-sm outline-none transition-all cursor-pointer focus:ring-2
-  ${err
-    ? "border-rose-300 bg-rose-50/40 text-rose-700 focus:border-rose-400 focus:ring-rose-100"
-    : "border-slate-200 bg-white text-slate-800 hover:border-slate-300 focus:border-slate-400 focus:ring-slate-100"
-  }`;
-
-/* ─── Component ─────────────────────────────────── */
 export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Props) {
-  const { data: usersData } = useUsers(1, 100);
-  const { data: productsData } = useProducts(1, 100);
+    const [customer, setCustomer] = useState<User | null>(null);
+    const [customerQuery, setCustomerQuery] = useState("");
+    const [addressChoice, setAddressChoice] = useState<string>(NEW_ADDRESS);
+    const [typedAddress, setTypedAddress] = useState<TypedAddress>(EMPTY_ADDRESS);
+    const [productQuery, setProductQuery] = useState("");
+    const [lines, setLines] = useState<Line[]>([]);
+    const [quote, setQuote] = useState<Quote | null>(null);
+    const [quoteError, setQuoteError] = useState<string | null>(null);
+    const [quoting, setQuoting] = useState(false);
 
-  const users: any[] = usersData?.data ?? [];
-  const products: any[] = productsData?.data ?? [];
+    useEffect(() => {
+        if (!isOpen) return;
+        setCustomer(null);
+        setCustomerQuery("");
+        setAddressChoice(NEW_ADDRESS);
+        setTypedAddress(EMPTY_ADDRESS);
+        setProductQuery("");
+        setLines([]);
+        setQuote(null);
+        setQuoteError(null);
+    }, [isOpen]);
 
-  const [draft, setDraft] = useState<DraftState>({
-    user_id: 0,
-    status: "delivered",
-    payment_status: "unpaid",
-    shipping_fee: 50,
-    tax: 0,
-    items: [],
-  });
-
-  const [errors, setErrors] = useState<OrderErrors>({});
-  const [itemCounter, setItemCounter] = useState(0);
-
-  /* ── Reset on open ── */
-  useEffect(() => {
-    if (isOpen) {
-      setDraft({
-        user_id: 0,
-        status: "delivered",
-        payment_status: "paid",
-        shipping_fee: 50,
-        tax: 0,
-        items: [],
-      });
-      setErrors({});
-      setItemCounter(0);
-    }
-  }, [isOpen]);
-
-  const hasErrors = Object.keys(errors).length > 0;
-
-  /* ── Draft updater ── */
-  const handleSet = (key: keyof DraftState, val: any) => {
-    setDraft((p) => ({ ...p, [key]: val }));
-    setErrors((prev) => ({ ...prev, [key]: undefined }));
-  };
-
-  /* ── Items ── */
-  const addItem = () => {
-    setDraft((p) => ({
-      ...p,
-      items: [
-        ...p.items,
-        { product_id: 0, product_variant_id: null, quantity: 1, _id: itemCounter },
-      ],
-    }));
-    setItemCounter((c) => c + 1);
-  };
-
-  const removeItem = (idx: number) => {
-    setDraft((p) => {
-      const next = [...p.items];
-      next.splice(idx, 1);
-      return { ...p, items: next };
+    /* ── Customer ── */
+    const debouncedCustomerQuery = useDebouncedValue(customerQuery.trim());
+    const customers = useQuery({
+        queryKey: ["staff-order-customers", debouncedCustomerQuery],
+        queryFn: async () => (await UserAPI.list({ role: "customer", q: debouncedCustomerQuery, per_page: 8 })).data?.data ?? [],
+        enabled: isOpen && !customer && debouncedCustomerQuery.length >= 2,
     });
-  };
 
-  const updateItem = (idx: number, key: string, val: any) => {
-    setDraft((p) => {
-      const next = [...p.items];
-      (next[idx] as any)[key] = val;
-      if (key === "product_id") next[idx].product_variant_id = null;
-      return { ...p, items: next };
+    const savedAddresses = useQuery({
+        queryKey: ["staff-order-addresses", customer?.id],
+        queryFn: async () => (await StaffOrderAPI.customerAddresses(customer!.id)).data ?? [],
+        enabled: Boolean(customer),
     });
-  };
+    // A newly chosen customer: start from their default address, or a blank form with their name.
+    useEffect(() => {
+        const list = savedAddresses.data ?? [];
+        const preferred = list.find((a) => a.is_default) ?? list[0];
+        setAddressChoice(preferred ? String(preferred.id) : NEW_ADDRESS);
+        setTypedAddress({ ...EMPTY_ADDRESS, full_name: customer?.name ?? "", phone: customer?.phone_number ?? "" });
+    }, [savedAddresses.data, customer]);
 
-  /* ── Totals ── */
-  const subtotalPaise = useMemo(() => {
-    return draft.items.reduce((sum, item) => {
-      const prod = products.find((p) => p.id === item.product_id);
-      if (!prod) return sum;
-      let price: Money = prod.base_price ?? 0;
-      if (item.product_variant_id) {
-        const variant = prod.variants?.find((v: any) => v.id === item.product_variant_id);
-        if (variant?.price) price = variant.price;
-      }
-      return sum + lineTotalPaise(price, item.quantity);
-    }, 0);
-  }, [draft.items, products]);
-
-  // Estimate only; the server computes authoritative GST. Prices are GST-inclusive.
-  const grossWithShippingPaise = subtotalPaise + toPaise(draft.shipping_fee);
-  const taxAmountPaise = Math.round(grossWithShippingPaise - grossWithShippingPaise / 1.18);
-  const totalPaise = grossWithShippingPaise;
-
-  /* ── Save ── */
-  const handleSave = () => {
-    const result = orderSchema.safeParse({ ...draft, tax: Math.round(taxAmountPaise / 100) });
-    if (!result.success) {
-      setErrors(result.error.flatten().fieldErrors);
-      return;
-    }
-    onSave({
-      order: {
-        user_id: draft.user_id,
-        status: draft.status,
-        payment_status: draft.payment_status,
-        tax: Math.round(taxAmountPaise / 100),
-        shipping_fee: draft.shipping_fee,
-      },
-      items: draft.items.map((i) => ({
-        product_id: i.product_id,
-        product_variant_id: i.product_variant_id || 0,
-        quantity: i.quantity,
-      })),
+    const states = useQuery({
+        queryKey: ["country-details", "IN"],
+        queryFn: () => addressMetadataService.getCountryDetails("IN"),
+        enabled: isOpen,
+        staleTime: Infinity,
     });
-  };
 
-  if (!isOpen) return null;
+    const savedAddress: CustomerAddress | undefined = (savedAddresses.data ?? []).find((a) => String(a.id) === addressChoice);
+    const deliveryAddress: TypedAddress | null = savedAddress
+        ? addressSnapshot(savedAddress)
+        : addressReady(typedAddress) ? typedAddress : null;
 
-  /* ─── Render ─────────────────────────────────── */
-  return (
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6"
-      style={{ backgroundColor: "rgba(15,15,25,0.55)", backdropFilter: "blur(8px)" }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-    >
-      <div
-        className="relative flex w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200"
-        style={{ height: "min(88vh, 820px)" }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* ══ HEADER ══ */}
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-white px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900">
-              <Package className="h-4 w-4 text-white" />
+    /* ── Products ── */
+    const debouncedProductQuery = useDebouncedValue(productQuery.trim());
+    const products = useQuery({
+        queryKey: ["staff-order-products", debouncedProductQuery],
+        queryFn: async () => {
+            const res = await productService.getProducts({ search: debouncedProductQuery, per_page: 8 });
+            const list: Product[] = res.data?.data ?? [];
+            return list.filter((p) => p.status === "active" && sellableVariants(p).length > 0);
+        },
+        enabled: isOpen && debouncedProductQuery.length >= 2,
+    });
+
+    const addProduct = (product: Product) => {
+        const variants = sellableVariants(product);
+        setLines((current) => {
+            if (current.some((l) => l.productId === Number(product.id) && l.variantId === variants[0].id)) return current;
+            return [...current, { productId: Number(product.id), productName: product.name, variants, variantId: variants[0].id, quantity: 1 }];
+        });
+        setProductQuery("");
+    };
+    const updateLine = (index: number, change: Partial<Line>) =>
+        setLines((current) => current.map((line, i) => (i === index ? { ...line, ...change } : line)));
+    const removeLine = (index: number) => setLines((current) => current.filter((_, i) => i !== index));
+
+    const items = useMemo(
+        () => lines.map((l) => ({ product_id: l.productId, product_variant_id: l.variantId, quantity: l.quantity })),
+        [lines],
+    );
+
+    /* ── Price, from the server (the quote checkout uses) ── */
+    const quoteKey = useDebouncedValue(JSON.stringify({ items, address: deliveryAddress }), 400);
+    useEffect(() => {
+        const { items: quoteItems, address } = JSON.parse(quoteKey) as { items: StaffOrderPayload["items"]; address: TypedAddress | null };
+        setQuote(null);
+        setQuoteError(null);
+        if (!customer || !address || quoteItems.length === 0) return;
+
+        let current = true;
+        setQuoting(true);
+        orderService.previewOrder({ items: quoteItems, shipping_address: address })
+            .then((res: { success?: boolean; data?: Quote; message?: string }) => {
+                if (!current) return;
+                if (res.success && res.data && res.data.serviceable !== false) setQuote(res.data);
+                else setQuoteError(res.data?.error_message || res.message || "This order can't be priced.");
+            })
+            .catch((err: { message?: string }) => {
+                if (current) setQuoteError(err?.message || "This order can't be priced.");
+            })
+            .finally(() => {
+                if (current) setQuoting(false);
+            });
+        return () => {
+            current = false;
+        };
+    }, [quoteKey, customer]);
+
+    const canCreate = Boolean(customer && deliveryAddress && lines.length > 0 && quote && !quoting && !isLoading);
+
+    const handleCreate = () => {
+        if (!canCreate || !customer || !quote) return;
+        onSave(
+            {
+                customer_id: customer.id,
+                ...(savedAddress ? { address_id: savedAddress.id } : { shipping_address: typedAddress }),
+                items,
+                expected_total: String(quote.total),
+            },
+            customer.name,
+        );
+    };
+
+    const footer = (
+        <div className="flex w-full flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-slate-500">The customer is emailed a link to pay online. Items are held for 3 days.</p>
+            <div className="flex gap-2">
+                <Button variant="outline" onClick={onClose} disabled={isLoading}>Cancel</Button>
+                <Button onClick={handleCreate} disabled={!canCreate} isLoading={isLoading}>
+                    {quote ? `Create order and email link (${formatMoney(quote.total)})` : "Create order and email link"}
+                </Button>
             </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                Admin &rsaquo; Orders
-              </p>
-              <h2 className="text-base font-semibold text-slate-900">Create new order</h2>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {hasErrors && (
-              <span className="flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-medium text-rose-600">
-                <AlertCircle className="h-3 w-3" /> Fix errors
-              </span>
-            )}
-            <button
-              onClick={onClose}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
-            >
-              <X className="h-3.5 w-3.5" /> Cancel
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={isLoading}
-              className="flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <Check className="h-3.5 w-3.5" />
-              {isLoading ? "Saving…" : "Create order"}
-            </button>
-          </div>
         </div>
+    );
 
-        {/* ══ BODY ══ */}
-        <div className="flex-1 overflow-y-auto px-6 py-6">
-          <div className="space-y-8">
+    return (
+        <Modal isOpen={isOpen} onClose={onClose} title="Create an order for a customer" size="lg" footer={footer}>
+            <div className="space-y-7">
+                <p className="text-sm text-slate-600">
+                    For orders taken by phone or message. Prices, shipping and GST come from the catalogue and store settings.
+                </p>
 
-            {/* ── Customer ── */}
-            <section>
-              <SectionLabel icon={<User className="h-3.5 w-3.5" />}>Customer</SectionLabel>
-              <div className="relative">
-                <select
-                  value={draft.user_id}
-                  onChange={(e) => handleSet("user_id", Number(e.target.value))}
-                  className={selectCls(!!errors.user_id)}
-                >
-                  <option value={0}>Select a customer…</option>
-                  {users.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name} ({u.email_address})
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              </div>
-              <FieldError error={errors.user_id} />
-            </section>
+                {/* Customer */}
+                <Section icon={<UserIcon className="h-3.5 w-3.5" />} title="Customer">
+                    {customer ? (
+                        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                            <div className="text-sm">
+                                <p className="font-semibold text-slate-900">{customer.name}</p>
+                                <p className="text-slate-500">{[customer.email_address, customer.phone_number].filter(Boolean).join(" · ")}</p>
+                            </div>
+                            <button type="button" onClick={() => setCustomer(null)} className="text-xs font-semibold text-slate-600 hover:text-slate-900">
+                                Change
+                            </button>
+                        </div>
+                    ) : (
+                        <div className="space-y-2">
+                            <div className="relative">
+                                <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                                <input
+                                    className={`${inputCls} pl-9`}
+                                    placeholder="Search customers by name, email or phone"
+                                    value={customerQuery}
+                                    onChange={(e) => setCustomerQuery(e.target.value)}
+                                    aria-label="Search customers"
+                                />
+                            </div>
+                            {customers.data && customers.data.length === 0 && (
+                                <p className="text-xs text-slate-500">No customer matches. The customer needs an account on the store first.</p>
+                            )}
+                            {customers.data && customers.data.length > 0 && (
+                                <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                                    {customers.data.map((c) => (
+                                        <li key={c.id}>
+                                            <button type="button" onClick={() => setCustomer(c)} className="w-full px-4 py-2.5 text-left text-sm hover:bg-slate-50">
+                                                <span className="font-medium text-slate-900">{c.name}</span>
+                                                <span className="text-slate-500"> · {c.email_address}{c.phone_number ? ` · ${c.phone_number}` : ""}</span>
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                    )}
+                </Section>
 
-            {/* ── Products ── */}
-            <section>
-              <SectionLabel icon={<Package className="h-3.5 w-3.5" />}>
-                Products
-              </SectionLabel>
-
-              <div className="space-y-2">
-                {draft.items.length === 0 && (
-                  <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 py-8 text-center">
-                    <Package className="mb-2 h-7 w-7 text-slate-200" />
-                    <p className="text-sm font-medium text-slate-400">No items yet</p>
-                    <p className="mt-0.5 text-xs text-slate-300">Click "Add item" below</p>
-                  </div>
+                {/* Delivery address */}
+                {customer && (
+                    <Section icon={<MapPin className="h-3.5 w-3.5" />} title="Deliver to">
+                        <div className="space-y-2">
+                            {(savedAddresses.data ?? []).map((a) => (
+                                <label key={a.id} className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 px-4 py-3 text-sm has-[:checked]:border-slate-900">
+                                    <input type="radio" name="address" className="mt-1" checked={addressChoice === String(a.id)} onChange={() => setAddressChoice(String(a.id))} />
+                                    <span>
+                                        <span className="font-medium text-slate-900">{a.full_name}</span>
+                                        <span className="block text-slate-600">
+                                            {[a.address_line_1, a.address_line_2, a.city, a.state, a.postal_code].filter(Boolean).join(", ")}
+                                        </span>
+                                    </span>
+                                </label>
+                            ))}
+                            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 text-sm has-[:checked]:border-slate-900">
+                                <input type="radio" name="address" checked={addressChoice === NEW_ADDRESS} onChange={() => setAddressChoice(NEW_ADDRESS)} />
+                                <span className="font-medium text-slate-900">{(savedAddresses.data ?? []).length ? "Another address" : "Enter the delivery address"}</span>
+                            </label>
+                        </div>
+                        {addressChoice === NEW_ADDRESS && (
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <input className={inputCls} placeholder="Full name" aria-label="Full name" value={typedAddress.full_name} onChange={(e) => setTypedAddress({ ...typedAddress, full_name: e.target.value })} />
+                                <input className={inputCls} placeholder="Mobile number" aria-label="Mobile number" inputMode="tel" value={typedAddress.phone} onChange={(e) => setTypedAddress({ ...typedAddress, phone: e.target.value })} />
+                                <input className={`${inputCls} sm:col-span-2`} placeholder="House, street, area" aria-label="Street address" value={typedAddress.address} onChange={(e) => setTypedAddress({ ...typedAddress, address: e.target.value })} />
+                                <input className={inputCls} placeholder="City" aria-label="City" value={typedAddress.city} onChange={(e) => setTypedAddress({ ...typedAddress, city: e.target.value })} />
+                                <select className={inputCls} aria-label="State" value={typedAddress.state} onChange={(e) => setTypedAddress({ ...typedAddress, state: e.target.value })}>
+                                    <option value="">State / Union Territory</option>
+                                    {(states.data?.subdivisions ?? []).map((s) => <option key={s.code} value={s.name}>{s.name}</option>)}
+                                </select>
+                                <input className={inputCls} placeholder="PIN code" aria-label="PIN code" inputMode="numeric" maxLength={6} value={typedAddress.zip_code} onChange={(e) => setTypedAddress({ ...typedAddress, zip_code: e.target.value.replace(/\D/g, "") })} />
+                            </div>
+                        )}
+                    </Section>
                 )}
 
-                {draft.items.map((item, idx) => {
-                  const selectedProduct = products.find((p) => p.id === item.product_id);
-                  const variants: any[] = selectedProduct?.variants ?? [];
-                  const itemErr = (errors.items as any)?.[idx];
-
-                  return (
-                    <div
-                      key={item._id}
-                      className="flex flex-wrap items-start gap-2 rounded-xl border border-slate-200 bg-white p-3"
-                    >
-                      {/* Product select */}
-                      <div className="relative min-w-0 flex-1" style={{ minWidth: 160 }}>
-                        <select
-                          value={item.product_id}
-                          onChange={(e) => updateItem(idx, "product_id", Number(e.target.value))}
-                          className={selectCls(!!itemErr?.product_id)}
-                        >
-                          <option value={0}>Select product…</option>
-                          {products.map((p) => (
-                            <option key={p.id} value={p.id}>{p.name}</option>
-                          ))}
-                        </select>
-                        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                        <FieldError error={itemErr?.product_id} />
-                      </div>
-
-                      {/* Variant select */}
-                      {variants.length > 0 && (
-                        <div className="relative w-44 shrink-0">
-                          <select
-                            value={item.product_variant_id ?? 0}
-                            onChange={(e) =>
-                              updateItem(idx, "product_variant_id", Number(e.target.value) || null)
-                            }
-                            className={selectCls()}
-                          >
-                            <option value={0}>Variant (optional)</option>
-                            {variants.map((v) => (
-                              <option key={v.id} value={v.id}>
-                                {v.sku}
-                                {v.attribute_values
-                                  ? ` — ${Object.values(v.attribute_values).join(", ")}`
-                                  : ""}
-                              </option>
-                            ))}
-                          </select>
-                          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                {/* Items */}
+                {customer && (
+                    <Section icon={<Package className="h-3.5 w-3.5" />} title="Items">
+                        <div className="relative">
+                            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                            <input className={`${inputCls} pl-9`} placeholder="Search products to add" aria-label="Search products" value={productQuery} onChange={(e) => setProductQuery(e.target.value)} />
                         </div>
-                      )}
+                        {productQuery.trim().length >= 2 && products.data && (
+                            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                                {products.data.length === 0 && <li className="px-4 py-2.5 text-xs text-slate-500">No product in stock matches.</li>}
+                                {products.data.map((p) => (
+                                    <li key={p.id}>
+                                        <button type="button" onClick={() => addProduct(p)} className="w-full px-4 py-2.5 text-left text-sm hover:bg-slate-50">
+                                            <span className="font-medium text-slate-900">{p.name}</span>
+                                            <span className="text-slate-500"> · from {formatMoney(lowestPrice(sellableVariants(p)))}</span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
 
-                      {/* Quantity */}
-                      <div className="w-20 shrink-0">
-                        <input
-                          type="number"
-                          min={1}
-                          value={item.quantity}
-                          onChange={(e) => updateItem(idx, "quantity", Number(e.target.value))}
-                          className={inputCls(!!itemErr?.quantity)}
-                          placeholder="Qty"
-                        />
-                        <FieldError error={itemErr?.quantity} />
-                      </div>
+                        {lines.length > 0 && (
+                            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                                {lines.map((line, index) => {
+                                    const variant = line.variants.find((v) => v.id === line.variantId) ?? line.variants[0];
+                                    const maxQty = Math.min(variant.stock, MAX_PER_LINE);
+                                    return (
+                                        <li key={`${line.productId}-${index}`} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+                                            <span className="min-w-[8rem] flex-1 font-medium text-slate-900">{line.productName}</span>
+                                            {line.variants.length > 1 && (
+                                                <select className={`${inputCls} w-auto`} aria-label="Variant" value={line.variantId} onChange={(e) => updateLine(index, { variantId: Number(e.target.value), quantity: 1 })}>
+                                                    {line.variants.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                                                </select>
+                                            )}
+                                            <input
+                                                type="number"
+                                                min={1}
+                                                max={maxQty}
+                                                aria-label="Quantity"
+                                                className={`${inputCls} w-20`}
+                                                value={line.quantity}
+                                                onChange={(e) => updateLine(index, { quantity: Math.max(1, Math.min(maxQty, Math.trunc(Number(e.target.value)) || 1)) })}
+                                            />
+                                            <span className="w-24 text-right text-slate-600">{formatMoney(variant.price)} each</span>
+                                            <button type="button" onClick={() => removeLine(index)} aria-label={`Remove ${line.productName}`} className="text-slate-400 hover:text-rose-500">
+                                                <Trash2 className="h-4 w-4" />
+                                            </button>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
+                    </Section>
+                )}
 
-                      {/* Remove */}
-                      <button
-                        onClick={() => removeItem(idx)}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-500"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                {/* Price */}
+                {customer && lines.length > 0 && (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
+                        {!deliveryAddress ? (
+                            <p className="text-slate-500">Enter the delivery address to see the price.</p>
+                        ) : quoteError ? (
+                            <p className="flex items-center gap-2 text-rose-600"><AlertCircle className="h-4 w-4" />{quoteError}</p>
+                        ) : !quote ? (
+                            <p className="text-slate-500">Pricing…</p>
+                        ) : (
+                            <dl className="space-y-1">
+                                <div className="flex justify-between"><dt className="text-slate-600">Subtotal</dt><dd>{formatMoney(quote.subtotal, { showPaise: true })}</dd></div>
+                                <div className="flex justify-between"><dt className="text-slate-600">Shipping</dt><dd>{formatMoney(quote.shipping_fee, { showPaise: true })}</dd></div>
+                                {!quote.tax_inclusive && (
+                                    <div className="flex justify-between"><dt className="text-slate-600">GST</dt><dd>{formatMoney(quote.tax, { showPaise: true })}</dd></div>
+                                )}
+                                <div className="flex justify-between border-t border-slate-200 pt-1 font-semibold text-slate-900"><dt>Customer pays</dt><dd>{formatMoney(quote.total, { showPaise: true })}</dd></div>
+                                {quote.tax_inclusive && toPaise(quote.tax) > 0 && <p className="text-right text-xs text-slate-500">{includedGstNote(quote.tax)}</p>}
+                            </dl>
+                        )}
                     </div>
-                  );
-                })}
-
-                <button
-                  onClick={addItem}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-200 py-3 text-sm font-medium text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-700"
-                >
-                  <Plus className="h-4 w-4" /> Add item
-                </button>
-                <FieldError error={errors.items as any} />
-              </div>
-            </section>
-
-            {/* ── Status + Summary ── */}
-            <section className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-
-              {/* Status block */}
-              <div>
-                <SectionLabel icon={<CreditCard className="h-3.5 w-3.5" />}>
-                  Order status
-                </SectionLabel>
-                <div className="space-y-3">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      Payment status
-                    </label>
-                    <div className="relative">
-                      <select
-                        value={draft.payment_status}
-                        onChange={(e) => handleSet("payment_status", e.target.value)}
-                        className={selectCls(!!errors.payment_status)}
-                      >
-                        <option value="unpaid">Unpaid</option>
-                        <option value="paid">Paid</option>
-                        <option value="refunded">Refunded</option>
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                    </div>
-                    <FieldError error={errors.payment_status} />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      Fulfillment status
-                    </label>
-                    <div className="relative">
-                      <select
-                        value={draft.status}
-                        onChange={(e) => handleSet("status", e.target.value)}
-                        className={selectCls(!!errors.status)}
-                      >
-                        <option value="pending">Pending</option>
-                        <option value="confirmed">Confirmed</option>
-                        <option value="shipped">Shipped</option>
-                        <option value="delivered">Delivered</option>
-                        <option value="cancelled">Cancelled</option>
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                    </div>
-                    <FieldError error={errors.status} />
-                  </div>
-                </div>
-              </div>
-
-              {/* Summary block */}
-              <div>
-                <SectionLabel icon={<DollarSign className="h-3.5 w-3.5" />}>
-                  Summary
-                </SectionLabel>
-                <div className="rounded-xl border border-slate-200 bg-white p-4">
-                  <div className="space-y-2.5 text-sm">
-                    {/* Subtotal */}
-                    <div className="flex items-center justify-between text-slate-600">
-                      <span>Subtotal</span>
-                      <span className="font-semibold text-slate-900">
-                        {formatPaise(subtotalPaise, { showPaise: true })}
-                      </span>
-                    </div>
-
-                    {/* Shipping */}
-                    <div className="flex items-center justify-between text-slate-600">
-                      <span>Shipping fee</span>
-                      <div className="flex items-center gap-1">
-                        <span className="text-slate-400">₹</span>
-                        <input
-                          type="number"
-                          min={0}
-                          value={draft.shipping_fee}
-                          onChange={(e) => handleSet("shipping_fee", Number(e.target.value))}
-                          className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-right text-sm font-semibold text-slate-900 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
-                        />
-                      </div>
-                    </div>
-                    <FieldError error={errors.shipping_fee} />
-
-                  </div>
-
-                  {/* Total */}
-                  <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
-                    <span className="text-sm font-bold text-slate-900">Total</span>
-                    <span className="text-xl font-bold text-slate-900">
-                      {formatPaise(totalPaise, { showPaise: true })}
-                    </span>
-                  </div>
-                  {taxAmountPaise > 0 && (
-                    <p className="mt-1 text-right text-xs text-slate-500">
-                      {includedGstNote(paiseToDecimal(taxAmountPaise))} (estimated at 18%)
-                    </p>
-                  )}
-                </div>
-              </div>
-            </section>
-
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+                )}
+            </div>
+        </Modal>
+    );
 }

@@ -159,6 +159,10 @@ Rails.application.routes.draw do
         resources :announcements, only: [:index, :create, :update, :destroy]
         resource :homepage, only: [:show, :update], controller: "homepage"
         resources :payment_reviews, only: [:index]
+        resources :orders, only: [:create]
+        resources :customers, only: [] do
+          resources :addresses, only: [:index], controller: "customer_addresses"
+        end
         resource :payment_status, only: [:show], controller: "payment_status"
         resource :launch_checklist, only: [:show], controller: "launch_checklist"
         resources :refunds, only: [:index] do

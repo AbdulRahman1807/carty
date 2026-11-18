@@ -27,9 +27,9 @@ const BASE_PATH = "/users";
 
 const UserAPI = {
     /**
-     * GET /api/v1/users?page=&per_page=&role=
+     * GET /api/v1/users?page=&per_page=&role=&q= (q searches name, email and phone)
      */
-    list(params?: { page?: number; per_page?: number; role?: UserRole }) {
+    list(params?: { page?: number; per_page?: number; role?: UserRole; q?: string }) {
         return apiService.get<{
             data: User[];
             meta: {

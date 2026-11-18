@@ -1,6 +1,20 @@
 # app/mailers/customer_mailer.rb
 class CustomerMailer < ApplicationMailer
   # 1. Order confirmation after verified payment
+  # An order the store team created for the customer, with a link to pay for it.
+  def order_payment_request(order)
+    @order = order
+    @customer_name = order.customer_name
+    @items = order.order_items.includes(:product, :product_variant)
+    assign_store(order.organization)
+
+    mail(
+      reply_to: @support_email,
+      to: order.customer_email,
+      subject: "Your order ##{order.order_number} is ready to pay - #{@store_name}"
+    )
+  end
+
   def order_confirmation(order)
     @order = order
     @customer_name = order.customer_name

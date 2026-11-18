@@ -25,6 +25,8 @@ module Notifications
       # ---- Customer: orders and payments ----
       Entry.new(type: "order_confirmation", record_class: "Order", audience: :customer, recipients: order_customer,
                 build: ->(order, _params) { CustomerMailer.order_confirmation(order) }),
+      Entry.new(type: "order_payment_request", record_class: "Order", audience: :customer, recipients: order_customer,
+                build: ->(order, _params) { CustomerMailer.order_payment_request(order) }),
       Entry.new(type: "payment_failed", record_class: "Payment", audience: :customer,
                 recipients: ->(payment) { [payment.order&.customer_email] },
                 build: ->(payment, _params) { CustomerMailer.payment_failed(payment.order, payment) }),

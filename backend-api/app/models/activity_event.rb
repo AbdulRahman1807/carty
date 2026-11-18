@@ -19,6 +19,7 @@ class ActivityEvent < ApplicationRecord
     "payment.refunded" => "Refunded a payment",
     "payment_review.resolved" => "Resolved a payment review",
     "order.cancelled" => "Cancelled an order",
+    "order.created_for_customer" => "Created an order for a customer",
     "return.completed" => "Received a return",
     "collection.created" => "Created a collection",
     "collection.updated" => "Changed a collection",

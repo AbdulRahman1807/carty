@@ -16,6 +16,9 @@ class Order < ApplicationRecord
   attr_accessor :raw_guest_token, :expected_total
 
   EXPIRES_AFTER = 30.minutes
+  # An order the store team creates for a customer waits this long for the customer to pay
+  # from the emailed link, holding its stock, before it expires like an abandoned checkout.
+  PAYMENT_REQUEST_VALID_FOR = 3.days
   # Anti-hoarding limits: unpaid orders reserve stock until they expire.
   MAX_QUANTITY_PER_LINE = ENV.fetch("CHECKOUT_MAX_QUANTITY_PER_LINE", 25).to_i
   MAX_OPEN_UNPAID_ORDERS_PER_USER = ENV.fetch("CHECKOUT_MAX_OPEN_UNPAID_ORDERS", 3).to_i
