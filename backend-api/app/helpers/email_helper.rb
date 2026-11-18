@@ -7,6 +7,11 @@ module EmailHelper
     Inr.format(amount)
   end
 
+  # "21 November 2026, 3:15 PM" (India time).
+  def email_time(time)
+    time&.in_time_zone("Asia/Kolkata")&.strftime("%-d %B %Y, %-l:%M %p")
+  end
+
   def email_date(time)
     time&.in_time_zone("Asia/Kolkata")&.strftime("%-d %B %Y")
   end

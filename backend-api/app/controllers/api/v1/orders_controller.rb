@@ -158,27 +158,6 @@ module Api
           return handle_response(@order)
         end
 
-        if GstCalculator.registration_status(@order.organization) == :missing
-          Rails.logger.error("[orders#create] refused: store #{@order.organization.slug} has no GST registration state (set business_settings.gst_state or legal.gstin, or mark the store gst_exempt)")
-          @order.errors.add(:base, "This store can't accept orders yet because its GST registration isn't set up. Please try again later.")
-          return handle_response(@order)
-        end
-
-        unless @order.user.guest?
-          open_unpaid = Order.open_unpaid.where(user_id: @order.user_id, org_id: @order.org_id).count
-          if open_unpaid >= Order::MAX_OPEN_UNPAID_ORDERS_PER_USER
-            @order.errors.add(:base, "You have #{open_unpaid} unpaid orders awaiting payment. Please complete or cancel them before placing a new order.")
-            return handle_response(@order, nil, nil, :too_many_requests)
-          end
-        end
-
-        gateway = RazorpayGateway.for_store(@order.organization)
-        unless gateway&.configured?
-          Rails.logger.error("[orders#create] refused: Razorpay keys are not set (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET)")
-          @order.errors.add(:base, "This store can't accept payments right now. Please try again later.")
-          return handle_response(@order)
-        end
-
         shipping_addr = nil
         addr_id = params[:address_id].presence || params.dig(:order, :address_id).presence
         if addr_id.present? && current_user
@@ -186,220 +165,22 @@ module Api
           shipping_addr = saved_addr&.to_order_snapshot
         end
         shipping_addr ||= guest_shipping_address
-        country = shipping_addr["country"].to_s.strip.upcase.presence || "IN"
-        meta = AddressMetadata.for_country(country)
-        postal_val = shipping_addr["zip_code"].presence || shipping_addr["postal_code"].presence
-        if shipping_addr.blank? || shipping_addr["address"].blank? || (meta[:postal_required] && postal_val.blank?)
-          @order.errors.add(:base, "Delivery address with street address and zip code is required to place an order")
-          return handle_response(@order)
-        end
 
-        addr_errors = validate_shipping_address(shipping_addr)
-        if addr_errors.any?
-          addr_errors.each { |err| @order.errors.add(:base, err) }
-          return handle_response(@order)
-        end
+        placement = OrderPlacement.call(
+          order: @order,
+          items: params[:items],
+          shipping_address: shipping_addr,
+          coupon_code: params[:coupon_code].presence || order_params[:coupon_code].presence,
+          expected_total: order_params[:expected_total].presence || params[:expected_total].presence,
+          require_contact_email: current_user.nil?
+        )
+        return handle_response(@order, nil, nil, placement.status) unless placement.placed?
 
-        # A guest has no account email: without one, the confirmation and tax invoice would go
-        # nowhere. (Its format is checked by validate_shipping_address.)
-        if current_user.nil? && shipping_addr["email"].to_s.strip.blank?
-          @order.errors.add(:base, "Please enter your email address so we can send your order confirmation and invoice")
-          return handle_response(@order)
-        end
-
-        # Serviceability check for physical delivery
-        svc = ShippingCalculator.serviceability(shipping_addr, Current.store)
-        unless svc[:serviceable]
-          @order.errors.add(:base, svc[:error_message] || "Delivery is not available to this address")
-          return handle_response(@order)
-        end
-
-        @order.shipping_address = serialize_address(shipping_addr || {})
-
-        ActiveRecord::Base.transaction do
-          items = params[:items]
-
-          if items.blank?
-            @order.errors.add(:base, "Items required")
-            raise ActiveRecord::Rollback
-          end
-
-          items_payload = []
-
-          # Lock every stock row this order can touch up front, in ascending id order. Locking
-          # them one by one in the order the request lists them lets two concurrent orders for the
-          # same items (listed differently) each hold one row and wait for the other: a deadlock.
-          # The per-item lock! calls below then re-lock rows this transaction already holds.
-          explicit_variant_ids = items.filter_map { |i| (i[:product_variant_id] || i["product_variant_id"]).to_i }.select(&:positive?)
-          implicit_product_ids = items.reject { |i| (i[:product_variant_id] || i["product_variant_id"]).to_i.positive? }
-                                      .filter_map { |i| (i[:product_id] || i["product_id"]).to_i }.select(&:positive?)
-          ProductVariant.where(id: explicit_variant_ids).or(ProductVariant.where(product_id: implicit_product_ids))
-                        .order(:id).lock.pluck(:id)
-
-          items.each do |item|
-            product = Product.find_by(id: item[:product_id] || item["product_id"])
-            unless product
-              @order.errors.add(:base, "Product not found")
-              raise ActiveRecord::Rollback
-            end
-
-            unless product.status == "active"
-              @order.errors.add(:base, "#{product.name} is no longer available for purchase")
-              raise ActiveRecord::Rollback
-            end
-
-            if product.org_id != @order.org_id
-              @order.errors.add(:base, "All items must belong to the same store")
-              raise ActiveRecord::Rollback
-            end
-
-            variant_id = item[:product_variant_id] || item["product_variant_id"]
-            variant = if variant_id.present? && variant_id.to_i > 0
-              product.variants.find_by(id: variant_id)
-            elsif product.variants.count == 1
-              product.variants.first
-            end
-
-            unless variant
-              @order.errors.add(:base, "Variant not found")
-              raise ActiveRecord::Rollback
-            end
-
-            unless variant.is_active?
-              @order.errors.add(:base, "#{variant.name.presence || product.name} is no longer available for purchase")
-              raise ActiveRecord::Rollback
-            end
-
-            qty = (item[:quantity] || item["quantity"]).to_i
-
-            if qty < 1
-              @order.errors.add(:base, "Invalid quantity")
-              raise ActiveRecord::Rollback
-            end
-
-            if qty > Order::MAX_QUANTITY_PER_LINE
-              @order.errors.add(:base, "You can order at most #{Order::MAX_QUANTITY_PER_LINE} units of #{product.name} per order")
-              raise ActiveRecord::Rollback
-            end
-
-            variant.lock!
-
-            if qty > variant.stock
-              @order.errors.add(:base, "Only #{variant.stock} items available")
-              raise ActiveRecord::Rollback
-            end
-
-            variant.update!(stock: variant.stock - qty)
-
-            line_total = (variant.price.to_d * qty).round(2, BigDecimal::ROUND_HALF_UP)
-
-            @order.order_items.build(
-              product_id: product.id,
-              product_variant_id: variant.id,
-              product_name: product.name,
-              price: variant.price,
-              quantity: qty,
-              total: line_total,
-              gst_rate: product.gst_rate || GstCalculator.store_default_rate(@order.organization),
-              hsn_code: product.hsn_code
-            )
-
-            items_payload << {
-              product_id: product.id,
-              product_variant_id: variant.id,
-              product_name: product.name,
-              quantity: qty,
-            }
-          end
-
-          # Coupon Validation & Locking under transaction
-          coupon_code = params[:coupon_code].presence || order_params[:coupon_code].presence
-          coupon = nil
-          if coupon_code.present?
-            coupon = Coupon.where(org_id: @order.org_id).find_by(code: coupon_code.to_s.strip.upcase)
-            unless coupon
-              @order.errors.add(:base, "Coupon not found")
-              raise ActiveRecord::Rollback
-            end
-
-            coupon.lock!
-          end
-
-          # Centralized Authoritative Server-side Pricing
-          begin
-            pricing = PricingService.calculate(
-              items: items_payload,
-              shipping_address: shipping_addr,
-              coupon: coupon,
-              user: @order.user,
-              organization: @order.organization
-            )
-          rescue PricingService::PricingError => e
-            @order.errors.add(:base, e.message)
-            raise ActiveRecord::Rollback
-          end
-
-          unless pricing[:serviceable]
-            @order.errors.add(:base, pricing[:error_message] || "Shipping serviceability check failed")
-            raise ActiveRecord::Rollback
-          end
-
-          if pricing[:total].to_d <= 0 && pricing[:subtotal].to_d > 0 && pricing[:discount].to_d < pricing[:subtotal].to_d
-            @order.errors.add(:base, "Invalid order total calculated by store pricing engine")
-            raise ActiveRecord::Rollback
-          end
-
-          expected_total = order_params[:expected_total].presence || params[:expected_total].presence
-          if expected_total.present?
-            expected_total_bd = BigDecimal(expected_total.to_s).round(2, BigDecimal::ROUND_HALF_UP)
-            actual_total_bd = BigDecimal(pricing[:total].to_s).round(2, BigDecimal::ROUND_HALF_UP)
-            if expected_total_bd != actual_total_bd
-              @order.errors.add(
-                :base,
-                "Price update detected: The total amount has changed from #{Inr.format(expected_total_bd)} to #{Inr.format(actual_total_bd)}. Please review the updated amount before completing payment."
-              )
-              raise ActiveRecord::Rollback
-            end
-          end
-
-          @order.coupon = coupon
-          @order.coupon_code = coupon&.code
-          @order.subtotal = pricing[:subtotal]
-          @order.discount = pricing[:discount]
-          @order.shipping_fee = pricing[:shipping_fee]
-          @order.tax = pricing[:tax]
-          @order.total = pricing[:total]
-          @order.pricing_details = pricing[:pricing_details]
-
-          unless @order.save
-            raise ActiveRecord::Rollback
-          end
-
-          if coupon.present? && pricing[:discount] > 0
-            @order.create_coupon_redemption!(
-              coupon: coupon,
-              user: @order.user,
-              discount_amount: pricing[:discount],
-              status: "reserved"
-            )
-          end
-        end
-
-        if @order.persisted?
-          # The cart is NOT cleared here: payment may still fail or be abandoned. Purchased
-          # items leave the cart when the payment is confirmed (PaymentConfirmation).
-          rendered_order = OrderBlueprint.render_as_json(@order)
-          @order.raw_guest_token = nil
-
-          render_success(
-            rendered_order,
-            "common.created",
-            nil,
-            :created
-          )
-        else
-          handle_response(@order)
-        end
+        # The cart is NOT cleared here: payment may still fail or be abandoned. Purchased
+        # items leave the cart when the payment is confirmed (PaymentConfirmation).
+        rendered_order = OrderBlueprint.render_as_json(@order)
+        @order.raw_guest_token = nil
+        render_success(rendered_order, "common.created", nil, :created)
       end
 
       def update
@@ -684,58 +465,6 @@ module Api
         end
       end
 
-      def validate_shipping_address(addr)
-        errs = []
-        return errs if addr.blank?
-
-        country = addr["country"].to_s.strip.upcase.presence || "IN"
-        meta = AddressMetadata.for_country(country)
-
-        zip = (addr["zip_code"] || addr["postal_code"]).to_s.strip
-        if zip.present?
-          unless AddressMetadata.postal_valid?(country, zip)
-            if country == "IN"
-              errs << "Invalid 6-digit postal code format. PIN code must be a valid 6-digit Indian postal code"
-            else
-              errs << "Invalid #{meta[:postal_label] || 'postal code'} format for #{meta[:name] || country}"
-            end
-          end
-        end
-
-        raw_phone = (addr["phone"] || addr["phone_number"]).to_s.strip
-        if raw_phone.present?
-          unless AddressMetadata.phone_valid?(country, raw_phone)
-            if country == "IN"
-              errs << "Phone number must be a valid 10-digit Indian mobile number"
-            else
-              errs << "Phone number is invalid for #{meta[:name] || country}"
-            end
-          end
-        end
-
-        email = addr["email"].to_s.strip
-        if email.present? && !email.match?(URI::MailTo::EMAIL_REGEXP)
-          errs << "Email address is invalid"
-        end
-
-        street = addr["address"].to_s.strip
-        if street.present? && street.length < 3
-          errs << "Street address must be at least 3 characters"
-        end
-
-        city = addr["city"].to_s.strip
-        if city.present? && city.length < 2
-          errs << "City is required"
-        end
-
-        state = addr["state"].to_s.strip
-        if meta[:subdivision_required] && state.present? && state.length < 2
-          errs << "#{meta[:subdivision_label] || 'State'} is required"
-        end
-
-        errs
-      end
-
       def update_params
         params.require(:order).permit(:status)
       end
@@ -786,10 +515,6 @@ module Api
           addr["zip_code"] = addr["zip_code"].presence || addr["postal_code"].presence
         end
         addr
-      end
-
-      def serialize_address(address)
-        address.to_json
       end
     end
   end

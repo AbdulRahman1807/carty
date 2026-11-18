@@ -16,10 +16,15 @@ module Api
       # GET /api/v1/users
       # -----------------------------------
       # The store team sees customer accounts (and their own); everyone else only their own.
-      # ?role=customer lists customers only (the admin Customers page).
+      # ?role=customer lists customers only (the admin Customers page); ?q= searches name,
+      # email and phone.
       def index
         scope = scoped_collection.accessible_by(current_ability, :read).without_guest_checkout
         scope = scope.where(role: params[:role]) if User.roles.key?(params[:role].to_s)
+        if params[:q].present?
+          term = "%#{User.sanitize_sql_like(params[:q].to_s.strip)}%"
+          scope = scope.where("users.name ILIKE :term OR users.email_address ILIKE :term OR users.phone_number ILIKE :term", term: term)
+        end
         users = paginate(scope.order(created_at: :desc))
 
         render_success(

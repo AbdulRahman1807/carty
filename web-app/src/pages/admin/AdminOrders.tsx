@@ -83,7 +83,7 @@ export default function AdminOrders() {
                     className="group relative inline-flex items-center justify-center gap-2 px-6 py-2.5 font-bold text-white transition-all duration-300 bg-secondary-600 rounded-xl hover:bg-secondary-500 hover:shadow-lg hover:shadow-secondary-500/20 hover:-translate-y-0.5 active:translate-y-0"
                 >
                     <Plus className="w-5 h-5 transition-transform duration-300 group-hover:rotate-90" />
-                    <span>Add Order</span>
+                    <span>Create order</span>
                 </button>
             </div>
 
@@ -191,14 +191,14 @@ export default function AdminOrders() {
                 isOpen={isAddOpen}
                 onClose={() => setIsAddOpen(false)}
                 isLoading={createMutation.isPending}
-                onSave={async (payload) => {
+                onSave={async (payload, customerName) => {
                     try {
-                        await createMutation.mutateAsync(payload);
-                        toast.success("Order created successfully!");
+                        const order = await createMutation.mutateAsync(payload);
+                        toast.success(`Order ${order?.order_number ?? ""} created. ${customerName} has been emailed a link to pay.`);
                         setIsAddOpen(false);
-                        setPage(1); // Refresh page 1
-                    } catch (error: any) {
-                        toast.error(error.message || "Failed to create order");
+                        setPage(1);
+                    } catch (error: unknown) {
+                        toast.error((error as { message?: string })?.message || "The order couldn't be created.");
                     }
                 }}
             />

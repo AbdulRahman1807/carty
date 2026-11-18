@@ -1,0 +1,36 @@
+YOUR ORDER IS READY TO PAY - <%= @store_name %>
+=======================================
+Hello <%= @customer_name %>,
+
+We've put together order <%= @order.order_number %> for you. Your items are reserved until <%= email_time(@order.expires_at) %>; please pay before then to confirm the order.
+
+ITEMS
+---------------------------------------
+<% @items.each do |item| -%>
+* <%= item_label(item) %>
+  Qty: <%= item.quantity %> | Total: <%= inr(item.total) %>
+<% end -%>
+
+Subtotal: <%= inr(@order.subtotal) %>
+Shipping: <%= inr(@order.shipping_fee) %>
+To pay:   <%= inr(@order.total) %>
+<% if (gst_line = gst_summary_line(@order)) -%>
+<%= gst_line %>
+<% end -%>
+
+DELIVERING TO
+---------------------------------------
+<% address_lines(@order).each do |line| -%>
+<%= line %>
+<% end -%>
+<% if (pay_url = customer_order_url(@order)) -%>
+
+Pay here (you'll be asked to sign in): <%= pay_url %>
+You can also pay from Account > Orders.
+<% end -%>
+
+If you didn't ask for this order, you can ignore this email: it will be cancelled automatically if it isn't paid.
+<% if @support_email.present? -%>
+
+Questions? Reply to this email or write to <%= @support_email %>.
+<% end -%>

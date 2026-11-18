@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import OrderAPI from "../api/order";
+import { StaffOrderAPI, type StaffOrderPayload } from "../api/staffOrders";
 
 export const useOrders = (page: number = 1, perPage: number = 10) => {
     return useQuery({
@@ -54,8 +55,9 @@ export const useCreateOrder = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: async (payload: any) => {
-            const res = await OrderAPI.create(payload);
+        // The store team creating an order for a customer (see api/staffOrders).
+        mutationFn: async (payload: StaffOrderPayload) => {
+            const res = await StaffOrderAPI.create(payload);
             if (!res.success) {
                 throw new Error(res.message || "Failed to create order");
             }
