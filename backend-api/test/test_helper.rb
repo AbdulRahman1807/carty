@@ -69,6 +69,14 @@ module ActiveSupport
     end
 
     # Add more helper methods to be used by all tests here...
+
+    # A valid Indian mobile number no fixture uses (fixtures use 98765…) and no other call in
+    # this test process returns: random suffixes can land on a fixture's number and fail
+    # "Phone number is already in use" now and then.
+    PHONE_SEQUENCE = Concurrent::AtomicFixnum.new(0)
+    def unique_phone_number
+      format("70%08d", PHONE_SEQUENCE.increment)
+    end
     # GST contained in a tax-inclusive amount, rounded half-up like GstCalculator.
     def inclusive_gst(amount, rate = 0.18)
       amount = BigDecimal(amount.to_s)
