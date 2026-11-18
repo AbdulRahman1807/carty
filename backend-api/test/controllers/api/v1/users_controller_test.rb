@@ -12,7 +12,7 @@ module Api
           password: "password123",
           role: :customer,
           name: "Other Customer",
-          phone_number: "987654#{rand(1000..9999)}",
+          phone_number: unique_phone_number,
           organization: organizations(:default)
         )
       end

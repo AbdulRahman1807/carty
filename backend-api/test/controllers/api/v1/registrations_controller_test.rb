@@ -10,7 +10,7 @@ module Api
             user: {
               name: "New Shopper",
               email_address: "shopper_#{SecureRandom.hex(4)}@example.com",
-              phone_number: "987654#{rand(1000..9999)}",
+              phone_number: unique_phone_number,
               password: "Password123!",
               password_confirmation: "Password123!",
             },
@@ -39,7 +39,7 @@ module Api
             user: {
               name: "Attacker Wanting Owner",
               email_address: email,
-              phone_number: "987654#{rand(1000..9999)}",
+              phone_number: unique_phone_number,
               password: "Password123!",
               password_confirmation: "Password123!",
               role: "owner",
