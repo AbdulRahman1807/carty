@@ -7,12 +7,12 @@ require_relative "embedding_provider"
 require_relative "errors"
 
 module Ai
-  # Concrete OpenAI embedding provider using text-embedding-3-small (1536 dimensions).
+  # Concrete OpenAI embedding provider using text-embedding-3-small, asked for the app's dimension (384).
   # Uses Ruby's standard library Net::HTTP with strict timeouts, non-finite element validation,
   # and detailed error categorization.
   class OpenaiEmbeddingProvider < EmbeddingProvider
     DEFAULT_MODEL = "text-embedding-3-small"
-    DEFAULT_DIMENSIONS = 1536
+    DEFAULT_DIMENSIONS = 384 # text-embedding-3 models return any requested size
     DEFAULT_CONNECT_TIMEOUT = 5.0
     DEFAULT_READ_TIMEOUT = 15.0
 
@@ -40,7 +40,7 @@ module Ai
       @model
     end
 
-    def generate_embedding(text)
+    def generate_embedding(text, input_type: :query) # rubocop:disable Lint/UnusedMethodArgument
       raise ValidationError, "Input text cannot be blank" if text.blank?
 
       key = resolve_api_key
@@ -78,7 +78,7 @@ module Ai
       request = Net::HTTP::Post.new(uri.request_uri)
       request["Content-Type"] = "application/json"
       request["Authorization"] = "Bearer #{key}"
-      request.body = JSON.generate({ input: text, model: @model })
+      request.body = JSON.generate({ input: text, model: @model, dimensions: @dimensions })
 
       begin
         http.request(request)

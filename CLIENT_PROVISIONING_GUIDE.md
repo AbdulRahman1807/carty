@@ -72,11 +72,14 @@ RESEND_API_KEY=re_xxxxxxxxxxxxxx
 
 # Optional AI Shopping Assistant / RAG Services (defaults to false)
 AI_ENABLED=false
-# When AI_ENABLED=true, valid external AI credentials are required:
+# When AI_ENABLED=true, the answer model needs credentials:
 # LLM_PROVIDER=openai
 # LLM_API_KEY=sk-live-xxxxxxxxxxxxxx
-# EMBEDDING_PROVIDER=openai
-# EMBEDDING_API_KEY=sk-live-xxxxxxxxxxxxxx
+# Product search embeddings run inside the app (EMBEDDING_PROVIDER=local, the default) with the
+# open-source multilingual-e5-small model: no key and no per-request cost. The model (~470 MB)
+# downloads from Hugging Face on first use into the embedding_models_prod volume. After the first
+# deploy, embed the catalogue once:
+#   docker compose -f docker-compose.prod.yml exec backend bin/rails ai:embeddings:backfill ALL=true
 ```
 
 ### Step 3: Launch Containers & Initialize Database

@@ -175,7 +175,7 @@ module Ai
       assert @product.embedding_stale?
 
       # When synced with matching hash, non-nil embedding, and embedded_at
-      @product.embedding = Array.new(1536) { 0.1 }
+      @product.embedding = Array.new(384) { 0.1 }
       @product.embedding_source_hash = @product.calculate_embedding_source_hash
       @product.embedding_model = ::Ai::EmbeddingProvider.current.model_id
       @product.embedded_at = Time.current

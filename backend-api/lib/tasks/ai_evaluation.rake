@@ -30,12 +30,12 @@ namespace :ai do
         "Wireless Headphones" => 7
       }
 
-      # Assign distinct 1536-dim unit vectors to catalog products
+      # Assign distinct unit vectors to catalog products
       products.each do |p|
         idx = semantic_coordinates[p.name]
         next unless idx
 
-        vec = Array.new(1536) { 0.0 }
+        vec = Array.new(Ai.configuration.embedding_dimensions) { 0.0 }
         vec[idx] = 1.0
         p.update_columns(
           embedding: vec,
@@ -69,7 +69,7 @@ namespace :ai do
       }
 
       query_coord_map.each do |q, coord|
-        v = Array.new(1536) { 0.0 }
+        v = Array.new(Ai.configuration.embedding_dimensions) { 0.0 }
         v[coord] = 1.0
         eval_provider.record_response(q, v)
       end

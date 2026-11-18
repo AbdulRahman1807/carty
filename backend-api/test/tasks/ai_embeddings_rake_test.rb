@@ -83,7 +83,7 @@ class AiEmbeddingsRakeTest < ActiveJob::TestCase
   test "ai:embeddings:backfill skips already synced products" do
     # Mark @p1 as synced
     @p1.update_columns(
-      embedding: Array.new(1536) { 0.1 },
+      embedding: Array.new(384) { 0.1 },
       embedding_source_hash: @p1.calculate_embedding_source_hash,
       embedded_at: Time.current
     )

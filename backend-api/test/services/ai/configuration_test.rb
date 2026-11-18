@@ -32,7 +32,7 @@ class AiConfigurationTest < ActiveSupport::TestCase
 
     ENV["EMBEDDING_PROVIDER"] = "dev"
     ENV["EMBEDDING_MODEL"] = "dev-keyword-v1"
-    ENV["EMBEDDING_DIMENSIONS"] = "1536"
+    ENV["EMBEDDING_DIMENSIONS"] = "384"
 
     config = Ai::Configuration.new
     assert_equal "groq", config.llm_provider
@@ -42,7 +42,7 @@ class AiConfigurationTest < ActiveSupport::TestCase
 
     assert_equal "dev", config.embedding_provider
     assert_equal "dev-keyword-v1", config.embedding_model
-    assert_equal 1536, config.embedding_dimensions
+    assert_equal 384, config.embedding_dimensions
     assert config.validate!
   end
 
@@ -113,7 +113,7 @@ class AiConfigurationTest < ActiveSupport::TestCase
     assert_match(/EMBEDDING_PROVIDER is configured as 'openai', but the provided key has a 'gsk_' prefix/i, err.message)
   end
 
-  test "rejects embedding dimensions mismatching pgvector limit of 1536" do
+  test "rejects embedding dimensions that differ from the products.embedding column (384)" do
     ENV["EMBEDDING_PROVIDER"] = "dev"
     ENV["EMBEDDING_DIMENSIONS"] = "1024"
     config = Ai::Configuration.new
@@ -121,7 +121,7 @@ class AiConfigurationTest < ActiveSupport::TestCase
     err = assert_raises(Ai::ConfigurationError) do
       config.validate!
     end
-    assert_match(/EMBEDDING_DIMENSIONS must be 1536/i, err.message)
+    assert_match(/EMBEDDING_DIMENSIONS must be 384/i, err.message)
   end
 
   test "rejects dev and fake providers in production environment" do

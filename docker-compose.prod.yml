@@ -35,6 +35,7 @@ services:
       APP_HOST: ${APP_HOST:?Set APP_HOST to this store's domain, e.g. shop.example.com}
       # The storefront's server-side rendering calls the API as http://backend:3000.
       INTERNAL_API_HOST: backend
+      EMBEDDING_MODEL_CACHE: /models
       BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY}
       BACKUP_OFFSITE_DESTINATION: ${BACKUP_OFFSITE_DESTINATION:-}
       BACKUP_OFFSITE_COMMAND: ${BACKUP_OFFSITE_COMMAND:-}
@@ -76,6 +77,8 @@ services:
     volumes:
       - rails_storage_prod:/rails/storage
       - rails_backups_prod:/rails/backups
+      # The shopping assistant's embedding model, downloaded once (~470 MB)
+      - embedding_models_prod:/models
     expose:
       - "3000"
     networks:
@@ -135,4 +138,5 @@ networks:
 volumes:
   postgres_data_prod:
   rails_storage_prod:
+  embedding_models_prod:
   rails_backups_prod:

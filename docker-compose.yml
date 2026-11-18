@@ -25,11 +25,14 @@ services:
       - /rails/public/packs
       - /rails/tmp
       - rails_storage:/rails/storage
+      # The shopping assistant's embedding model, downloaded once (~470 MB)
+      - embedding_models:/models
     env_file:
       - ./backend-api/.env
     environment:
       RAILS_ENV: development
       DATABASE_URL: postgresql://postgres:password@db:5432/ecommerce_development
+      EMBEDDING_MODEL_CACHE: /models
     depends_on:
       - db
     stdin_open: true
@@ -62,3 +65,4 @@ networks:
 volumes:
   postgres_data:
   rails_storage:
+  embedding_models:

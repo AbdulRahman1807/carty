@@ -9,7 +9,7 @@ class Api::V1::ChatControllerTest < ActionDispatch::IntegrationTest
     @org = organizations(:default)
     @category = Category.create!(name: "Winter Gear", organization: @org)
 
-    @vec = Array.new(1536) { 0.0 }
+    @vec = Array.new(384) { 0.0 }
     @vec[0] = 1.0
 
     @product = Product.create!(
@@ -155,18 +155,18 @@ class Api::V1::ChatControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "returns 503 Service Unavailable when embedding retrieval fails" do
+  test "keeps answering from keyword search when the embedding model is unavailable" do
     failing_embedding = Ai::FakeEmbeddingProvider.new
     failing_embedding.error_to_raise = Ai::TransientError.new("Embedding service down")
 
     Ai::LlmProvider.with_provider(@fake_llm) do
       Ai::EmbeddingProvider.with_provider(failing_embedding) do
-        post api_v1_chat_url, params: { message: "Recommend a gift" }, as: :json
+        post api_v1_chat_url, params: { message: "fleece beanie" }, as: :json
 
-        assert_response :service_unavailable
+        assert_response :ok
         json = JSON.parse(response.body)
-        refute json["success"]
-        assert_match(/AI Shopping Assistant is temporarily unavailable/i, json["error"])
+        assert json["success"]
+        assert_equal [@product.id], json.dig("data", "products").map { |p| p["id"] }
       end
     end
   end

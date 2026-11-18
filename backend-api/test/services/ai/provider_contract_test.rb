@@ -28,10 +28,10 @@ class AiProviderContractTest < ActiveSupport::TestCase
   test "DevEmbeddingProvider conforms to EmbeddingProvider contract" do
     provider = Ai::DevEmbeddingProvider.new
     assert_equal "dev-keyword-v1", provider.model_id
-    assert_equal 1536, provider.dimensions
+    assert_equal 384, provider.dimensions
 
     vec = provider.generate_embedding("classic leather jacket")
-    assert_equal 1536, vec.length
+    assert_equal 384, vec.length
     assert vec.all? { |v| v.is_a?(Numeric) && v.to_f.finite? }
     assert_equal 1.0, vec[0] # jacket maps to index 0
 
@@ -43,10 +43,10 @@ class AiProviderContractTest < ActiveSupport::TestCase
   test "FakeEmbeddingProvider conforms to EmbeddingProvider contract" do
     provider = Ai::FakeEmbeddingProvider.new(model_id: "test-fake-v1")
     assert_equal "test-fake-v1", provider.model_id
-    assert_equal 1536, provider.dimensions
+    assert_equal 384, provider.dimensions
 
     vec = provider.generate_embedding("any search query")
-    assert_equal 1536, vec.length
+    assert_equal 384, vec.length
     assert vec.all? { |v| v.is_a?(Numeric) && v.to_f.finite? }
 
     assert_raises(Ai::ValidationError) do
@@ -57,9 +57,9 @@ class AiProviderContractTest < ActiveSupport::TestCase
   test "OpenaiEmbeddingProvider conforms to EmbeddingProvider contract with stubbed HTTP" do
     provider = Ai::OpenaiEmbeddingProvider.new(api_key: "sk-contract-test-key")
     assert_equal "text-embedding-3-small", provider.model_id
-    assert_equal 1536, provider.dimensions
+    assert_equal 384, provider.dimensions
 
-    fake_vector = Array.new(1536) { 0.05 }
+    fake_vector = Array.new(384) { 0.05 }
     success_body = {
       object: "list",
       data: [{ object: "embedding", index: 0, embedding: fake_vector }],
@@ -73,7 +73,7 @@ class AiProviderContractTest < ActiveSupport::TestCase
 
     stub_net_http(success_resp) do
       vec = provider.generate_embedding("shoes")
-      assert_equal 1536, vec.length
+      assert_equal 384, vec.length
       assert vec.all? { |v| v.is_a?(Numeric) && v.to_f.finite? }
     end
 

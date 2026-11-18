@@ -38,6 +38,13 @@ module Ai
       assert_equal "shoes", result.search_text
     end
 
+    test "strips shopping filler so only what the shopper wants is searched" do
+      assert_equal "clothing", QueryInterpreter.call(message: "show all clothing", organization: @org).search_text
+      assert_equal "apparel and outerwear",
+                   QueryInterpreter.call(message: "show me items in apparel and outerwear", organization: @org).search_text
+      assert_equal "running shoes", QueryInterpreter.call(message: "I need running shoes", organization: @org).search_text
+    end
+
     test "extracts in_stock constraint" do
       result = QueryInterpreter.call(message: "workout shoes available now", organization: @org)
       assert_equal true, result.filters[:in_stock]

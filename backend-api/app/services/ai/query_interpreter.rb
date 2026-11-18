@@ -148,8 +148,9 @@ module Ai
         filters[:in_stock] = true
       end
 
-      # Strip conversational fluff / search command prefixes
-      cleaned = working.gsub(/\b(?:show\s+me|find(?:\s+me)?|search\s+for|do\s+you\s+have|i\s+need|i\s+want|looking\s+for|can\s+you\s+show|tell\s+me\s+about)\b/i, "")
+      # Strip conversational fluff / search command prefixes ("show me all the items in ...")
+      cleaned = working.gsub(/\b(?:show(?:\s+me)?(?:\s+(?:all|some|any|your))?(?:\s+the)?|find(?:\s+me)?|search\s+for|do\s+you\s+have|i\s+need|i\s+want|looking\s+for|can\s+you\s+show|tell\s+me\s+about)\b/i, "")
+      cleaned = cleaned.gsub(/\A\s*(?:items|products)\s+(?:in|from)\b/i, "")
       cleaned = cleaned.gsub(/\s+/, " ").strip
 
       cleaned.presence || text.strip
@@ -179,11 +180,9 @@ module Ai
         # 3. Check assistant text for active product names from the current organization
         content = (turn[:content] || turn["content"]).to_s
         if @organization && content.present?
-          active_prods = Product.where(org_id: @organization.id, status: "active").pluck(:id, :name)
-          active_prods.each do |p_id, p_name|
-            if content.downcase.include?(p_name.downcase)
-              ids << p_id
-            end
+          lowered = content.downcase
+          active_product_names.each do |p_id, p_name|
+            ids << p_id if lowered.include?(p_name)
           end
         end
 
@@ -202,6 +201,13 @@ module Ai
       end
 
       ids.uniq
+    end
+
+    # [id, lowercased name] for the store's active products, loaded once per interpretation.
+    def active_product_names
+      @active_product_names ||= Product.where(org_id: @organization.id, status: "active")
+                                       .pluck(:id, :name)
+                                       .map { |id, name| [id, name.downcase] }
     end
 
     def fetch_referenced_products(ids)

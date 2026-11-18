@@ -9,7 +9,7 @@ module Ai
   class FakeEmbeddingProvider < EmbeddingProvider
     attr_accessor :dimensions, :responses, :calls, :error_to_raise, :default_vector, :model_id
 
-    def initialize(dimensions: 1536, default_vector: nil, model_id: "fake-embedding-v1")
+    def initialize(dimensions: ::Ai::Configuration::DEFAULT_EMBEDDING_DIMENSIONS, default_vector: nil, model_id: "fake-embedding-v1")
       @dimensions = dimensions
       @model_id = model_id
       @default_vector = default_vector || Array.new(dimensions) { |i| ((i + 1) * 0.0001).round(6) }
@@ -18,7 +18,7 @@ module Ai
       @error_to_raise = nil
     end
 
-    def generate_embedding(text)
+    def generate_embedding(text, input_type: :query) # rubocop:disable Lint/UnusedMethodArgument
       raise ValidationError, "Input text cannot be blank" if text.blank?
 
       @calls << text

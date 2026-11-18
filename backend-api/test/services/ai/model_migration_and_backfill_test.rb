@@ -9,7 +9,7 @@ module Ai
       @org = organizations(:default)
       @category = Category.create!(name: "Migration Test Category", organization: @org)
 
-      @vec = Array.new(1536) { 0.0 }
+      @vec = Array.new(384) { 0.0 }
       @vec[0] = 1.0
 
       # Product 1: legacy row with NULL embedding_model

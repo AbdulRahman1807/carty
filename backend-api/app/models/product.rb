@@ -74,6 +74,7 @@ class Product < ApplicationRecord
   attr_accessor :remove_image
   before_validation :sanitize_description
   before_save :purge_images_if_requested
+  after_commit :refresh_search_terms!, on: [:create, :update], if: -> { previously_new_record? || saved_change_to_category_id? }
   after_commit :enqueue_embedding_sync, on: [:create, :update]
 
   validate :must_have_at_least_one_variant
@@ -83,6 +84,42 @@ class Product < ApplicationRecord
   # Only new records (or ones without a slug) get one; renaming keeps the URL.
   def should_generate_new_friendly_id?
     slug.blank?
+  end
+
+  # Variant names that say nothing about the product, left out of its search terms.
+  GENERIC_VARIANT_NAMES = %w[default standard].freeze
+
+  # The shopping assistant's keyword index (search_vector, a generated column) reads the name,
+  # the description and search_terms: the category and its parent, the attributes and the active
+  # variants' names. search_terms is rebuilt in one UPDATE for the given products, written only
+  # where it changed; callbacks here and on Category, ProductAttribute and ProductVariant keep it
+  # current whether or not the assistant is enabled.
+  def self.refresh_search_terms(product_ids)
+    product_ids = Array(product_ids)
+    return if product_ids.empty?
+
+    connection.exec_update(sanitize_sql_array([REFRESH_SEARCH_TERMS_SQL, { ids: product_ids, generic_names: GENERIC_VARIANT_NAMES }]))
+  end
+
+  REFRESH_SEARCH_TERMS_SQL = <<~SQL.squish
+    UPDATE products p SET search_terms = t.terms
+    FROM (
+      SELECT p2.id, nullif(concat_ws(' ', c.name, parent.name,
+        (SELECT string_agg(a.key || ' ' || a.value, ' ' ORDER BY a.id)
+           FROM product_attributes a WHERE a.product_id = p2.id),
+        (SELECT string_agg(v.name, ' ' ORDER BY v.id) FROM product_variants v
+           WHERE v.product_id = p2.id AND v.is_active AND lower(trim(v.name)) NOT IN (:generic_names))
+      ), '') AS terms
+      FROM products p2
+      LEFT JOIN categories c ON c.id = p2.category_id
+      LEFT JOIN categories parent ON parent.id = c.parent_id
+      WHERE p2.id IN (:ids)
+    ) t
+    WHERE p.id = t.id AND p.search_terms IS DISTINCT FROM t.terms
+  SQL
+
+  def refresh_search_terms!
+    self.class.refresh_search_terms(id)
   end
 
   private

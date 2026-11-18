@@ -12,9 +12,13 @@ module Ai
   # - EMBEDDING_PROVIDER, EMBEDDING_API_KEY, EMBEDDING_MODEL, EMBEDDING_DIMENSIONS, EMBEDDING_API_BASE
   class Configuration
     SUPPORTED_LLM_PROVIDERS = %w[openai groq dev fake].freeze
-    SUPPORTED_EMBEDDING_PROVIDERS = %w[openai dev fake].freeze
+    # local: an open-source model run inside the app (LocalEmbeddingProvider), the default.
+    # dev and fake are deterministic stand-ins for tests and offline development.
+    SUPPORTED_EMBEDDING_PROVIDERS = %w[local openai dev fake].freeze
 
-    DEFAULT_EMBEDDING_DIMENSIONS = 1536
+    # Must match products.embedding (vector(384)).
+    DEFAULT_EMBEDDING_DIMENSIONS = 384
+    DEFAULT_LOCAL_EMBEDDING_MODEL = "intfloat/multilingual-e5-small"
     DEFAULT_OPENAI_EMBEDDING_MODEL = "text-embedding-3-small"
     DEFAULT_DEV_EMBEDDING_MODEL = "dev-keyword-v1"
 
@@ -162,15 +166,10 @@ module Ai
       end
     end
 
+    # The local model unless EMBEDDING_PROVIDER says otherwise: it needs no key and costs
+    # nothing, so it is the default in every environment.
     def default_embedding_provider_from_env
-      return "openai" if production_env?
-
-      # Explicit provider keys determine provider when explicit EMBEDDING_PROVIDER is unset
-      if ENV["OPENAI_API_KEY"].present? || credentials_openai_key.present?
-        "openai"
-      else
-        "dev"
-      end
+      "local"
     end
 
     def resolve_llm_api_key
@@ -214,6 +213,7 @@ module Ai
 
     def default_embedding_model_for(provider)
       case provider
+      when "local" then DEFAULT_LOCAL_EMBEDDING_MODEL
       when "openai" then DEFAULT_OPENAI_EMBEDDING_MODEL
       when "dev" then DEFAULT_DEV_EMBEDDING_MODEL
       else "mock-embedding-model"

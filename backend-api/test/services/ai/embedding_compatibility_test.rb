@@ -8,7 +8,7 @@ module Ai
       @org = organizations(:default)
       @category = Category.create!(name: "Test Apparel", organization: @org)
 
-      @vec = Array.new(1536) { 0.0 }
+      @vec = Array.new(384) { 0.0 }
       @vec[0] = 1.0
 
       @product = Product.create!(
@@ -72,7 +72,7 @@ module Ai
     end
 
     test "ProductRetrievalService rejects vector dimensions mismatching active provider" do
-      invalid_vec = Array.new(512) { 0.1 } # 512 dims instead of 1536
+      invalid_vec = Array.new(512) { 0.1 } # 512 dims instead of 384
 
       res = ProductRetrievalService.call(
         organization: @org,
@@ -81,7 +81,7 @@ module Ai
 
       refute res.success?
       assert_equal :invalid_embedding, res.error_type
-      assert_match(/expected 1536, got 512/i, res.error)
+      assert_match(/expected 384, got 512/i, res.error)
     end
 
     test "ProductRetrievalService excludes products embedded with incompatible model identity" do
