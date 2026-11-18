@@ -120,7 +120,7 @@ export interface StorefrontOrganization {
   id: number;
   name: string;
   slug: string;
-  status?: 'draft' | 'published' | 'archived';
+  status?: 'draft' | 'published';
   is_active?: boolean;
 }
 

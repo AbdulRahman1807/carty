@@ -100,8 +100,7 @@ module Api
         @review = @product.reviews.build(review_params)
         @review.user = current_user
         @review.org_id = @product.org_id
-        @review.is_verified_purchase = is_verified
-        @review.status = "pending"
+        @review.is_verified_purchase = is_verified # new reviews wait for moderation (Review's initial state)
 
         if @review.save
           render_success(
@@ -124,11 +123,11 @@ module Api
           return render_error("common.forbidden", "Not authorized to modify this review", :forbidden)
         end
 
-        # Edits by customer reset status to pending moderation
-        new_attributes = review_params
-        new_attributes = new_attributes.merge(status: "pending") unless current_user.store_team?
+        # A customer's edit sends the review back for moderation.
+        @review.assign_attributes(review_params)
+        @review.resubmit unless current_user.store_team?
 
-        if @review.update(new_attributes)
+        if @review.save
           render_success(ReviewBlueprint.render_as_json(@review), "reviews.updated")
         else
           handle_response(@review)

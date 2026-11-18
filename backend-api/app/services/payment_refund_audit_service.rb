@@ -230,7 +230,8 @@ class PaymentRefundAuditService
 
     if actual_over_refund > 0
       ext_op.update_columns(financial_discrepancy: true, discrepancy_amount: actual_over_refund)
-      payment.update_columns(financial_discrepancy: true, status: "partially_refunded")
+      payment.financial_discrepancy = true
+      payment.record_refund!(:partially_refunded)
       payment.order.flag_payment_review!(reason: "A refund made outside the store exceeds the payment by #{Inr.format(actual_over_refund)}",
                                          metadata: { "refund_operation_id" => ext_op.id })
     elsif overcommitment > 0

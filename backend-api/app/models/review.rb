@@ -4,6 +4,31 @@
 class Review < ApplicationRecord
   STATUSES = %w[pending approved rejected].freeze
 
+  include AASM
+  include StatusLifecycle
+
+  # Moderation (AASM on status; change it through these events, see StatusLifecycle). A review
+  # waits for the team, who approve or reject it and can change their mind; a customer editing
+  # their review sends it back for moderation.
+  aasm column: :status, whiny_transitions: true, whiny_persistence: true, create_scopes: false do
+    state :pending, initial: true
+    state :approved, :rejected
+
+    event :approve do
+      transitions from: %i[pending approved rejected], to: :approved
+    end
+
+    event :reject do
+      transitions from: %i[pending approved rejected], to: :rejected
+    end
+
+    event :resubmit do
+      transitions from: %i[pending approved rejected], to: :pending
+    end
+  end
+
+  MODERATION_EVENTS = { "approved" => :approve, "rejected" => :reject, "pending" => :resubmit }.freeze
+
   belongs_to :organization, foreign_key: :org_id
   belongs_to :product
   belongs_to :user
@@ -27,30 +52,15 @@ class Review < ApplicationRecord
 
   after_commit :recalculate_product_rating, on: [:create, :update, :destroy]
 
-  def approved?
-    status == "approved"
-  end
-
-  def pending?
-    status == "pending"
-  end
-
-  def rejected?
-    status == "rejected"
-  end
-
   def moderate!(new_status, admin, note = nil)
     unless STATUSES.include?(new_status.to_s)
       errors.add(:status, "is not a valid moderation status")
       return false
     end
 
-    update(
-      status: new_status.to_s,
-      moderated_at: Time.current,
-      moderated_by: admin,
-      moderation_note: note
-    )
+    assign_attributes(moderated_at: Time.current, moderated_by: admin, moderation_note: note)
+    aasm.fire(MODERATION_EVENTS.fetch(new_status.to_s)) # sets the status; saved below
+    save
   end
 
   private

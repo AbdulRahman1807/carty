@@ -223,7 +223,7 @@ class OrderNotificationsTest < ActiveSupport::TestCase
     delivery = NotificationDelivery.find_by!(notification_type: "order_cancelled", record: @order)
     assert_equal({ "cancelled_by" => "customer" }, delivery.metadata["params"])
 
-    delivery.update!(status: "failed", last_attempted_at: 10.minutes.ago)
+    delivery.update_columns(status: "failed", last_attempted_at: 10.minutes.ago) # a failed send, to retry
     ActionMailer::Base.deliveries.clear
     NotificationJob.perform_now("order_cancelled", "Order", @order.id, {}) # as RecoverStalledNotificationsJob would before it stored params
     assert_includes body_of(ActionMailer::Base.deliveries.last), "As you requested"

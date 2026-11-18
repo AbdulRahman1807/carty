@@ -305,12 +305,12 @@ class RefundService
     total_refunded = payment.total_refunded_amount
     fully_refunded = total_refunded >= payment.amount
 
-    payment.update!(
-      status: fully_refunded ? "refunded" : "partially_refunded",
+    payment.assign_attributes(
       financial_discrepancy: payment.financial_discrepancy || total_refunded > payment.amount,
       requires_manual_review: fully_refunded ? false : payment.requires_manual_review,
       gateway_response: payment.gateway_response.to_h.merge("refund" => gateway_response)
     )
+    payment.record_refund!(fully_refunded ? :refunded : :partially_refunded)
 
     order.record_fulfillment_event!(
       event_type: "note_added",
@@ -381,13 +381,9 @@ class RefundService
           end
         end
 
-        payment.update!(
-          status: new_payment_status,
-          financial_discrepancy: payment.financial_discrepancy,
-          gateway_response: payment.gateway_response.to_h.merge("refund" => gateway_response)
-        )
-
-        order.update!(payment_status: new_order_payment_status)
+        payment.gateway_response = payment.gateway_response.to_h.merge("refund" => gateway_response)
+        payment.record_refund!(new_payment_status.to_sym) # saves financial_discrepancy too
+        order.record_refund!(new_order_payment_status.to_sym)
         newly_flagged_for_review = review_reason.present? &&
                                    order.flag_payment_review!(reason: review_reason, actor: actor || :system, metadata: { "refund_operation_id" => refund_op.id })
         Notifications.deliver_later("staff_payment_review", order, reason: "refund_discrepancy") if newly_flagged_for_review
@@ -417,7 +413,6 @@ class RefundService
             record_id: refund_op.id
           ) do |nd|
             nd.recipient = recipient_email
-            nd.status = "pending"
             nd.metadata = {
               "order_id" => order.id,
               "order_number" => order.order_number,

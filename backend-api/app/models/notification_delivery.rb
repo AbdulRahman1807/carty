@@ -7,6 +7,33 @@ class NotificationDelivery < ApplicationRecord
 
   STATUSES = %w[pending sending delivered failed].freeze
 
+  include AASM
+  include StatusLifecycle
+
+  # An email's delivery (AASM on status; change it through these events, see StatusLifecycle):
+  # claimed for sending (also to retry a failure, or to take over a stalled send), delivered or
+  # failed, and put back to pending when a worker died mid-send (RecoverStalledNotificationsJob).
+  aasm column: :status, whiny_transitions: true, whiny_persistence: true, create_scopes: false do
+    state :pending, initial: true
+    state :sending, :delivered, :failed
+
+    event :start_sending do
+      transitions from: %i[pending sending failed], to: :sending
+    end
+
+    event :deliver do
+      transitions from: :sending, to: :delivered
+    end
+
+    event :fail do
+      transitions from: %i[pending sending], to: :failed
+    end
+
+    event :requeue do
+      transitions from: :sending, to: :pending
+    end
+  end
+
   validates :notification_type, presence: true
   validates :recipient, presence: true
   validates :status, inclusion: { in: STATUSES }
@@ -63,7 +90,7 @@ class NotificationDelivery < ApplicationRecord
       end
 
       delivery.recipient = recipient
-      delivery.status = "sending"
+      delivery.start_sending # saved below
       delivery.attempts_count += 1
       delivery.last_attempted_at = Time.current
       delivery.save!
@@ -81,35 +108,13 @@ class NotificationDelivery < ApplicationRecord
   end
 
   def mark_delivered!
-    update!(
-      status: "delivered",
-      delivered_at: Time.current,
-      last_error: nil
-    )
+    assign_attributes(delivered_at: Time.current, last_error: nil)
+    deliver!
   end
 
   def mark_failed!(error_message)
     sanitized_error = error_message.to_s.gsub(/key_[a-zA-Z0-9]+/, "[FILTERED]")
-    update!(
-      status: "failed",
-      last_error: sanitized_error,
-      metadata: (metadata || {}).merge("last_failed_at" => Time.current.iso8601)
-    )
-  end
-
-  def pending?
-    status == "pending"
-  end
-
-  def sending?
-    status == "sending"
-  end
-
-  def delivered?
-    status == "delivered"
-  end
-
-  def failed?
-    status == "failed"
+    assign_attributes(last_error: sanitized_error, metadata: (metadata || {}).merge("last_failed_at" => Time.current.iso8601))
+    fail!
   end
 end

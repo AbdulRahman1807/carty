@@ -37,7 +37,7 @@ describe('RETURNS-01 — return API calls', () => {
   });
 
   it('every return status has a customer-facing label, and the reasons are a short fixed list', () => {
-    for (const status of ['requested', 'approved', 'rejected', 'received', 'completed', 'cancelled']) {
+    for (const status of ['requested', 'approved', 'rejected', 'completed']) {
       assert.ok(RETURN_STATUS_LABELS[status], status);
     }
     assert.ok(RETURN_REASONS.length >= 4 && RETURN_REASONS.includes('Other'));

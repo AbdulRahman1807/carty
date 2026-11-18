@@ -16,9 +16,7 @@ const STATUS_STYLE: Record<OrderReturn['status'], string> = {
     requested: 'bg-amber-100 text-amber-800',
     approved: 'bg-blue-100 text-blue-800',
     rejected: 'bg-red-100 text-red-700',
-    received: 'bg-blue-100 text-blue-800',
     completed: 'bg-green-100 text-green-700',
-    cancelled: 'bg-neutral-100 text-neutral-600',
 };
 
 type Step = { kind: 'approve' } | { kind: 'reject' } | { kind: 'receive'; refund: string; restock: boolean };

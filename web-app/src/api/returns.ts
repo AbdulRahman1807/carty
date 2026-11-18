@@ -5,7 +5,7 @@ import { apiService } from './apiService';
 export interface OrderReturn {
     id: number;
     order_id: number;
-    status: 'requested' | 'approved' | 'rejected' | 'received' | 'completed' | 'cancelled';
+    status: 'requested' | 'approved' | 'rejected' | 'completed';
     reason: string;
     /** What the customer wrote with the request. */
     customer_note?: string | null;
@@ -48,9 +48,7 @@ export const RETURN_STATUS_LABELS: Record<OrderReturn['status'], string> = {
     requested: 'Return requested',
     approved: 'Return approved',
     rejected: 'Return declined',
-    received: 'Return received',
     completed: 'Returned and refunded',
-    cancelled: 'Return cancelled',
 };
 
 export interface ReturnRequestPayload {

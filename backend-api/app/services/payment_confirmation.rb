@@ -35,7 +35,7 @@ class PaymentConfirmation
 
     reason = review_reason(order)
     if reason
-      order.update!(payment_status: "paid") unless order.payment_status == "paid"
+      order.receive_payment! unless order.paid?
       payment.mark_completed!(gateway_data.merge("review_reason" => reason))
       order.flag_payment_review!(
         reason: reason,
@@ -48,7 +48,7 @@ class PaymentConfirmation
       return :requires_review
     end
 
-    order.payment_status = "paid" # saved with the status change; the invoice number is issued on it
+    order.receive_payment # saved with the status change by confirm!; the invoice number is issued on it
     order.confirm!(actor: :system, notes: "Payment captured", metadata: event_metadata(payment, source))
     order.confirm_coupon_redemption!
     payment.mark_completed!(gateway_data)
