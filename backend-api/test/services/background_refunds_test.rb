@@ -19,7 +19,7 @@ class BackgroundRefundsTest < ActiveSupport::TestCase
   def completed_payment(order, amount, created_at: Time.current, **attrs)
     order.payments.create!({ provider: "razorpay", payment_reference: "order_bg_#{SecureRandom.hex(4)}",
                              gateway_payment_id: "pay_bg_#{SecureRandom.hex(4)}", amount: amount, currency: "INR",
-                             status: "completed", created_at: created_at }.merge(attrs))
+                             status: "completed", created_at: created_at, }.merge(attrs))
   end
 
   # ---------------------------------------------------------------- cancellation

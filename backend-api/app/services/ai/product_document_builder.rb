@@ -118,7 +118,7 @@ module Ai
       visited_ids = Set.new
 
       # Traverse category hierarchy upwards towards root
-      while current && !visited_ids.include?(current.id)
+      while current && visited_ids.exclude?(current.id)
         visited_ids.add(current.id)
         cleaned = normalize_whitespace(current.name)
         names.unshift(cleaned) if cleaned.present?
@@ -153,7 +153,7 @@ module Ai
       # Extract sanitized variant names; strip and sort
       names = active_variants.map { |v| normalize_whitespace(v.name) }
                              .compact
-                             .reject(&:blank?)
+                             .compact_blank
                              .sort_by(&:downcase)
                              .uniq
 

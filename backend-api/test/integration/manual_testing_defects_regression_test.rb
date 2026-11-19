@@ -16,7 +16,7 @@ class ManualTestingDefectsRegressionTest < ActionDispatch::IntegrationTest
     get "/api/v1/products", headers: { "X-Tenant-Slug" => @org.slug }
 
     assert_response :success
-    json = JSON.parse(response.body)
+    json = response.parsed_body
 
     assert json["success"], "Expected response to be successful"
     assert json["data"].is_a?(Hash), "Expected data payload"
@@ -24,7 +24,7 @@ class ManualTestingDefectsRegressionTest < ActionDispatch::IntegrationTest
     assert json["data"]["meta"].is_a?(Hash), "Expected pagination metadata"
 
     # Verify returned product contains expected data structure
-    product_names = json["data"]["data"].map { |p| p["name"] }
+    product_names = json["data"]["data"].pluck("name")
     assert_includes product_names, @product.name
   end
 
@@ -34,7 +34,7 @@ class ManualTestingDefectsRegressionTest < ActionDispatch::IntegrationTest
         headers: { "X-Tenant-Slug" => @org.slug }
 
     assert_response :success
-    json = JSON.parse(response.body)
+    json = response.parsed_body
 
     assert json["success"]
     assert json["data"].is_a?(Array)

@@ -27,7 +27,7 @@ namespace :ai do
         "Minimalist Desk Lamp" => 4,
         "Cotton T-Shirt" => 5,
         "Yoga Mat" => 6,
-        "Wireless Headphones" => 7
+        "Wireless Headphones" => 7,
       }
 
       # Assign distinct unit vectors to catalog products
@@ -37,7 +37,7 @@ namespace :ai do
 
         vec = Array.new(Ai.configuration.embedding_dimensions) { 0.0 }
         vec[idx] = 1.0
-        p.update_columns(
+        p.update_columns( # rubocop:disable Rails/SkipsModelValidations -- evaluation fixtures, set directly
           embedding: vec,
           embedding_source_hash: p.calculate_embedding_source_hash,
           embedded_at: Time.current
@@ -65,7 +65,7 @@ namespace :ai do
         "everyday casual comfort" => 5,
         # Out of catalog
         "underwater scuba diving submarine gear" => 100,
-        "nuclear rocket propulsion thruster" => 101
+        "nuclear rocket propulsion thruster" => 101,
       }
 
       query_coord_map.each do |q, coord|
@@ -100,7 +100,7 @@ namespace :ai do
         ["Result-Set Precision@3", :result_set_precision_at_3],
         ["Result-Set Precision@5", :result_set_precision_at_5],
         ["Mean Reciprocal Rank (MRR)", :mrr],
-        ["nDCG@5", :ndcg_at_5]
+        ["nDCG@5", :ndcg_at_5],
       ]
 
       metrics.each do |label, key|

@@ -19,16 +19,16 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
     )
 
     post "/api/v1/orders/preview",
-      params: {
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }],
-        coupon_code: "PREVIEW20",
-        shipping_address: { "state" => "Karnataka", "city" => "Bengaluru", "zip_code" => "560001" }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }],
+           coupon_code: "PREVIEW20",
+           shipping_address: { "state" => "Karnataka", "city" => "Bengaluru", "zip_code" => "560001" },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :success
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     subtotal = (29.99 * 2).round(2)
     expected_discount = (subtotal * 0.20).round(2)
 
@@ -52,27 +52,27 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
 
     assert_difference -> { Order.count } => 1, -> { CouponRedemption.count } => 1 do
       post "/api/v1/orders",
-        params: {
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }],
-          order: {
-            coupon_code: "CHECKOUT10",
-            shipping_address: {
-              full_name: "Test Customer",
-              email: "customer@example.com",
-              phone: "9876543210",
-              address: "123 MG Road",
-              city: "Bengaluru",
-              state: "Karnataka",
-              zip_code: "560001"
-            }
-          }
-        },
-        headers: auth_headers_for(@user),
-        as: :json
+           params: {
+             items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }],
+             order: {
+               coupon_code: "CHECKOUT10",
+               shipping_address: {
+                 full_name: "Test Customer",
+                 email: "customer@example.com",
+                 phone: "9876543210",
+                 address: "123 MG Road",
+                 city: "Bengaluru",
+                 state: "Karnataka",
+                 zip_code: "560001",
+               },
+             },
+           },
+           headers: auth_headers_for(@user),
+           as: :json
     end
 
     assert_response :created
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     order_id = body["data"]["id"]
     order = Order.find(order_id)
 
@@ -89,7 +89,7 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
   end
 
   test "client-supplied discount or total in payload is completely ignored" do
-    coupon = Coupon.create!(
+    Coupon.create!(
       org_id: @org.id,
       code: "HONEST10",
       discount_type: "fixed_amount",
@@ -97,29 +97,29 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
     )
 
     post "/api/v1/orders",
-      params: {
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }],
-        order: {
-          coupon_code: "HONEST10",
-          discount: 9999.0, # Attempted discount fraud
-          total: 1.0,       # Attempted total fraud
-          subtotal: 1.0,
-          shipping_address: {
-            full_name: "Test Customer",
-            email: "customer@example.com",
-            phone: "9876543210",
-            address: "123 MG Road",
-            city: "Bengaluru",
-            state: "Karnataka",
-            zip_code: "560001"
-          }
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }],
+           order: {
+             coupon_code: "HONEST10",
+             discount: 9999.0, # Attempted discount fraud
+             total: 1.0,       # Attempted total fraud
+             subtotal: 1.0,
+             shipping_address: {
+               full_name: "Test Customer",
+               email: "customer@example.com",
+               phone: "9876543210",
+               address: "123 MG Road",
+               city: "Bengaluru",
+               state: "Karnataka",
+               zip_code: "560001",
+             },
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :created
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     order = Order.find(body["data"]["id"])
 
     # Authoritative discount is 10.0, total is authoritative
@@ -129,7 +129,7 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
   end
 
   test "concurrent redemptions respect global limit under database lock" do
-    coupon = Coupon.create!(
+    Coupon.create!(
       org_id: @org.id,
       code: "ONEONLY",
       discount_type: "fixed_amount",
@@ -140,53 +140,53 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
 
     # First checkout
     post "/api/v1/orders",
-      params: {
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
-        order: {
-          coupon_code: "ONEONLY",
-          shipping_address: {
-            full_name: "Test Customer",
-            email: "customer@example.com",
-            phone: "9876543210",
-            address: "123 MG Road",
-            city: "Bengaluru",
-            state: "Karnataka",
-            zip_code: "560001"
-          }
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
+           order: {
+             coupon_code: "ONEONLY",
+             shipping_address: {
+               full_name: "Test Customer",
+               email: "customer@example.com",
+               phone: "9876543210",
+               address: "123 MG Road",
+               city: "Bengaluru",
+               state: "Karnataka",
+               zip_code: "560001",
+             },
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :created
 
     # Second checkout attempting to use same single-use coupon
     post "/api/v1/orders",
-      params: {
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
-        order: {
-          coupon_code: "ONEONLY",
-          shipping_address: {
-            full_name: "Test Customer",
-            email: "customer@example.com",
-            phone: "9876543210",
-            address: "123 MG Road",
-            city: "Bengaluru",
-            state: "Karnataka",
-            zip_code: "560001"
-          }
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
+           order: {
+             coupon_code: "ONEONLY",
+             shipping_address: {
+               full_name: "Test Customer",
+               email: "customer@example.com",
+               phone: "9876543210",
+               address: "123 MG Road",
+               city: "Bengaluru",
+               state: "Karnataka",
+               zip_code: "560001",
+             },
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :unprocessable_entity
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_includes body["error"], "Coupon redemption limit has been reached"
   end
 
   test "cancelling order releases coupon reservation so quota can be reused" do
-    coupon = Coupon.create!(
+    Coupon.create!(
       org_id: @org.id,
       code: "REUSABLE",
       discount_type: "fixed_amount",
@@ -195,26 +195,26 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
     )
 
     post "/api/v1/orders",
-      params: {
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
-        order: {
-          coupon_code: "REUSABLE",
-          shipping_address: {
-            full_name: "Test Customer",
-            email: "customer@example.com",
-            phone: "9876543210",
-            address: "123 MG Road",
-            city: "Bengaluru",
-            state: "Karnataka",
-            zip_code: "560001"
-          }
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
+           order: {
+             coupon_code: "REUSABLE",
+             shipping_address: {
+               full_name: "Test Customer",
+               email: "customer@example.com",
+               phone: "9876543210",
+               address: "123 MG Road",
+               city: "Bengaluru",
+               state: "Karnataka",
+               zip_code: "560001",
+             },
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :created
-    order_id = JSON.parse(response.body)["data"]["id"]
+    order_id = response.parsed_body["data"]["id"]
     order = Order.find(order_id)
     assert_equal "reserved", order.coupon_redemption.status
 
@@ -225,29 +225,29 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
 
     # Subsequent checkout can now successfully use the coupon again
     post "/api/v1/orders",
-      params: {
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
-        order: {
-          coupon_code: "REUSABLE",
-          shipping_address: {
-            full_name: "Test Customer",
-            email: "customer@example.com",
-            phone: "9876543210",
-            address: "123 MG Road",
-            city: "Bengaluru",
-            state: "Karnataka",
-            zip_code: "560001"
-          }
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
+           order: {
+             coupon_code: "REUSABLE",
+             shipping_address: {
+               full_name: "Test Customer",
+               email: "customer@example.com",
+               phone: "9876543210",
+               address: "123 MG Road",
+               city: "Bengaluru",
+               state: "Karnataka",
+               zip_code: "560001",
+             },
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :created
   end
 
   test "Razorpay gateway order amount strictly matches the discounted order total" do
-    coupon = Coupon.create!(
+    Coupon.create!(
       org_id: @org.id,
       code: "DISCOUNTED",
       discount_type: "fixed_amount",
@@ -255,36 +255,36 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
     )
 
     post "/api/v1/orders",
-      params: {
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }],
-        order: {
-          coupon_code: "DISCOUNTED",
-          shipping_address: {
-            full_name: "Test Customer",
-            email: "customer@example.com",
-            phone: "9876543210",
-            address: "123 MG Road",
-            city: "Bengaluru",
-            state: "Karnataka",
-            zip_code: "560001"
-          }
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }],
+           order: {
+             coupon_code: "DISCOUNTED",
+             shipping_address: {
+               full_name: "Test Customer",
+               email: "customer@example.com",
+               phone: "9876543210",
+               address: "123 MG Road",
+               city: "Bengaluru",
+               state: "Karnataka",
+               zip_code: "560001",
+             },
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :created
-    order = Order.find(JSON.parse(response.body)["data"]["id"])
+    order = Order.find(response.parsed_body["data"]["id"])
     expected_paise = (order.total.to_d * 100).round.to_i
 
     # Create gateway order
     post "/api/v1/payments/create_order",
-      params: { order_id: order.id },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: { order_id: order.id },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :created
-    gateway_body = JSON.parse(response.body)
+    gateway_body = response.parsed_body
     assert_equal expected_paise, gateway_body["data"]["amount"]
   end
 
@@ -298,25 +298,25 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
     )
 
     post "/api/v1/orders",
-      params: {
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
-        order: {
-          coupon_code: "VERIFYCONFIRM",
-          shipping_address: {
-            full_name: "Test Customer",
-            email: "customer@example.com",
-            phone: "9876543210",
-            address: "123 MG Road",
-            city: "Bengaluru",
-            state: "Karnataka",
-            zip_code: "560001"
-          }
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
+           order: {
+             coupon_code: "VERIFYCONFIRM",
+             shipping_address: {
+               full_name: "Test Customer",
+               email: "customer@example.com",
+               phone: "9876543210",
+               address: "123 MG Road",
+               city: "Bengaluru",
+               state: "Karnataka",
+               zip_code: "560001",
+             },
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
-    order = Order.find(JSON.parse(response.body)["data"]["id"])
+    order = Order.find(response.parsed_body["data"]["id"])
     payment = order.payments.create!(
       provider: "razorpay",
       payment_reference: "order_test_#{SecureRandom.hex(6)}",
@@ -333,14 +333,14 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
     )
 
     post "/api/v1/payments/verify",
-      params: {
-        order_id: order.id,
-        razorpay_order_id: payment.payment_reference,
-        razorpay_payment_id: razorpay_payment_id,
-        razorpay_signature: valid_signature
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           order_id: order.id,
+           razorpay_order_id: payment.payment_reference,
+           razorpay_payment_id: razorpay_payment_id,
+           razorpay_signature: valid_signature,
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :success
     assert_equal "confirmed", order.reload.coupon_redemption.status
@@ -357,25 +357,25 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
     )
 
     post "/api/v1/orders",
-      params: {
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
-        order: {
-          coupon_code: "WEBHOOKCONFIRM",
-          shipping_address: {
-            full_name: "Test Customer",
-            email: "customer@example.com",
-            phone: "9876543210",
-            address: "123 MG Road",
-            city: "Bengaluru",
-            state: "Karnataka",
-            zip_code: "560001"
-          }
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
+           order: {
+             coupon_code: "WEBHOOKCONFIRM",
+             shipping_address: {
+               full_name: "Test Customer",
+               email: "customer@example.com",
+               phone: "9876543210",
+               address: "123 MG Road",
+               city: "Bengaluru",
+               state: "Karnataka",
+               zip_code: "560001",
+             },
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
-    order = Order.find(JSON.parse(response.body)["data"]["id"])
+    order = Order.find(response.parsed_body["data"]["id"])
     payment = order.payments.create!(
       provider: "razorpay",
       payment_reference: "order_wh_#{SecureRandom.hex(6)}",
@@ -394,21 +394,21 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
             "id" => "pay_wh_#{SecureRandom.hex(6)}",
             "order_id" => payment.payment_reference,
             "amount" => (order.total.to_d * 100).round.to_i,
-            "currency" => "INR"
-          }
-        }
-      }
+            "currency" => "INR",
+          },
+        },
+      },
     }.to_json
 
     signature = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, payload)
 
     # First webhook event
     post "/api/v1/payments/webhook",
-      params: payload,
-      headers: {
-        "CONTENT_TYPE" => "application/json",
-        "X-Razorpay-Signature" => signature
-      }
+         params: payload,
+         headers: {
+           "CONTENT_TYPE" => "application/json",
+           "X-Razorpay-Signature" => signature,
+         }
 
     assert_response :ok
     assert_equal "confirmed", order.reload.coupon_redemption.status
@@ -416,11 +416,11 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
 
     # Duplicate webhook event: Must remain idempotent and NOT double-increment redemption count
     post "/api/v1/payments/webhook",
-      params: payload,
-      headers: {
-        "CONTENT_TYPE" => "application/json",
-        "X-Razorpay-Signature" => signature
-      }
+         params: payload,
+         headers: {
+           "CONTENT_TYPE" => "application/json",
+           "X-Razorpay-Signature" => signature,
+         }
 
     assert_response :ok
     assert_equal 1, coupon.reload.redemptions_count

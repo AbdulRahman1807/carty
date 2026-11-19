@@ -297,7 +297,7 @@ module Api
         assert_response :success
         assert_not_equal JsonWebToken.decode(old_token)[:jti], JsonWebToken.decode(new_token)[:jti]
 
-        travel (UserSession::ROTATION_GRACE + 1.second) do
+        travel(UserSession::ROTATION_GRACE + 1.second) do
           get "/api/v1/me", headers: { "Authorization" => "Bearer #{old_token}" }
           assert_response :unauthorized
           get "/api/v1/me", headers: { "Authorization" => "Bearer #{new_token}" }
@@ -309,7 +309,7 @@ module Api
         stolen = session_token_for(@user)
         legit = refresh_with(stolen)
 
-        travel (UserSession::ROTATION_GRACE + 1.second) do
+        travel(UserSession::ROTATION_GRACE + 1.second) do
           refresh_with(stolen)
           assert_response :unauthorized
           assert_includes response.parsed_body["error"], "security"
@@ -321,27 +321,27 @@ module Api
       end
 
       test "replaying an older token generation is detected even after further rotations" do
-        t1 = session_token_for(@user)
-        t2 = travel(0) { refresh_with(t1) }
-        t3 = travel(UserSession::ROTATION_GRACE + 1.second) { refresh_with(t2) }
-        assert t3.present?
+        t_1 = session_token_for(@user)
+        t_2 = travel(0) { refresh_with(t_1) }
+        t_3 = travel(UserSession::ROTATION_GRACE + 1.second) { refresh_with(t_2) }
+        assert t_3.present?
 
         travel(2 * (UserSession::ROTATION_GRACE + 1.second)) do
-          refresh_with(t1) # two generations old
+          refresh_with(t_1) # two generations old
           assert_response :unauthorized
-          get "/api/v1/me", headers: { "Authorization" => "Bearer #{t3}" }
+          get "/api/v1/me", headers: { "Authorization" => "Bearer #{t_3}" }
           assert_response :unauthorized, "theft signal must revoke the current token too"
         end
       end
 
       test "grace refreshes do not extend the grace window or mint new credentials" do
-        t1 = session_token_for(@user)
-        t2 = refresh_with(t1)
-        within = travel(UserSession::ROTATION_GRACE - 5.seconds) { refresh_with(t1) }
-        assert_equal JsonWebToken.decode(t2)[:jti], JsonWebToken.decode(within)[:jti]
+        t_1 = session_token_for(@user)
+        t_2 = refresh_with(t_1)
+        within = travel(UserSession::ROTATION_GRACE - 5.seconds) { refresh_with(t_1) }
+        assert_equal JsonWebToken.decode(t_2)[:jti], JsonWebToken.decode(within)[:jti]
 
         travel(UserSession::ROTATION_GRACE + 1.second) do
-          refresh_with(t1)
+          refresh_with(t_1)
           assert_response :unauthorized
         end
       end

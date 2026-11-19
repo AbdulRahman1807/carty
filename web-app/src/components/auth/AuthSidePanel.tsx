@@ -1,5 +1,5 @@
 import { Heart, MapPin, Package, Truck } from 'lucide-react';
-import { useStorefront } from '../../contexts/StorefrontContext';
+import { useStorefront } from '../../contexts/useStorefront';
 import { formatPaise, toPaise } from '../../lib/money';
 
 interface AuthSidePanelProps {

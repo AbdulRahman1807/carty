@@ -31,8 +31,8 @@ module Api
                 per_page: reviews.per_page,
                 total_pages: reviews.total_pages,
                 total_count: reviews.total_entries,
-                rating_aggregates: aggregates
-              }
+                rating_aggregates: aggregates,
+              },
             }
           )
         else
@@ -53,8 +53,8 @@ module Api
                 current_page: reviews.current_page,
                 per_page: reviews.per_page,
                 total_pages: reviews.total_pages,
-                total_count: reviews.total_entries
-              }
+                total_count: reviews.total_entries,
+              },
             }
           )
         end
@@ -90,7 +90,7 @@ module Api
         end
 
         # Duplicate review check
-        if @product.reviews.where(user_id: current_user.id).exists?
+        if @product.reviews.exists?(user_id: current_user.id)
           return render_error("reviews.already_reviewed", "You have already reviewed this product", :unprocessable_entity)
         end
 
@@ -179,7 +179,7 @@ module Api
 
         target_org = Current.store || current_user&.organization
         if target_org && @product.org_id != target_org.id
-          return render_error("common.forbidden", "Cross-store review creation not allowed", :forbidden)
+          render_error("common.forbidden", "Cross-store review creation not allowed", :forbidden)
         end
       end
 
@@ -200,7 +200,7 @@ module Api
 
       def review_params
         if params[:review].present?
-          params.require(:review).permit(:rating, :title, :body)
+          params.expect(review: [:rating, :title, :body])
         else
           ActionController::Parameters.new
         end

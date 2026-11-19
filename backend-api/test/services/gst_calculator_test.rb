@@ -29,7 +29,7 @@ class GstCalculatorTest < ActiveSupport::TestCase
   test "each line uses its own GST rate with the store rate as fallback" do
     r = calc(lines: [{ key: 1, gross: 105, rate: 0.05 }, { key: 2, gross: 118, rate: nil }])
     assert_equal BigDecimal("23.00"), r.tax_amount # 5.00 + 18.00
-    assert_equal [0.05, 0.18], r.details[:lines].map { |l| l[:rate] }
+    assert_equal([0.05, 0.18], r.details[:lines].pluck(:rate))
   end
 
   test "intra-state supply splits into CGST and SGST" do
@@ -112,8 +112,8 @@ class GstCalculatorTest < ActiveSupport::TestCase
     r = calc(lines: [{ key: 1, gross: 105, rate: 0.05 }, { key: 2, gross: 315, rate: 0.18 }], shipping_fee: 100)
     parts = r.details[:shipping][:parts]
     assert_equal "proportional", r.details[:shipping][:method]
-    assert_equal [25.0, 75.0], parts.map { |p| p[:amount] }
-    assert_equal [0.05, 0.18], parts.map { |p| p[:rate] }
+    assert_equal([25.0, 75.0], parts.pluck(:amount))
+    assert_equal([0.05, 0.18], parts.pluck(:rate))
     assert_in_delta 1.19 + 11.44, r.details[:shipping][:tax], 0.001
   end
 
@@ -293,6 +293,6 @@ class InvoiceSequenceConcurrencyTest < ActiveSupport::TestCase
       InvoiceSequence.next_number!(@org)
       raise ActiveRecord::Rollback
     end
-    assert_match %r{/000001\z}, InvoiceSequence.transaction { InvoiceSequence.next_number!(@org) }
+    assert_match(%r{/000001\z}, InvoiceSequence.transaction { InvoiceSequence.next_number!(@org) })
   end
 end

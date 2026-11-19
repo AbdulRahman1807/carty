@@ -5,10 +5,11 @@ import { UI_CONFIG } from '../../config/ui.config';
 import Input from '../../components/ui/Input';
 import AuthSidePanel from '../../components/auth/AuthSidePanel';
 import { useState } from 'react';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/useAuth';
 import { toast } from 'react-toastify/unstyled';
 import PasswordStrengthIndicator from '../../components/auth/PasswordStrengthIndicator';
 import { validateEmail, validatePhone, validatePassword } from '../../utils/validators';
+import { apiErrorMessage } from '../../utils/apiError';
 
 const { auth, messages } = UI_CONFIG;
 
@@ -69,8 +70,8 @@ export default function Register() {
         }
         toast.error(errorMsg);
       }
-    } catch (err: any) {
-      const errorMsg = err?.message || err?.error || '';
+    } catch (err: unknown) {
+      const errorMsg = apiErrorMessage(err, '');
       if (/already (been taken|exists|registered)/i.test(errorMsg) || /email.*taken/i.test(errorMsg)) {
         setDuplicateEmailError(formData.email);
       }

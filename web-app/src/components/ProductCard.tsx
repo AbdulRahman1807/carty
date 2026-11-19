@@ -1,14 +1,15 @@
 import { ShoppingCart, Heart, Minus, Plus } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { useEffect, useState } from 'react';
-import { useCart } from '../contexts/CartContext';
-import { useAuth } from '../contexts/AuthContext';
+import { useCart } from '../contexts/useCart';
+import { useAuth } from '../contexts/useAuth';
 import { toast } from 'react-toastify/unstyled';
 import { addWishlistListener, getWishlist, toggleWishlistItem } from '../utils/wishlist';
 import { getProductRoute, ROUTES } from '../config/routes.constants';
 import ResponsiveImage from './ui/ResponsiveImage';
 import { firstImage, ImageLike, thumbnailUrl } from '../utils/images';
 import { formatMoney, type Money } from '../lib/money';
+import { apiErrorMessage } from '../utils/apiError';
 
 interface ProductCardProps {
   id?: string;
@@ -86,8 +87,8 @@ export default function ProductCard({
         image: thumbnailUrl(cardImage),
       });
       toast.success('Product successfully added to cart');
-    } catch (error: any) {
-      const rawMsg = error?.message || 'Failed to add to cart. Please try again.';
+    } catch (error: unknown) {
+      const rawMsg = apiErrorMessage(error, 'Failed to add to cart. Please try again.');
       const msg = (/only \d+ items? available/i.test(rawMsg) || /exceeds available stock/i.test(rawMsg))
         ? 'Limited stock available. The requested quantity exceeds currently available inventory.'
         : rawMsg;

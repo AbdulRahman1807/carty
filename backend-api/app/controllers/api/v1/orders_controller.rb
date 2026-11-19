@@ -29,12 +29,12 @@ module Api
 
         if params[:from_date].present?
           from_time = Time.zone.parse(params[:from_date]) rescue nil
-          scope = scope.where("orders.created_at >= ?", from_time) if from_time
+          scope = scope.where(orders: { created_at: from_time.. }) if from_time
         end
 
         if params[:to_date].present?
           to_time = Time.zone.parse(params[:to_date]) rescue nil
-          scope = scope.where("orders.created_at <= ?", to_time.end_of_day) if to_time
+          scope = scope.where(orders: { created_at: ..to_time.end_of_day }) if to_time
         end
 
         orders = paginate(scope.order(created_at: :desc))
@@ -51,8 +51,8 @@ module Api
               total_count: orders.total_entries,
               total_revenue: scope.where(payment_status: "paid").sum(:total),
               pending_count: scope.where(status: "pending").count,
-              completed_count: scope.where(status: "delivered").count
-            }
+              completed_count: scope.where(status: "delivered").count,
+            },
           }
         )
       end
@@ -80,7 +80,7 @@ module Api
         end
 
         shipping_addr ||= if params[:shipping_address].present?
-          params[:shipping_address].respond_to?(:to_unsafe_h) ? params[:shipping_address].to_unsafe_h : params[:shipping_address]
+          params[:shipping_address].respond_to?(:to_unsafe_h) ? params[:shipping_address].to_unsafe_h : params[:shipping_address] # rubocop:disable Rails/StrongParametersExpect -- optional address, validated by OrderPlacement
         elsif params.dig(:order, :shipping_address).present?
           params[:order][:shipping_address].respond_to?(:to_unsafe_h) ? params[:order][:shipping_address].to_unsafe_h : params[:order][:shipping_address]
         else
@@ -432,7 +432,7 @@ module Api
           else
             scope.find_by(order_number: id_param)
           end
-        return render_error("common.not_found", "Order not found", :not_found) unless @order
+        render_error("common.not_found", "Order not found", :not_found) unless @order
       end
 
       def authorize_order_access!
@@ -470,20 +470,20 @@ module Api
 
       def order_params
         if params[:order].present?
-          params.require(:order).permit(
+          params.expect(order: [
             :coupon_code,
             :address_id,
             :expected_total,
             :payment_method,
-            shipping_address: %i[full_name email phone address address_line_1 address_line_2 landmark city state zip_code postal_code country]
-          )
+            shipping_address: %i[full_name email phone address address_line_1 address_line_2 landmark city state zip_code postal_code country],
+          ])
         else
           ActionController::Parameters.new
         end
       end
 
       def update_params
-        params.require(:order).permit(:status, :carrier_name, :tracking_number, :tracking_url, :notes)
+        params.expect(order: [:status, :carrier_name, :tracking_number, :tracking_url, :notes])
       end
 
       # A detail sent with a status change, inside "order" or (older clients) at the top level.

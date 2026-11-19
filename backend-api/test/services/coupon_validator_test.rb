@@ -18,7 +18,7 @@ class CouponValidatorTest < ActiveSupport::TestCase
     )
 
     items = [
-      { product_id: @product.id, product_variant_id: @variant.id, price: 100.0, quantity: 2, total: 200.0 }
+      { product_id: @product.id, product_variant_id: @variant.id, price: 100.0, quantity: 2, total: 200.0 },
     ]
 
     result = CouponValidator.validate(coupon: coupon, items_breakdown: items, user: @user, organization: @org)
@@ -37,7 +37,7 @@ class CouponValidatorTest < ActiveSupport::TestCase
     )
 
     items = [
-      { product_id: @product.id, product_variant_id: @variant.id, price: 100.0, quantity: 2, total: 200.0 }
+      { product_id: @product.id, product_variant_id: @variant.id, price: 100.0, quantity: 2, total: 200.0 },
     ]
 
     result = CouponValidator.validate(coupon: coupon, items_breakdown: items, user: @user, organization: @org)
@@ -55,7 +55,7 @@ class CouponValidatorTest < ActiveSupport::TestCase
     )
 
     items = [
-      { product_id: @product.id, product_variant_id: @variant.id, price: 30.0, quantity: 1, total: 30.0 }
+      { product_id: @product.id, product_variant_id: @variant.id, price: 30.0, quantity: 1, total: 30.0 },
     ]
 
     result = CouponValidator.validate(coupon: coupon, items_breakdown: items, user: @user, organization: @org)
@@ -74,7 +74,7 @@ class CouponValidatorTest < ActiveSupport::TestCase
     )
 
     items = [
-      { product_id: @product.id, product_variant_id: @variant.id, price: 100.0, quantity: 2, total: 200.0 }
+      { product_id: @product.id, product_variant_id: @variant.id, price: 100.0, quantity: 2, total: 200.0 },
     ]
 
     result = CouponValidator.validate(coupon: coupon, items_breakdown: items, user: @user, organization: @org)
@@ -124,9 +124,9 @@ class CouponValidatorTest < ActiveSupport::TestCase
 
     # Another user also fails due to global limit
     other_user = users(:admin)
-    result2 = CouponValidator.validate(coupon: coupon, items_breakdown: items, user: other_user, organization: @org)
-    assert_not result2.valid?
-    assert_equal :global_limit_reached, result2.error_code
+    result_2 = CouponValidator.validate(coupon: coupon, items_breakdown: items, user: other_user, organization: @org)
+    assert_not result_2.valid?
+    assert_equal :global_limit_reached, result_2.error_code
   end
 
   test "rejects unauthenticated/guest checkout for per-user limited coupons" do
@@ -166,7 +166,7 @@ class CouponValidatorTest < ActiveSupport::TestCase
 
     items = [
       { product_id: @product.id, product_variant_id: @variant.id, price: 50.0, quantity: 2, total: 100.0 }, # Clothing: 100
-      { product_id: other_product.id, product_variant_id: other_variant.id, price: 150.0, quantity: 1, total: 150.0 } # Electronics: 150
+      { product_id: other_product.id, product_variant_id: other_variant.id, price: 150.0, quantity: 1, total: 150.0 }, # Electronics: 150
     ]
 
     result = CouponValidator.validate(coupon: coupon, items_breakdown: items, user: @user, organization: @org)

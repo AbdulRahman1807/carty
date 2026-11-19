@@ -131,7 +131,7 @@ class ShippingCalculator
       {
         flat_rate: store_biz["shipping_flat_rate"].present? ? BigDecimal(store_biz["shipping_flat_rate"].to_s) : BigDecimal(flat_rate.to_s),
         free_shipping_threshold: store_biz["free_shipping_threshold"].present? ? BigDecimal(store_biz["free_shipping_threshold"].to_s) : free_shipping_threshold&.then { |t| BigDecimal(t.to_s) },
-        remote_surcharge: store_biz["remote_surcharge"].present? ? BigDecimal(store_biz["remote_surcharge"].to_s) : BigDecimal(remote_surcharge.to_s)
+        remote_surcharge: store_biz["remote_surcharge"].present? ? BigDecimal(store_biz["remote_surcharge"].to_s) : BigDecimal(remote_surcharge.to_s),
       }
     end
 
@@ -148,7 +148,7 @@ class ShippingCalculator
         shipping_fee: free ? BigDecimal("0") : rates[:flat_rate].round(2, BigDecimal::ROUND_HALF_UP),
         free_shipping: free,
         free_shipping_threshold: threshold,
-        free_shipping_remaining: threshold && [threshold - subtotal_bd, BigDecimal("0")].max
+        free_shipping_remaining: threshold && [threshold - subtotal_bd, BigDecimal("0")].max,
       }
     end
 

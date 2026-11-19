@@ -27,7 +27,7 @@ Rails.application.configure do
 
   # Cache public files for 1 year
   config.public_file_server.headers = {
-    "cache-control" => "public, max-age=#{1.year.to_i}"
+    "cache-control" => "public, max-age=#{1.year.to_i}",
   }
 
   # Active Storage service. Defaults to local disk (persisted via the rails_storage volume).
@@ -42,9 +42,9 @@ Rails.application.configure do
       read_timeout: 1,
       write_timeout: 1,
       reconnect_attempts: 1,
-      error_handler: ->(method:, returning:, exception:) {
+      error_handler: ->(method:, exception:, **) {
         Rails.logger.warn("[Cache Error] Redis #{method} failed: #{exception.message}")
-      }
+      },
     }
   else
     config.cache_store = :file_store, Rails.root.join("tmp/cache")
@@ -76,7 +76,7 @@ Rails.application.configure do
   # Mailer URL configuration
   config.action_mailer.default_url_options = {
     host: production_host,
-    protocol: ENV.fetch("APP_PROTOCOL", "https")
+    protocol: ENV.fetch("APP_PROTOCOL", "https"),
   }
 
   # Production ActionMailer delivery configuration (Resend SMTP or standard SMTP)
@@ -90,7 +90,7 @@ Rails.application.configure do
       user_name: ENV.fetch("SMTP_USERNAME", "resend"),
       password: ENV["RESEND_API_KEY"] || ENV["SMTP_PASSWORD"],
       authentication: :plain,
-      enable_starttls_auto: true
+      enable_starttls_auto: true,
     }
   elsif ENV["MAIL_DELIVERY_METHOD"] == "log"
     # Explicit opt-in only (e.g. local production smoke tests). Emails are written to the log, not sent.
@@ -104,7 +104,7 @@ Rails.application.configure do
   # URL helpers (important for ActiveStorage / serializers / Blueprinter)
   Rails.application.routes.default_url_options = {
     host: ENV.fetch("APP_HOST", "localhost"),
-    protocol: ENV.fetch("APP_PROTOCOL", "https")
+    protocol: ENV.fetch("APP_PROTOCOL", "https"),
   }
 
   # I18n fallback

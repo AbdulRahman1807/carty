@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router';
 import { CheckCircle2, XCircle, Package, ArrowRight } from 'lucide-react';
 import { ROUTES } from '../../config/routes.constants';
 import { BRAND } from '../../config/ui.config';
-import { useStorefront } from '../../contexts/StorefrontContext';
+import { useStorefront } from '../../contexts/useStorefront';
 import Button from '../../components/ui/Button';
 import { authService } from '../../api/authService';
 

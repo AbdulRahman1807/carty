@@ -1,7 +1,5 @@
 // web-app/src/contexts/ChatContext.tsx
 import React, {
-  createContext,
-  useContext,
   useState,
   useCallback,
   useRef,
@@ -15,25 +13,8 @@ import {
   sendChatMessage,
   CHAT_MAX_MESSAGE_LENGTH
 } from '../api/chatService';
-
-export interface ChatContextType {
-  messages: ChatMessage[];
-  isOpen: boolean;
-  isLoading: boolean;
-  error: string | null;
-  errorType: ChatErrorType | null;
-  rateLimitCountdown: number;
-  hasUnread: boolean;
-  liveAnnouncement: string;
-  openChat: () => void;
-  closeChat: () => void;
-  toggleChat: () => void;
-  sendMessage: (content: string) => Promise<boolean>;
-  retryLastMessage: () => Promise<boolean>;
-  clearChat: () => void;
-}
-
-export const ChatContext = createContext<ChatContextType | undefined>(undefined);
+import { apiErrorMessage } from '../utils/apiError';
+import { ChatContext, type ChatContextType } from './useChat';
 
 function generateMessageId(): string {
   return `msg_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
@@ -245,13 +226,13 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setLiveAnnouncement(`Error: ${result.error}`);
           return false;
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (abortController.signal.aborted) {
           return false;
         }
 
         setIsLoading(false);
-        const errMsg = err?.message || 'Network error occurred.';
+        const errMsg = apiErrorMessage(err, 'Network error occurred.');
         setError(errMsg);
         setErrorType('network');
 
@@ -300,11 +281,3 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 };
-
-export function useChat(): ChatContextType {
-  const context = useContext(ChatContext);
-  if (!context) {
-    throw new Error('useChat must be used within a ChatProvider');
-  }
-  return context;
-}

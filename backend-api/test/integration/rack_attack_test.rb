@@ -24,7 +24,7 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     limit.times do |i|
       post api_v1_login_url, params: {
         email: "test_ip_#{i}@example.com",
-        password: "wrong_password"
+        password: "wrong_password",
       }, headers: { "REMOTE_ADDR" => "198.51.100.1" }, as: :json
 
       assert_not_equal 429, response.status, "Request #{i + 1} should not be rate limited"
@@ -33,7 +33,7 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     # Request 11 exceeds the IP limit
     post api_v1_login_url, params: {
       email: "test_ip_exceeded@example.com",
-      password: "wrong_password"
+      password: "wrong_password",
     }, headers: { "REMOTE_ADDR" => "198.51.100.1" }, as: :json
 
     assert_response :too_many_requests
@@ -41,7 +41,7 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     assert response.headers["Retry-After"].present?
     assert response.headers["Retry-After"].to_i > 0
 
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_equal "rate_limit_exceeded", json.dig("error", "code")
     assert_includes json.dig("error", "message"), "Too many requests"
   end
@@ -51,20 +51,20 @@ class RackAttackTest < ActionDispatch::IntegrationTest
 
     limit.times do
       post api_v1_signup_url, params: {
-        user: { email_address: "new_#{SecureRandom.hex(4)}@example.com", password: "password" }
+        user: { email_address: "new_#{SecureRandom.hex(4)}@example.com", password: "password" },
       }, headers: { "REMOTE_ADDR" => "198.51.100.2" }, as: :json
     end
 
     # Next request is throttled
     post api_v1_signup_url, params: {
-      user: { email_address: "new_blocked@example.com", password: "password" }
+      user: { email_address: "new_blocked@example.com", password: "password" },
     }, headers: { "REMOTE_ADDR" => "198.51.100.2" }, as: :json
     assert_response :too_many_requests
 
     # Advance time past the throttle period (60 seconds)
     travel 65.seconds do
       post api_v1_signup_url, params: {
-        user: { email_address: "new_unblocked@example.com", password: "password" }
+        user: { email_address: "new_unblocked@example.com", password: "password" },
       }, headers: { "REMOTE_ADDR" => "198.51.100.2" }, as: :json
 
       assert_not_equal 429, response.status, "Request after period expiry should not be throttled"
@@ -80,21 +80,21 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     limit.times do |i|
       post api_v1_login_url, params: {
         email: target_account,
-        password: "wrong_password"
+        password: "wrong_password",
       }, headers: { "REMOTE_ADDR" => "198.51.100.#{10 + i}" }, as: :json
     end
 
     # Next attempt for target_account is throttled
     post api_v1_login_url, params: {
       email: target_account,
-      password: "wrong_password"
+      password: "wrong_password",
     }, headers: { "REMOTE_ADDR" => "198.51.100.99" }, as: :json
     assert_response :too_many_requests
 
     # Other account is NOT throttled and receives standard auth response
     post api_v1_login_url, params: {
       email: other_account,
-      password: "wrong_password"
+      password: "wrong_password",
     }, headers: { "REMOTE_ADDR" => "198.51.100.99" }, as: :json
 
     assert_not_equal 429, response.status, "Different account must not share account-specific throttle"
@@ -106,18 +106,18 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     # Client A exhausts their limit
     limit.times do
       post api_v1_signup_url, params: {
-        user: { email_address: "a_#{SecureRandom.hex(4)}@example.com", password: "password" }
+        user: { email_address: "a_#{SecureRandom.hex(4)}@example.com", password: "password" },
       }, headers: { "REMOTE_ADDR" => "198.51.100.50" }, as: :json
     end
 
     post api_v1_signup_url, params: {
-      user: { email_address: "a_blocked@example.com", password: "password" }
+      user: { email_address: "a_blocked@example.com", password: "password" },
     }, headers: { "REMOTE_ADDR" => "198.51.100.50" }, as: :json
     assert_response :too_many_requests
 
     # Client B from a distinct IP is not affected
     post api_v1_signup_url, params: {
-      user: { email_address: "b_allowed@example.com", password: "password" }
+      user: { email_address: "b_allowed@example.com", password: "password" },
     }, headers: { "REMOTE_ADDR" => "198.51.100.51" }, as: :json
 
     assert_not_equal 429, response.status, "Independent client IP should not be throttled"
@@ -131,7 +131,7 @@ class RackAttackTest < ActionDispatch::IntegrationTest
            headers: {
              "REMOTE_ADDR" => "198.51.100.80",
              "X-Razorpay-Signature" => "invalid_sig",
-             "CONTENT_TYPE" => "application/json"
+             "CONTENT_TYPE" => "application/json",
            }
 
       # Status is 401 (signature check), NOT 429 (rate-limited)
@@ -154,7 +154,7 @@ class RackAttackTest < ActionDispatch::IntegrationTest
       # 15 requests allowed under payment/create_order throttle
       15.times do |i|
         post api_v1_payments_create_order_url, params: {
-          order_id: order.id
+          order_id: order.id,
         }, headers: headers, as: :json
 
         if i == 0
@@ -167,7 +167,7 @@ class RackAttackTest < ActionDispatch::IntegrationTest
 
       # 16th request is throttled
       post api_v1_payments_create_order_url, params: {
-        order_id: order.id
+        order_id: order.id,
       }, headers: headers, as: :json
       assert_response :too_many_requests
 
@@ -215,12 +215,12 @@ class RackAttackTest < ActionDispatch::IntegrationTest
                name: "Proxy Customer #{i}",
                email_address: "proxy_customer_#{i}@example.com",
                password: "password123",
-               password_confirmation: "password123"
-             }
+               password_confirmation: "password123",
+             },
            },
            headers: {
              "REMOTE_ADDR" => proxy_ip,
-             "HTTP_X_FORWARDED_FOR" => spoofed_header
+             "HTTP_X_FORWARDED_FOR" => spoofed_header,
            },
            as: :json
 
@@ -234,17 +234,17 @@ class RackAttackTest < ActionDispatch::IntegrationTest
              name: "Proxy Blocked",
              email_address: "proxy_blocked@example.com",
              password: "password123",
-             password_confirmation: "password123"
-           }
+             password_confirmation: "password123",
+           },
          },
          headers: {
            "REMOTE_ADDR" => proxy_ip,
-           "HTTP_X_FORWARDED_FOR" => "203.0.113.99, #{real_client_ip}"
+           "HTTP_X_FORWARDED_FOR" => "203.0.113.99, #{real_client_ip}",
          },
          as: :json
 
     assert_response :too_many_requests
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_equal "rate_limit_exceeded", json.dig("error", "code")
   end
 end

@@ -45,7 +45,7 @@ class GstCalculator
     "20" => "Jharkhand", "21" => "Odisha", "22" => "Chhattisgarh", "23" => "Madhya Pradesh", "24" => "Gujarat",
     "26" => "Dadra and Nagar Haveli and Daman and Diu", "27" => "Maharashtra", "29" => "Karnataka", "30" => "Goa",
     "31" => "Lakshadweep", "32" => "Kerala", "33" => "Tamil Nadu", "34" => "Puducherry",
-    "35" => "Andaman and Nicobar Islands", "36" => "Telangana", "37" => "Andhra Pradesh", "38" => "Ladakh"
+    "35" => "Andaman and Nicobar Islands", "36" => "Telangana", "37" => "Andhra Pradesh", "38" => "Ladakh",
   }.freeze
 
   Line = Struct.new(:key, :gross, :rate, :hsn_code, :discount_eligible, keyword_init: true)
@@ -178,7 +178,7 @@ class GstCalculator
       {
         key: line.key, hsn_code: line.hsn_code, rate: line.rate,
         gross: line.gross, discount: allocations[i],
-        taxable_value: taxable, tax: tax
+        taxable_value: taxable, tax: tax,
       }
     end
 
@@ -193,19 +193,19 @@ class GstCalculator
     destination_country = @address["country"].to_s.strip.upcase.presence || "IN"
     buyer = destination_country == "IN" ? self.class.normalize_state(@address["state"]) : nil
     supply_type = if destination_country != "IN" then "export"
-                  elsif seller.nil? || buyer.nil? then "unknown"
-                  elsif seller.casecmp?(buyer) then "intra_state"
-                  else "inter_state"
-                  end
+    elsif seller.nil? || buyer.nil? then "unknown"
+    elsif seller.casecmp?(buyer) then "intra_state"
+    else "inter_state"
+    end
 
     components = if supply_type == "intra_state"
                    cgst = (total_tax / 2).round(2, BigDecimal::ROUND_HALF_UP)
                    { cgst: cgst, sgst: total_tax - cgst, igst: ZERO }
-                 elsif supply_type.in?(%w[inter_state export])
+    elsif supply_type.in?(%w[inter_state export])
                    { cgst: ZERO, sgst: ZERO, igst: total_tax }
-                 else
+    else
                    { cgst: ZERO, sgst: ZERO, igst: ZERO, unsplit: total_tax }
-                 end
+    end
 
     Result.new(
       tax_amount: total_tax,
@@ -225,12 +225,12 @@ class GstCalculator
         shipping: {
           amount: @shipping_fee, method: shipping_method,
           rate: (shipping_method == "highest_rate" ? shipping_rate : nil),
-          taxable_value: ship_taxable, tax: ship_tax, parts: ship_parts
+          taxable_value: ship_taxable, tax: ship_tax, parts: ship_parts,
         },
         warnings: warnings(seller, buyer, destination_country),
         pin_state_check: pin_check(buyer, destination_country)&.then { |c| c.mismatch? ? { pin: c.pin, listed_states: c.expected_states } : nil },
         rounding: "ROUND_HALF_UP per line",
-        currency: "INR"
+        currency: "INR",
       }
     )
   end
@@ -310,9 +310,9 @@ class GstCalculator
     eligible.each_with_index do |i, idx|
       share = if idx == eligible.size - 1
                 remaining
-              else
+      else
                 [(@discount * @lines[i].gross / base).round(2, BigDecimal::ROUND_HALF_UP), remaining].min
-              end
+      end
       allocations[i] = share
       remaining -= share
     end

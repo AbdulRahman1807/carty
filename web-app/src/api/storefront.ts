@@ -8,6 +8,19 @@ import {
   StoreBranding,
 } from '../types/storefront';
 
+/** What the settings page saves: the store's name, its storefront settings and business settings. */
+export interface StorefrontSettingsUpdate {
+  name?: string;
+  storefront_config?: Record<string, unknown>;
+  business_settings?: Record<string, unknown>;
+}
+
+/** The answer to publishing or unpublishing the store. */
+export interface StoreStatusChange {
+  success: boolean;
+  message?: string;
+}
+
 export const storefrontApi = {
   /**
    * Retrieves public storefront configuration for the store.
@@ -36,7 +49,7 @@ export const storefrontApi = {
   /**
    * Updates admin storefront configuration and/or business settings.
    */
-  async updateAdminConfig(payload: any): Promise<StorefrontAdminResponse> {
+  async updateAdminConfig(payload: StorefrontSettingsUpdate): Promise<StorefrontAdminResponse> {
     const response = await apiClient.patch<{ success: boolean; data: StorefrontAdminResponse }>(
       '/admin/storefront/config',
       payload
@@ -47,8 +60,8 @@ export const storefrontApi = {
   /**
    * Publishes the store, making the storefront publicly visible.
    */
-  async publishStore(): Promise<any> {
-    const response = await apiClient.post<{ success: boolean; message: string; data: any }>(
+  async publishStore(): Promise<StoreStatusChange> {
+    const response = await apiClient.post<StoreStatusChange>(
       '/admin/storefront/publish',
       {}
     );
@@ -58,8 +71,8 @@ export const storefrontApi = {
   /**
    * Unpublishes the store back to draft mode.
    */
-  async unpublishStore(): Promise<any> {
-    const response = await apiClient.post<{ success: boolean; message: string; data: any }>(
+  async unpublishStore(): Promise<StoreStatusChange> {
+    const response = await apiClient.post<StoreStatusChange>(
       '/admin/storefront/unpublish',
       {}
     );

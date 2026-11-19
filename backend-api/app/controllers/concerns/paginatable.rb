@@ -20,7 +20,7 @@ module Paginatable
       current_page: collection.current_page,
       per_page: collection.per_page,
       total_pages: collection.total_pages,
-      total_count: collection.total_entries
+      total_count: collection.total_entries,
     }
   end
 end

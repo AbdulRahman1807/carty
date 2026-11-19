@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_STOREFRONT_CONFIG } from '../src/contexts/StorefrontContext.tsx';
+import { DEFAULT_STOREFRONT_CONFIG } from '../src/contexts/storefrontDefaults.ts';
 import { hexToRgbValues } from '../src/lib/theme.ts';
 import { getStoreSlugFromLocation } from '../src/utils/storeResolution.ts';
 

@@ -48,7 +48,7 @@ module Api
       def captured_webhook!(payment_id: "pay_cap_1", order_id: "order_cap_1", amount: paise, event_id: "evt_#{SecureRandom.hex(6)}")
         raw = {
           "event" => "payment.captured", "event_id" => event_id,
-          "payload" => { "payment" => { "entity" => { "id" => payment_id, "order_id" => order_id, "amount" => amount, "currency" => "INR", "status" => "captured" } } }
+          "payload" => { "payment" => { "entity" => { "id" => payment_id, "order_id" => order_id, "amount" => amount, "currency" => "INR", "status" => "captured" } } },
         }.to_json
         sig = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, raw)
         post "/api/v1/payments/webhook", params: raw, headers: { "X-Razorpay-Signature" => sig, "Content-Type" => "application/json" }
@@ -150,7 +150,7 @@ module Api
 
         assert_response :success
         assert_equal "confirmed", @order.reload.status
-        assert_equal 1, @calls.count { |c| c.first == :capture }
+        assert_equal(1, @calls.count { |c| c.first == :capture })
       end
 
       test "a rejected duplicate capture (already captured) resolves to captured without a second capture" do
@@ -158,7 +158,7 @@ module Api
         verify!(fake_gateway(fetch: [entity("authorized"), entity("captured")], capture: already))
 
         assert_equal "confirmed", @order.reload.status
-        assert_equal 1, @calls.count { |c| c.first == :capture }
+        assert_equal(1, @calls.count { |c| c.first == :capture })
       end
 
       test "capture failure with gateway still not captured leaves the order pending" do
@@ -196,8 +196,8 @@ module Api
         raw = lambda do |event, eid|
           { "entity" => "event", "account_id" => "acc_test", "event" => event, "contains" => %w[payment order], "event_id" => eid,
             "payload" => { "payment" => { "entity" => entity(event == "payment.authorized" ? "authorized" : "captured") },
-                           "order" => { "entity" => { "id" => "order_cap_1", "status" => "paid" } } },
-            "created_at" => Time.current.to_i }.to_json
+                           "order" => { "entity" => { "id" => "order_cap_1", "status" => "paid" } }, },
+            "created_at" => Time.current.to_i, }.to_json
         end
         %w[payment.authorized payment.captured order.paid].each_with_index do |ev, i|
           body = raw.call(ev, "evt_seq_#{i}")
@@ -256,7 +256,7 @@ module Api
       test "payment.authorized webhook enqueues a capture job" do
         raw = {
           "event" => "payment.authorized", "event_id" => "evt_auth_1",
-          "payload" => { "payment" => { "entity" => { "id" => "pay_cap_1", "order_id" => "order_cap_1", "amount" => paise, "currency" => "INR", "status" => "authorized" } } }
+          "payload" => { "payment" => { "entity" => { "id" => "pay_cap_1", "order_id" => "order_cap_1", "amount" => paise, "currency" => "INR", "status" => "authorized" } } },
         }.to_json
         sig = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, raw)
 

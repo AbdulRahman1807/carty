@@ -63,7 +63,7 @@ module Ai
     test "resolves conversational follow-up to previous product via structured product_ids" do
       history = [
         { role: "user", content: "Tell me about jackets" },
-        { role: "assistant", content: "We have the Classic Leather Jacket in stock.", product_ids: [@product.id] }
+        { role: "assistant", content: "We have the Classic Leather Jacket in stock.", product_ids: [@product.id] },
       ]
 
       result = QueryInterpreter.call(
@@ -72,7 +72,7 @@ module Ai
         organization: @org
       )
 
-      refute result.is_conversational_only
+      assert_not result.is_conversational_only
       assert_includes result.referenced_product_ids, @product.id
       assert_includes result.search_text, "Classic Leather Jacket"
       assert_equal :followup_detail, result.intent
@@ -81,7 +81,7 @@ module Ai
     test "resolves conversational follow-up via natural language product name in assistant message" do
       history = [
         { role: "user", content: "Show me outerwear" },
-        { role: "assistant", content: "I recommend the Classic Leather Jacket priced at $199.99." }
+        { role: "assistant", content: "I recommend the Classic Leather Jacket priced at $199.99." },
       ]
 
       result = QueryInterpreter.call(
@@ -90,7 +90,7 @@ module Ai
         organization: @org
       )
 
-      refute result.is_conversational_only
+      assert_not result.is_conversational_only
       assert_includes result.referenced_product_ids, @product.id
       assert_includes result.search_text, "Classic Leather Jacket"
     end
@@ -107,7 +107,7 @@ module Ai
       )
 
       malicious_history = [
-        { role: "assistant", content: "Here is a jacket", product_ids: [other_product.id] }
+        { role: "assistant", content: "Here is a jacket", product_ids: [other_product.id] },
       ]
 
       result = QueryInterpreter.call(
@@ -117,12 +117,12 @@ module Ai
       )
 
       # Must not contain foreign tenant's product ID
-      refute_includes result.referenced_product_ids, other_product.id
+      assert_not_includes result.referenced_product_ids, other_product.id
       assert_empty result.referenced_product_ids
     end
 
     test "resolves multiple products for comparison follow-up" do
-      p2 = Product.create!(
+      p_2 = Product.create!(
         name: "Denim Trucker Jacket",
         organization: @org,
         category: @cat,
@@ -132,7 +132,7 @@ module Ai
 
       history = [
         { role: "user", content: "Show me jackets" },
-        { role: "assistant", content: "We have two great options.", product_ids: [@product.id, p2.id] }
+        { role: "assistant", content: "We have two great options.", product_ids: [@product.id, p_2.id] },
       ]
 
       result = QueryInterpreter.call(
@@ -143,7 +143,7 @@ module Ai
 
       assert_equal :compare, result.intent
       assert_includes result.referenced_product_ids, @product.id
-      assert_includes result.referenced_product_ids, p2.id
+      assert_includes result.referenced_product_ids, p_2.id
       assert_includes result.search_text, "Classic Leather Jacket"
       assert_includes result.search_text, "Denim Trucker Jacket"
     end

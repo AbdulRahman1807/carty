@@ -1,7 +1,7 @@
 // web-app/src/components/chat/ChatLauncher.tsx
 import { forwardRef } from 'react';
 import { Sparkles, X } from 'lucide-react';
-import { useChat } from '../../contexts/ChatContext';
+import { useChat } from '../../contexts/useChat';
 
 interface ChatLauncherProps {
   onClick: () => void;

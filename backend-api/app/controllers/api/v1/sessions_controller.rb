@@ -77,13 +77,7 @@ module Api
         normalized_phone = identifier.to_s.gsub(/\D/, "")
         normalized_email = identifier.to_s.strip.downcase
 
-        scope = User.active
-        if Current.store.present?
-          @user = scope.find_by(org_id: Current.store.id, email_address: normalized_email)
-          @user ||= scope.find_by(org_id: Current.store.id, phone_number: normalized_phone) if normalized_phone.present?
-        end
-        @user ||= scope.find_by(email_address: normalized_email)
-        @user ||= scope.find_by(phone_number: normalized_phone) if normalized_phone.present?
+        @user = user_for_sign_in(normalized_email, normalized_phone)
 
         if @user.nil? || !@user.authenticate(params[:password])
           handle_response(success: false, error: "Invalid email or password", status: :unauthorized)
@@ -91,6 +85,17 @@ module Api
         end
 
         true
+      end
+
+      # The active user signing in by email or phone: this store's first, then any store's.
+      def user_for_sign_in(email, phone)
+        scope = User.active
+        if Current.store.present?
+          in_store = scope.where(org_id: Current.store.id)
+          user = in_store.find_by(email_address: email) || (in_store.find_by(phone_number: phone) if phone.present?)
+          return user if user
+        end
+        scope.find_by(email_address: email) || (scope.find_by(phone_number: phone) if phone.present?)
       end
 
       def render_unauthorized(message = "Authentication required")
@@ -106,8 +111,8 @@ module Api
             name: @user.name,
             phone_number: @user.phone_number,
             role: @user.role,
-            email_verified: @user.email_verified?
-          }
+            email_verified: @user.email_verified?,
+          },
         })
       end
     end

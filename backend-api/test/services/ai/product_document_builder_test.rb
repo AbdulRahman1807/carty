@@ -18,46 +18,46 @@ module Ai
         variants_attributes: [
           { name: "White - M", sku: "LINEN-WHT-M", price: 1999.00, stock: 15, is_active: true },
           { name: "Navy - L", sku: "LINEN-NVY-L", price: 2199.00, stock: 8, is_active: true },
-          { name: "Archived - S", sku: "LINEN-ARC-S", price: 999.00, stock: 0, is_active: false }
+          { name: "Archived - S", sku: "LINEN-ARC-S", price: 999.00, stock: 0, is_active: false },
         ],
         product_attributes_attributes: [
           { key: "Material", value: "100% French Linen" },
           { key: "Fit", value: "Relaxed Fit" },
-          { key: "Sleeve", value: "Short Sleeve" }
+          { key: "Sleeve", value: "Short Sleeve" },
         ]
       )
     end
 
     test "builds deterministic normalized document for an active product" do
-      doc1 = ProductDocumentBuilder.build(@product)
-      doc2 = ProductDocumentBuilder.build(@product)
+      doc_1 = ProductDocumentBuilder.build(@product)
+      doc_2 = ProductDocumentBuilder.build(@product)
 
-      assert_equal doc1, doc2, "Document construction must be completely deterministic"
-      assert_includes doc1, "Title: Classic Breeze Linen Shirt"
-      assert_includes doc1, "Category: Men's Apparel > Linen Shirts"
-      assert_includes doc1, "Description: A lightweight, breathable linen shirt perfect for warm summers."
-      assert_includes doc1, "Attributes: Fit: Relaxed Fit; Material: 100% French Linen; Sleeve: Short Sleeve"
-      assert_includes doc1, "Variants: Navy - L, White - M"
+      assert_equal doc_1, doc_2, "Document construction must be completely deterministic"
+      assert_includes doc_1, "Title: Classic Breeze Linen Shirt"
+      assert_includes doc_1, "Category: Men's Apparel > Linen Shirts"
+      assert_includes doc_1, "Description: A lightweight, breathable linen shirt perfect for warm summers."
+      assert_includes doc_1, "Attributes: Fit: Relaxed Fit; Material: 100% French Linen; Sleeve: Short Sleeve"
+      assert_includes doc_1, "Variants: Navy - L, White - M"
     end
 
     test "normalizes excessive whitespace, tabs, and newlines in all textual fields" do
       doc = ProductDocumentBuilder.build(@product)
 
-      refute_includes doc, "  ", "Document should not contain double spaces"
-      refute_includes doc, "\t", "Document should not contain raw tabs"
+      assert_not_includes doc, "  ", "Document should not contain double spaces"
+      assert_not_includes doc, "\t", "Document should not contain raw tabs"
       assert_equal "Title: Classic Breeze Linen Shirt", doc.lines.first.strip
     end
 
     test "strictly excludes prices, stock counts, and sensitive customer data" do
       doc = ProductDocumentBuilder.build(@product)
 
-      refute_includes doc, "1999"
-      refute_includes doc, "2199"
-      refute_includes doc, "15"
-      refute_includes doc, "stock"
-      refute_includes doc, "price"
-      refute_includes doc, "password"
-      refute_includes doc, "secret"
+      assert_not_includes doc, "1999"
+      assert_not_includes doc, "2199"
+      assert_not_includes doc, "15"
+      assert_not_includes doc, "stock"
+      assert_not_includes doc, "price"
+      assert_not_includes doc, "password"
+      assert_not_includes doc, "secret"
     end
 
     test "excludes inactive variants from the variant descriptors list" do
@@ -65,7 +65,7 @@ module Ai
 
       assert_includes doc, "Navy - L"
       assert_includes doc, "White - M"
-      refute_includes doc, "Archived - S", "Inactive variants must not be included in embedding text"
+      assert_not_includes doc, "Archived - S", "Inactive variants must not be included in embedding text"
     end
 
     test "handles category hierarchies with multiple parent levels" do
@@ -99,8 +99,8 @@ module Ai
       assert_not_nil doc
       assert_includes doc, "Title: Minimal Product"
       assert_includes doc, "Category: Men's Apparel"
-      refute_includes doc, "Description:"
-      refute_includes doc, "Attributes:"
+      assert_not_includes doc, "Description:"
+      assert_not_includes doc, "Attributes:"
     end
 
     test "sorts product attributes alphabetically by key and value deterministically" do
@@ -116,12 +116,12 @@ module Ai
     end
 
     test "source_hash produces stable SHA256 hex digest for identical documents" do
-      hash1 = ProductDocumentBuilder.source_hash(@product)
-      hash2 = ProductDocumentBuilder.source_hash(@product)
+      hash_1 = ProductDocumentBuilder.source_hash(@product)
+      hash_2 = ProductDocumentBuilder.source_hash(@product)
 
-      assert_not_nil hash1
-      assert_equal 64, hash1.length, "SHA256 hash must be 64 hexadecimal characters"
-      assert_equal hash1, hash2
+      assert_not_nil hash_1
+      assert_equal 64, hash_1.length, "SHA256 hash must be 64 hexadecimal characters"
+      assert_equal hash_1, hash_2
     end
 
     test "source_hash changes when relevant product content is modified" do
@@ -151,7 +151,7 @@ module Ai
     test "rejects inactive and archived products as ineligible" do
       @product.update!(status: "inactive")
 
-      refute ProductDocumentBuilder.eligible?(@product)
+      assert_not ProductDocumentBuilder.eligible?(@product)
       assert_nil ProductDocumentBuilder.build(@product)
       assert_nil ProductDocumentBuilder.source_hash(@product)
 
@@ -160,7 +160,7 @@ module Ai
       end
 
       @product.update!(status: "archived")
-      refute ProductDocumentBuilder.eligible?(@product)
+      assert_not ProductDocumentBuilder.eligible?(@product)
       assert_nil ProductDocumentBuilder.build(@product)
     end
 
@@ -171,7 +171,7 @@ module Ai
       # Initially never embedded
       assert @product.never_embedded?
       assert @product.embedding_eligible?
-      refute @product.embedding_synced?
+      assert_not @product.embedding_synced?
       assert @product.embedding_stale?
 
       # When synced with matching hash, non-nil embedding, and embedded_at
@@ -180,19 +180,19 @@ module Ai
       @product.embedding_model = ::Ai::EmbeddingProvider.current.model_id
       @product.embedded_at = Time.current
 
-      refute @product.never_embedded?
+      assert_not @product.never_embedded?
       assert @product.embedding_synced?
-      refute @product.embedding_stale?
+      assert_not @product.embedding_stale?
 
       # If title changes, hash changes -> becomes stale
       @product.name = "Brand New Name"
-      refute @product.embedding_synced?
+      assert_not @product.embedding_synced?
       assert @product.embedding_stale?
 
       # If status changes to inactive -> no longer eligible
       @product.status = "inactive"
-      refute @product.embedding_eligible?
-      refute @product.embedding_synced?
+      assert_not @product.embedding_eligible?
+      assert_not @product.embedding_synced?
     end
 
     test "strips HTML tags and non-breaking spaces from description and textual fields" do
@@ -202,10 +202,10 @@ module Ai
 
       doc = ProductDocumentBuilder.build(@product.reload)
       assert_includes doc, "Description: A luxurious linen shirt. Crafted with care."
-      refute_includes doc, "<p>"
-      refute_includes doc, "<strong>"
-      refute_includes doc, "<br>"
-      refute_includes doc, "&nbsp;"
+      assert_not_includes doc, "<p>"
+      assert_not_includes doc, "<strong>"
+      assert_not_includes doc, "<br>"
+      assert_not_includes doc, "&nbsp;"
     end
 
     test "truncates unusually long descriptions to MAX_DESCRIPTION_LENGTH" do

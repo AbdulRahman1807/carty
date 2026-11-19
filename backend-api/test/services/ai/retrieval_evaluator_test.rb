@@ -148,24 +148,24 @@ module Ai
 
     test "calculates classification summary and rates accurately" do
       # Build simulated evaluation results
-      res1 = RetrievalEvaluator::EvaluationResult.new(
+      res_1 = RetrievalEvaluator::EvaluationResult.new(
         expected_count: 1,
         hybrid_metrics: { classification: :tp, recall_at_3: 1.0 }
       )
-      res2 = RetrievalEvaluator::EvaluationResult.new(
+      res_2 = RetrievalEvaluator::EvaluationResult.new(
         expected_count: 1,
         hybrid_metrics: { classification: :fn, recall_at_3: 0.0 }
       )
-      res3 = RetrievalEvaluator::EvaluationResult.new(
+      res_3 = RetrievalEvaluator::EvaluationResult.new(
         expected_count: 0,
         hybrid_metrics: { classification: :tn }
       )
-      res4 = RetrievalEvaluator::EvaluationResult.new(
+      res_4 = RetrievalEvaluator::EvaluationResult.new(
         expected_count: 0,
         hybrid_metrics: { classification: :fp }
       )
 
-      summary = @evaluator.send(:calculate_classification_summary, [res1, res2, res3, res4])
+      summary = @evaluator.send(:calculate_classification_summary, [res_1, res_2, res_3, res_4])
 
       assert_equal 4, summary.total_cases
       assert_equal 2, summary.in_catalog_cases
@@ -188,28 +188,28 @@ module Ai
     test "clearly distinguishes macro-averages from micro-averages" do
       # Category A has 1 case with Recall=1.0
       # Category B has 3 cases with Recall=0.0
-      res_a1 = RetrievalEvaluator::EvaluationResult.new(
+      res_a_1 = RetrievalEvaluator::EvaluationResult.new(
         category: "cat_a",
         expected_count: 1,
         hybrid_metrics: { recall_at_3: 1.0, precision_at_3: 0.3333, mrr: 1.0 }
       )
-      res_b1 = RetrievalEvaluator::EvaluationResult.new(
+      res_b_1 = RetrievalEvaluator::EvaluationResult.new(
         category: "cat_b",
         expected_count: 1,
         hybrid_metrics: { recall_at_3: 0.0, precision_at_3: 0.0, mrr: 0.0 }
       )
-      res_b2 = RetrievalEvaluator::EvaluationResult.new(
+      res_b_2 = RetrievalEvaluator::EvaluationResult.new(
         category: "cat_b",
         expected_count: 1,
         hybrid_metrics: { recall_at_3: 0.0, precision_at_3: 0.0, mrr: 0.0 }
       )
-      res_b3 = RetrievalEvaluator::EvaluationResult.new(
+      res_b_3 = RetrievalEvaluator::EvaluationResult.new(
         category: "cat_b",
         expected_count: 1,
         hybrid_metrics: { recall_at_3: 0.0, precision_at_3: 0.0, mrr: 0.0 }
       )
 
-      results = [res_a1, res_b1, res_b2, res_b3]
+      results = [res_a_1, res_b_1, res_b_2, res_b_3]
 
       micro = @evaluator.send(:calculate_ranking_micro_averages, results)
       macro = @evaluator.send(:calculate_ranking_macro_averages, results)
@@ -220,7 +220,7 @@ module Ai
       # Macro average over 2 categories: Cat A avg = 1.0, Cat B avg = 0.0 -> (1.0 + 0.0)/2 = 0.5
       assert_equal 0.5, macro[:recall_at_3]
 
-      refute_equal micro[:recall_at_3], macro[:recall_at_3]
+      assert_not_equal micro[:recall_at_3], macro[:recall_at_3]
     end
 
     test "evaluator runs end-to-end and produces comprehensive structured summary" do
@@ -284,17 +284,17 @@ module Ai
 
       # 1. Single-target query under perfect Rank 1 retrieval
       single_target_expected = [101]
-      retrieved_top3 = [101, 202, 203]
+      retrieved_top_3 = [101, 202, 203]
 
-      p3 = @evaluator.send(:precision_at_k, retrieved_top3, single_target_expected, 3)
-      r3 = @evaluator.send(:recall_at_k, retrieved_top3, single_target_expected, 3)
-      mrr = @evaluator.send(:reciprocal_rank, retrieved_top3, single_target_expected)
-      ndcg5 = @evaluator.send(:ndcg_at_k, retrieved_top3, single_target_expected, 5)
+      p_3 = @evaluator.send(:precision_at_k, retrieved_top_3, single_target_expected, 3)
+      r_3 = @evaluator.send(:recall_at_k, retrieved_top_3, single_target_expected, 3)
+      mrr = @evaluator.send(:reciprocal_rank, retrieved_top_3, single_target_expected)
+      ndcg_5 = @evaluator.send(:ndcg_at_k, retrieved_top_3, single_target_expected, 5)
 
-      assert_equal 0.3333, p3, "Conventional Precision@3 cannot exceed 1/3 for a single-target query"
-      assert_equal 1.0, r3, "Recall@3 is 1.0 when single target is present in top 3"
+      assert_equal 0.3333, p_3, "Conventional Precision@3 cannot exceed 1/3 for a single-target query"
+      assert_equal 1.0, r_3, "Recall@3 is 1.0 when single target is present in top 3"
       assert_equal 1.0, mrr, "MRR is 1.0 when target is at Rank 1"
-      assert_equal 1.0, ndcg5, "nDCG@5 is 1.0 when target is at Rank 1"
+      assert_equal 1.0, ndcg_5, "nDCG@5 is 1.0 when target is at Rank 1"
 
       # 2. Multi-target category query with 4 relevant items (retrieving 5 items)
       multi_target_expected = [101, 102, 103, 104]
@@ -314,7 +314,7 @@ module Ai
       exact_p3_mean = 29.0 / 80.0
       assert_equal 0.3625, exact_p3_mean
 
-      exact_r3_mean = (79 * 1.0 + 0.75) / 80.0
+      exact_r3_mean = ((79 * 1.0) + 0.75) / 80.0
       assert_equal 0.996875, exact_r3_mean
       assert_equal 0.9969, exact_r3_mean.round(4)
     end

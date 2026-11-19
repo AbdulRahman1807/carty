@@ -18,8 +18,8 @@ class PricingServiceTest < ActiveSupport::TestCase
           product_id: @product.id,
           product_variant_id: @variant.id,
           price: 1.0, # Attempted client price manipulation
-          quantity: qty
-        }
+          quantity: qty,
+        },
       ],
       shipping_address: { "state" => "Karnataka", "city" => "Bengaluru", "zip_code" => "560001" }
     )
@@ -34,7 +34,7 @@ class PricingServiceTest < ActiveSupport::TestCase
     qty = 4
     result = PricingService.calculate(
       items: [
-        { product_variant_id: @variant.id, quantity: qty }
+        { product_variant_id: @variant.id, quantity: qty },
       ]
     )
 
@@ -46,7 +46,7 @@ class PricingServiceTest < ActiveSupport::TestCase
   test "produces complete monetary breakdown: subtotal, discount, shipping, tax, total" do
     result = PricingService.calculate(
       items: [
-        { product_variant_id: @variant.id, quantity: 2 }
+        { product_variant_id: @variant.id, quantity: 2 },
       ],
       shipping_address: { "state" => "Karnataka", "city" => "Bengaluru", "zip_code" => "560001" },
       discount: 10.0
@@ -73,7 +73,7 @@ class PricingServiceTest < ActiveSupport::TestCase
   test "clamps discount so it cannot exceed subtotal" do
     result = PricingService.calculate(
       items: [
-        { product_variant_id: @variant.id, quantity: 1 }
+        { product_variant_id: @variant.id, quantity: 1 },
       ],
       discount: 999999.0
     )
@@ -87,14 +87,14 @@ class PricingServiceTest < ActiveSupport::TestCase
   test "clamps negative discount to zero and cannot inflate payable total" do
     normal_res = PricingService.calculate(
       items: [
-        { product_variant_id: @variant.id, quantity: 1 }
+        { product_variant_id: @variant.id, quantity: 1 },
       ],
       discount: 0.0
     )
 
     neg_res = PricingService.calculate(
       items: [
-        { product_variant_id: @variant.id, quantity: 1 }
+        { product_variant_id: @variant.id, quantity: 1 },
       ],
       discount: -500.0
     )
@@ -107,7 +107,7 @@ class PricingServiceTest < ActiveSupport::TestCase
   test "flags unserviceable shipping locations" do
     result = PricingService.calculate(
       items: [
-        { product_variant_id: @variant.id, quantity: 1 }
+        { product_variant_id: @variant.id, quantity: 1 },
       ],
       shipping_address: { "zip_code" => "999999" }
     )

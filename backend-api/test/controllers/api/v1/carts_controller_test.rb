@@ -20,7 +20,7 @@ class Api::V1::CartsControllerTest < ActionDispatch::IntegrationTest
          as: :json
 
     assert_response :success
-    cart_json = JSON.parse(response.body)["data"]
+    cart_json = response.parsed_body["data"]
     assert_equal 1, cart_json["items"].size
     assert_equal 1, cart_json["items"].first["quantity"]
 
@@ -34,9 +34,9 @@ class Api::V1::CartsControllerTest < ActionDispatch::IntegrationTest
          as: :json
 
     assert_response :success
-    cart_json2 = JSON.parse(response.body)["data"]
-    assert_equal 1, cart_json2["items"].size, "Must not create duplicate line item"
-    assert_equal 3, cart_json2["items"].first["quantity"], "Quantity must be incremented"
+    cart_json_2 = response.parsed_body["data"]
+    assert_equal 1, cart_json_2["items"].size, "Must not create duplicate line item"
+    assert_equal 3, cart_json_2["items"].first["quantity"], "Quantity must be incremented"
     assert_equal 1, cart.cart_items.reload.count, "Must still be exactly 1 row in database"
   end
 
@@ -68,7 +68,7 @@ class Api::V1::CartsControllerTest < ActionDispatch::IntegrationTest
            as: :json
 
       assert_response :success
-      cart_json = JSON.parse(response.body)["data"]
+      cart_json = response.parsed_body["data"]
       assert_equal 1, cart_json["items"].size
       assert_equal 2, cart_json["items"].first["quantity"]
     ensure
@@ -85,7 +85,7 @@ class Api::V1::CartsControllerTest < ActionDispatch::IntegrationTest
          as: :json
 
     assert_response :unprocessable_entity
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_equal "Only 5 items available", json["error"]
   end
 
@@ -93,7 +93,7 @@ class Api::V1::CartsControllerTest < ActionDispatch::IntegrationTest
     post "/api/v1/cart/merge",
          params: {
            migration_id: "mig_unauth_test",
-           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
          },
          as: :json
 
@@ -107,14 +107,14 @@ class Api::V1::CartsControllerTest < ActionDispatch::IntegrationTest
          params: {
            migration_id: "mig_ctrl_success",
            items: [
-             { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
-           ]
+             { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
+           ],
          },
          headers: @auth_headers,
          as: :json
 
     assert_response :success
-    data = JSON.parse(response.body)["data"]
+    data = response.parsed_body["data"]
     assert_equal "mig_ctrl_success", data["migration_id"]
     assert_equal false, data["is_reused"]
     assert_equal 1, data["merged_items"].size
@@ -135,32 +135,32 @@ class Api::V1::CartsControllerTest < ActionDispatch::IntegrationTest
          params: {
            migration_id: mig_id,
            items: [
-             { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
-           ]
+             { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 },
+           ],
          },
          headers: @auth_headers,
          as: :json
 
     assert_response :success
-    data1 = JSON.parse(response.body)["data"]
-    assert_equal false, data1["is_reused"]
-    assert_equal 1, data1["cart"]["items"].first["quantity"]
+    data_1 = response.parsed_body["data"]
+    assert_equal false, data_1["is_reused"]
+    assert_equal 1, data_1["cart"]["items"].first["quantity"]
 
     # Replay identical migration
     post "/api/v1/cart/merge",
          params: {
            migration_id: mig_id,
            items: [
-             { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
-           ]
+             { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 },
+           ],
          },
          headers: @auth_headers,
          as: :json
 
     assert_response :success
-    data2 = JSON.parse(response.body)["data"]
-    assert_equal true, data2["is_reused"], "Replayed request must have is_reused true"
-    assert_equal 1, data2["cart"]["items"].first["quantity"], "Quantity must not be incremented on replay"
+    data_2 = response.parsed_body["data"]
+    assert_equal true, data_2["is_reused"], "Replayed request must have is_reused true"
+    assert_equal 1, data_2["cart"]["items"].first["quantity"], "Quantity must not be incremented on replay"
   end
 
   test "POST /api/v1/cart/merge accepts migration_id via X-Cart-Migration-Id header" do
@@ -170,14 +170,14 @@ class Api::V1::CartsControllerTest < ActionDispatch::IntegrationTest
     post "/api/v1/cart/merge",
          params: {
            items: [
-             { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
-           ]
+             { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 },
+           ],
          },
          headers: @auth_headers.merge("X-Cart-Migration-Id" => mig_id),
          as: :json
 
     assert_response :success
-    data = JSON.parse(response.body)["data"]
+    data = response.parsed_body["data"]
     assert_equal mig_id, data["migration_id"]
   end
 
@@ -189,14 +189,14 @@ class Api::V1::CartsControllerTest < ActionDispatch::IntegrationTest
          params: {
            migration_id: "mig_ctrl_stock_adjust",
            items: [
-             { product_id: @product.id, product_variant_id: @variant.id, quantity: 5 }
-           ]
+             { product_id: @product.id, product_variant_id: @variant.id, quantity: 5 },
+           ],
          },
          headers: @auth_headers,
          as: :json
 
     assert_response :success
-    data = JSON.parse(response.body)["data"]
+    data = response.parsed_body["data"]
     assert_equal 1, data["merged_items"].size
     assert_equal 2, data["merged_items"].first["quantity_added"]
     assert_equal 1, data["rejected_items"].size
@@ -223,14 +223,14 @@ class Api::V1::CartsControllerTest < ActionDispatch::IntegrationTest
          params: {
            migration_id: mig_id,
            items: [
-             { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
-           ]
+             { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 },
+           ],
          },
          headers: @auth_headers,
          as: :json
 
     assert_response :forbidden
-    assert_equal "Migration ID mismatch", JSON.parse(response.body)["error"]
+    assert_equal "Migration ID mismatch", response.parsed_body["error"]
   end
 
   test "find_or_create_cart recovers from RecordNotUnique race condition and returns canonical cart" do
@@ -242,7 +242,7 @@ class Api::V1::CartsControllerTest < ActionDispatch::IntegrationTest
     get "/api/v1/cart", headers: @auth_headers, as: :json
     assert_response :success
 
-    data = JSON.parse(response.body)["data"]
+    data = response.parsed_body["data"]
     assert_equal canonical_cart.id, data["id"], "Must return existing canonical cart created concurrently"
   end
 
@@ -266,7 +266,7 @@ class Api::V1::CartsControllerTest < ActionDispatch::IntegrationTest
     begin
       get "/api/v1/cart", headers: @auth_headers, as: :json
       assert_response :success
-      data = JSON.parse(response.body)["data"]
+      data = response.parsed_body["data"]
       assert_not_nil data["id"]
       assert_equal 1, Cart.where(user_id: @user.id, org_id: @org.id).count, "Must result in exactly one cart in DB"
     ensure

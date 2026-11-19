@@ -26,6 +26,7 @@ module Ai
       read_timeout: nil,
       api_base: nil
     )
+      super()
       cfg = defined?(::Ai.configuration) ? ::Ai.configuration : nil
       @api_key = api_key
       openai_model = (cfg&.llm_provider == "openai" ? cfg.llm_model : nil) || ENV["OPENAI_CHAT_MODEL"].presence
@@ -90,7 +91,7 @@ module Ai
         model: @model,
         messages: messages,
         max_tokens: max_tokens,
-        temperature: temperature
+        temperature: temperature,
       }
       body_payload[:response_format] = response_format if response_format.present?
 

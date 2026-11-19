@@ -1,75 +1,11 @@
 // web-app/src/contexts/StorefrontContext.tsx
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
+import { StorefrontContext } from './useStorefront';
+import { DEFAULT_STOREFRONT_CONFIG } from './storefrontDefaults';
 import { StorefrontConfig, StorefrontOrganization } from '../types/storefront';
 import { storefrontApi } from '../api/storefront';
 import { getStoreSlugFromLocation, setStoreSlug as setStoredStoreSlug } from '../utils/storeResolution';
 import { themeVariables } from '../lib/theme';
-
-export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
-  store_name: 'Carty',
-  tagline: 'Modern Fashion and Lifestyle',
-  description: '',
-  logo_url: '/logo.svg',
-  favicon_url: '/favicon.ico',
-  theme: 'modern',
-  colors: {
-    primary: '#7c3aed',
-    accent: '#ec4899',
-    secondary: '#14b8a6',
-    neutral: '#171717',
-  },
-  typography: {
-    font_family: 'Inter',
-    heading_font: 'Outfit',
-  },
-  layout: {
-    banner_style: 'standard',
-    product_grid_columns: 4,
-  },
-  contact: {
-    email: '',
-    phone: '',
-    address: '',
-  },
-  social_links: {
-    facebook: 'https://facebook.com',
-    twitter: 'https://twitter.com',
-    instagram: 'https://instagram.com',
-    linkedin: 'https://linkedin.com',
-  },
-  navigation: [
-    { label: 'Home', path: '/' },
-    { label: 'Products', path: '/products' },
-  ],
-  footer: {
-    about_text: '',
-    copyright_text: '© 2026 Carty. All rights reserved.',
-    quick_links: [
-      { label: 'Home', path: '/' },
-      { label: 'Products', path: '/products' },
-      { label: 'Shopping Cart', path: '/cart' },
-    ],
-    customer_service_links: [
-      { label: 'Contact Us', path: '/contact' },
-      { label: 'Shipping Info', path: '/shipping' },
-      { label: 'Returns', path: '/returns' },
-    ],
-  },
-  policies: {
-    free_shipping_threshold: '999',
-    return_window_days: 14,
-  },
-};
-
-export interface StorefrontContextType {
-  config: StorefrontConfig;
-  organization: StorefrontOrganization | null;
-  isLoading: boolean;
-  error: string | null;
-  tenantSlug: string | null;
-  setTenant: (slug: string) => void;
-  refetch: () => Promise<void>;
-}
 
 // Points a <link> in <head> (favicon, home-screen icon) at a URL, creating it if needed. The
 // type attribute is dropped so the browser goes by the file itself (it may be SVG, PNG or ICO).
@@ -83,9 +19,6 @@ function setHeadLink(selector: string, rel: string, href: string) {
   link.removeAttribute('type');
   link.href = href;
 }
-
-export const StorefrontContext = createContext<StorefrontContextType | undefined>(undefined);
-
 
 interface StorefrontProviderProps {
   children: React.ReactNode;
@@ -170,12 +103,4 @@ export const StorefrontProvider: React.FC<StorefrontProviderProps> = ({ children
       {children}
     </StorefrontContext.Provider>
   );
-};
-
-export const useStorefront = (): StorefrontContextType => {
-  const context = useContext(StorefrontContext);
-  if (!context) {
-    throw new Error('useStorefront must be used within a StorefrontProvider');
-  }
-  return context;
 };

@@ -76,7 +76,7 @@ class CreditNoteIssuerTest < ActiveSupport::TestCase
     cgst = (tax / 2).round(2)
     order.update_columns(total: gross, tax: tax, pricing_details: order.pricing_details.merge(
       "tax_details" => { "regime" => "GST", "inclusive" => true, "taxable_amount" => taxable.to_f, "tax_amount" => tax.to_f,
-                         "supply_type" => "intra_state", "components" => { "cgst" => cgst.to_f, "sgst" => (tax - cgst).to_f, "igst" => 0.0 } }
+                         "supply_type" => "intra_state", "components" => { "cgst" => cgst.to_f, "sgst" => (tax - cgst).to_f, "igst" => 0.0 }, }
     ))
     payment.update_columns(amount: gross)
 

@@ -19,7 +19,7 @@ class CookieAuthenticationTest < ActionDispatch::IntegrationTest
     post api_v1_login_url, params: { identifier: @user.email_address, password: "password123" }, as: :json
 
     assert_response :success
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert json["success"]
 
     # Verify HttpOnly cookie was set
@@ -42,7 +42,7 @@ class CookieAuthenticationTest < ActionDispatch::IntegrationTest
     get api_v1_me_url, headers: { "Accept" => "application/json" }
 
     assert_response :success
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_equal @user.id, (json.dig("data", "id") || json["id"])
   end
 
@@ -56,8 +56,8 @@ class CookieAuthenticationTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_includes response.headers["Clear-Site-Data"].to_s, "cookies"
-    refute_includes response.headers["Clear-Site-Data"].to_s, "storage"
-    refute_includes response.headers["Clear-Site-Data"].to_s, "cache"
+    assert_not_includes response.headers["Clear-Site-Data"].to_s, "storage"
+    assert_not_includes response.headers["Clear-Site-Data"].to_s, "cache"
   end
 
   test "cookie authenticated state-changing request rejects cross-site Sec-Fetch-Site" do
@@ -85,7 +85,7 @@ class CookieAuthenticationTest < ActionDispatch::IntegrationTest
          headers: {
            "Sec-Fetch-Site" => "same-site",
            "Origin" => "https://attacker.cartyshop.store",
-           "Accept" => "application/json"
+           "Accept" => "application/json",
          },
          as: :json
 
@@ -116,7 +116,7 @@ class CookieAuthenticationTest < ActionDispatch::IntegrationTest
          headers: {
            "Origin" => "http://localhost:5173",
            "X-Requested-With" => "XMLHttpRequest",
-           "Accept" => "application/json"
+           "Accept" => "application/json",
          },
          as: :json
 
@@ -129,7 +129,7 @@ class CookieAuthenticationTest < ActionDispatch::IntegrationTest
     assert_response :success
 
     # 2. Change password
-    @user.update!(password: "newpassword456", password_changed_at: Time.current + 1.second)
+    @user.update!(password: "newpassword456", password_changed_at: 1.second.from_now)
 
     # 3. Attempt to use old cookie
     get api_v1_me_url, headers: { "Accept" => "application/json" }
@@ -143,7 +143,7 @@ class CookieAuthenticationTest < ActionDispatch::IntegrationTest
     get api_v1_me_url, headers: { "Authorization" => "Bearer #{token}", "Accept" => "application/json" }
 
     assert_response :success
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_equal @user.id, (json.dig("data", "id") || json["id"])
   end
 
@@ -156,7 +156,7 @@ class CookieAuthenticationTest < ActionDispatch::IntegrationTest
          headers: {
            "Origin" => "null",
            "X-Requested-With" => "XMLHttpRequest",
-           "Accept" => "application/json"
+           "Accept" => "application/json",
          },
          as: :json
 
@@ -173,7 +173,7 @@ class CookieAuthenticationTest < ActionDispatch::IntegrationTest
            "Sec-Fetch-Site" => "attacker-controlled-value",
            "Origin" => "http://localhost:5173",
            "X-Requested-With" => "XMLHttpRequest",
-           "Accept" => "application/json"
+           "Accept" => "application/json",
          },
          as: :json
 
@@ -192,7 +192,7 @@ class CookieAuthenticationTest < ActionDispatch::IntegrationTest
          headers: {
            "Sec-Fetch-Site" => "cross-site",
            "Origin" => "https://evil-cross-site.com",
-           "Accept" => "application/json"
+           "Accept" => "application/json",
          },
          as: :json
 
@@ -208,7 +208,7 @@ class CookieAuthenticationTest < ActionDispatch::IntegrationTest
          params: { address: { full_name: "Mystery Caller" } },
          headers: {
            "X-Requested-With" => "XMLHttpRequest",
-           "Accept" => "application/json"
+           "Accept" => "application/json",
          },
          as: :json
 
@@ -224,7 +224,7 @@ class CookieAuthenticationTest < ActionDispatch::IntegrationTest
          headers: {
            "Sec-Fetch-Site" => "same-origin",
            "X-Requested-With" => "XMLHttpRequest",
-           "Accept" => "application/json"
+           "Accept" => "application/json",
          },
          as: :json
 
@@ -240,7 +240,7 @@ class CookieAuthenticationTest < ActionDispatch::IntegrationTest
          headers: {
            "Referer" => "https://attacker.evil.com/phish/checkout.html",
            "X-Requested-With" => "XMLHttpRequest",
-           "Accept" => "application/json"
+           "Accept" => "application/json",
          },
          as: :json
 

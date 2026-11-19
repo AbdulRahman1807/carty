@@ -14,7 +14,7 @@ module ResponseRenderingConcern
     response = i18n_response(response_key)
     message = custom_message || response[:message]
     status = custom_status || response[:status]
-    render json: { success: true, message: message, data: format_response_data(data) }, status: status
+    render json: { success: true, message: message, data: data }, status: status
   end
 
   def handle_response(data, response_key = nil, custom_message = nil, custom_status = nil)
@@ -37,18 +37,5 @@ module ResponseRenderingConcern
     response = I18n.t("responses.#{key}", default: nil)
     raise KeyError, "Translation key 'responses.#{key}' is missing." if response.nil?
     { message: response[:message], status: response[:status] }
-  end
-
-  def format_response_data(data)
-    return nil if data.nil?
-    case data
-    when Hash then data
-    when Array then data.map { |item| format_single_item(item) }
-    else format_single_item(data)
-    end
-  end
-
-  def format_single_item(item)
-    item.is_a?(Hash) ? item : item
   end
 end

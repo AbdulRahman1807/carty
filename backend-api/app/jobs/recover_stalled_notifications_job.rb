@@ -52,7 +52,7 @@ class RecoverStalledNotificationsJob < ApplicationJob
     # (e.g. process crashed or terminated after database commit before asynchronous job enqueue)
     pending_count = 0
     pending_deliveries = NotificationDelivery.pending
-      .where("created_at < ?", 1.minute.ago)
+      .where(created_at: ...1.minute.ago)
       .where("last_attempted_at IS NULL OR last_attempted_at < ?", NotificationDelivery::STALLED_TIMEOUT.ago)
       .limit(batch_size)
 
@@ -73,7 +73,7 @@ class RecoverStalledNotificationsJob < ApplicationJob
     {
       recovered_stalled: stalled_count,
       retried_failed: retried_count,
-      recovered_pending: pending_count
+      recovered_pending: pending_count,
     }
   end
 

@@ -49,6 +49,4 @@ module StoreResolution
   def current_store
     Current.store
   end
-
 end
-

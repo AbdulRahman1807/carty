@@ -19,7 +19,7 @@ import { toast } from "react-toastify/unstyled";
 import { includedGstNote, isTaxInclusive } from "../../utils/tax";
 import OrderGstDetails from "./OrderGstDetails";
 import OrderReturnsPanel from "./OrderReturnsPanel";
-import { useAuth } from "../../contexts/AuthContext";
+import { useAuth } from "../../contexts/useAuth";
 import { formatMoney, toPaise } from "../../lib/money";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { apiErrorMessage } from "../../utils/apiError";
@@ -122,8 +122,8 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
         try {
             const response = await AdminRefundAPI.reconcile(refundId);
             toast.info(response.message || `Reconciliation queued for refund #${refundId} (HTTP 202 Accepted)`);
-        } catch (err: any) {
-            toast.error(err?.message || "Failed to initiate reconciliation");
+        } catch (err: unknown) {
+            toast.error(apiErrorMessage(err, "Failed to initiate reconciliation"));
         } finally {
             setReconcilingId(null);
         }

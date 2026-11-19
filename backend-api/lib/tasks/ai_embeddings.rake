@@ -56,7 +56,7 @@ namespace :ai do
         eligible: 0,
         already_synced: 0,
         queued: 0,
-        failed: 0
+        failed: 0,
       }
 
       scope = Product.where(status: "active").includes(:category, :product_attributes, :variants)

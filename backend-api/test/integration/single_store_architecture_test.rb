@@ -60,13 +60,13 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
              email_address: new_email,
              password: "Password123!",
              password_confirmation: "Password123!",
-             name: "Jane Shopper"
-           }
+             name: "Jane Shopper",
+           },
          }.to_json,
          headers: { "Content-Type" => "application/json" }
 
     assert_response :created
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert json["token"].present?
     assert_equal new_email, json["user"]["email"]
     assert_equal "customer", json["user"]["role"]
@@ -77,7 +77,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
          headers: { "Content-Type" => "application/json" }
 
     assert_response :ok
-    login_json = JSON.parse(response.body)
+    login_json = response.parsed_body
     assert login_json["token"].present?
     assert_equal new_email, login_json["user"]["email"]
   end
@@ -88,7 +88,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
          headers: { "Content-Type" => "application/json" }
 
     assert_response :ok
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_equal "owner", json["user"]["role"]
 
     # Access admin endpoint
@@ -129,22 +129,22 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
     # Public catalog index
     get "/api/v1/products"
     assert_response :ok
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     items = json.dig("data", "data") || json["data"]
-    assert items.any? { |p| p["name"] == "Heritage Hoodie" }
+    assert(items.any? { |p| p["name"] == "Heritage Hoodie" })
 
     # Product detail
     get "/api/v1/products/#{@product.id}"
     assert_response :ok
-    product_json = JSON.parse(response.body)["data"]
+    product_json = response.parsed_body["data"]
     assert_equal "Heritage Hoodie", product_json["name"]
     assert_equal 1, product_json["variants"].length
 
     # Autocomplete search
     get "/api/v1/products/autocomplete?q=Heritage"
     assert_response :ok
-    auto_json = JSON.parse(response.body)["data"]
-    assert auto_json.any? { |p| p["name"] == "Heritage Hoodie" }
+    auto_json = response.parsed_body["data"]
+    assert(auto_json.any? { |p| p["name"] == "Heritage Hoodie" })
   end
 
   test "admin can create and update products" do
@@ -156,28 +156,28 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
         category_id: @category.id,
         status: "active",
         variants_attributes: [
-          { sku: "DENIM-L", name: "Large Blue", price: 89.99, stock: 15 }
-        ]
-      }
+          { sku: "DENIM-L", name: "Large Blue", price: 89.99, stock: 15 },
+        ],
+      },
     }
 
     post "/api/v1/products", params: product_params.to_json, headers: token_headers_for(@admin)
     assert_response :created
-    created_id = JSON.parse(response.body)["data"]["id"]
+    created_id = response.parsed_body["data"]["id"]
 
     # Update product
     patch "/api/v1/products/#{created_id}",
           params: { product: { name: "Vintage Denim Jacket - Distressed" } }.to_json,
           headers: token_headers_for(@admin)
     assert_response :ok
-    assert_equal "Vintage Denim Jacket - Distressed", JSON.parse(response.body)["data"]["name"]
+    assert_equal "Vintage Denim Jacket - Distressed", response.parsed_body["data"]["name"]
   end
 
   test "store configuration and theme settings are configurable and readable" do
     # Public storefront config
     get "/api/v1/storefront/config"
     assert_response :ok
-    config = JSON.parse(response.body)["data"]["storefront_config"]
+    config = response.parsed_body["data"]["storefront_config"]
     assert config["store_name"].present?
 
     # Admin updates store details without touching application code (the theme is applied
@@ -185,13 +185,13 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
     update_params = {
       storefront_config: {
         store_name: "Artisan Leather Co.",
-        tagline: "Handcrafted Luxury Goods"
-      }
+        tagline: "Handcrafted Luxury Goods",
+      },
     }
 
     patch "/api/v1/admin/storefront/config", params: update_params.to_json, headers: token_headers_for(@admin)
     assert_response :ok
-    updated = JSON.parse(response.body)["data"]["storefront_config"]
+    updated = response.parsed_body["data"]["storefront_config"]
     assert_equal "Artisan Leather Co.", updated["store_name"]
     assert_equal "Handcrafted Luxury Goods", updated["tagline"]
   end
@@ -237,7 +237,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
          headers: token_headers_for(@customer)
 
     assert_response :created
-    pay_json = JSON.parse(response.body)["data"]
+    pay_json = response.parsed_body["data"]
     assert pay_json["razorpay_order_id"].present?
     assert_equal (order.total * 100).to_i, pay_json["amount"]
   end
@@ -253,7 +253,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
       total: BigDecimal("100.00"),
       payment_method: "online"
     )
-    payment = order.payments.create!(
+    order.payments.create!(
       provider: "razorpay",
       payment_reference: "order_wh_single_test_1",
       amount: BigDecimal("100.00"),
@@ -272,10 +272,10 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
             "order_id" => "order_wh_single_test_1",
             "amount" => 10000,
             "currency" => "INR",
-            "status" => "captured"
-          }
-        }
-      }
+            "status" => "captured",
+          },
+        },
+      },
     }.to_json
 
     # 1. Invalid signature is rejected with 401
@@ -298,7 +298,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
          params: payload,
          headers: { "X-Razorpay-Signature" => valid_sig, "Content-Type" => "application/json" }
     assert_response :ok
-    assert_equal "already_processed", JSON.parse(response.body)["status"]
+    assert_equal "already_processed", response.parsed_body["status"]
   end
 
   # =========================================================================
@@ -329,8 +329,8 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
     # 1. Customer order history
     get "/api/v1/orders", headers: token_headers_for(@customer)
     assert_response :ok
-    orders_list = JSON.parse(response.body)["data"]["data"]
-    assert orders_list.any? { |o| o["id"] == order.id }
+    orders_list = response.parsed_body["data"]["data"]
+    assert(orders_list.any? { |o| o["id"] == order.id })
 
     # 2. Admin advances to processing
     patch "/api/v1/orders/#{order.id}/processing", headers: token_headers_for(@admin)
@@ -355,11 +355,11 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
            order_id: order.id,
            reason: "defective",
            comments: "Zipper is stuck",
-           items: [{ order_item_id: order_item.id, quantity: 1, condition: "unopened" }]
+           items: [{ order_item_id: order_item.id, quantity: 1, condition: "unopened" }],
          }.to_json,
          headers: token_headers_for(@customer)
     assert_response :created
-    return_id = JSON.parse(response.body)["data"]["id"]
+    return_id = response.parsed_body["data"]["id"]
 
     # 6. Admin approves return request
     patch "/api/v1/order_returns/#{return_id}/approve", headers: token_headers_for(@admin)
@@ -429,7 +429,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
     get "/api/v1/orders", headers: token_headers_for(@admin)
     assert_response :ok
 
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     meta = json.dig("data", "meta") || json["meta"]
     assert_not_nil meta
 
@@ -462,19 +462,19 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
           params: { storefront_config: { tagline: "Draft Tagline" } }.to_json,
           headers: token_headers_for(unverified_admin)
     assert_response :ok
-    assert_equal "Draft Tagline", JSON.parse(response.body)["data"]["storefront_config"]["tagline"]
+    assert_equal "Draft Tagline", response.parsed_body["data"]["storefront_config"]["tagline"]
 
     # 3. Publishing fails with 403 Forbidden because email is unverified
     post "/api/v1/admin/storefront/publish", headers: token_headers_for(unverified_admin)
     assert_response :forbidden
-    assert_match(/email verification required/i, JSON.parse(response.body)["error"])
+    assert_match(/email verification required/i, response.parsed_body["error"])
 
     # 4. Once email is verified, publishing fails if statutory legal disclosures are missing (LEGAL-01)
     unverified_admin.update!(email_verified_at: Time.current)
     post "/api/v1/admin/storefront/publish", headers: token_headers_for(unverified_admin)
     assert_response :unprocessable_entity
-    assert_match(/merchant legal disclosures required/i, JSON.parse(response.body)["error"])
-    assert_includes JSON.parse(response.body)["missing_fields"], "registered_address"
+    assert_match(/merchant legal disclosures required/i, response.parsed_body["error"])
+    assert_includes response.parsed_body["missing_fields"], "registered_address"
 
     # 5. Configuring statutory legal details allows successful publication
     patch "/api/v1/admin/storefront/config",
@@ -492,10 +492,10 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
                   name: "Rajesh Kumar",
                   designation: "Consumer Grievance Redressal Officer",
                   email: "grievance@store.test",
-                  address: "123 Commerce St, Mumbai 400001, India"
-                }
-              }
-            }
+                  address: "123 Commerce St, Mumbai 400001, India",
+                },
+              },
+            },
           }.to_json,
           headers: token_headers_for(unverified_admin)
     assert_response :ok
@@ -517,7 +517,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
 
     get "/api/v1/admin/payment_status", headers: token_headers_for(admin)
     assert_response :ok
-    data = JSON.parse(response.body)["data"]
+    data = response.parsed_body["data"]
     assert_equal true, data["configured"]
     assert_equal "test", data["mode"]
     assert_equal FakeRazorpayGateway::KEY_ID[-4..], data["key_id_hint"]
@@ -556,7 +556,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
     # Foreign admin accessing orders sees only their own store's orders (zero from @store)
     get "/api/v1/orders", headers: token_headers_for(foreign_admin)
     assert_response :ok
-    assert_equal 0, JSON.parse(response.body)["data"]["meta"]["total_count"]
+    assert_equal 0, response.parsed_body["data"]["meta"]["total_count"]
   end
 
   test "product blueprint serializes image_url and falls back when no ActiveStorage blobs are attached" do

@@ -7,7 +7,9 @@
 ActiveSupport.on_load(:active_record) do
   require "active_record/connection_adapters/postgresql_adapter"
 
-  module PgvectorActiveRecordSupport
+  # Defined here, not in a file of its own, because it subclasses an ActiveRecord type and must
+  # not load ActiveRecord before it is ready (the reason this whole file runs in on_load).
+  module PgvectorActiveRecordSupport # rubocop:disable Lint/ConstantDefinitionInBlock
     class VectorType < ActiveRecord::Type::Value
       def initialize(limit: nil)
         super(limit: limit)
@@ -98,9 +100,9 @@ ActiveSupport.on_load(:active_record) do
   # Register vector type in PostgreSQL connection adapter type map
   ActiveRecord::ConnectionAdapters::PostgreSQLAdapter.class_eval do
     alias_method :orig_initialize_type_map, :initialize_type_map
-    def initialize_type_map(m = type_map)
-      orig_initialize_type_map(m)
-      m.register_type "vector" do |_, _, sql_type|
+    def initialize_type_map(map = type_map)
+      orig_initialize_type_map(map)
+      map.register_type "vector" do |_, _, sql_type|
         limit = sql_type[/\((.*?)\)/, 1]&.to_i
         PgvectorActiveRecordSupport::VectorType.new(limit: limit)
       end

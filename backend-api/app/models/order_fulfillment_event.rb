@@ -3,7 +3,7 @@
 
 class OrderFulfillmentEvent < ApplicationRecord
   belongs_to :order
-  belongs_to :organization, foreign_key: :org_id
+  belongs_to :organization, foreign_key: :org_id, inverse_of: false
   belongs_to :user, optional: true # Actor (admin, customer, or nil for system/gateway event)
 
   EVENT_TYPES = %w[

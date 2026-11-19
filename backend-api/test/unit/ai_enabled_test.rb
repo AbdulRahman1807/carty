@@ -425,7 +425,7 @@ class AiEnabledTest < ActionDispatch::IntegrationTest
     fake_embedding = Ai::FakeEmbeddingProvider.new
     fake_llm = Ai::FakeLlmProvider.new(default_response: {
       "message" => "Here are some recommendations.",
-      "recommended_product_ids" => []
+      "recommended_product_ids" => [],
     }.to_json)
 
     Ai.with_enabled(true) do
@@ -456,7 +456,7 @@ class AiEnabledTest < ActionDispatch::IntegrationTest
           organization: @org,
           category: @category,
           variants_attributes: [
-            { name: "Regular", sku: "TDP-01", price: 39.99, stock: 10, is_active: true }
+            { name: "Regular", sku: "TDP-01", price: 39.99, stock: 10, is_active: true },
           ]
         )
         assert product.persisted?
@@ -474,7 +474,7 @@ class AiEnabledTest < ActionDispatch::IntegrationTest
       organization: @org,
       category: @category,
       variants_attributes: [
-        { name: "Regular", sku: "PEP-01", price: 49.99, stock: 5, is_active: true }
+        { name: "Regular", sku: "PEP-01", price: 49.99, stock: 5, is_active: true },
       ]
     )
 
@@ -515,7 +515,7 @@ class AiEnabledTest < ActionDispatch::IntegrationTest
         organization: @org,
         category: @category,
         variants_attributes: [
-          { name: "M", sku: "CSI-M", price: 59.99, stock: 20, is_active: true }
+          { name: "M", sku: "CSI-M", price: 59.99, stock: 20, is_active: true },
         ]
       )
       assert product.persisted?

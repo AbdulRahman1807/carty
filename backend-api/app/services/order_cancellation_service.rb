@@ -25,7 +25,7 @@ class OrderCancellationService
           success: true,
           order: order,
           already_cancelled: true,
-          message: "Order is already cancelled"
+          message: "Order is already cancelled",
         }
       end
 
@@ -83,7 +83,7 @@ class OrderCancellationService
         success: true,
         order: order,
         already_cancelled: false,
-        refund_amount: refund_amount
+        refund_amount: refund_amount,
       }
     end
   end

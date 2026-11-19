@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { productService } from '../services/productService';
-import { ProductFormData, Product } from '../types/product';
+import { Product } from '../types/product';
+import type { ProductPayload } from '../services/productService';
 
 export interface ProductsResponse {
   products: Product[];
@@ -68,7 +69,7 @@ export const useCreateProduct = () => {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: ProductFormData) => {
+    mutationFn: async (data: ProductPayload) => {
       const res = await productService.createProduct(data);
 
       if (!res.success) {
@@ -89,7 +90,7 @@ export const useUpdateProduct = () => {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id, data }: any) => {
+    mutationFn: async ({ id, data }: { id: number; data: ProductPayload }) => {
       const res = await productService.updateProduct(id, data);
 
       if (!res.success) {

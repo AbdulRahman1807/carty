@@ -29,7 +29,7 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
       ActiveRecord::Base.connection.execute(
         ActiveRecord::Base.sanitize_sql([
           "UPDATE product_variants SET stock = -1 WHERE id = ?",
-          @variant.id
+          @variant.id,
         ])
       )
     end
@@ -40,7 +40,7 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
       ActiveRecord::Base.connection.execute(
         ActiveRecord::Base.sanitize_sql([
           "UPDATE product_variants SET price = -10.50 WHERE id = ?",
-          @variant.id
+          @variant.id,
         ])
       )
     end
@@ -55,7 +55,7 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
       ActiveRecord::Base.connection.execute(
         ActiveRecord::Base.sanitize_sql([
           "UPDATE orders SET total = -50.00 WHERE id = ?",
-          @order.id
+          @order.id,
         ])
       )
     end
@@ -66,7 +66,7 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
       ActiveRecord::Base.connection.execute(
         ActiveRecord::Base.sanitize_sql([
           "UPDATE orders SET subtotal = -100.00 WHERE id = ?",
-          @order.id
+          @order.id,
         ])
       )
     end
@@ -77,7 +77,7 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
       ActiveRecord::Base.connection.execute(
         ActiveRecord::Base.sanitize_sql([
           "UPDATE orders SET tax = -1.00 WHERE id = ?",
-          @order.id
+          @order.id,
         ])
       )
     end
@@ -86,7 +86,7 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
       ActiveRecord::Base.connection.execute(
         ActiveRecord::Base.sanitize_sql([
           "UPDATE orders SET shipping_fee = -10.00 WHERE id = ?",
-          @order.id
+          @order.id,
         ])
       )
     end
@@ -95,7 +95,7 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
       ActiveRecord::Base.connection.execute(
         ActiveRecord::Base.sanitize_sql([
           "UPDATE orders SET discount = -5.00 WHERE id = ?",
-          @order.id
+          @order.id,
         ])
       )
     end
@@ -111,7 +111,7 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
         ActiveRecord::Base.sanitize_sql([
           "INSERT INTO order_items (order_id, product_id, product_variant_id, price, quantity, total, created_at, updated_at) " \
           "VALUES (?, ?, ?, 100.00, 0, 0.00, NOW(), NOW())",
-          @order.id, @product.id, @variant.id
+          @order.id, @product.id, @variant.id,
         ])
       )
     end
@@ -123,7 +123,7 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
         ActiveRecord::Base.sanitize_sql([
           "INSERT INTO order_items (order_id, product_id, product_variant_id, price, quantity, total, created_at, updated_at) " \
           "VALUES (?, ?, ?, -20.00, 1, -20.00, NOW(), NOW())",
-          @order.id, @product.id, @variant.id
+          @order.id, @product.id, @variant.id,
         ])
       )
     end
@@ -139,7 +139,7 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
         ActiveRecord::Base.sanitize_sql([
           "INSERT INTO cart_items (cart_id, product_id, product_variant_id, price, quantity, total, created_at, updated_at) " \
           "VALUES (?, ?, ?, 100.00, 0, 0.00, NOW(), NOW())",
-          @cart.id, @product.id, @variant.id
+          @cart.id, @product.id, @variant.id,
         ])
       )
     end
@@ -151,7 +151,7 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
         ActiveRecord::Base.sanitize_sql([
           "INSERT INTO cart_items (cart_id, product_id, product_variant_id, price, quantity, total, created_at, updated_at) " \
           "VALUES (?, ?, ?, -15.00, 1, -15.00, NOW(), NOW())",
-          @cart.id, @product.id, @variant.id
+          @cart.id, @product.id, @variant.id,
         ])
       )
     end
@@ -167,7 +167,7 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
         ActiveRecord::Base.sanitize_sql([
           "INSERT INTO payments (order_id, amount, status, created_at, updated_at) " \
           "VALUES (?, 0.00, 'pending', NOW(), NOW())",
-          @order.id
+          @order.id,
         ])
       )
     end
@@ -177,7 +177,7 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
         ActiveRecord::Base.sanitize_sql([
           "INSERT INTO payments (order_id, amount, status, created_at, updated_at) " \
           "VALUES (?, -50.00, 'pending', NOW(), NOW())",
-          @order.id
+          @order.id,
         ])
       )
     end
@@ -189,13 +189,13 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
 
   test "DATA-03: composite unique index rejects duplicate cart items at database layer" do
     # Create the first valid item
-    item1 = CartItem.create!(
+    item_1 = CartItem.create!(
       cart: @cart,
       product: @product,
       product_variant: @variant,
       quantity: 1
     )
-    assert item1.persisted?
+    assert item_1.persisted?
 
     # Attempting to insert a duplicate (cart_id, product_variant_id) via raw SQL must raise RecordNotUnique
     assert_raises(ActiveRecord::RecordNotUnique) do
@@ -203,7 +203,7 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
         ActiveRecord::Base.sanitize_sql([
           "INSERT INTO cart_items (cart_id, product_id, product_variant_id, price, quantity, total, created_at, updated_at) " \
           "VALUES (?, ?, ?, ?, 2, ?, NOW(), NOW())",
-          @cart.id, @product.id, @variant.id, @variant.price, @variant.price * 2
+          @cart.id, @product.id, @variant.id, @variant.price, @variant.price * 2,
         ])
       )
     end
@@ -259,7 +259,7 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
       ActiveRecord::Base.connection.execute(
         ActiveRecord::Base.sanitize_sql([
           "INSERT INTO carts (user_id, org_id, created_at, updated_at) VALUES (?, ?, NOW(), NOW())",
-          @user.id, @org.id
+          @user.id, @org.id,
         ])
       )
     end

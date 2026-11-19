@@ -5,5 +5,5 @@
 # See the ActiveSupport::ParameterFilter documentation for supported notations and behaviors.
 Rails.application.config.filter_parameters += [
   :passw, :email, :secret, :token, :verification_token, :raw_token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc,
-  :signature, :razorpay_signature, :key_secret, :webhook_secret
+  :signature, :razorpay_signature, :key_secret, :webhook_secret,
 ]

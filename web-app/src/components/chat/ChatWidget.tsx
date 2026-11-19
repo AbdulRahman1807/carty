@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useRef } from 'react';
-import { useChat } from '../../contexts/ChatContext';
-import { useStorefront } from '../../contexts/StorefrontContext';
+import { useChat } from '../../contexts/useChat';
+import { useStorefront } from '../../contexts/useStorefront';
 import { ChatLauncher } from './ChatLauncher';
 
 // The chat panel (messages, product cards, the HTML sanitiser they use) is downloaded only when

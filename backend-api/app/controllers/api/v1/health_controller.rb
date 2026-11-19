@@ -9,10 +9,10 @@ module Api
 
         # Operational diagnostics describe the infrastructure, so only the store owner may see them
         if diagnostics_requested
-          unless current_user.present?
+          if current_user.blank?
             return render json: {
               status: "unauthorized",
-              error: "Authentication required for operational diagnostics"
+              error: "Authentication required for operational diagnostics",
             }, status: :unauthorized
           end
 
@@ -36,8 +36,8 @@ module Api
             timestamp: Time.current.iso8601,
             response_time_ms: ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time) * 1000).round(2),
             services: {
-              application: { status: "up" }
-            }
+              application: { status: "up" },
+            },
           }, status: :ok
         end
 
@@ -127,7 +127,7 @@ module Api
           probe: "readiness",
           timestamp: Time.current.iso8601,
           response_time_ms: total_duration,
-          services: checks
+          services: checks,
         }
 
         # Privileged operational diagnostics: Only provided when explicitly requested by an authorized admin
@@ -139,11 +139,11 @@ module Api
               diagnostics[:jobs] = {
                 queue_adapter: "solid_queue",
                 pending_jobs: SolidQueue::ReadyExecution.count,
-                failed_jobs: SolidQueue::FailedExecution.count
+                failed_jobs: SolidQueue::FailedExecution.count,
               }
             else
               diagnostics[:jobs] = {
-                queue_adapter: queue_adapter
+                queue_adapter: queue_adapter,
               }
             end
           rescue StandardError => e
@@ -151,7 +151,7 @@ module Api
           end
 
           diagnostics[:cache] = {
-            store: Rails.cache.class.name.demodulize.underscore
+            store: Rails.cache.class.name.demodulize.underscore,
           }
 
           response_payload[:diagnostics] = diagnostics
@@ -162,4 +162,3 @@ module Api
     end
   end
 end
-

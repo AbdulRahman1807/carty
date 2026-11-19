@@ -10,7 +10,7 @@ class AiConfigurationTest < ActiveSupport::TestCase
   ].freeze
 
   def setup
-    @original_ai_env = AI_ENV_KEYS.each_with_object({}) { |k, h| h[k] = ENV[k] }
+    @original_ai_env = AI_ENV_KEYS.index_with { |k| ENV[k] }
     AI_ENV_KEYS.each { |k| ENV.delete(k) }
     Ai.reset_configuration!
   end
@@ -140,10 +140,10 @@ class AiConfigurationTest < ActiveSupport::TestCase
       ENV["LLM_API_KEY"] = "sk-valid-production-key"
       ENV["EMBEDDING_PROVIDER"] = "fake"
       config = Ai::Configuration.new
-      err2 = assert_raises(Ai::ConfigurationError) do
+      err_2 = assert_raises(Ai::ConfigurationError) do
         config.validate!
       end
-      assert_match(/EMBEDDING_PROVIDER 'fake' is not permitted in production/i, err2.message)
+      assert_match(/EMBEDDING_PROVIDER 'fake' is not permitted in production/i, err_2.message)
     ensure
       Rails.env = original_env
     end

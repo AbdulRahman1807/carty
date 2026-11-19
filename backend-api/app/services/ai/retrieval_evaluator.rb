@@ -202,7 +202,7 @@ module Ai
         expected_product_names: [],
         filters: {},
         description: "Aerospace technology query with zero catalog overlap"
-      )
+      ),
     ].freeze
 
     attr_reader :store, :provider
@@ -234,7 +234,7 @@ module Ai
           in_catalog: cat_results.count { |r| !r.is_no_match },
           no_match: cat_results.count(&:is_no_match),
           ranking_micro: calculate_ranking_micro_averages(cat_results, method: :hybrid_metrics),
-          classification: calculate_classification_summary(cat_results, method: :hybrid_metrics)
+          classification: calculate_classification_summary(cat_results, method: :hybrid_metrics),
         }
       end
 
@@ -339,7 +339,7 @@ module Ai
           result_set_precision_at_3: nil,
           result_set_precision_at_5: nil,
           mrr: nil,
-          ndcg_at_5: nil
+          ndcg_at_5: nil,
         }
       end
 
@@ -355,7 +355,7 @@ module Ai
           result_set_precision_at_3: 0.0,
           result_set_precision_at_5: 0.0,
           mrr: 0.0,
-          ndcg_at_5: 0.0
+          ndcg_at_5: 0.0,
         }
       end
 
@@ -369,7 +369,7 @@ module Ai
         result_set_precision_at_3: result_set_precision_at_k(retrieved_ids, expected_ids, 3),
         result_set_precision_at_5: result_set_precision_at_k(retrieved_ids, expected_ids, 5),
         mrr: reciprocal_rank(retrieved_ids, expected_ids),
-        ndcg_at_5: ndcg_at_k(retrieved_ids, expected_ids, 5)
+        ndcg_at_5: ndcg_at_k(retrieved_ids, expected_ids, 5),
       }
     end
 
@@ -482,7 +482,7 @@ module Ai
         :result_set_precision_at_3,
         :result_set_precision_at_5,
         :mrr,
-        :ndcg_at_5
+        :ndcg_at_5,
       ]
 
       aggregated = {}
@@ -507,7 +507,7 @@ module Ai
         :result_set_precision_at_3,
         :result_set_precision_at_5,
         :mrr,
-        :ndcg_at_5
+        :ndcg_at_5,
       ]
 
       category_micro_avgs = grouped.values.map do |cat_results|

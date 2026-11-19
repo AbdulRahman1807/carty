@@ -71,29 +71,29 @@ class AddressTest < ActiveSupport::TestCase
   end
 
   test "ensures single default address per user and address type" do
-    addr1 = Address.create!(
+    addr_1 = Address.create!(
       user: @user, full_name: "User 1", phone_number: "9876543210",
       address_line_1: "Home", city: "Mumbai", state: "Maharashtra",
       postal_code: "400050", is_default: true
     )
 
-    addr2 = Address.create!(
+    addr_2 = Address.create!(
       user: @user, full_name: "User 1", phone_number: "9876543210",
       address_line_1: "Office", city: "Mumbai", state: "Maharashtra",
       postal_code: "400051", is_default: true
     )
 
-    assert_not addr1.reload.is_default
-    assert addr2.reload.is_default
+    assert_not addr_1.reload.is_default
+    assert addr_2.reload.is_default
 
     # make_default! updates atomically
-    addr1.make_default!
-    assert addr1.reload.is_default
-    assert_not addr2.reload.is_default
+    addr_1.make_default!
+    assert addr_1.reload.is_default
+    assert_not addr_2.reload.is_default
 
     # Verify database level partial unique index
     assert_raises(ActiveRecord::RecordNotUnique) do
-      addr2.update_columns(is_default: true)
+      addr_2.update_columns(is_default: true)
     end
   end
 

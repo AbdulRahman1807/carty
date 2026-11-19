@@ -183,7 +183,7 @@ module Ai
 
         {
           role: role,
-          content: content.slice(0, MAX_MESSAGE_LENGTH)
+          content: content.slice(0, MAX_MESSAGE_LENGTH),
         }
       end.compact
     end
@@ -347,14 +347,14 @@ module Ai
         fallback_msg = valid_ids.any? ? "Here are the best matching products from our catalog:" : "We could not find matching products in our store."
         {
           message: message.presence || fallback_msg,
-          recommended_ids: valid_ids
+          recommended_ids: valid_ids,
         }
       else
         # Fallback if model returned plain text instead of JSON
         clean_text = content.to_s.strip
         {
           message: clean_text.presence || "Here are recommendations based on your search:",
-          recommended_ids: retrieved_ids.slice(0, 3) # conservative top-3 fallback from retrieved set
+          recommended_ids: retrieved_ids.slice(0, 3), # conservative top-3 fallback from retrieved set
         }
       end
     end

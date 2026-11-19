@@ -34,9 +34,7 @@ module Ai
         @success
       end
 
-      def empty?
-        @products.empty?
-      end
+      delegate :empty?, to: :@products
 
       def count
         @products.length
@@ -104,7 +102,7 @@ module Ai
         limit: @limit,
         max_distance: @max_distance,
         query_length: @query&.length,
-        model_id: active_model
+        model_id: active_model,
       }
 
       ActiveSupport::Notifications.instrument("ai.product_retrieval", payload) do

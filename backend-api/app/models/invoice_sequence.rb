@@ -3,11 +3,11 @@
 # GST rules: numbers must be consecutive, unique within a financial year (April–March), and
 # at most 16 characters (letters, digits, "-" and "/").
 class InvoiceSequence < ApplicationRecord
-  belongs_to :organization, foreign_key: :org_id
+  belongs_to :organization, foreign_key: :org_id, inverse_of: false
 
   DOCUMENT_TYPES = {
     "invoice" => { setting: "invoice_prefix", default_prefix: "INV" },
-    "credit_note" => { setting: "credit_note_prefix", default_prefix: "CN" }
+    "credit_note" => { setting: "credit_note_prefix", default_prefix: "CN" },
   }.freeze
   DEFAULT_PREFIX = DOCUMENT_TYPES["invoice"][:default_prefix]
   MAX_LENGTH = 16
@@ -31,7 +31,7 @@ class InvoiceSequence < ApplicationRecord
       seq = scope.lock.first!
     end
 
-    seq.increment!(:last_number)
+    seq.increment!(:last_number) # rubocop:disable Rails/SkipsModelValidations -- atomic counter under the row lock
     format_number(prefix_for(organization, document_type), fy, seq.last_number)
   end
 
@@ -50,10 +50,10 @@ class InvoiceSequence < ApplicationRecord
   end
 
   # e.g. "INV/26-27/000123" (16 chars)
-  def self.format_number(prefix, fiscal_year, n)
+  def self.format_number(prefix, fiscal_year, number)
     short_fy = "#{fiscal_year[2, 2]}-#{fiscal_year[-2..]}"
     head = "#{prefix}/#{short_fy}/"
-    digits = [MAX_LENGTH - head.length, n.to_s.length].max
-    "#{head}#{n.to_s.rjust(digits, '0')}"
+    digits = [MAX_LENGTH - head.length, number.to_s.length].max
+    "#{head}#{number.to_s.rjust(digits, '0')}"
   end
 end

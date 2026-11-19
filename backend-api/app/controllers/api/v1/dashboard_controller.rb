@@ -15,7 +15,7 @@ module Api
             customers_count: target_org.users.active.customer.without_guest_checkout.count,
             products_count: target_org.products.count,
             orders_count: target_org.orders.count,
-            categories_count: target_org.categories.count
+            categories_count: target_org.categories.count,
           },
           success_response_key
         )

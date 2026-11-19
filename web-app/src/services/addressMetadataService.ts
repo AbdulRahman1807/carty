@@ -45,7 +45,7 @@ export interface AddressValidationResult {
     postal_code?: string;
     country?: string;
   };
-  original_address: Record<string, any>;
+  original_address: Record<string, unknown>;
   differences: Record<string, { original: string; standardized: string }>;
   geocode?: {
     latitude: number;
@@ -54,7 +54,7 @@ export interface AddressValidationResult {
     region?: string;
   } | null;
   provider: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   messages?: string[];
 }
 
@@ -370,7 +370,7 @@ class AddressMetadataService {
   async autocompleteAddress(query: string, country = 'IN'): Promise<AutocompleteSuggestion[]> {
     if (!query || query.trim().length < 2) return [];
     try {
-      const res = await apiClient.get<any>('/address_metadata/autocomplete', {
+      const res = await apiClient.get<{ success?: boolean; data?: AutocompleteSuggestion[] }>('/address_metadata/autocomplete', {
         params: { q: query.trim(), country: (country || 'IN').toUpperCase() },
       });
       if (res.data?.success && Array.isArray(res.data.data)) {
@@ -382,9 +382,9 @@ class AddressMetadataService {
     return [];
   }
 
-  async validateAddress(address: Record<string, any>): Promise<AddressValidationResult | null> {
+  async validateAddress(address: Record<string, unknown>): Promise<AddressValidationResult | null> {
     try {
-      const res = await apiClient.post<any>('/address_metadata/validate', { address });
+      const res = await apiClient.post<{ success?: boolean; data?: AddressValidationResult }>('/address_metadata/validate', { address });
       if (res.data?.success && res.data.data) {
         return res.data.data;
       }

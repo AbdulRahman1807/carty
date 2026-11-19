@@ -3,7 +3,7 @@ import type { Route } from './+types/storefront';
 import MainLayout from '../../layout/MainLayout';
 import ComingSoon from '../../components/ComingSoon';
 import DraftPreviewBar from '../../components/DraftPreviewBar';
-import { DEFAULT_STOREFRONT_CONFIG } from '../../contexts/StorefrontContext';
+import { DEFAULT_STOREFRONT_CONFIG } from '../../contexts/storefrontDefaults';
 import { pageMeta } from '../../lib/seo';
 import { siteFromMatches, type RootLoaderData } from '../../lib/site';
 import { openWhileClosed } from '../../lib/storeAccess';

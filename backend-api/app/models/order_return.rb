@@ -3,7 +3,7 @@
 
 class OrderReturn < ApplicationRecord
   belongs_to :order
-  belongs_to :organization, foreign_key: :org_id
+  belongs_to :organization, foreign_key: :org_id, inverse_of: false
   belongs_to :user
   belongs_to :actioned_by, class_name: "User", optional: true
   belongs_to :received_by, class_name: "User", optional: true

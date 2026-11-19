@@ -1,6 +1,6 @@
 class Product < ApplicationRecord
   include Rails.application.routes.url_helpers
-  belongs_to :organization,class_name:"Organization",foreign_key: :org_id
+  belongs_to :organization, class_name: "Organization", foreign_key: :org_id, inverse_of: :products
   belongs_to :category
 
   # The product's URL (/products/linen-shirt), unique within the store. Made from the name when
@@ -11,8 +11,8 @@ class Product < ApplicationRecord
   extend FriendlyId
   friendly_id :name, use: [:sequentially_slugged, :scoped, :history], scope: :organization, routes: :default
 
-  has_many :variants, class_name: 'ProductVariant', dependent: :destroy
-  has_many :product_attributes, class_name: 'ProductAttribute', dependent: :destroy
+  has_many :variants, class_name: "ProductVariant", dependent: :destroy
+  has_many :product_attributes, class_name: "ProductAttribute", dependent: :destroy
   has_many :cart_items, dependent: :destroy
   has_many :order_items, dependent: :restrict_with_error
   has_many :collection_products, dependent: :delete_all
@@ -25,7 +25,7 @@ class Product < ApplicationRecord
       count = approved_reviews.count
       avg = count.positive? ? approved_reviews.average(:rating).to_d.round(2, BigDecimal::ROUND_HALF_UP).to_f : 0.0
 
-      update_columns(
+      update_columns( # rubocop:disable Rails/SkipsModelValidations -- cached rating; must not trigger the product's search and embedding callbacks
         reviews_count: count,
         average_rating: avg
       )
@@ -57,14 +57,12 @@ class Product < ApplicationRecord
     !embedding_synced?(target_model)
   end
 
-  accepts_nested_attributes_for :variants, allow_destroy: true,reject_if: :all_blank
-  accepts_nested_attributes_for :product_attributes, allow_destroy: true,reject_if: :all_blank
+  accepts_nested_attributes_for :variants, allow_destroy: true, reject_if: :all_blank
+  accepts_nested_attributes_for :product_attributes, allow_destroy: true, reject_if: :all_blank
 
   STATUSES = %w[active inactive archived draft].freeze
 
   validates :name, presence: true
-  validates :org_id, presence: true
-  validates :category_id, presence: true
   validates :status, inclusion: { in: STATUSES, message: "%{value} is not a valid status" }
   # GST rate as a fraction (0.05 = 5%). nil = use the store default rate. Must be one of the
   # official GST rates; the correct one for a product follows from its HSN classification.
@@ -184,7 +182,7 @@ class Product < ApplicationRecord
     return unless images.attached?
 
     images.each do |img|
-      next unless img.blob.present?
+      next if img.blob.blank?
 
       if img.blob.byte_size > ImageSafetyValidator::MAX_BYTES
         errors.add(:images, "contains a file larger than the maximum permitted size (5MB).")

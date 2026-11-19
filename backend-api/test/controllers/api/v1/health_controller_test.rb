@@ -16,7 +16,7 @@ class Api::V1::HealthControllerTest < ActionDispatch::IntegrationTest
     get api_v1_health_url, as: :json
 
     assert_response :ok
-    json = JSON.parse(response.body)
+    json = response.parsed_body
 
     assert_equal "healthy", json["status"]
     assert_not_nil json["response_time_ms"]
@@ -49,7 +49,7 @@ class Api::V1::HealthControllerTest < ActionDispatch::IntegrationTest
     get api_v1_health_url(diagnostics: true), as: :json
 
     assert_response :unauthorized
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_equal "unauthorized", json["status"]
     assert_equal "Authentication required for operational diagnostics", json["error"]
     assert_nil json["diagnostics"]
@@ -59,7 +59,7 @@ class Api::V1::HealthControllerTest < ActionDispatch::IntegrationTest
     get api_v1_health_url(diagnostics: true), headers: @customer_headers, as: :json
 
     assert_response :forbidden
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_equal "forbidden", json["status"]
     assert_equal "Store owner access required for operational diagnostics", json["error"]
     assert_nil json["diagnostics"]
@@ -69,7 +69,7 @@ class Api::V1::HealthControllerTest < ActionDispatch::IntegrationTest
     get api_v1_health_url(diagnostics: true), headers: @admin_headers, as: :json
 
     assert_response :ok
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_equal "healthy", json["status"]
     assert json.key?("diagnostics"), "Authorized admin must receive diagnostics payload"
 
@@ -89,7 +89,7 @@ class Api::V1::HealthControllerTest < ActionDispatch::IntegrationTest
       get api_v1_health_url(probe: "liveness"), as: :json
 
       assert_response :ok
-      json = JSON.parse(response.body)
+      json = response.parsed_body
       assert_equal "healthy", json["status"]
       assert_equal "liveness", json["probe"]
       assert_equal "up", json.dig("services", "application", "status")
@@ -103,7 +103,7 @@ class Api::V1::HealthControllerTest < ActionDispatch::IntegrationTest
         get api_v1_health_url(probe: "readiness"), as: :json
 
         assert_response :service_unavailable
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal "degraded", json["status"]
         assert_equal "readiness", json["probe"]
         assert_equal "down", json.dig("services", "jobs", "status")
@@ -116,7 +116,7 @@ class Api::V1::HealthControllerTest < ActionDispatch::IntegrationTest
           get api_v1_health_url(probe: "readiness"), as: :json
 
           assert_response :service_unavailable
-          json = JSON.parse(response.body)
+          json = response.parsed_body
           assert_equal "Job queue unavailable", json.dig("services", "jobs", "error")
         end
       end
@@ -128,7 +128,7 @@ class Api::V1::HealthControllerTest < ActionDispatch::IntegrationTest
       get api_v1_health_url, as: :json
 
       assert_response :service_unavailable
-      json = JSON.parse(response.body)
+      json = response.parsed_body
       assert_equal "degraded", json["status"]
       assert_equal "degraded", json.dig("services", "cache", "status")
       assert_not_nil json.dig("services", "cache", "error")
@@ -144,7 +144,7 @@ class Api::V1::HealthControllerTest < ActionDispatch::IntegrationTest
       get api_v1_health_url, as: :json
 
       assert_response :service_unavailable
-      json = JSON.parse(response.body)
+      json = response.parsed_body
       assert_equal "degraded", json["status"]
       assert_equal "down", json["services"]["database"]["status"]
       assert_includes json["services"]["database"]["error"], "Server closed"
@@ -157,7 +157,7 @@ class Api::V1::HealthControllerTest < ActionDispatch::IntegrationTest
         get api_v1_health_url, as: :json
 
         assert_response :service_unavailable
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal "degraded", json["status"]
         assert_equal "down", json["services"]["database"]["status"]
         assert_equal "Database service unavailable", json["services"]["database"]["error"]

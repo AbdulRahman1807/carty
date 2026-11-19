@@ -1,12 +1,12 @@
 class Category < ApplicationRecord
-  belongs_to :organization, foreign_key: :org_id
+  belongs_to :organization, foreign_key: :org_id, inverse_of: :categories
 
   # The category page's URL (/categories/shirts), unique within the store; see Product.
   extend FriendlyId
   friendly_id :name, use: [:sequentially_slugged, :scoped, :history], scope: :organization, routes: :default
 
   belongs_to :parent, class_name: "Category", optional: true
-  has_many :children, class_name: "Category", foreign_key: :parent_id, dependent: :destroy
+  has_many :children, class_name: "Category", foreign_key: :parent_id, dependent: :destroy, inverse_of: :parent
   has_one_attached :image
   has_many :products, dependent: :destroy
 

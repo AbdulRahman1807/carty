@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { Package, Mail, Phone, MapPin, Facebook, Twitter, Instagram, Linkedin } from 'lucide-react';
 import { ROUTES } from '../config/routes.constants';
 import { FOOTER, CONTACT, BRAND } from '../config/ui.config';
-import { useStorefront } from '../contexts/StorefrontContext';
+import { useStorefront } from '../contexts/useStorefront';
 
 export default function Footer() {
   const { config: storefront } = useStorefront();

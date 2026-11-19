@@ -61,27 +61,27 @@ class RefundServiceTest < ActiveSupport::TestCase
 
   test "distinct refund intents with identical amounts and distinct keys execute separately" do
     payment = create_payment(amount: 1000.0)
-    key1 = "intent_distinct_1_#{SecureRandom.hex(4)}"
-    key2 = "intent_distinct_2_#{SecureRandom.hex(4)}"
+    key_1 = "intent_distinct_1_#{SecureRandom.hex(4)}"
+    key_2 = "intent_distinct_2_#{SecureRandom.hex(4)}"
 
     # First refund of ₹200
-    res1 = RefundService.process_refund(payment: payment, amount: 200.0, actor: @admin, idempotency_key: key1, reason: "First refund")
-    assert res1[:success]
-    assert_equal false, res1[:is_reused]
-    op1 = res1[:refund_operation]
-    assert_equal "processed", op1.status
+    res_1 = RefundService.process_refund(payment: payment, amount: 200.0, actor: @admin, idempotency_key: key_1, reason: "First refund")
+    assert res_1[:success]
+    assert_equal false, res_1[:is_reused]
+    op_1 = res_1[:refund_operation]
+    assert_equal "processed", op_1.status
 
     # Second refund of the EXACT SAME amount (₹200) with its own distinct key
-    res2 = RefundService.process_refund(payment: payment, amount: 200.0, actor: @admin, idempotency_key: key2, reason: "Second refund")
-    assert res2[:success]
-    assert_equal false, res2[:is_reused], "Second refund must NOT be falsely flagged as reused"
-    op2 = res2[:refund_operation]
-    assert_equal "processed", op2.status
+    res_2 = RefundService.process_refund(payment: payment, amount: 200.0, actor: @admin, idempotency_key: key_2, reason: "Second refund")
+    assert res_2[:success]
+    assert_equal false, res_2[:is_reused], "Second refund must NOT be falsely flagged as reused"
+    op_2 = res_2[:refund_operation]
+    assert_equal "processed", op_2.status
 
     # Verify they are two distinct operations with distinct keys and distinct gateway IDs
-    refute_equal op1.id, op2.id
-    refute_equal op1.idempotency_key, op2.idempotency_key
-    refute_equal op1.gateway_refund_id, op2.gateway_refund_id
+    assert_not_equal op_1.id, op_2.id
+    assert_not_equal op_1.idempotency_key, op_2.idempotency_key
+    assert_not_equal op_1.gateway_refund_id, op_2.gateway_refund_id
 
     # Financial balance must reflect both refunds: ₹200 + ₹200 = ₹400
     payment.reload
@@ -96,16 +96,16 @@ class RefundServiceTest < ActiveSupport::TestCase
     intent_key = "intent_custom_idem_#{SecureRandom.hex(6)}"
 
     # First attempt
-    res1 = RefundService.process_refund(payment: payment, amount: 350.0, actor: @admin, idempotency_key: intent_key)
-    assert res1[:success]
-    assert_equal false, res1[:is_reused]
+    res_1 = RefundService.process_refund(payment: payment, amount: 350.0, actor: @admin, idempotency_key: intent_key)
+    assert res_1[:success]
+    assert_equal false, res_1[:is_reused]
     assert_equal 1, payment.refund_operations.count
 
     # Second attempt with same intent key
-    res2 = RefundService.process_refund(payment: payment, amount: 350.0, actor: @admin, idempotency_key: intent_key)
-    assert res2[:success]
-    assert_equal true, res2[:is_reused]
-    assert_equal res1[:refund_operation].id, res2[:refund_operation].id
+    res_2 = RefundService.process_refund(payment: payment, amount: 350.0, actor: @admin, idempotency_key: intent_key)
+    assert res_2[:success]
+    assert_equal true, res_2[:is_reused]
+    assert_equal res_1[:refund_operation].id, res_2[:refund_operation].id
     assert_equal 1, payment.reload.refund_operations.count
     assert_equal 350.0, payment.total_refunded_amount.to_f
     assert_equal 650.0, payment.remaining_refundable_amount.to_f
@@ -364,14 +364,14 @@ class RefundServiceTest < ActiveSupport::TestCase
     payment = create_payment(amount: 1000.0)
     key = "idem_retry_alter_amt_#{SecureRandom.hex(4)}"
 
-    res1 = RefundService.process_refund(payment: payment, amount: 250.0, actor: @admin, idempotency_key: key)
-    assert res1[:success]
+    res_1 = RefundService.process_refund(payment: payment, amount: 250.0, actor: @admin, idempotency_key: key)
+    assert res_1[:success]
 
     # Attempt to retry with the same key but different amount (₹350)
-    res2 = RefundService.process_refund(payment: payment, amount: 350.0, actor: @admin, idempotency_key: key)
-    assert_equal false, res2[:success]
-    assert_equal :unprocessable_entity, res2[:status_code]
-    assert_includes res2[:error], "cannot alter amount"
+    res_2 = RefundService.process_refund(payment: payment, amount: 350.0, actor: @admin, idempotency_key: key)
+    assert_equal false, res_2[:success]
+    assert_equal :unprocessable_entity, res_2[:status_code]
+    assert_includes res_2[:error], "cannot alter amount"
   end
 
   # =========================================================================
@@ -466,7 +466,7 @@ class RefundServiceTest < ActiveSupport::TestCase
       "id" => mock_gw_id,
       "amount" => 45000,
       "status" => "processed",
-      "notes" => { "idempotency_key" => intent_key }
+      "notes" => { "idempotency_key" => intent_key },
     }
 
     # Webhook recovery executes apply_refund_success!

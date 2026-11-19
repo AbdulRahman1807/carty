@@ -15,10 +15,10 @@ class CustomerMailerTest < ActionMailer::TestCase
       shipping_address: {
         name: "Jane Doe",
         email: "jane.doe@example.com",
-        address_line1: "123 Commerce St",
+        address_line_1: "123 Commerce St",
         city: "Mumbai",
         state: "Maharashtra",
-        postal_code: "400001"
+        postal_code: "400001",
       }.to_json,
       subtotal: @variant.price * 2,
       total: @variant.price * 2

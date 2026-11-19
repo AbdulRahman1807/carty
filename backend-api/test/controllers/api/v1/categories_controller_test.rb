@@ -11,7 +11,7 @@ module Api
         get api_v1_categories_url, as: :json
 
         assert_response :success
-        json_response = JSON.parse(response.body)
+        json_response = response.parsed_body
         assert json_response.is_a?(Hash) || json_response.is_a?(Array)
       end
 

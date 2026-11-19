@@ -1,27 +1,12 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { useState, useEffect, ReactNode } from 'react';
+import { AuthContext } from './useAuth';
 import { useRevalidator } from 'react-router';
-import type { User, AuthResponse } from '../types';
+import type { User } from '../types';
 import authService, { LogoutResult } from '../api/authService';
 import { TokenManager } from '../services/TokenManager';
 import PaymentAPI from '../api/payment';
 import { toast } from 'react-toastify/unstyled';
 import { isOwner, isStoreTeam } from '../utils/roles';
-
-interface AuthContextType {
-    user: User | null;
-    isAuthenticated: boolean;
-    isLoading: boolean;
-    /** Owner or staff: may use the admin panel. */
-    isStoreTeam: boolean;
-    /** May use settings, the team, the activity log and refunds issued by hand. */
-    isOwner: boolean;
-    login: (identifier: string, password: string) => Promise<AuthResponse>;
-    register: (userData: { name: string; email: string; password: string; phone?: string }) => Promise<AuthResponse>;
-    logout: () => Promise<LogoutResult>;
-    updateUser: (user: User) => void;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
@@ -137,12 +122,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             {children}
         </AuthContext.Provider>
     );
-}
-
-export function useAuth() {
-    const context = useContext(AuthContext);
-    if (!context) {
-        throw new Error('useAuth must be used within an AuthProvider');
-    }
-    return context;
 }

@@ -30,18 +30,18 @@ module Api
               name: user.name,
               phone_number: user.phone_number,
               role: user.role,
-              email_verified: false
-            }
+              email_verified: false,
+            },
           }, status: :created
         else
-          render json: { errors: user.errors.full_messages }, status: :unprocessable_entity
+          render json: { errors: user.errors.full_messages }, status: :unprocessable_content
         end
       end
 
       private
 
       def registration_params
-        params.require(:user).permit(:email_address, :phone_number, :password, :password_confirmation, :name)
+        params.expect(user: [:email_address, :phone_number, :password, :password_confirmation, :name])
       end
     end
   end

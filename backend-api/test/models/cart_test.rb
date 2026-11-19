@@ -19,12 +19,12 @@ class CartTest < ActiveSupport::TestCase
   end
 
   test "coverage 1: one user cannot create two carts for the same organization" do
-    cart1 = Cart.create!(user: @user, organization: @org)
-    assert cart1.persisted?
+    cart_1 = Cart.create!(user: @user, organization: @org)
+    assert cart_1.persisted?
 
-    cart2 = Cart.new(user: @user, organization: @org)
-    assert_not cart2.valid?
-    assert_includes cart2.errors[:user_id], "already has a cart for this organization"
+    cart_2 = Cart.new(user: @user, organization: @org)
+    assert_not cart_2.valid?
+    assert_includes cart_2.errors[:user_id], "already has a cart for this organization"
   end
 
   test "coverage 5: cart organization must match user organization" do
@@ -66,4 +66,3 @@ class CartTest < ActiveSupport::TestCase
     assert_equal 0, cart.cart_items.reload.count
   end
 end
-

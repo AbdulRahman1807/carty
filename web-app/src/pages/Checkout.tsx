@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useCart } from '../contexts/CartContext';
+import { useCart } from '../contexts/useCart';
 import { Link, useNavigate } from 'react-router';
-import { orderService, type CashOnDeliveryAvailability, type PaymentMethod } from '../services/orderService';
-import { useAuth } from '../contexts/AuthContext';
-import { useStorefront } from '../contexts/StorefrontContext';
+import { orderService, type OrderQuote, type PaymentMethod } from '../services/orderService';
+import { apiErrorMessage } from '../utils/apiError';
+import { useAuth } from '../contexts/useAuth';
+import { useStorefront } from '../contexts/useStorefront';
 import { toast } from 'react-toastify/unstyled';
 import {
   Truck, User, Mail, Home,
@@ -13,12 +14,14 @@ import {
 import { ROUTES, getOrderConfirmationRoute } from '../config/routes.constants';
 import Input from '../components/ui/Input';
 import PaymentAPI, { loadRazorpayScript } from '../api/payment';
-import CountrySelector, { getFlagEmoji } from '../components/ui/CountrySelector';
+import CountrySelector from '../components/ui/CountrySelector';
+import { getFlagEmoji } from '../utils/flags';
 import CityAutocomplete from '../components/ui/CityAutocomplete';
 import { addressMetadataService, CountryDetails, PinStateCheck } from '../services/addressMetadataService';
 import { includedGstNote } from '../utils/tax';
-import { formatMoney, formatPaise, paiseToDecimal, toPaise, type Money } from '../lib/money';
+import { formatMoney, formatPaise, paiseToDecimal, toPaise } from '../lib/money';
 import { addressService, Address } from '../services/addressService';
+import type { RazorpaySuccessResponse } from '../types/razorpay';
 
 type CheckoutStep = 'shipping' | 'review';
 
@@ -43,21 +46,7 @@ export default function Checkout() {
   const [validatingQuote, setValidatingQuote] = useState(false);
   const [placingOrder, setPlacingOrder] = useState(false);
   // The server's price for this cart and address. Amounts are exact decimal strings.
-  const [authoritativeQuote, setAuthoritativeQuote] = useState<{
-    subtotal: Money;
-    shipping_fee: Money;
-    tax: Money;
-    tax_inclusive?: boolean;
-    total: Money;
-    discount?: Money;
-    serviceable?: boolean;
-    error_message?: string | null;
-    items?: any[];
-    logistics_tier?: string;
-    estimated_delivery_days?: string;
-    estimated_delivery_label?: string;
-    cash_on_delivery?: CashOnDeliveryAvailability;
-  } | null>(null);
+  const [authoritativeQuote, setAuthoritativeQuote] = useState<OrderQuote | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('online');
   const [priceChangeNotice, setPriceChangeNotice] = useState<{
     oldTotalPaise: number;
@@ -367,7 +356,7 @@ export default function Checkout() {
         address_id: selectedAddressId && !useNewAddress ? selectedAddressId : undefined,
         items: items.map(item => ({
           product_id: item.product_id,
-          product_variant_id: (item as any).product_variant_id ?? 0,
+          product_variant_id: item.product_variant_id ?? 0,
           quantity: item.quantity,
         })),
         shipping_address: {
@@ -430,9 +419,8 @@ export default function Checkout() {
       }
 
       setCurrentStep('review');
-    } catch (err: any) {
-      const msg = err?.message || err?.error || 'Failed to verify current store pricing. Please check your cart.';
-      toast.error(msg);
+    } catch (err: unknown) {
+      toast.error(apiErrorMessage(err, 'Failed to verify current store pricing. Please check your cart.'));
     } finally {
       setValidatingQuote(false);
     }
@@ -515,7 +503,7 @@ export default function Checkout() {
         },
         items: items.map(item => ({
           product_id: item.product_id,
-          product_variant_id: (item as any).product_variant_id ?? 0,
+          product_variant_id: item.product_variant_id ?? 0,
           quantity: item.quantity,
         })),
       };
@@ -524,7 +512,7 @@ export default function Checkout() {
       const createdOrder = res.data;
 
       if (res.success && createdOrder?.id) {
-        const guestToken = (createdOrder as any).guest_token;
+        const guestToken = createdOrder.guest_token;
         const targetOrderNumber = createdOrder.order_number || String(createdOrder.id);
 
         // Store guest token in tab-scoped sessionStorage for page refresh resilience
@@ -543,7 +531,7 @@ export default function Checkout() {
           product_variant_id: item.product_variant_id ?? null,
           quantity: item.quantity,
         }));
-        const goToConfirmation = (stateExtras: Record<string, any> = {}) => {
+        const goToConfirmation = (stateExtras: Record<string, boolean> = {}) => {
           // A cash-on-delivery order is confirmed when placed, like a paid one.
           const orderConfirmed = Boolean(
             stateExtras.paymentSuccess || stateExtras.paymentProcessing || stateExtras.paymentReview || stateExtras.cashOnDelivery
@@ -579,14 +567,14 @@ export default function Checkout() {
 
         // Step 2: Load Razorpay checkout script
         const isLoaded = await loadRazorpayScript();
-        if (!isLoaded || !(window as any).Razorpay) {
+        if (!isLoaded || !window.Razorpay) {
           toast.warning('Order created, but payment gateway script could not load. You can complete payment on your receipt.');
           goToConfirmation({ gatewayScriptLoadFailed: true });
           return;
         }
 
         // Step 3: Open Razorpay checkout modal
-        const rzp = new (window as any).Razorpay({
+        const rzp = new window.Razorpay({
           key: paymentData.key_id,
           amount: paymentData.amount,
           currency: paymentData.currency,
@@ -601,7 +589,7 @@ export default function Checkout() {
           theme: {
             color: storefront?.colors?.primary || '#4f46e5',
           },
-          handler: async (response: any) => {
+          handler: async (response: RazorpaySuccessResponse) => {
             try {
               const verifyRes = await PaymentAPI.verify({
                 order_id: paymentData.order_id,
@@ -639,19 +627,18 @@ export default function Checkout() {
 
         rzp.open();
       }
-    } catch (error: any) {
-      const message =
-        error?.message ||
-        error?.error?.error ||
-        error?.error?.message ||
-        (Array.isArray(error?.error?.errors) ? error.error.errors.join(', ') : null) ||
-        'Failed to place order. Please try again.';
-
-      toast.error(message);
+    } catch (error: unknown) {
+      // apiService's message already joins the server's errors list.
+      toast.error(apiErrorMessage(error, 'Failed to place order. Please try again.'));
     } finally {
       setPlacingOrder(false);
     }
   };
+
+  // The sidebar's lines: the server's priced lines once quoted, else the cart's.
+  const summaryLines = authoritativeQuote?.items
+    ? authoritativeQuote.items.map((line, idx) => ({ key: `quote-${idx}`, product_name: line.product_name, variant_name: line.variant_name, quantity: line.quantity, total: line.total }))
+    : items.map((line) => ({ key: `cart-${line.id}`, product_name: line.product_name, variant_name: line.variant_name, quantity: line.quantity, total: line.total }));
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -1189,8 +1176,8 @@ export default function Checkout() {
               </div>
 
               <div className="px-6 py-4 space-y-3 max-h-52 overflow-y-auto border-b border-gray-100">
-                {(authoritativeQuote?.items || items).map((item: any, idx: number) => (
-                  <div key={item.id ?? idx} className="flex justify-between items-start gap-2">
+                {summaryLines.map((item) => (
+                  <div key={item.key} className="flex justify-between items-start gap-2">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-gray-900 truncate">{item.product_name}</p>
                       <p className="text-xs text-gray-400">

@@ -49,7 +49,7 @@ module Api
               product_variant_id: variant.id,
               price: variant.price,
               quantity: qty,
-              total: line_total
+              total: line_total,
             }
           end
         rescue PricingService::PricingError => e
@@ -80,7 +80,7 @@ module Api
               discount_amount: result.discount_amount,
               eligible_subtotal: result.eligible_subtotal,
               max_discount: coupon.max_discount,
-              min_subtotal: coupon.min_subtotal
+              min_subtotal: coupon.min_subtotal,
             },
             "coupons.valid"
           )

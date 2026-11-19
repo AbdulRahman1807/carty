@@ -17,7 +17,7 @@ module Api
           address: "123 MG Road",
           city: "Bengaluru",
           state: "Karnataka",
-          zip_code: "560001"
+          zip_code: "560001",
         }
       end
 
@@ -27,12 +27,12 @@ module Api
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
-          ]
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
+          ],
         }, headers: @headers, as: :json
 
         assert_response :created
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         order_data = json["data"]
         assert_equal "pending", order_data["status"]
         assert_equal "unpaid", order_data["payment_status"]
@@ -54,7 +54,7 @@ module Api
 
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }],
         }, headers: @headers, as: :json
         assert_response :created
         assert_equal [3, 1], cart.reload.cart_items.order(:id).pluck(:quantity), "an unpaid order must not empty the cart"
@@ -76,8 +76,8 @@ module Api
 
         post api_v1_orders_url, params: {
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: requested_qty }
-          ]
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: requested_qty },
+          ],
         }, headers: @headers, as: :json
 
         assert_response :unprocessable_entity
@@ -91,8 +91,8 @@ module Api
 
         post api_v1_orders_url, params: {
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 0 }
-          ]
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 0 },
+          ],
         }, headers: @headers, as: :json
 
         assert_response :unprocessable_entity
@@ -120,12 +120,12 @@ module Api
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 3 }
-          ]
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 3 },
+          ],
         }, headers: @headers, as: :json
 
         assert_response :created
-        order_id = JSON.parse(response.body)["data"]["id"]
+        order_id = response.parsed_body["data"]["id"]
         stock_after_order = @variant.reload.stock
 
         # Now cancel the order
@@ -161,16 +161,16 @@ module Api
               address: "123 MG Road",
               city: "Bengaluru",
               state: "Karnataka",
-              zip_code: "560001"
-            }
+              zip_code: "560001",
+            },
           },
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
-          ]
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
+          ],
         }, headers: @headers, as: :json
 
         assert_response :created
-        data = JSON.parse(response.body)["data"]
+        data = response.parsed_body["data"]
         expected_subtotal = (2 * @variant.price).round(2).to_f
         expected_shipping = 50.0 # Subtotal < 999
         # Prices are GST-inclusive: GST is extracted from goods and shipping, not added on top.
@@ -196,16 +196,16 @@ module Api
               address: "123 MG Road",
               city: "Bengaluru",
               state: "Karnataka",
-              zip_code: "560001"
-            }
+              zip_code: "560001",
+            },
           },
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
-          ]
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
+          ],
         }, headers: @headers, as: :json
 
         assert_response :created
-        data = JSON.parse(response.body)["data"]
+        data = response.parsed_body["data"]
         # Subtotal: 1000.0 >= 999.0 -> free shipping
         assert_equal 1000.0, data["subtotal"].to_f
         assert_equal 0.0, data["shipping_fee"].to_f
@@ -224,16 +224,16 @@ module Api
               address: "123 MG Road",
               city: "Bengaluru",
               state: "Karnataka",
-              zip_code: "560001"
-            }
+              zip_code: "560001",
+            },
           },
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
-          ]
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
+          ],
         }, headers: @headers, as: :json
 
         assert_response :created
-        data = JSON.parse(response.body)["data"]
+        data = response.parsed_body["data"]
         expected_subtotal = (2 * @variant.price).round(2).to_f
         expected_shipping = 50.0
         # Prices are GST-inclusive: GST is extracted from goods and shipping, not added on top.
@@ -255,16 +255,16 @@ module Api
               address: "Blacklisted Area",
               city: "Unknown",
               state: "Unknown",
-              zip_code: "999999" # Blacklisted unserviceable pincode
-            }
+              zip_code: "999999", # Blacklisted unserviceable pincode
+            },
           },
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
-          ]
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 },
+          ],
         }, headers: @headers, as: :json
 
         assert_response :unprocessable_entity
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_includes json["error"], "unserviceable"
         assert_equal initial_orders_count, Order.count
       end
@@ -279,21 +279,21 @@ module Api
               address: "123 Street",
               city: "Bengaluru",
               state: "Karnataka",
-              zip_code: "560001"
-            }
+              zip_code: "560001",
+            },
           },
           items: [
             {
               product_id: @product.id,
               product_variant_id: @variant.id,
               price: 25.00, # Client cart has stale price
-              quantity: 2
-            }
-          ]
+              quantity: 2,
+            },
+          ],
         }, headers: @headers, as: :json
 
         assert_response :created
-        data = JSON.parse(response.body)["data"]
+        data = response.parsed_body["data"]
         # Subtotal must use 75.50 * 2 = 151.0, NOT 25.00 * 2
         assert_equal 151.0, data["subtotal"].to_f
         assert_equal 75.5, data["order_items"].first["price"].to_f
@@ -304,17 +304,17 @@ module Api
 
         post preview_api_v1_orders_url, params: {
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
           ],
           shipping_address: {
             state: "Karnataka",
             city: "Bengaluru",
-            zip_code: "560001"
-          }
+            zip_code: "560001",
+          },
         }, headers: @headers, as: :json
 
         assert_response :success
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         data = json["data"]
         assert_equal true, data["serviceable"]
         assert_equal (2 * @variant.price).round(2), BigDecimal(data["subtotal"])
@@ -330,16 +330,16 @@ module Api
               address: "123 Street",
               city: "Bengaluru",
               state: "Karnataka",
-              zip_code: "560001"
-            }
+              zip_code: "560001",
+            },
           },
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
-          ]
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
+          ],
         }, headers: @headers, as: :json
 
         assert_response :created
-        order_data = JSON.parse(response.body)["data"]
+        order_data = response.parsed_body["data"]
         order_id = order_data["id"]
         order_total = order_data["total"].to_f
 
@@ -347,7 +347,7 @@ module Api
         post api_v1_payments_create_order_url, params: { order_id: order_id }, headers: @headers, as: :json
         assert_response :created
 
-        payment_data = JSON.parse(response.body)["data"]
+        payment_data = response.parsed_body["data"]
         expected_paise = (order_total * 100).round.to_i
         assert_equal expected_paise, payment_data["amount"]
       end
@@ -357,20 +357,20 @@ module Api
         post api_v1_orders_url, params: {
           order: {
             discount: 50.0, # Attempted client discount manipulation
-            shipping_address: @valid_address
+            shipping_address: @valid_address,
           },
           discount: 50.0, # Attempted root discount manipulation
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
-          ]
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
+          ],
         }, headers: @headers, as: :json
 
         assert_response :created
-        data = JSON.parse(response.body)["data"]
+        data = response.parsed_body["data"]
         expected_subtotal = (2 * @variant.price).round(2).to_f
         expected_shipping = 50.0
         # Prices are GST-inclusive: GST is extracted from goods and shipping, not added on top.
-        expected_tax = (inclusive_gst(expected_subtotal) + inclusive_gst(expected_shipping)).round(2)
+        (inclusive_gst(expected_subtotal) + inclusive_gst(expected_shipping)).round(2)
         expected_total = (expected_subtotal + expected_shipping).round(2).to_f
 
         # Client discount was discarded; discount is 0.0 and total is unaffected
@@ -385,17 +385,17 @@ module Api
             tax: 0.0,
             total: 1.0,
             pricing_details: { total: 1.0, currency: "USD" },
-            shipping_address: @valid_address
+            shipping_address: @valid_address,
           },
           subtotal: 5.0,
           total: 1.0,
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
-          ]
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
+          ],
         }, headers: @headers, as: :json
 
         assert_response :created
-        data = JSON.parse(response.body)["data"]
+        data = response.parsed_body["data"]
         expected_subtotal = (2 * @variant.price).round(2).to_f
         expected_shipping = 50.0
         # Prices are GST-inclusive: GST is extracted from goods and shipping, not added on top.
@@ -413,12 +413,12 @@ module Api
       test "placing an order with absent address is rejected with 422" do
         post api_v1_orders_url, params: {
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
-          ]
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 },
+          ],
         }, headers: @headers, as: :json
 
         assert_response :unprocessable_entity
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_includes json["error"], "Delivery address with street address and zip code is required"
       end
 
@@ -426,12 +426,12 @@ module Api
         post api_v1_orders_url, params: {
           order: { shipping_address: {} },
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
-          ]
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 },
+          ],
         }, headers: @headers, as: :json
 
         assert_response :unprocessable_entity
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_includes json["error"], "Delivery address with street address and zip code is required"
       end
 
@@ -441,16 +441,16 @@ module Api
             shipping_address: {
               city: "Bengaluru",
               state: "Karnataka",
-              zip_code: "560001"
-            }
+              zip_code: "560001",
+            },
           },
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
-          ]
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 },
+          ],
         }, headers: @headers, as: :json
 
         assert_response :unprocessable_entity
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_includes json["error"], "Delivery address with street address and zip code is required"
       end
 
@@ -460,16 +460,16 @@ module Api
             shipping_address: {
               address: "123 MG Road",
               city: "Bengaluru",
-              state: "Karnataka"
-            }
+              state: "Karnataka",
+            },
           },
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
-          ]
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 },
+          ],
         }, headers: @headers, as: :json
 
         assert_response :unprocessable_entity
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_includes json["error"], "Delivery address with street address and zip code is required"
       end
 
@@ -480,34 +480,34 @@ module Api
               address: "123 MG Road",
               city: "Bengaluru",
               state: "Karnataka",
-              zip_code: "12345" # Malformed: less than 6 digits
-            }
+              zip_code: "12345", # Malformed: less than 6 digits
+            },
           },
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
-          ]
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 },
+          ],
         }, headers: @headers, as: :json
 
         assert_response :unprocessable_entity
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_includes json["error"], "Invalid 6-digit postal code format"
       end
 
       test "preview endpoint with unserviceable pincode returns serviceable false and error" do
         post preview_api_v1_orders_url, params: {
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 },
           ],
           shipping_address: {
             address: "123 MG Road",
             city: "Bengaluru",
             state: "Karnataka",
-            zip_code: "999999" # Blacklisted unserviceable
-          }
+            zip_code: "999999", # Blacklisted unserviceable
+          },
         }, headers: @headers, as: :json
 
         assert_response :success
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal false, json.dig("data", "serviceable")
         assert_includes json.dig("data", "error_message"), "unserviceable"
       end
@@ -527,7 +527,7 @@ module Api
             order: { shipping_address: @valid_address },
             # Listed highest id first: the order a customer happened to add them in.
             items: [{ product_id: @product.id, product_variant_id: high.id, quantity: 1 },
-                    { product_id: @product.id, product_variant_id: low.id, quantity: 1 }]
+                    { product_id: @product.id, product_variant_id: low.id, quantity: 1 },],
           }, headers: @headers, as: :json
         end
         assert_response :created
@@ -543,18 +543,18 @@ module Api
 
         assert_no_difference -> { Order.count } do
           post api_v1_orders_url, params: { order: { shipping_address: guest_address },
-                                            items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }] }, as: :json
+                                            items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }], }, as: :json
         end
         assert_response :unprocessable_entity
         assert_match(/email address/i, response.parsed_body["error"])
         assert_equal stock, @variant.reload.stock
 
         post api_v1_orders_url, params: { order: { shipping_address: guest_address.merge(email: "not-an-email") },
-                                          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }] }, as: :json
+                                          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }], }, as: :json
         assert_response :unprocessable_entity
 
         post api_v1_orders_url, params: { order: { shipping_address: guest_address.merge(email: "bob@example.com") },
-                                          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }] }, as: :json
+                                          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }], }, as: :json
         assert_response :created
         assert_equal "bob@example.com", Order.find(response.parsed_body.dig("data", "id")).customer_email
       end
@@ -569,16 +569,16 @@ module Api
               address: "100 Guest Road",
               city: "Bengaluru",
               state: "Karnataka",
-              zip_code: "560001"
-            }
+              zip_code: "560001",
+            },
           },
           items: [
-            { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
-          ]
+            { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 },
+          ],
         }, as: :json
 
         assert_response :created
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         data = json["data"]
         order_id = data["id"]
         guest_token = data["guest_token"]
@@ -597,26 +597,26 @@ module Api
       test "unauthenticated caller without guest token cannot view guest order" do
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
         }, as: :json
         assert_response :created
-        order_id = JSON.parse(response.body)["data"]["id"]
+        order_id = response.parsed_body["data"]["id"]
 
         # Call GET show with no authentication and no guest token
         get api_v1_order_url(order_id), as: :json
 
         assert_response :unauthorized
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal "Valid guest order authorization token is required", json["error"]
       end
 
       test "unauthenticated caller with invalid or tampered guest token cannot view guest order" do
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
         }, as: :json
         assert_response :created
-        order_id = JSON.parse(response.body)["data"]["id"]
+        order_id = response.parsed_body["data"]["id"]
 
         get api_v1_order_url(order_id), headers: { "X-Guest-Order-Token" => "wrong_tampered_token" }, as: :json
 
@@ -626,10 +626,10 @@ module Api
       test "knowing order_number alone does not grant access to sensitive order details" do
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
         }, as: :json
         assert_response :created
-        order_number = JSON.parse(response.body)["data"]["order_number"]
+        order_number = response.parsed_body["data"]["order_number"]
 
         get api_v1_order_url(order_number), as: :json
 
@@ -639,17 +639,17 @@ module Api
       test "legitimate guest customer with valid token can view their own order details without leaking token in show response" do
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
         }, as: :json
         assert_response :created
-        creation_data = JSON.parse(response.body)["data"]
+        creation_data = response.parsed_body["data"]
         order_id = creation_data["id"]
         valid_token = creation_data["guest_token"]
 
         get api_v1_order_url(order_id), headers: { "X-Guest-Order-Token" => valid_token }, as: :json
 
         assert_response :ok
-        show_data = JSON.parse(response.body)["data"]
+        show_data = response.parsed_body["data"]
         assert_equal order_id, show_data["id"]
         assert_equal creation_data["order_number"], show_data["order_number"]
         # Raw guest token must NOT be exposed in subsequent show lookups
@@ -660,18 +660,18 @@ module Api
         # Create Order A
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
         }, as: :json
         assert_response :created
-        token_a = JSON.parse(response.body)["data"]["guest_token"]
+        token_a = response.parsed_body["data"]["guest_token"]
 
         # Create Order B
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
         }, as: :json
         assert_response :created
-        order_b_id = JSON.parse(response.body)["data"]["id"]
+        order_b_id = response.parsed_body["data"]["id"]
 
         # Attempt to access Order B with Token A
         get api_v1_order_url(order_b_id), headers: { "X-Guest-Order-Token" => token_a }, as: :json
@@ -695,10 +695,10 @@ module Api
       test "legitimate guest customer with valid token can view timeline, but unauthorized cannot" do
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
         }, as: :json
         assert_response :created
-        creation_data = JSON.parse(response.body)["data"]
+        creation_data = response.parsed_body["data"]
         order_id = creation_data["id"]
         valid_token = creation_data["guest_token"]
 
@@ -709,7 +709,7 @@ module Api
         # With valid token -> success
         get timeline_api_v1_order_url(order_id), headers: { "X-Guest-Order-Token" => valid_token }, as: :json
         assert_response :ok
-        events = JSON.parse(response.body)["data"]
+        events = response.parsed_body["data"]
         assert_kind_of Array, events
         assert events.length >= 1
       end
@@ -717,10 +717,10 @@ module Api
       test "legitimate guest customer with valid token can cancel pending order, while unauthorized cannot" do
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
         }, as: :json
         assert_response :created
-        creation_data = JSON.parse(response.body)["data"]
+        creation_data = response.parsed_body["data"]
         order_id = creation_data["id"]
         valid_token = creation_data["guest_token"]
 
@@ -768,10 +768,10 @@ module Api
       test "bearer prefix in X-Guest-Order-Token header is accepted for legitimate guest" do
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
         }, as: :json
         assert_response :created
-        creation_data = JSON.parse(response.body)["data"]
+        creation_data = response.parsed_body["data"]
         order_id = creation_data["id"]
         valid_token = creation_data["guest_token"]
 
@@ -782,10 +782,10 @@ module Api
       test "authenticated customer cannot bypass ownership checks by presenting guest token" do
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
         }, as: :json
         assert_response :created
-        creation_data = JSON.parse(response.body)["data"]
+        creation_data = response.parsed_body["data"]
         order_id = creation_data["id"]
         valid_token = creation_data["guest_token"]
 
@@ -825,7 +825,7 @@ module Api
         # Request made to default store (@org) attempting to look up other_store's order
         get api_v1_order_url(other_order.id), headers: { "X-Guest-Order-Token" => other_token }, as: :json
         assert_response :not_found
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal "Order not found", json["error"]
 
         # Also verify lookup by order_number fails
@@ -869,10 +869,10 @@ module Api
       test "missing tenant context causes order lookup to fail closed with 404 rather than querying Order.all" do
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
         }, as: :json
         assert_response :created
-        creation_data = JSON.parse(response.body)["data"]
+        creation_data = response.parsed_body["data"]
         order_id = creation_data["id"]
         valid_token = creation_data["guest_token"]
 
@@ -881,7 +881,7 @@ module Api
           Organization.stub(:current_store, nil) do
             get api_v1_order_url(order_id), headers: { "X-Guest-Order-Token" => valid_token }, as: :json
             assert_response :not_found
-            json = JSON.parse(response.body)
+            json = response.parsed_body
             assert_equal "Order not found", json["error"]
           end
         end
@@ -914,11 +914,11 @@ module Api
         get api_v1_order_url(other_order.id),
             headers: {
               "X-Store-Slug" => other_store.slug,
-              "X-Guest-Order-Token" => other_token
+              "X-Guest-Order-Token" => other_token,
             },
             as: :json
         assert_response :ok
-        assert_equal other_order.id, JSON.parse(response.body)["data"]["id"]
+        assert_equal other_order.id, response.parsed_body["data"]["id"]
       end
 
       # =========================================================================
@@ -928,11 +928,11 @@ module Api
       test "UX-01: guest checkout creates order, returns guest token in body only, and enables receipt retrieval" do
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }],
         }, as: :json
 
         assert_response :created
-        body = JSON.parse(response.body)
+        body = response.parsed_body
         order_data = body["data"]
 
         raw_token = order_data["guest_token"]
@@ -948,7 +948,7 @@ module Api
         get api_v1_order_url(order_number), headers: { "X-Guest-Order-Token" => raw_token }, as: :json
         assert_response :ok
 
-        receipt = JSON.parse(response.body)["data"]
+        receipt = response.parsed_body["data"]
         assert_equal order_number, receipt["order_number"]
         assert_equal 2, receipt["order_items"].first["quantity"]
         assert_nil receipt["user"], "UX-01: Internal pseudo-user must be omitted from guest receipt"
@@ -962,15 +962,15 @@ module Api
       test "UX-01: guest order lookup without token or with invalid token returns 401" do
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
         }, as: :json
         assert_response :created
-        order_number = JSON.parse(response.body)["data"]["order_number"]
+        order_number = response.parsed_body["data"]["order_number"]
 
         # Missing token
         get api_v1_order_url(order_number), as: :json
         assert_response :unauthorized
-        assert_equal "Valid guest order authorization token is required", JSON.parse(response.body)["error"]
+        assert_equal "Valid guest order authorization token is required", response.parsed_body["error"]
 
         # Invalid/forged token
         get api_v1_order_url(order_number), headers: { "X-Guest-Order-Token" => "invalid_token_123" }, as: :json
@@ -980,10 +980,10 @@ module Api
       test "UX-01: guest order lookup ignores query string token and rejects request to prevent referrer leakage" do
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
         }, as: :json
         assert_response :created
-        order_data = JSON.parse(response.body)["data"]
+        order_data = response.parsed_body["data"]
         order_number = order_data["order_number"]
         raw_token = order_data["guest_token"]
 
@@ -995,7 +995,7 @@ module Api
       test "viewing an order past its payment window does not change it (reads are side-effect free)" do
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
         }, headers: @headers, as: :json
         order = Order.find(response.parsed_body.dig("data", "id"))
         order.update_columns(expires_at: 1.minute.ago)
@@ -1015,14 +1015,14 @@ module Api
       test "UX-01: authenticated customer can retrieve their own order receipt with user details" do
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
         }, headers: @headers, as: :json
         assert_response :created
-        order_number = JSON.parse(response.body)["data"]["order_number"]
+        order_number = response.parsed_body["data"]["order_number"]
 
         get api_v1_order_url(order_number), headers: @headers, as: :json
         assert_response :ok
-        receipt = JSON.parse(response.body)["data"]
+        receipt = response.parsed_body["data"]
         assert_equal order_number, receipt["order_number"]
         assert receipt["user"].present?, "Authenticated user receipt includes user profile"
         assert_equal @user.email_address, receipt["user"]["email_address"]

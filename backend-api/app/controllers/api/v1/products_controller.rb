@@ -29,8 +29,8 @@ module Api
               current_page: products.current_page,
               per_page: products.per_page,
               total_pages: products.total_pages,
-              total_count: products.total_entries
-            }
+              total_count: products.total_entries,
+            },
           },
           success_response_key
         )
@@ -53,9 +53,9 @@ module Api
 
           thumbnail_url = if product.images.attached?
                             ResponsiveImage.new(product.images.attachments.first, :product).as_json[:thumbnail_url]
-                          else
+          else
                             product.image_url
-                          end
+          end
 
           {
             id: product.id,
@@ -65,13 +65,18 @@ module Api
             category_name: product.category&.name,
             min_price: min_price,
             max_price: max_price,
-            image_url: thumbnail_url
+            image_url: thumbnail_url,
           }
         end
 
         render_success(serialized, success_response_key)
       end
 
+      # GET /api/v1/products/:slug (an id still works for old links; the response has the slug)
+      def show
+        authorize! :read, @resource
+        render_success(ProductBlueprint.render_as_json(@resource), success_response_key)
+      end
       def create
         product = model_class.new(resource_params.except(:images))
         product.org_id = current_store.id if product.respond_to?(:org_id)
@@ -95,7 +100,7 @@ module Api
       end
 
       def update
-        product = model_class.find(params[:id])
+        product = model_class.find(params.expect(:id))
         success = false
 
         Product.transaction do
@@ -147,7 +152,7 @@ module Api
 
       # ✅ SAFE DESTROY (FIXED)
       def destroy
-        product = scoped_collection.find(params[:id])
+        product = scoped_collection.find(params.expect(:id))
 
         # Business rule: prevent deletion if active orders exist
         if product.variants.joins(:order_items).exists?
@@ -169,11 +174,6 @@ module Api
         end
       end
 
-      # GET /api/v1/products/:slug (an id still works for old links; the response has the slug)
-      def show
-        authorize! :read, @resource
-        render_success(ProductBlueprint.render_as_json(@resource), success_response_key)
-      end
 
       private
 
@@ -185,7 +185,7 @@ module Api
         unless is_store_admin
           render json: {
             success: false,
-            error: "Store is currently in draft mode and not open to the public"
+            error: "Store is currently in draft mode and not open to the public",
           }, status: :forbidden
         end
       end
@@ -195,7 +195,7 @@ module Api
       end
 
       def resource_params
-        params.require(:product).permit(
+        params.expect(product: [
           :name,
           :category_id,
           :status,
@@ -204,26 +204,27 @@ module Api
           :hsn_code,
           images: [],
           delete_image_ids: [],
-          image_order_ids: [], 
-          variants_attributes: [
+          image_order_ids: [],
+          # A list of variants: a JSON array, or the form's index-keyed fields (variants_attributes[0][name]).
+          variants_attributes: [[
             :id,
             :name,
             :sku,
             :price,
             :stock,
             :is_active,
-            :_destroy
-          ]
-        )
+            :_destroy,
+          ]],
+        ])
       end
 
       def set_resource
-        @resource = scoped_collection.friendly.find(params[:id])
+        @resource = scoped_collection.friendly.find(params.expect(:id))
       end
 
       def scoped_collection
         target_org = current_store || Current.store
-        return model_class.none unless target_org.present?
+        return model_class.none if target_org.blank?
 
         scope = model_class.where(org_id: target_org.id)
         is_admin = current_user.present? && current_user.respond_to?(:store_team?) && current_user.store_team?

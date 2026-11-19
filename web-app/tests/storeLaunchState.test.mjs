@@ -107,7 +107,7 @@ describe('LAUNCH-04 — no made-up claims', () => {
   const STOCK_CLAIMS = /millions of shoppers|2,400\+|happy customers|trusted e-commerce destination|member-only discounts|drop in price|prices drop|trusted sellers|personali[sz]ed recommendations/i;
 
   it('sign-in, register, footer and the UI copy carry no invented numbers or features', () => {
-    for (const file of ['src/pages/Auth/Login.tsx', 'src/pages/Auth/Register.tsx', 'src/components/auth/AuthSidePanel.tsx', 'src/components/Footer.tsx', 'src/config/ui.config.ts', 'src/contexts/StorefrontContext.tsx']) {
+    for (const file of ['src/pages/Auth/Login.tsx', 'src/pages/Auth/Register.tsx', 'src/components/auth/AuthSidePanel.tsx', 'src/components/Footer.tsx', 'src/config/ui.config.ts', 'src/contexts/storefrontDefaults.ts']) {
       assert.doesNotMatch(read(file), STOCK_CLAIMS, file);
     }
   });

@@ -2,13 +2,13 @@
 # frozen_string_literal: true
 
 class Organization < ApplicationRecord
-  has_many :orders, foreign_key: :org_id, dependent: :restrict_with_error
-  has_many :users, foreign_key: :org_id, dependent: :destroy
-  has_many :categories, foreign_key: :org_id, dependent: :destroy  
-  has_many :products, foreign_key: :org_id, dependent: :destroy
-  has_many :coupons, foreign_key: :org_id, dependent: :destroy
-  has_many :reviews, foreign_key: :org_id, dependent: :destroy
-  has_many :addresses, foreign_key: :org_id, dependent: :destroy
+  has_many :orders, foreign_key: :org_id, dependent: :restrict_with_error, inverse_of: :organization
+  has_many :users, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
+  has_many :categories, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
+  has_many :products, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
+  has_many :coupons, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
+  has_many :reviews, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
+  has_many :addresses, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
   has_many :collections, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
   has_many :banners, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
   has_many :announcements, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
@@ -72,21 +72,21 @@ class Organization < ApplicationRecord
       "primary" => "#7c3aed",
       "accent" => "#ec4899",
       "secondary" => "#14b8a6",
-      "neutral" => "#171717"
+      "neutral" => "#171717",
     },
     "typography" => {
       "font_family" => "Inter",
-      "heading_font" => "Outfit"
+      "heading_font" => "Outfit",
     },
     # What the homepage shows is arranged by the team in Admin › Online store (HomepageSection).
     "layout" => {
       "banner_style" => "standard",
-      "product_grid_columns" => 4
+      "product_grid_columns" => 4,
     },
     "contact" => {
       "email" => nil,
       "phone" => nil,
-      "address" => nil
+      "address" => nil,
     },
     "legal" => {
       "legal_entity_name" => nil,
@@ -102,18 +102,18 @@ class Organization < ApplicationRecord
         "designation" => "Grievance Officer",
         "email" => nil,
         "phone" => nil,
-        "address" => nil
-      }
+        "address" => nil,
+      },
     },
     "social_links" => {
       "facebook" => nil,
       "twitter" => nil,
       "instagram" => nil,
-      "linkedin" => nil
+      "linkedin" => nil,
     },
     "navigation" => [
       { "label" => "Home", "path" => "/" },
-      { "label" => "Products", "path" => "/products" }
+      { "label" => "Products", "path" => "/products" },
     ],
     "footer" => {
       "about_text" => nil,
@@ -121,14 +121,14 @@ class Organization < ApplicationRecord
       "quick_links" => [
         { "label" => "Home", "path" => "/" },
         { "label" => "Products", "path" => "/products" },
-        { "label" => "Shopping Cart", "path" => "/cart" }
+        { "label" => "Shopping Cart", "path" => "/cart" },
       ],
       "customer_service_links" => [
         { "label" => "Contact Us", "path" => "/contact" },
         { "label" => "Shipping Info", "path" => "/shipping" },
-        { "label" => "Returns", "path" => "/returns" }
-      ]
-    }
+        { "label" => "Returns", "path" => "/returns" },
+      ],
+    },
   }.freeze
 
   DEFAULT_BUSINESS_SETTINGS = {
@@ -149,7 +149,7 @@ class Organization < ApplicationRecord
     "cod_max_order_value" => nil,
     # Staff who receive new-order, payment-review and return emails (up to 5 addresses).
     # Empty means the store's support email is used.
-    "order_notification_emails" => []
+    "order_notification_emails" => [],
   }.freeze
 
   STATUSES = %w[draft published].freeze
@@ -351,7 +351,7 @@ class Organization < ApplicationRecord
         return_window_days: eff_biz["return_window_days"].to_i,
         cash_on_delivery: CashOnDelivery.enabled?(self),
         cod_max_order_value: (decimal_setting(eff_biz["cod_max_order_value"]) if eff_biz["cod_max_order_value"].present?),
-      }
+      },
     }
   end
 
@@ -439,7 +439,7 @@ class Organization < ApplicationRecord
     end
 
     # Theme allowlist
-    if storefront_config["theme"].present? && !ALLOWED_THEMES.include?(storefront_config["theme"].to_s)
+    if storefront_config["theme"].present? && ALLOWED_THEMES.exclude?(storefront_config["theme"].to_s)
       errors.add(:storefront_config, "theme must be one of: #{ALLOWED_THEMES.join(', ')}")
     end
 
@@ -464,10 +464,10 @@ class Organization < ApplicationRecord
       unless typo.is_a?(Hash)
         errors.add(:storefront_config, "typography must be an object")
       else
-        if typo["font_family"].present? && !ALLOWED_FONTS.include?(typo["font_family"].to_s)
+        if typo["font_family"].present? && ALLOWED_FONTS.exclude?(typo["font_family"].to_s)
           errors.add(:storefront_config, "typography.font_family must be one of: #{ALLOWED_FONTS.join(', ')}")
         end
-        if typo["heading_font"].present? && !ALLOWED_HEADING_FONTS.include?(typo["heading_font"].to_s)
+        if typo["heading_font"].present? && ALLOWED_HEADING_FONTS.exclude?(typo["heading_font"].to_s)
           errors.add(:storefront_config, "typography.heading_font must be one of: #{ALLOWED_HEADING_FONTS.join(', ')}")
         end
       end
@@ -476,10 +476,10 @@ class Organization < ApplicationRecord
     # Layout validation
     if (layout = storefront_config["layout"]).present?
       if layout.is_a?(Hash)
-        if layout["banner_style"].present? && !ALLOWED_BANNER_STYLES.include?(layout["banner_style"].to_s)
+        if layout["banner_style"].present? && ALLOWED_BANNER_STYLES.exclude?(layout["banner_style"].to_s)
           errors.add(:storefront_config, "layout.banner_style must be one of: #{ALLOWED_BANNER_STYLES.join(', ')}")
         end
-        if layout["product_grid_columns"].present? && !ALLOWED_GRID_COLUMNS.include?(layout["product_grid_columns"].to_i)
+        if layout["product_grid_columns"].present? && ALLOWED_GRID_COLUMNS.exclude?(layout["product_grid_columns"].to_i)
           errors.add(:storefront_config, "layout.product_grid_columns must be 3 or 4")
         end
       end
@@ -524,7 +524,7 @@ class Organization < ApplicationRecord
       unless legal.is_a?(Hash)
         errors.add(:storefront_config, "legal must be an object")
       else
-        if legal["entity_structure"].present? && !ALLOWED_ENTITY_STRUCTURES.include?(legal["entity_structure"].to_s)
+        if legal["entity_structure"].present? && ALLOWED_ENTITY_STRUCTURES.exclude?(legal["entity_structure"].to_s)
           errors.add(:storefront_config, "legal.entity_structure must be one of: #{ALLOWED_ENTITY_STRUCTURES.join(', ')}")
         end
 
@@ -598,7 +598,7 @@ class Organization < ApplicationRecord
       errors.add(:business_settings, "tax_rate must be an official GST rate (0, 0.0025, 0.015, 0.03, 0.05, 0.18 or 0.40)")
     end
 
-    if business_settings["shipping_tax_method"].present? && !GstCalculator::SHIPPING_TAX_METHODS.include?(business_settings["shipping_tax_method"].to_s)
+    if business_settings["shipping_tax_method"].present? && GstCalculator::SHIPPING_TAX_METHODS.exclude?(business_settings["shipping_tax_method"].to_s)
       errors.add(:business_settings, "shipping_tax_method must be one of #{GstCalculator::SHIPPING_TAX_METHODS.join(', ')}")
     end
 

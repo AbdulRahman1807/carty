@@ -36,10 +36,10 @@ module Api
               id: org.id,
               name: org.name,
               slug: org.slug,
-              status: org.status
+              status: org.status,
             },
-            storefront_config: org.public_storefront_config
-          }
+            storefront_config: org.public_storefront_config,
+          },
         }, status: :ok
       end
 
@@ -54,13 +54,13 @@ module Api
               name: org.name,
               slug: org.slug,
               status: org.status,
-              is_active: org.is_active
+              is_active: org.is_active,
             },
             storefront_config: org.effective_storefront_config,
             business_settings: org.effective_business_settings,
             tax_registration: tax_registration_for(org),
             branding: branding_for(org),
-          }
+          },
         }, status: :ok
       end
 
@@ -95,7 +95,7 @@ module Api
                                   changes: { "storefront_config.#{params[:asset]}" => { "from" => previous, "to" => nil } })
           end
         end
-        render json: { success: true, message: "#{params[:asset].capitalize} removed", data: { branding: branding_for(org.reload) } }, status: :ok
+        render json: { success: true, message: "#{params[:asset].capitalize} removed", data: { branding: branding_for(org.reload) } }, status: :ok # rubocop:disable Rails/StrongParametersExpect -- a route segment checked above
       end
 
       # PATCH/PUT /api/v1/admin/storefront/config
@@ -104,12 +104,13 @@ module Api
 
         # The visual theme is maintained in the repo (config/themes, store:apply_theme), not
         # from the admin panel, so a client can't break the store's design by accident.
-        theme_keys = params[:storefront_config].respond_to?(:keys) ? (params[:storefront_config].keys.map(&:to_s) & StoreTheme::KEYS) : []
+        # Only the key names are read, to refuse theme changes; nothing here is saved.
+        theme_keys = params[:storefront_config].respond_to?(:keys) ? (params[:storefront_config].keys.map(&:to_s) & StoreTheme::KEYS) : [] # rubocop:disable Rails/StrongParametersExpect -- key names only
         if theme_keys.any?
           return render json: {
             success: false,
             error: "The store's theme (#{theme_keys.join(', ')}) is managed by its developer and can't be changed here.",
-          }, status: :unprocessable_entity
+          }, status: :unprocessable_content
         end
 
         before = settings_snapshot(org)
@@ -135,7 +136,7 @@ module Api
           return render json: {
             success: false,
             errors: ["The store's status can't be changed here. Use publish or unpublish."],
-          }, status: :unprocessable_entity
+          }, status: :unprocessable_content
         end
 
         saved = Organization.transaction do
@@ -156,19 +157,19 @@ module Api
                 name: org.name,
                 slug: org.slug,
                 status: org.status,
-                is_active: org.is_active
+                is_active: org.is_active,
               },
               storefront_config: org.effective_storefront_config,
               business_settings: org.effective_business_settings,
               tax_registration: tax_registration_for(org),
               branding: branding_for(org),
-            }
+            },
           }, status: :ok
         else
           render json: {
             success: false,
-            errors: org.errors.full_messages
-          }, status: :unprocessable_entity
+            errors: org.errors.full_messages,
+          }, status: :unprocessable_content
         end
       end
 
@@ -181,8 +182,8 @@ module Api
           return render json: {
             success: false,
             error: "Merchant legal disclosures required before publishing storefront. Missing: #{missing.join(', ')}",
-            missing_fields: missing
-          }, status: :unprocessable_entity
+            missing_fields: missing,
+          }, status: :unprocessable_content
         end
 
         Organization.transaction do
@@ -199,9 +200,9 @@ module Api
               name: org.name,
               slug: org.slug,
               status: org.status,
-              is_active: org.is_active
-            }
-          }
+              is_active: org.is_active,
+            },
+          },
         }, status: :ok
       end
 
@@ -222,9 +223,9 @@ module Api
               name: org.name,
               slug: org.slug,
               status: org.status,
-              is_active: org.is_active
-            }
-          }
+              is_active: org.is_active,
+            },
+          },
         }, status: :ok
       end
 
@@ -244,7 +245,7 @@ module Api
       end
 
       def branding_error(message)
-        render json: { success: false, error: message }, status: :unprocessable_entity
+        render json: { success: false, error: message }, status: :unprocessable_content
       end
 
       # What the activity log compares before and after a settings change: the values the store
@@ -272,9 +273,9 @@ module Api
         if action_name.in?(%w[publish unpublish]) && !current_user.email_verified?
           render json: {
             success: false,
-            error: "Email verification required before publishing this storefront"
+            error: "Email verification required before publishing this storefront",
           }, status: :forbidden
-          return
+          nil
         end
       end
 
@@ -295,7 +296,7 @@ module Api
       end
 
       def storefront_config_params
-        params.require(:storefront_config).permit(
+        params.expect(storefront_config: [
           :store_name,
           :tagline,
           :description,
@@ -314,22 +315,23 @@ module Api
               :designation,
               :email,
               :phone,
-              :address
-            ]
+              :address,
+            ],
           ],
           social_links: [:facebook, :twitter, :instagram, :linkedin],
-          navigation: [:label, :path],
+          # Lists of links ({ label, path } each).
+          navigation: [[:label, :path]],
           footer: [
             :about_text,
             :copyright_text,
-            quick_links: [:label, :path],
-            customer_service_links: [:label, :path]
-          ]
-        )
+            quick_links: [[:label, :path]],
+            customer_service_links: [[:label, :path]],
+          ],
+        ])
       end
 
       def business_settings_params
-        params.require(:business_settings).permit(
+        params.expect(business_settings: [
           :shipping_flat_rate,
           :free_shipping_threshold,
           :remote_surcharge,
@@ -343,8 +345,8 @@ module Api
           :return_window_days,
           :cod_enabled,
           :cod_max_order_value,
-          order_notification_emails: []
-        )
+          order_notification_emails: [],
+        ])
       end
     end
   end

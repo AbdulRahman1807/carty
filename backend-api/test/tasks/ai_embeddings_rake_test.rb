@@ -19,7 +19,7 @@ class AiEmbeddingsRakeTest < ActiveJob::TestCase
     # Clean test products to ensure controlled assertions
     Product.where("name LIKE ?", "Rake Test%").destroy_all
 
-    @p1 = Product.create!(
+    @p_1 = Product.create!(
       name: "Rake Test Product Alpha",
       status: "active",
       organization: @org,
@@ -27,7 +27,7 @@ class AiEmbeddingsRakeTest < ActiveJob::TestCase
       variants_attributes: [{ name: "Alpha", sku: "RK-ALP-01", price: 10, stock: 5 }]
     )
 
-    @p2 = Product.create!(
+    @p_2 = Product.create!(
       name: "Rake Test Product Beta",
       status: "active",
       organization: @org,
@@ -82,9 +82,9 @@ class AiEmbeddingsRakeTest < ActiveJob::TestCase
 
   test "ai:embeddings:backfill skips already synced products" do
     # Mark @p1 as synced
-    @p1.update_columns(
+    @p_1.update_columns(
       embedding: Array.new(384) { 0.1 },
-      embedding_source_hash: @p1.calculate_embedding_source_hash,
+      embedding_source_hash: @p_1.calculate_embedding_source_hash,
       embedded_at: Time.current
     )
 

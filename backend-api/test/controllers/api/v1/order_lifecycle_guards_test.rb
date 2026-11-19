@@ -14,7 +14,7 @@ module Api
         @headers = auth_headers_for(@user)
         @admin_headers = auth_headers_for(@admin)
         @address = { full_name: "John Doe", email: "john@example.com", phone: "9876543210",
-                     address: "123 MG Road", city: "Bengaluru", state: "Karnataka", zip_code: "560001" }
+                     address: "123 MG Road", city: "Bengaluru", state: "Karnataka", zip_code: "560001", }
       end
 
       def place_order(quantity: 1, headers: @headers, extra_headers: {})

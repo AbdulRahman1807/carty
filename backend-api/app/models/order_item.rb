@@ -14,8 +14,8 @@ class OrderItem < ApplicationRecord
   before_validation :copy_product_name
   before_save :calculate_total
   before_destroy :prevent_item_destruction_when_locked
-  after_save :update_order_totals
   after_destroy :update_order_totals
+  after_save :update_order_totals
 
   def variant_name
     if order&.pricing_details.present?
@@ -55,7 +55,7 @@ class OrderItem < ApplicationRecord
   end
 
   def prevent_item_mutation_when_locked
-    return unless order&.persisted? && order&.financial_locked?
+    return unless order&.persisted? && order.financial_locked?
 
     protected_attrs = %w[price quantity total product_id product_variant_id product_name]
     decimal_attrs = %w[price total]

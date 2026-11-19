@@ -55,7 +55,7 @@ class PricingService
           product_description: item[:product_description] || item["product_description"] || variant&.product&.description,
           price: price_bd,
           quantity: qty,
-          total: line_total_bd
+          total: line_total_bd,
         }
       end
 
@@ -89,7 +89,7 @@ class PricingService
           discount_amount: discount_bd,
           eligible_subtotal: validation.eligible_subtotal,
           max_discount: applied_coupon.max_discount,
-          min_subtotal: applied_coupon.min_subtotal
+          min_subtotal: applied_coupon.min_subtotal,
         }
       elsif discount.present?
         # Direct discount passed (used when recalculating historical orders or explicit service calls)
@@ -103,17 +103,14 @@ class PricingService
               code: coupon_target.code,
               discount_type: coupon_target.discount_type,
               discount_value: coupon_target.discount_value,
-              discount_amount: discount_bd
+              discount_amount: discount_bd,
             }
             applied_coupon = coupon_target
           end
         end
       end
 
-      # 3. Taxable amount
-      # Tax is calculated on the net taxable amount (subtotal - discount)
-      # ensuring customers are only taxed on the actual discounted merchandise value.
-      taxable_amount_bd = [subtotal_bd - discount_bd, BigDecimal("0.00")].max
+      # 3. Tax is charged on the discounted amount: GstCalculator takes the discount (step 5).
 
       store = organization || (defined?(Current) ? Current.store : nil)
 
@@ -148,7 +145,7 @@ class PricingService
             gross: it[:total],
             rate: it[:gst_rate],
             hsn_code: it[:hsn_code],
-            discount_eligible: discount_eligible_indexes.nil? || discount_eligible_indexes.include?(i)
+            discount_eligible: discount_eligible_indexes.nil? || discount_eligible_indexes.include?(i),
           }
         },
         discount: discount_bd,
@@ -218,9 +215,8 @@ class PricingService
     def calculate_order(order)
       items = if order.order_items.loaded?
         in_memory = order.order_items.reject(&:marked_for_destruction?)
-        if in_memory.any?(&:new_record?)
-          in_memory
-        elsif order.persisted?
+        # Unsaved items only exist in memory; otherwise the saved order's items are read afresh.
+        if order.persisted? && in_memory.none?(&:new_record?)
           order.order_items.reload.to_a
         else
           in_memory
@@ -239,7 +235,7 @@ class PricingService
           price: item.price,
           quantity: item.quantity,
           gst_rate: item.gst_rate,
-          hsn_code: item.hsn_code
+          hsn_code: item.hsn_code,
         }
       end
 

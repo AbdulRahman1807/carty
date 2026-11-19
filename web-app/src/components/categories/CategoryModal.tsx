@@ -4,8 +4,10 @@ import {
   X, Pencil, Check,
   Eye, Folder, AlertCircle
 } from "lucide-react";
+import type { CategoryPayload } from "../../api/category";
 
-type Category = {
+/** The category as the form edits it. */
+export type CategoryFormValues = {
   id?: number;
   name: string;
   slug?: string;
@@ -15,7 +17,7 @@ type Category = {
   images: string[];
 };
 
-export const categorySchema = z.object({
+const categorySchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
   is_active: z.boolean(),
   sort_order: z.union([z.number().min(0), z.literal("")]).optional(),
@@ -65,10 +67,10 @@ const selectCls = (hasError = false) =>
     : "border-slate-200 focus:ring-primary-100 focus:border-primary-400"}`;
 
 interface Props {
-  category: Category | null;
+  category: CategoryFormValues | null;
   isOpen: boolean;
   onClose: () => void;
-  onSave?: (updated: any) => void;
+  onSave?: (payload: CategoryPayload) => void;
   categories?: { id: number; name: string }[];
   initialMode?: "view" | "edit";
 }
@@ -82,10 +84,10 @@ export default function CategoryModal({
   initialMode = "view"
 }: Props) {
   const [mode, setMode] = useState<"view" | "edit">(initialMode);
-  const [draft, setDraft] = useState<Category | null>(null);
+  const [draft, setDraft] = useState<CategoryFormValues | null>(null);
   const [errors, setErrors] = useState<CategoryErrors>({});
   const [newFiles, setNewFiles] = useState<File[]>([]);
-  const inputRefs = useRef<Record<string, any>>({});
+  const inputRefs = useRef<Record<string, HTMLInputElement | HTMLSelectElement | null>>({});
 
   const isEdit = mode === "edit";
 
@@ -107,7 +109,7 @@ export default function CategoryModal({
     onClose();
   };
 
-  const set = <K extends keyof Category,>(key: K, val: Category[K]) => {
+  const set = <K extends keyof CategoryFormValues,>(key: K, val: CategoryFormValues[K]) => {
     setDraft(p => p ? { ...p, [key]: val } : p);
   };
 
@@ -118,7 +120,7 @@ export default function CategoryModal({
       setErrors(parsed.error.flatten().fieldErrors);
       return;
     }
-    const payload = {
+    const payload: CategoryPayload = {
       name: draft.name,
       parent_id: draft.parent_id ?? null,
       is_active: draft.is_active,
@@ -230,7 +232,7 @@ export default function CategoryModal({
                         <option value="active">Active</option>
                         <option value="inactive">Inactive</option>
                       </select>
-                      <FieldError error={errors.is_active as any} />
+                      <FieldError error={errors.is_active} />
                     </div>
                   ) : (
                     <div className="mt-2">
@@ -276,7 +278,7 @@ export default function CategoryModal({
               {isEdit ? (
                 <div>
                   <select
-                    ref={(el) => (inputRefs.current.parent_id = el as any)}
+                    ref={(el) => { inputRefs.current.parent_id = el; }}
                     value={draft.parent_id ?? ""}
                     onChange={e => set("parent_id", e.target.value ? Number(e.target.value) : null)}
                     className={selectCls(!!errors.parent_id)}

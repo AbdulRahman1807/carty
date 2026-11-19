@@ -139,8 +139,8 @@ export async function sendChatMessage({
       error: responseData?.message || (typeof responseData?.error === 'string' ? responseData.error : 'Unexpected response structure'),
       errorType: 'general'
     };
-  } catch (err: any) {
-    if (axios.isCancel(err) || err?.name === 'CanceledError' || err?.name === 'AbortError') {
+  } catch (err: unknown) {
+    if (axios.isCancel(err) || (err instanceof Error && (err.name === 'CanceledError' || err.name === 'AbortError'))) {
       return {
         success: false,
         error: 'Request was cancelled',
@@ -148,9 +148,11 @@ export async function sendChatMessage({
       };
     }
 
-    if (axios.isAxiosError(err)) {
+    if (axios.isAxiosError<{ error?: string | { message?: string }; message?: string }>(err)) {
       const status = err.response?.status;
-      const respData = err.response?.data as any;
+      const respData = err.response?.data;
+      const serverError = respData?.error;
+      const serverMessage = typeof serverError === 'string' ? serverError : serverError?.message;
 
       if (status === 429) {
         // Parse Retry-After header or default to 60s
@@ -159,7 +161,7 @@ export async function sendChatMessage({
 
         return {
           success: false,
-          error: respData?.error?.message || 'Too many questions asked in a short period. Please wait a moment.',
+          error: serverMessage || 'Too many questions asked in a short period. Please wait a moment.',
           errorType: 'rate_limit',
           retryAfterSeconds: Number.isFinite(retrySeconds) && retrySeconds > 0 ? retrySeconds : 60
         };
@@ -168,7 +170,7 @@ export async function sendChatMessage({
       if (status === 503) {
         return {
           success: false,
-          error: respData?.error || 'The AI Shopping Assistant is temporarily unavailable. Please try again later.',
+          error: serverMessage || 'The AI Shopping Assistant is temporarily unavailable. Please try again later.',
           errorType: 'service_unavailable'
         };
       }
@@ -176,7 +178,7 @@ export async function sendChatMessage({
       if (status === 404) {
         return {
           success: false,
-          error: respData?.error || 'Store catalog could not be found.',
+          error: serverMessage || 'Store catalog could not be found.',
           errorType: 'store_not_found'
         };
       }
@@ -184,15 +186,14 @@ export async function sendChatMessage({
       if (status === 400) {
         return {
           success: false,
-          error: respData?.error || 'Invalid message format.',
+          error: serverMessage || 'Invalid message format.',
           errorType: 'validation'
         };
       }
 
-      const backendMsg = respData?.error || respData?.message || err.message;
       return {
         success: false,
-        error: typeof backendMsg === 'string' ? backendMsg : 'Unable to complete your request at this time.',
+        error: serverMessage || respData?.message || 'Unable to complete your request at this time.',
         errorType: 'general'
       };
     }

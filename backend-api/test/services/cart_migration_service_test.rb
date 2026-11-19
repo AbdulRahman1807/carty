@@ -14,7 +14,7 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
     @variant = product_variants(:tshirt_medium)
     @variant.update_columns(stock: 20, price: 29.99)
 
-    @variant2 = ProductVariant.find_or_create_by!(sku: "TEE-L") do |v|
+    @variant_2 = ProductVariant.find_or_create_by!(sku: "TEE-L") do |v|
       v.product = @product
       v.name = "Large"
       v.price = 34.99
@@ -37,7 +37,7 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
       category: @other_category,
       status: "active",
       variants_attributes: [
-        { name: "Small", price: 19.99, stock: 10, sku: "OTHER-S", is_active: true }
+        { name: "Small", price: 19.99, stock: 10, sku: "OTHER-S", is_active: true },
       ]
     )
 
@@ -48,7 +48,7 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
     result = CartMigrationService.migrate_guest_cart(
       cart: @cart,
       items: [
-        { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
+        { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
       ],
       migration_id: "mig_test_1"
     )
@@ -78,7 +78,7 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
     result = CartMigrationService.migrate_guest_cart(
       cart: @cart,
       items: [
-        { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
+        { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
       ],
       migration_id: "mig_test_merge_existing"
     )
@@ -95,7 +95,7 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
       cart: @cart,
       items: [
         { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
-        { product_id: @product.id, product_variant_id: @variant2.id, quantity: 1 }
+        { product_id: @product.id, product_variant_id: @variant_2.id, quantity: 1 },
       ],
       migration_id: "mig_test_multi_variant"
     )
@@ -114,8 +114,8 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
           product_variant_id: @variant.id,
           quantity: 2,
           price: 0.01,
-          total: 0.02
-        }
+          total: 0.02,
+        },
       ],
       migration_id: "mig_test_price_override"
     )
@@ -133,7 +133,7 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
     first_result = CartMigrationService.migrate_guest_cart(
       cart: @cart,
       items: [
-        { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
+        { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
       ],
       migration_id: mig_id
     )
@@ -147,7 +147,7 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
     second_result = CartMigrationService.migrate_guest_cart(
       cart: @cart,
       items: [
-        { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
+        { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
       ],
       migration_id: mig_id
     )
@@ -162,7 +162,7 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
     result = CartMigrationService.migrate_guest_cart(
       cart: @cart,
       items: [
-        { product_id: @other_product.id, product_variant_id: @other_variant.id, quantity: 1 }
+        { product_id: @other_product.id, product_variant_id: @other_variant.id, quantity: 1 },
       ],
       migration_id: "mig_test_cross_tenant"
     )
@@ -179,7 +179,7 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
     result = CartMigrationService.migrate_guest_cart(
       cart: @cart,
       items: [
-        { product_id: @product.id, product_variant_id: @other_variant.id, quantity: 1 }
+        { product_id: @product.id, product_variant_id: @other_variant.id, quantity: 1 },
       ],
       migration_id: "mig_test_mismatched_variant"
     )
@@ -197,7 +197,7 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
     result = CartMigrationService.migrate_guest_cart(
       cart: @cart,
       items: [
-        { product_id: @product.id, product_variant_id: @variant.id, quantity: 5 }
+        { product_id: @product.id, product_variant_id: @variant.id, quantity: 5 },
       ],
       migration_id: "mig_test_stock_cap"
     )
@@ -220,7 +220,7 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
     result = CartMigrationService.migrate_guest_cart(
       cart: @cart,
       items: [
-        { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
+        { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
       ],
       migration_id: "mig_test_out_of_stock"
     )
@@ -237,7 +237,7 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
       cart: @cart,
       items: [
         { product_id: @product.id, product_variant_id: @variant.id, quantity: 0 },
-        { product_id: @product.id, product_variant_id: @variant.id, quantity: -5 }
+        { product_id: @product.id, product_variant_id: @variant.id, quantity: -5 },
       ],
       migration_id: "mig_test_invalid_quantity"
     )
@@ -266,7 +266,7 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
       cart: @cart,
       items: [
         { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
-        { product_id: @product.id, product_variant_id: @variant.id, quantity: 3 }
+        { product_id: @product.id, product_variant_id: @variant.id, quantity: 3 },
       ],
       migration_id: "mig_test_aggregate_duplicates"
     )
@@ -284,7 +284,7 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
     result = CartMigrationService.migrate_guest_cart(
       cart: @cart,
       items: [
-        { product_id: @product.id, product_variant_id: @variant.id, quantity: 3 }
+        { product_id: @product.id, product_variant_id: @variant.id, quantity: 3 },
       ],
       migration_id: "mig_test_metadata"
     )
@@ -331,17 +331,17 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
   test "concurrent migration requests for identical migration_id do not duplicate quantities" do
     mig_id = "mig_concurrency_#{SecureRandom.hex(6)}"
     items = [
-      { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
+      { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
     ]
 
     t1_holding_lock = Concurrent::Event.new
     t2_invoked = Concurrent::Event.new
     results = Concurrent::Array.new
 
-    t1 = Thread.new do
+    t_1 = Thread.new do
       ActiveRecord::Base.connection_pool.with_connection do
-        cart1 = Cart.find(@cart.id)
-        cart1.define_singleton_method(:with_lock) do |&block|
+        cart_1 = Cart.find(@cart.id)
+        cart_1.define_singleton_method(:with_lock) do |&block|
           super() do
             t1_holding_lock.set
             t2_invoked.wait(5)
@@ -350,27 +350,27 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
         end
 
         results << CartMigrationService.migrate_guest_cart(
-          cart: cart1,
+          cart: cart_1,
           items: items,
           migration_id: mig_id
         )
       end
     end
 
-    t2 = Thread.new do
+    t_2 = Thread.new do
       ActiveRecord::Base.connection_pool.with_connection do
         t1_holding_lock.wait(5)
-        cart2 = Cart.find(@cart.id)
+        cart_2 = Cart.find(@cart.id)
         t2_invoked.set
         results << CartMigrationService.migrate_guest_cart(
-          cart: cart2,
+          cart: cart_2,
           items: items,
           migration_id: mig_id
         )
       end
     end
 
-    [t1, t2].each(&:join)
+    [t_1, t_2].each(&:join)
 
     assert_equal 2, results.size
     assert results.all?(&:success), "All concurrent requests should succeed (one original, one reused)"

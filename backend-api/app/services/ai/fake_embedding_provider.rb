@@ -10,6 +10,7 @@ module Ai
     attr_accessor :dimensions, :responses, :calls, :error_to_raise, :default_vector, :model_id
 
     def initialize(dimensions: ::Ai::Configuration::DEFAULT_EMBEDDING_DIMENSIONS, default_vector: nil, model_id: "fake-embedding-v1")
+      super()
       @dimensions = dimensions
       @model_id = model_id
       @default_vector = default_vector || Array.new(dimensions) { |i| ((i + 1) * 0.0001).round(6) }

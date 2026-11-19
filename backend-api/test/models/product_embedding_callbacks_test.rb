@@ -132,14 +132,14 @@ class ProductEmbeddingCallbacksTest < ActiveJob::TestCase
 
   test "category renaming enqueues job for all active products in that category" do
     cat = Category.create!(name: "Activewear", organization: @org)
-    product1 = Product.create!(
+    Product.create!(
       name: "Sports Bra",
       status: "active",
       organization: @org,
       category: cat,
       variants_attributes: [{ name: "S", sku: "SB-S", price: 30, stock: 5 }]
     )
-    product2 = Product.create!(
+    Product.create!(
       name: "Yoga Mat",
       status: "active",
       organization: @org,

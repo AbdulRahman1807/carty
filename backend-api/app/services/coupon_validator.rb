@@ -125,7 +125,7 @@ class CouponValidator
     private
 
     def find_coupon(code, organization)
-      return nil unless organization.present?
+      return nil if organization.blank?
 
       normalized_code = code.to_s.strip.upcase
       Coupon.where(org_id: organization.id).find_by(code: normalized_code)

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { useStorefront } from '../contexts/StorefrontContext';
+import { useStorefront } from '../contexts/useStorefront';
 import StoreLink from './ui/StoreLink';
 
 const DISMISSED_KEY = 'carty_dismissed_announcement';

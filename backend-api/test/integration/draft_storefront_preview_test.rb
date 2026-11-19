@@ -76,7 +76,7 @@ class DraftStorefrontPreviewTest < ActionDispatch::IntegrationTest
         as: :json
 
     assert_response :success
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     products = json["data"]["data"]
     assert_equal 1, products.length
     assert_equal "Alpha Jacket", products.first["name"]
@@ -88,7 +88,7 @@ class DraftStorefrontPreviewTest < ActionDispatch::IntegrationTest
         as: :json
 
     assert_response :success
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     products = json["data"]["data"]
     assert_equal 1, products.length
     assert_equal "Alpha Jacket", products.first["name"]
@@ -100,7 +100,7 @@ class DraftStorefrontPreviewTest < ActionDispatch::IntegrationTest
     get api_v1_products_url, headers: headers, as: :json
 
     assert_response :success
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     products = json["data"]["data"]
     assert_equal 1, products.length
     assert_equal "Alpha Jacket", products.first["name"]
@@ -112,7 +112,7 @@ class DraftStorefrontPreviewTest < ActionDispatch::IntegrationTest
     get api_v1_products_url, headers: headers, as: :json
 
     assert_response :success
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     products = json["data"]["data"]
     assert_equal 1, products.length
     assert_equal "Alpha Jacket", products.first["name"]
@@ -123,13 +123,13 @@ class DraftStorefrontPreviewTest < ActionDispatch::IntegrationTest
     # Attempt via query param
     get api_v1_products_url(preview_tenant_slug: @org_a.slug), as: :json
     assert_response :not_found
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_match(/store not found/i, json["error"])
 
     # Attempt via header
     get api_v1_products_url, headers: { "X-Preview-Tenant-Slug" => @org_a.slug }, as: :json
     assert_response :not_found
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_match(/store not found/i, json["error"])
   end
 
@@ -139,7 +139,7 @@ class DraftStorefrontPreviewTest < ActionDispatch::IntegrationTest
     get api_v1_products_url, headers: headers, as: :json
 
     assert_response :not_found
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_match(/store not found/i, json["error"])
 
     # Attempt via query param
@@ -148,7 +148,7 @@ class DraftStorefrontPreviewTest < ActionDispatch::IntegrationTest
         as: :json
 
     assert_response :not_found
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_match(/store not found/i, json["error"])
   end
 
@@ -158,7 +158,7 @@ class DraftStorefrontPreviewTest < ActionDispatch::IntegrationTest
     get api_v1_products_url, headers: headers, as: :json
 
     assert_response :not_found
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_match(/store not found/i, json["error"])
   end
 
@@ -168,7 +168,7 @@ class DraftStorefrontPreviewTest < ActionDispatch::IntegrationTest
     get api_v1_products_url, headers: { "X-Tenant-Slug" => @org_c.slug }, as: :json
 
     assert_response :success
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     products = json["data"]["data"]
     assert_equal 1, products.length
     assert_equal "Gamma Sneakers", products.first["name"]
@@ -179,7 +179,7 @@ class DraftStorefrontPreviewTest < ActionDispatch::IntegrationTest
     get api_v1_products_url, headers: { "X-Tenant-Slug" => @org_a.slug }, as: :json
 
     assert_response :forbidden
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_match(/draft mode/i, json["error"])
   end
 

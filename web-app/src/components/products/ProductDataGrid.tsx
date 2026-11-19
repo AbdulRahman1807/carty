@@ -1,28 +1,8 @@
 import { DataGrid, GridColDef } from "@mui/x-data-grid";
 import { Edit, Trash2, Package } from "lucide-react";
-import { firstImage, ImageLike, thumbnailUrl } from '../../utils/images';
+import { firstImage, thumbnailUrl } from '../../utils/images';
 import { formatPaise, toPaise } from "../../lib/money";
-
-type Product = {
-    id: number;
-    name: string;
-    slug: string;
-    description?: string;
-    status: string;
-    category?: {
-        id: number;
-        name: string;
-    };
-    variants?: Array<{
-        id: number;
-        sku: string;
-        price: number;
-        stock: number;
-    }>;
-    images?: ImageLike[];
-    image_url?: string;
-    created_at: string;
-};
+import type { Product } from "../../types/product";
 
 type Props = {
     rows: Product[];
@@ -55,7 +35,7 @@ export default function ProductDataGrid({
 
     const showPagination = rowCount > pageSize;
 
-    const columns: GridColDef[] = [
+    const columns: GridColDef<Product>[] = [
         {
             field: "serial",
             headerName: "S.No",
@@ -141,8 +121,8 @@ export default function ProductDataGrid({
                 const variants = row.variants || [];
                 if (!variants.length) return 0;
 
-                const prices = variants.map((v: any) => Number(v.price));
-                return Math.min(...prices);
+                // In paise, so the column sorts exactly.
+                return Math.min(...variants.map((v) => toPaise(v.price)));
             },
             renderCell: (params) => {
                 const variants = params.row?.variants;
@@ -151,7 +131,7 @@ export default function ProductDataGrid({
                     return <span className="text-neutral-400">N/A</span>;
                 }
 
-                const prices: number[] = variants?.map((v: any) => toPaise(v.price)) || [];
+                const prices = variants.map((v) => toPaise(v.price));
                 const min = Math.min(...prices);
                 const max = Math.max(...prices);
 
@@ -174,7 +154,7 @@ export default function ProductDataGrid({
             valueGetter: (_value, row) => {
                 const variants = row.variants || [];
                 return variants.reduce(
-                    (sum: number, v: any) => sum + Number(v.stock || 0),
+                    (sum, v) => sum + Number(v.stock || 0),
                     0
                 );
             },
@@ -182,7 +162,7 @@ export default function ProductDataGrid({
                 const variants = params.row.variants || [];
 
                 const totalStock = variants.reduce(
-                    (sum: number, v: any) => sum + Number(v.stock || 0),
+                    (sum, v) => sum + Number(v.stock || 0),
                     0
                 );
 

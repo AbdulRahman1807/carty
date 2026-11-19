@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { Eye } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth } from '../contexts/useAuth';
 import { ROUTES } from '../config/routes.constants';
 
 /**

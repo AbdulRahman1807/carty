@@ -13,6 +13,7 @@ import {
 import { toast } from 'react-toastify/unstyled';
 import { storefrontApi } from '../../api/storefront';
 import { PaymentStatus } from '../../types/storefront';
+import { apiErrorMessage } from '../../utils/apiError';
 
 /**
  * Read-only payment gateway status. Razorpay keys are deployment configuration: they are set
@@ -28,7 +29,7 @@ export default function AdminPaymentSettings({ embedded = false }: { embedded?: 
     try {
       setStatus(await storefrontApi.getPaymentStatus());
     } catch (err) {
-      const message = (err as { response?: { data?: { error?: string } } }).response?.data?.error || 'Failed to load payment status';
+      const message = apiErrorMessage(err, 'Failed to load payment status');
       toast.error(message, { toastId: `payment-status-${message}` });
     } finally {
       setLoading(false);

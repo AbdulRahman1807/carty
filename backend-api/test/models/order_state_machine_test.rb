@@ -36,7 +36,7 @@ class OrderStateMachineTest < ActiveSupport::TestCase
 
     events = order.order_fulfillment_events.order(:id).last(3)
     assert_equal %w[processing shipped delivered], events.map(&:event_type)
-    assert_equal [%w[confirmed processing], %w[processing shipped], %w[shipped delivered]], events.map { |e| [e.from_status, e.to_status] }
+    assert_equal([%w[confirmed processing], %w[processing shipped], %w[shipped delivered]], events.map { |e| [e.from_status, e.to_status] })
     assert_equal [@staff] * 3, events.map(&:user)
     assert_equal "Packing", events.first.notes
     assert_equal "TRK1", events.second.metadata["tracking_number"]

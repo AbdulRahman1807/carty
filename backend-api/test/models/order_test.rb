@@ -96,7 +96,7 @@ class OrderTest < ActiveSupport::TestCase
         "tax" => 16.2,
         "total" => 156.2,
         "tax_details" => { "rate" => 0.18 },
-        "shipping_details" => { "rule_applied" => "standard_flat_rate" }
+        "shipping_details" => { "rule_applied" => "standard_flat_rate" },
       }
     )
 
@@ -138,14 +138,14 @@ class OrderTest < ActiveSupport::TestCase
         "tax" => 18.0,
         "total" => 168.0,
         "tax_details" => { "rate" => 0.18 },
-        "shipping_details" => { "rule_applied" => "standard_flat_rate" }
+        "shipping_details" => { "rule_applied" => "standard_flat_rate" },
       }
     )
 
     # Store changes business settings (e.g., shipping rate jumps from 50 to 150, tax rate changes to 28%)
     @org.update!(business_settings: {
       "shipping_flat_rate" => 150.0,
-      "tax_rate" => 0.40
+      "tax_rate" => 0.40,
     })
 
     # Saving or updating the historical order must NOT reprice it using the new settings
@@ -287,7 +287,7 @@ class OrderTest < ActiveSupport::TestCase
         "tax" => 16.2,
         "total" => 156.2,
         "tax_details" => { "rate" => 0.18 },
-        "shipping_details" => { "rule_applied" => "standard_flat_rate" }
+        "shipping_details" => { "rule_applied" => "standard_flat_rate" },
       }
     )
 
@@ -304,7 +304,7 @@ class OrderTest < ActiveSupport::TestCase
     # Drift store settings
     @org.update!(business_settings: {
       "shipping_flat_rate" => 200.0,
-      "tax_rate" => 0.40
+      "tax_rate" => 0.40,
     })
 
     result = PricingService.calculate_order(order)
@@ -635,7 +635,7 @@ class OrderTest < ActiveSupport::TestCase
         "discount" => 100.0,
         "shipping_fee" => 0.0,
         "tax" => 0.0,
-        "total" => 0.0
+        "total" => 0.0,
       }
     )
     order.order_items.build(
@@ -708,7 +708,7 @@ class OrderTest < ActiveSupport::TestCase
         "currency" => "INR",
         "subtotal" => 100.0,
         "discount" => 100.0,
-        "total" => 0.0
+        "total" => 0.0,
       }
     )
     order.order_items.build(

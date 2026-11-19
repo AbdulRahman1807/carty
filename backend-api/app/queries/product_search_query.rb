@@ -51,7 +51,7 @@ class ProductSearchQuery
     return [] if term.blank? || term.to_s.strip.length < 2
 
     store = current_store || current_org || Current.store
-    return [] unless store.present?
+    return [] if store.blank?
 
     cleaned_term = term.to_s.strip
     sanitized = ActiveRecord::Base.sanitize_sql_like(cleaned_term)
@@ -73,7 +73,7 @@ class ProductSearchQuery
                "WHEN LOWER(products.name) ILIKE LOWER(?) THEN 2 " \
                "ELSE 3 END, products.name ASC, products.id ASC",
                exact_pattern,
-               prefix_pattern
+               prefix_pattern,
              ])
            )
          )
@@ -136,7 +136,7 @@ class ProductSearchQuery
           "#{sanitized}%",
           term,
           query_str,
-          query_str
+          query_str,
         ])
       )
     )
@@ -168,8 +168,8 @@ class ProductSearchQuery
 
     # Prices reside on ProductVariant in the Carty schema
     variant_scope = ProductVariant.where(is_active: true)
-    variant_scope = variant_scope.where("product_variants.price >= ?", min_price) if min_price.present?
-    variant_scope = variant_scope.where("product_variants.price <= ?", max_price) if max_price.present?
+    variant_scope = variant_scope.where(product_variants: { price: min_price.. }) if min_price.present?
+    variant_scope = variant_scope.where(product_variants: { price: ..max_price }) if max_price.present?
 
     scope.where(id: variant_scope.select(:product_id))
   end
@@ -283,6 +283,6 @@ class ProductSearchQuery
 
   def parse_string_list(value)
     items = value.is_a?(Array) ? value : value.to_s.split(",")
-    items.map { |item| item.to_s.strip.downcase }.reject(&:blank?)
+    items.map { |item| item.to_s.strip.downcase }.compact_blank
   end
 end

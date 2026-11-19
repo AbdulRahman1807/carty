@@ -13,7 +13,7 @@ class CreditNoteIdempotencyTest < ActionDispatch::IntegrationTest
       "id" => refund_id, "entity" => "refund", "amount" => amount_paise, "currency" => "INR",
       "payment_id" => payment_id, "notes" => { "idempotency_key" => idempotency_key, "refund_reason" => "Customer return" },
       "receipt" => nil, "acquirer_data" => { "arn" => nil }, "created_at" => Time.current.to_i, "batch_id" => nil,
-      "status" => "processed", "speed_processed" => "normal", "speed_requested" => "normal"
+      "status" => "processed", "speed_processed" => "normal", "speed_requested" => "normal",
     }
   end
 
@@ -26,7 +26,7 @@ class CreditNoteIdempotencyTest < ActionDispatch::IntegrationTest
       total: 235.99, subtotal: 235.99, tax: 36.0, status: "confirmed", payment_status: "paid",
       invoice_number: "INV/26-27/000001", invoiced_at: Time.current,
       pricing_details: { "tax_details" => { "regime" => "GST", "inclusive" => true, "taxable_amount" => 199.99, "tax_amount" => 36.0,
-                                            "supply_type" => "intra_state", "components" => { "cgst" => 18.0, "sgst" => 18.0, "igst" => 0.0 } } }
+                                            "supply_type" => "intra_state", "components" => { "cgst" => 18.0, "sgst" => 18.0, "igst" => 0.0 }, } }
     )
     @payment = @order.payments.create!(provider: "razorpay", payment_reference: "order_idem_#{SecureRandom.hex(4)}",
                                        gateway_payment_id: "pay_idem_#{SecureRandom.hex(4)}", amount: 235.99, currency: "INR", status: "completed")
@@ -60,7 +60,7 @@ class CreditNoteIdempotencyTest < ActionDispatch::IntegrationTest
 
   def post_refund_webhook!(event_id)
     raw = { "event" => "refund.processed", "event_id" => event_id,
-            "payload" => { "refund" => { "entity" => @entity }, "payment" => { "entity" => { "id" => @payment.gateway_payment_id } } } }.to_json
+            "payload" => { "refund" => { "entity" => @entity }, "payment" => { "entity" => { "id" => @payment.gateway_payment_id } } }, }.to_json
     sig = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, raw)
     post "/api/v1/payments/webhook", params: raw, headers: { "X-Razorpay-Signature" => sig, "Content-Type" => "application/json", "X-Store-Slug" => @org.slug }
   end

@@ -22,12 +22,12 @@ module Ai
     test "matches response by substring in user message" do
       @fake_llm.record_response("running shoes", {
         "message" => "Found top running shoes!",
-        "recommended_product_ids" => [42]
+        "recommended_product_ids" => [42],
       })
 
       messages = [
         { role: "system", content: "System instructions" },
-        { role: "user", content: "<catalog_context>...</catalog_context>\nCustomer question: where can I find running shoes?" }
+        { role: "user", content: "<catalog_context>...</catalog_context>\nCustomer question: where can I find running shoes?" },
       ]
 
       res = @fake_llm.chat_completion(messages: messages)
@@ -39,7 +39,7 @@ module Ai
     test "matches response by regex pattern" do
       @fake_llm.record_response(/jacket|coat/i, {
         "message" => "Here are warm coats",
-        "recommended_product_ids" => [99]
+        "recommended_product_ids" => [99],
       })
 
       res = @fake_llm.chat_completion(messages: [{ role: "user", content: "I need a warm winter coat" }])

@@ -12,7 +12,7 @@ module Api
           return render json: {
             success: false,
             error: "AI Shopping Assistant is currently disabled.",
-            code: "ai_disabled"
+            code: "ai_disabled",
           }, status: :service_unavailable
         end
 
@@ -21,7 +21,7 @@ module Api
         if raw_message.blank?
           return render json: {
             success: false,
-            error: "Message is required and cannot be blank"
+            error: "Message is required and cannot be blank",
           }, status: :bad_request
         end
 
@@ -29,7 +29,7 @@ module Api
         if message.length > Ai::ChatOrchestrationService::MAX_MESSAGE_LENGTH
           return render json: {
             success: false,
-            error: "Message exceeds maximum allowed length of #{Ai::ChatOrchestrationService::MAX_MESSAGE_LENGTH} characters"
+            error: "Message exceeds maximum allowed length of #{Ai::ChatOrchestrationService::MAX_MESSAGE_LENGTH} characters",
           }, status: :bad_request
         end
 
@@ -38,7 +38,7 @@ module Api
         if target_store.nil?
           return render json: {
             success: false,
-            error: "Store context could not be resolved"
+            error: "Store context could not be resolved",
           }, status: :not_found
         end
 
@@ -57,8 +57,8 @@ module Api
               message: result.message,
               products: serialized_products,
               has_matches: result.has_matches,
-              request_id: request.request_id
-            }
+              request_id: request.request_id,
+            },
           }, status: :ok
         else
           handle_service_failure(result)
@@ -77,13 +77,13 @@ module Api
           Rails.logger.error("[Ai::ChatController] Provider failure: #{result.error}")
           render json: {
             success: false,
-            error: "AI Shopping Assistant is temporarily unavailable. Please try again later."
+            error: "AI Shopping Assistant is temporarily unavailable. Please try again later.",
           }, status: :service_unavailable
         else
           Rails.logger.error("[Ai::ChatController] Unexpected error: #{result.error}")
           render json: {
             success: false,
-            error: "An unexpected error occurred while processing your request."
+            error: "An unexpected error occurred while processing your request.",
           }, status: :internal_server_error
         end
       end

@@ -18,11 +18,11 @@ module Api
         def index
           scope = Payment.joins(:order).where(orders: { org_id: current_user.org_id }).includes(:order).order(created_at: :desc)
           scope = case params[:kind]
-                  when "duplicate" then scope.duplicates.where(requires_manual_review: true)
-                  when "manual_review" then scope.where(requires_manual_review: true)
-                  when "discrepancy" then scope.where(financial_discrepancy: true)
-                  else scope.where("payments.requires_manual_review = TRUE OR payments.financial_discrepancy = TRUE")
-                  end
+          when "duplicate" then scope.duplicates.where(requires_manual_review: true)
+          when "manual_review" then scope.where(requires_manual_review: true)
+          when "discrepancy" then scope.where(financial_discrepancy: true)
+          else scope.where("payments.requires_manual_review = TRUE OR payments.financial_discrepancy = TRUE")
+          end
 
           payments = paginate(scope)
           render_success(

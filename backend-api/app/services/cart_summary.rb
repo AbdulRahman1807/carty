@@ -29,7 +29,7 @@ class CartSummary
 
   def call
     variants = ProductVariant.joins(:product).includes(:product)
-                             .where(products: { org_id: @organization.id }, id: @lines.map { |l| l[:product_variant_id] })
+                             .where(products: { org_id: @organization.id }, id: @lines.pluck(:product_variant_id))
                              .index_by(&:id)
 
     summary_lines = @lines.map do |line|
@@ -40,7 +40,7 @@ class CartSummary
         quantity: line[:quantity],
         price: variant&.price,
         total: variant && (variant.price * line[:quantity]).round(2, BigDecimal::ROUND_HALF_UP),
-        available: available
+        available: available,
       }
     end
 
@@ -58,7 +58,7 @@ class CartSummary
       tax_inclusive: priced ? priced[:tax_inclusive] : GstCalculator.prices_include_tax?(@organization),
       total: priced ? priced[:total] : ZERO,
       free_shipping_threshold: shipping[:free_shipping_threshold],
-      free_shipping_remaining: shipping[:free_shipping_remaining]
+      free_shipping_remaining: shipping[:free_shipping_remaining],
     }
   end
 

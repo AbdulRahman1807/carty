@@ -1,0 +1,57 @@
+import type { Product as ApiProduct, ProductAttribute } from "../../types/product";
+import { toImageData } from "../../utils/images";
+
+// The product form's model (ProductViewModal) and how an API product becomes one.
+
+export type Variant = {
+  id?: number;
+  name?: string;
+  price: string;
+  sku: string;
+  /** Empty while the field is being edited. */
+  stock: number | "";
+  _destroy?: boolean;
+};
+
+export type ImageItem = {
+  id?: number;
+  url: string;
+  thumbnail_url?: string;
+};
+
+/** The product as the form edits it (prices as typed text). */
+export type ProductFormValues = {
+  id?: number;
+  name: string;
+  description?: string;
+  slug: string;
+  status: string;
+  images: (string | ImageItem)[];
+  category?: { id?: number; name: string };
+  category_id?: number;
+  variants?: Variant[];
+  product_attributes?: ProductAttribute[];
+};
+
+/** A product from the API, in the form's shape. */
+export const productToFormValues = (product: ApiProduct): ProductFormValues => ({
+  id: Number(product.id),
+  name: product.name,
+  description: product.description,
+  slug: product.slug,
+  status: product.status,
+  images: (product.images ?? []).flatMap((image) => {
+    const data = toImageData(image);
+    return data ? [{ id: data.id === undefined ? undefined : Number(data.id), url: data.url, thumbnail_url: data.thumbnail_url }] : [];
+  }),
+  category: product.category ? { id: Number(product.category.id), name: product.category.name } : undefined,
+  category_id: product.category_id ? Number(product.category_id) : undefined,
+  variants: product.variants.map((variant) => ({
+    id: variant.id === undefined ? undefined : Number(variant.id),
+    name: variant.name,
+    price: String(variant.price ?? ""),
+    sku: variant.sku,
+    stock: variant.stock,
+  })),
+  product_attributes: product.product_attributes,
+});

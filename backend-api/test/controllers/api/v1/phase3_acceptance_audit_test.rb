@@ -30,26 +30,26 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
 
     # Customer in @org attempts to use foreign_coupon
     post "/api/v1/orders",
-      params: {
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }],
-        order: {
-          coupon_code: "FOREIGN50",
-          shipping_address: {
-            full_name: "Test Customer",
-            email: "customer@example.com",
-            phone: "9876543210",
-            address: "123 MG Road",
-            city: "Bengaluru",
-            state: "Karnataka",
-            zip_code: "560001"
-          }
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }],
+           order: {
+             coupon_code: "FOREIGN50",
+             shipping_address: {
+               full_name: "Test Customer",
+               email: "customer@example.com",
+               phone: "9876543210",
+               address: "123 MG Road",
+               city: "Bengaluru",
+               state: "Karnataka",
+               zip_code: "560001",
+             },
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :unprocessable_entity
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_includes body["error"], "Coupon not found"
     assert_equal 0, CouponRedemption.where(coupon_id: foreign_coupon.id).count
   end
@@ -64,16 +64,16 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
     )
 
     post "/api/v1/orders/preview",
-      params: {
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
-        coupon_code: "FOREIGNPREVIEW",
-        shipping_address: { "state" => "Karnataka", "city" => "Bengaluru", "zip_code" => "560001" }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
+           coupon_code: "FOREIGNPREVIEW",
+           shipping_address: { "state" => "Karnataka", "city" => "Bengaluru", "zip_code" => "560001" },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :unprocessable_entity
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_includes body["error"], "Coupon not found"
   end
 
@@ -87,15 +87,15 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
     assert_equal "MIXEDCASE10", coupon.code
 
     post "/api/v1/coupons/validate",
-      params: {
-        code: "  mixedCASE10  ",
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           code: "  mixedCASE10  ",
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :success
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_equal true, body["data"]["valid"]
     assert_equal "MIXEDCASE10", body["data"]["code"]
   end
@@ -116,46 +116,46 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
 
     # First checkout claims slot
     post "/api/v1/orders",
-      params: {
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
-        order: {
-          coupon_code: "FINALSLOT",
-          shipping_address: {
-            full_name: "Test Customer",
-            email: "customer@example.com",
-            phone: "9876543210",
-            address: "123 MG Road",
-            city: "Bengaluru",
-            state: "Karnataka",
-            zip_code: "560001"
-          }
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
+           order: {
+             coupon_code: "FINALSLOT",
+             shipping_address: {
+               full_name: "Test Customer",
+               email: "customer@example.com",
+               phone: "9876543210",
+               address: "123 MG Road",
+               city: "Bengaluru",
+               state: "Karnataka",
+               zip_code: "560001",
+             },
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
     assert_response :created
 
     # Second competing checkout must be rejected
     post "/api/v1/orders",
-      params: {
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
-        order: {
-          coupon_code: "FINALSLOT",
-          shipping_address: {
-            full_name: "Test Customer",
-            email: "customer@example.com",
-            phone: "9876543210",
-            address: "123 MG Road",
-            city: "Bengaluru",
-            state: "Karnataka",
-            zip_code: "560001"
-          }
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
+           order: {
+             coupon_code: "FINALSLOT",
+             shipping_address: {
+               full_name: "Test Customer",
+               email: "customer@example.com",
+               phone: "9876543210",
+               address: "123 MG Road",
+               city: "Bengaluru",
+               state: "Karnataka",
+               zip_code: "560001",
+             },
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
     assert_response :unprocessable_entity
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_includes body["error"], "Coupon redemption limit has been reached"
 
     # Active redemptions count matches exact limit
@@ -202,25 +202,25 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
     )
 
     post "/api/v1/orders",
-      params: {
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
-        order: {
-          coupon_code: "VERIFYIDEMP",
-          shipping_address: {
-            full_name: "Test Customer",
-            email: "customer@example.com",
-            phone: "9876543210",
-            address: "123 MG Road",
-            city: "Bengaluru",
-            state: "Karnataka",
-            zip_code: "560001"
-          }
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
+           order: {
+             coupon_code: "VERIFYIDEMP",
+             shipping_address: {
+               full_name: "Test Customer",
+               email: "customer@example.com",
+               phone: "9876543210",
+               address: "123 MG Road",
+               city: "Bengaluru",
+               state: "Karnataka",
+               zip_code: "560001",
+             },
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
-    order = Order.find(JSON.parse(response.body)["data"]["id"])
+    order = Order.find(response.parsed_body["data"]["id"])
     payment = order.payments.create!(
       provider: "razorpay",
       payment_reference: "order_dup_#{SecureRandom.hex(6)}",
@@ -240,7 +240,7 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
       order_id: order.id,
       razorpay_order_id: payment.payment_reference,
       razorpay_payment_id: razorpay_payment_id,
-      razorpay_signature: valid_signature
+      razorpay_signature: valid_signature,
     }
 
     # Call 1
@@ -286,14 +286,14 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
             "id" => "pay_ooo_#{SecureRandom.hex(6)}",
             "order_id" => payment.payment_reference,
             "amount" => 10000,
-            "currency" => "INR"
-          }
-        }
-      }
+            "currency" => "INR",
+          },
+        },
+      },
     }.to_json
-    sig1 = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, captured_payload)
+    sig_1 = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, captured_payload)
 
-    post "/api/v1/payments/webhook", params: captured_payload, headers: { "CONTENT_TYPE" => "application/json", "X-Razorpay-Signature" => sig1 }
+    post "/api/v1/payments/webhook", params: captured_payload, headers: { "CONTENT_TYPE" => "application/json", "X-Razorpay-Signature" => sig_1 }
     assert_response :ok
     assert_equal "confirmed", order.reload.status
     assert_equal "confirmed", redemption.reload.status
@@ -310,14 +310,14 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
             "order_id" => payment.payment_reference,
             "amount" => 10000,
             "currency" => "INR",
-            "error_description" => "Delayed failure notice"
-          }
-        }
-      }
+            "error_description" => "Delayed failure notice",
+          },
+        },
+      },
     }.to_json
-    sig2 = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, failed_payload)
+    sig_2 = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, failed_payload)
 
-    post "/api/v1/payments/webhook", params: failed_payload, headers: { "CONTENT_TYPE" => "application/json", "X-Razorpay-Signature" => sig2 }
+    post "/api/v1/payments/webhook", params: failed_payload, headers: { "CONTENT_TYPE" => "application/json", "X-Razorpay-Signature" => sig_2 }
     assert_response :ok
 
     # Invariant preserved: Order and redemption remain confirmed
@@ -336,25 +336,25 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
     )
 
     post "/api/v1/orders",
-      params: {
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
-        order: {
-          coupon_code: "LATELUCK",
-          shipping_address: {
-            full_name: "Test Customer",
-            email: "customer@example.com",
-            phone: "9876543210",
-            address: "123 MG Road",
-            city: "Bengaluru",
-            state: "Karnataka",
-            zip_code: "560001"
-          }
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
+           order: {
+             coupon_code: "LATELUCK",
+             shipping_address: {
+               full_name: "Test Customer",
+               email: "customer@example.com",
+               phone: "9876543210",
+               address: "123 MG Road",
+               city: "Bengaluru",
+               state: "Karnataka",
+               zip_code: "560001",
+             },
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
-    order = Order.find(JSON.parse(response.body)["data"]["id"])
+    order = Order.find(response.parsed_body["data"]["id"])
     payment = order.payments.create!(
       provider: "razorpay",
       payment_reference: "order_late_#{SecureRandom.hex(6)}",
@@ -377,17 +377,17 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
     )
 
     post "/api/v1/payments/verify",
-      params: {
-        order_id: order.id,
-        razorpay_order_id: payment.payment_reference,
-        razorpay_payment_id: razorpay_payment_id,
-        razorpay_signature: valid_signature
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           order_id: order.id,
+           razorpay_order_id: payment.payment_reference,
+           razorpay_payment_id: razorpay_payment_id,
+           razorpay_signature: valid_signature,
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :success
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_equal true, body["data"]["requires_review"]
     assert_equal "payment_requires_review", order.reload.status
     # Redemption MUST remain released (cannot resurrect or consume quota)
@@ -405,25 +405,25 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
     )
 
     post "/api/v1/orders",
-      params: {
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
-        order: {
-          coupon_code: "DEACTIVATEAFTER",
-          shipping_address: {
-            full_name: "Test Customer",
-            email: "customer@example.com",
-            phone: "9876543210",
-            address: "123 MG Road",
-            city: "Bengaluru",
-            state: "Karnataka",
-            zip_code: "560001"
-          }
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
+           order: {
+             coupon_code: "DEACTIVATEAFTER",
+             shipping_address: {
+               full_name: "Test Customer",
+               email: "customer@example.com",
+               phone: "9876543210",
+               address: "123 MG Road",
+               city: "Bengaluru",
+               state: "Karnataka",
+               zip_code: "560001",
+             },
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
-    order = Order.find(JSON.parse(response.body)["data"]["id"])
+    order = Order.find(response.parsed_body["data"]["id"])
     payment = order.payments.create!(
       provider: "razorpay",
       payment_reference: "order_deact_#{SecureRandom.hex(6)}",
@@ -444,14 +444,14 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
     )
 
     post "/api/v1/payments/verify",
-      params: {
-        order_id: order.id,
-        razorpay_order_id: payment.payment_reference,
-        razorpay_payment_id: razorpay_payment_id,
-        razorpay_signature: valid_signature
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           order_id: order.id,
+           razorpay_order_id: payment.payment_reference,
+           razorpay_payment_id: razorpay_payment_id,
+           razorpay_signature: valid_signature,
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :success
     assert_equal "confirmed", order.reload.status
@@ -511,8 +511,8 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
     redemption = CouponRedemption.create!(coupon: coupon, order: order, user: @user, discount_amount: 10, status: "reserved")
 
     # Payment 1 fails
-    payment1 = order.payments.create!(provider: "razorpay", payment_reference: "order_f1_#{SecureRandom.hex(4)}", amount: 50.0, currency: "INR", status: "pending")
-    payment1.mark_failed!("Insufficient funds")
+    payment_1 = order.payments.create!(provider: "razorpay", payment_reference: "order_f1_#{SecureRandom.hex(4)}", amount: 50.0, currency: "INR", status: "pending")
+    payment_1.mark_failed!("Insufficient funds")
 
     # Order remains pending and redemption remains reserved
     assert_equal "pending", order.reload.status
@@ -521,23 +521,23 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
     # Customer retries: create_order generates new payment record
     post "/api/v1/payments/create_order", params: { order_id: order.id }, headers: auth_headers_for(@user), as: :json
     assert_response :created
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     new_gateway_order_id = body["data"]["razorpay_order_id"]
-    assert_not_equal payment1.payment_reference, new_gateway_order_id
+    assert_not_equal payment_1.payment_reference, new_gateway_order_id
 
     # Payment 2 succeeds
     razorpay_payment_id = "pay_r2_#{SecureRandom.hex(6)}"
     sig = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::KEY_SECRET, "#{new_gateway_order_id}|#{razorpay_payment_id}")
 
     post "/api/v1/payments/verify",
-      params: {
-        order_id: order.id,
-        razorpay_order_id: new_gateway_order_id,
-        razorpay_payment_id: razorpay_payment_id,
-        razorpay_signature: sig
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           order_id: order.id,
+           razorpay_order_id: new_gateway_order_id,
+           razorpay_payment_id: razorpay_payment_id,
+           razorpay_signature: sig,
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :success
     assert_equal "confirmed", order.reload.status
@@ -550,7 +550,7 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
   # =========================================================================
 
   test "Check 4: subtotal and tax calculation hierarchy with clamped discount" do
-    coupon = Coupon.create!(
+    Coupon.create!(
       org_id: @org.id,
       code: "HALFPRICE",
       discount_type: "percentage",
@@ -603,7 +603,7 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
       coupon: clothing_coupon,
       items_breakdown: [
         { product_id: @product.id, product_variant_id: @variant.id, price: 29.99, quantity: 1, total: 29.99 },
-        { product_id: book_prod.id, product_variant_id: book_variant.id, price: 500.0, quantity: 1, total: 500.0 }
+        { product_id: book_prod.id, product_variant_id: book_variant.id, price: 500.0, quantity: 1, total: 500.0 },
       ],
       user: @user,
       organization: @org
@@ -614,19 +614,19 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
     assert_equal :minimum_not_met, result.error_code
 
     # If clothing has 2 shirts @ 29.99 = 59.98 (>= 50), it passes and only discounts clothing
-    result2 = CouponValidator.validate(
+    result_2 = CouponValidator.validate(
       coupon: clothing_coupon,
       items_breakdown: [
         { product_id: @product.id, product_variant_id: @variant.id, price: 29.99, quantity: 2, total: 59.98 },
-        { product_id: book_prod.id, product_variant_id: book_variant.id, price: 500.0, quantity: 1, total: 500.0 }
+        { product_id: book_prod.id, product_variant_id: book_variant.id, price: 500.0, quantity: 1, total: 500.0 },
       ],
       user: @user,
       organization: @org
     )
 
-    assert result2.valid?
-    assert_equal 59.98, result2.eligible_subtotal.to_f
+    assert result_2.valid?
+    assert_equal 59.98, result_2.eligible_subtotal.to_f
     # 20% of 59.98 = 12.00 (NOT 20% of 559.98)
-    assert_equal 12.00, result2.discount_amount.to_f
+    assert_equal 12.00, result_2.discount_amount.to_f
   end
 end

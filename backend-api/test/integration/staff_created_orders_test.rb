@@ -7,7 +7,7 @@ class StaffCreatedOrdersTest < ActionDispatch::IntegrationTest
   include ActionMailer::TestHelper
 
   ADDRESS = { "full_name" => "Asha Rao", "phone" => "9876500000", "address" => "1 MG Road", "city" => "Pune",
-              "state" => "Maharashtra", "zip_code" => "411001", "country" => "IN" }.freeze
+              "state" => "Maharashtra", "zip_code" => "411001", "country" => "IN", }.freeze
 
   setup do
     @store = organizations(:default)
@@ -17,10 +17,10 @@ class StaffCreatedOrdersTest < ActionDispatch::IntegrationTest
     ShippingCalculator.reset_configuration!
   end
 
-  def create_order(as: @staff, **body)
+  def create_order(actor: @staff, **body)
     body = { customer_id: @customer.id, shipping_address: ADDRESS,
-             items: [{ product_id: @variant.product_id, product_variant_id: @variant.id, quantity: 2 }] }.merge(body)
-    post api_v1_admin_orders_url, params: body, headers: auth_headers_for(as), as: :json
+             items: [{ product_id: @variant.product_id, product_variant_id: @variant.id, quantity: 2 }], }.merge(body)
+    post api_v1_admin_orders_url, params: body, headers: auth_headers_for(actor), as: :json
   end
 
   test "staff create an unpaid order for the customer, priced by the server, holding stock for three days" do
@@ -87,7 +87,7 @@ class StaffCreatedOrdersTest < ActionDispatch::IntegrationTest
   end
 
   test "only the store team can create orders, and only for the store's customers" do
-    create_order(as: @customer)
+    create_order(actor: @customer)
     assert_response :forbidden
 
     create_order(customer_id: @staff.id)
@@ -98,7 +98,7 @@ class StaffCreatedOrdersTest < ActionDispatch::IntegrationTest
     @store.update_columns(status: "draft")
     without_tenant do
       post api_v1_admin_orders_url, params: { customer_id: @customer.id, shipping_address: ADDRESS,
-                                              items: [{ product_id: @variant.product_id, product_variant_id: @variant.id, quantity: 1 }] },
+                                              items: [{ product_id: @variant.product_id, product_variant_id: @variant.id, quantity: 1 }], },
                                     headers: { "Authorization" => auth_headers_for(@staff)["Authorization"] }, as: :json
     end
     assert_response :unprocessable_entity

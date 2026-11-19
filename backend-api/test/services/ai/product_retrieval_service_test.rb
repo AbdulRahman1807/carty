@@ -38,7 +38,7 @@ module Ai
         organization: @org_a,
         category: @cat_child,
         variants_attributes: [
-          { name: "L", sku: "JCK-L", price: 199.99, stock: 10, is_active: true }
+          { name: "L", sku: "JCK-L", price: 199.99, stock: 10, is_active: true },
         ]
       )
       @model_id = ::Ai::EmbeddingProvider.current.model_id
@@ -58,7 +58,7 @@ module Ai
         organization: @org_a,
         category: @cat_parent,
         variants_attributes: [
-          { name: "M", sku: "HOD-M", price: 49.99, stock: 5, is_active: true }
+          { name: "M", sku: "HOD-M", price: 49.99, stock: 5, is_active: true },
         ]
       )
       @p_hoodie.update_columns(
@@ -76,7 +76,7 @@ module Ai
         organization: @org_a,
         category: @cat_unrelated,
         variants_attributes: [
-          { name: "32", sku: "PNT-32", price: 39.99, stock: 20, is_active: true }
+          { name: "32", sku: "PNT-32", price: 39.99, stock: 20, is_active: true },
         ]
       )
       @p_distant.update_columns(
@@ -94,7 +94,7 @@ module Ai
         organization: @org_b,
         category: Category.create!(name: "Outdoors", organization: @org_b),
         variants_attributes: [
-          { name: "L", sku: "COMP-JCK-L", price: 189.99, stock: 15, is_active: true }
+          { name: "L", sku: "COMP-JCK-L", price: 189.99, stock: 15, is_active: true },
         ]
       )
       @p_competitor.update_columns(
@@ -143,7 +143,7 @@ module Ai
       product_ids = result.products.map(&:id)
 
       assert_includes product_ids, @p_jacket.id
-      refute_includes product_ids, @p_competitor.id, "Store B products must NEVER be returned under Store A context"
+      assert_not_includes product_ids, @p_competitor.id, "Store B products must NEVER be returned under Store A context"
 
       # Calling under Store B returns Store B products only
       result_b = ProductRetrievalService.call(
@@ -162,7 +162,7 @@ module Ai
         query_embedding: @query_vec
       )
 
-      refute result.success?
+      assert_not result.success?
       assert_equal :missing_organization, result.error_type
       assert_empty result.products
     end
@@ -178,15 +178,15 @@ module Ai
 
       assert result.success?
       product_ids = result.products.map(&:id)
-      refute_includes product_ids, @p_jacket.id, "Inactive products must not appear in search results"
+      assert_not_includes product_ids, @p_jacket.id, "Inactive products must not appear in search results"
 
       @p_jacket.update_column(:status, "archived")
-      result2 = ProductRetrievalService.call(
+      result_2 = ProductRetrievalService.call(
         organization: @org_a,
         query_embedding: @query_vec,
         max_distance: 1.0
       )
-      refute_includes result2.products.map(&:id), @p_jacket.id, "Archived products must not appear in search results"
+      assert_not_includes result_2.products.map(&:id), @p_jacket.id, "Archived products must not appear in search results"
     end
 
     test "strictly excludes products with missing or stale embeddings" do
@@ -198,7 +198,7 @@ module Ai
         query_embedding: @query_vec,
         max_distance: 1.0
       )
-      refute_includes result.products.map(&:id), @p_jacket.id
+      assert_not_includes result.products.map(&:id), @p_jacket.id
 
       # Stale embedding (product description was edited without recalculating vector)
       @p_jacket.update_columns(embedding: @vec_jacket) # restore vector
@@ -211,7 +211,7 @@ module Ai
         exclude_stale: true,
         max_distance: 1.0
       )
-      refute_includes result_stale.products.map(&:id), @p_jacket.id, "Stale products must be excluded when exclude_stale is true"
+      assert_not_includes result_stale.products.map(&:id), @p_jacket.id, "Stale products must be excluded when exclude_stale is true"
     end
 
     test "applies price filters dynamically against current ProductVariant records" do
@@ -225,7 +225,7 @@ module Ai
 
       assert result.success?
       product_ids = result.products.map(&:id)
-      refute_includes product_ids, @p_jacket.id, "$199.99 jacket must be excluded when max_price is 100"
+      assert_not_includes product_ids, @p_jacket.id, "$199.99 jacket must be excluded when max_price is 100"
       assert_includes product_ids, @p_hoodie.id
       assert_includes product_ids, @p_distant.id
 
@@ -252,7 +252,7 @@ module Ai
 
       assert result.success?
       product_ids = result.products.map(&:id)
-      refute_includes product_ids, @p_jacket.id, "Out of stock product must be excluded when in_stock is true"
+      assert_not_includes product_ids, @p_jacket.id, "Out of stock product must be excluded when in_stock is true"
       assert_includes product_ids, @p_hoodie.id
     end
 
@@ -360,7 +360,7 @@ module Ai
         query: "winter thermal outerwear",
         provider: failing_provider
       )
-      refute result_failed.success?
+      assert_not result_failed.success?
       assert_equal :provider_error, result_failed.error_type
       assert_match(/quota exceeded/i, result_failed.error)
       assert_empty result_failed.products
@@ -372,7 +372,7 @@ module Ai
         organization: @org_a,
         query: "   \t\n  "
       )
-      refute res_blank.success?
+      assert_not res_blank.success?
       assert_equal :invalid_query, res_blank.error_type
 
       # 2. Wrong dimensions (512 instead of 384)
@@ -380,7 +380,7 @@ module Ai
         organization: @org_a,
         query_embedding: [0.1, 0.2, 0.3]
       )
-      refute res_dim.success?
+      assert_not res_dim.success?
       assert_equal :invalid_embedding, res_dim.error_type
 
       # 3. Non-numeric elements
@@ -390,7 +390,7 @@ module Ai
         organization: @org_a,
         query_embedding: bad_vec
       )
-      refute res_nan.success?
+      assert_not res_nan.success?
       assert_equal :invalid_embedding, res_nan.error_type
     end
 

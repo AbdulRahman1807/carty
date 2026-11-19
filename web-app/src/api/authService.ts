@@ -1,7 +1,30 @@
 import { apiService, service } from './apiService';
 import { TokenManager } from '../services/TokenManager';
-import type { User, AuthResponse } from '../types';
+import type { User, AuthResponse, UserRole } from '../types';
 import { isStoreTeam } from '../utils/roles';
+import { apiErrorMessage } from '../utils/apiError';
+
+/** POST /login and /signup: a session token and the user it belongs to, or why not. */
+interface SessionResponse {
+    token?: string;
+    role?: UserRole;
+    user?: { role: UserRole };
+    error?: string;
+    errors?: string[];
+}
+
+/** GET /me: the signed-in user's account. */
+interface AccountResponse {
+    id: number;
+    name?: string;
+    email_address: string;
+    phone_number?: string;
+    role?: UserRole;
+    email_verified?: boolean;
+    email_verified_at?: string | null;
+    created_at?: string;
+    org_id?: number;
+}
 
 export interface LogoutResult {
     success: boolean;
@@ -18,7 +41,7 @@ export const authService = {
             await inFlightLogoutPromise;
         }
         try {
-            const response = await service<any>({
+            const response = await service<SessionResponse>({
                 url: '/login',
                 method: 'post',
                 data: { identifier, password },
@@ -49,10 +72,10 @@ export const authService = {
                 success: false,
                 message: response.data?.error || response.data?.errors?.join(', ') || 'Invalid credentials',
             };
-        } catch (error: any) {
+        } catch (error: unknown) {
             return {
                 success: false,
-                message: error.message || 'Login failed',
+                message: apiErrorMessage(error, 'Login failed'),
             };
         }
     },
@@ -68,7 +91,8 @@ export const authService = {
             await inFlightLogoutPromise;
         }
         try {
-            const response = await service<any>({
+            // The store and the customer role come from the server, never from the form.
+            const response = await service<SessionResponse>({
                 url: '/signup',
                 method: 'post',
                 data: {
@@ -78,8 +102,6 @@ export const authService = {
                         phone_number: userData.phone,
                         password: userData.password,
                         password_confirmation: userData.password,
-                        org_id: 1,
-                        role: 'customer'
                     }
                 },
             });
@@ -110,10 +132,10 @@ export const authService = {
                 success: false,
                 message: response.data?.errors?.join(', ') || response.data?.error || 'Registration failed',
             };
-        } catch (error: any) {
+        } catch (error: unknown) {
             return {
                 success: false,
-                message: error.message || 'Registration failed',
+                message: apiErrorMessage(error, 'Registration failed'),
             };
         }
     },
@@ -139,13 +161,13 @@ export const authService = {
             try {
                 const response = await apiService.delete('/logout');
                 if (response.success === false) {
-                    const errorMsg = response.message || response.error || 'Server session invalidation returned failure';
+                    const errorMsg = response.message || 'Server session invalidation returned failure';
                     console.error('[authService] Backend logout failed:', errorMsg);
                     return { success: false, error: errorMsg };
                 }
                 return { success: true };
-            } catch (error: any) {
-                const errorMsg = error?.message || error?.error || 'Network error during session invalidation';
+            } catch (error: unknown) {
+                const errorMsg = apiErrorMessage(error, 'Network error during session invalidation');
                 console.error('[authService] Logout network request failed:', errorMsg);
                 return { success: false, error: errorMsg };
             } finally {
@@ -180,7 +202,7 @@ export const authService = {
             const hasToken = TokenManager.hasValidToken();
             if (!hasToken) return null;
 
-            const response = await apiService.get('/me');
+            const response = await apiService.get<AccountResponse>('/me');
 
             if (!response.success || !response.data) {
                 TokenManager.clearTokenSync();
@@ -239,11 +261,11 @@ export const authService = {
         return false;
     },
 
-    sendPasswordResetEmail: async (email: string): Promise<any> => {
+    sendPasswordResetEmail: async (email: string) => {
         return apiService.post('/passwords', { email });
     },
 
-    resetPasswordWithToken: async (token: string, password: string): Promise<any> => {
+    resetPasswordWithToken: async (token: string, password: string) => {
         return apiService.put(`/passwords/${token}`, {
             token,
             password,
@@ -254,7 +276,7 @@ export const authService = {
     verifyEmailToken: async (token: string, tenantSlug?: string): Promise<{ success: boolean; message?: string }> => {
         try {
             const headers = tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : undefined;
-            const response = await service<any>({
+            const response = await service<{ message?: string }>({
                 url: '/email_verification/verify',
                 method: 'post',
                 data: { token },
@@ -265,12 +287,12 @@ export const authService = {
             }
             return {
                 success: false,
-                message: response.error?.message || response.error || response.message || 'Invalid or expired token',
+                message: apiErrorMessage({ message: response.message ?? (response.error as { message?: string } | undefined)?.message }, 'Invalid or expired token'),
             };
-        } catch (error: any) {
+        } catch (error: unknown) {
             return {
                 success: false,
-                message: error.response?.data?.error || error.message || 'Verification failed',
+                message: apiErrorMessage(error, 'Verification failed'),
             };
         }
     },
@@ -278,7 +300,7 @@ export const authService = {
     resendVerificationEmail: async (email?: string, tenantSlug?: string): Promise<{ success: boolean; message?: string }> => {
         try {
             const headers = tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : undefined;
-            const response = await service<any>({
+            const response = await service<{ message?: string }>({
                 url: '/email_verification/resend',
                 method: 'post',
                 data: { email },
@@ -286,12 +308,12 @@ export const authService = {
             });
             return {
                 success: response.success,
-                message: response.message || (response.data as any)?.message,
+                message: response.message || response.data?.message,
             };
-        } catch (error: any) {
+        } catch (error: unknown) {
             return {
                 success: false,
-                message: error.response?.data?.error || error.message || 'Failed to resend verification email',
+                message: apiErrorMessage(error, 'Failed to resend verification email'),
             };
         }
     },

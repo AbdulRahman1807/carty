@@ -5,9 +5,9 @@ import {
   Minus, Plus, Shield, Truck, RotateCcw
 } from 'lucide-react';
 import { Product, ProductVariant } from '../types/product';
-import { useCart } from '../contexts/CartContext';
-import { useAuth } from '../contexts/AuthContext';
-import { useStorefront } from '../contexts/StorefrontContext';
+import { useCart } from '../contexts/useCart';
+import { useAuth } from '../contexts/useAuth';
+import { useStorefront } from '../contexts/useStorefront';
 import { toast } from 'react-toastify/unstyled';
 import { getWishlist, toggleWishlistItem } from '../utils/wishlist';
 import { getCategoryRoute, ROUTES } from '../config/routes.constants';
@@ -15,6 +15,7 @@ import { SafeHtml } from '../components/common/SafeHtml';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
 import { ResponsiveImageData, thumbnailUrl, toImageData } from '../utils/images';
 import { formatMoney, toPaise } from '../lib/money';
+import { apiErrorMessage } from '../utils/apiError';
 
 const NO_IMAGE = 'https://placehold.co/600x600?text=No+Image';
 
@@ -56,8 +57,8 @@ export default function ProductDetail({ product }: ProductDetailProps) {
         image: thumbnailUrl(images[0]),
       });
       toast.success('Product successfully added to cart');
-    } catch (error: any) {
-      const rawMsg = error?.message || 'Failed to add to cart. Please try again.';
+    } catch (error: unknown) {
+      const rawMsg = apiErrorMessage(error, 'Failed to add to cart. Please try again.');
       const msg = (/only \d+ items? available/i.test(rawMsg) || /exceeds available stock/i.test(rawMsg))
         ? 'Limited stock available. The requested quantity exceeds currently available inventory.'
         : rawMsg;
@@ -75,8 +76,8 @@ export default function ProductDetail({ product }: ProductDetailProps) {
         image: thumbnailUrl(images[0]),
       });
       navigate('/checkout');
-    } catch (error: any) {
-      const rawMsg = error?.message || 'Failed to add to cart. Please try again.';
+    } catch (error: unknown) {
+      const rawMsg = apiErrorMessage(error, 'Failed to add to cart. Please try again.');
       const msg = (/only \d+ items? available/i.test(rawMsg) || /exceeds available stock/i.test(rawMsg))
         ? 'Limited stock available. The requested quantity exceeds currently available inventory.'
         : rawMsg;

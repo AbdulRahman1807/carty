@@ -1,4 +1,6 @@
 import api from '../api/apiService';
+import type { Order } from '../api/order';
+import type { Money } from '../lib/money';
 
 /** How the customer pays: online through Razorpay, or in cash to the courier. */
 export type PaymentMethod = 'online' | 'cash_on_delivery';
@@ -53,9 +55,45 @@ export interface PreviewOrderPayload {
   coupon_code?: string;
 }
 
+/** One priced line of a quote. */
+export interface QuoteItem {
+  product_id: number;
+  product_variant_id: number;
+  product_name: string;
+  variant_name?: string;
+  quantity: number;
+  price: Money;
+  total: Money;
+}
+
+/** The server's price for a cart and delivery address (POST /orders/preview). */
+export interface OrderQuote {
+  subtotal: Money;
+  discount?: Money;
+  shipping_fee: Money;
+  tax: Money;
+  tax_inclusive?: boolean;
+  total: Money;
+  serviceable?: boolean;
+  error_message?: string | null;
+  items?: QuoteItem[];
+  logistics_tier?: string;
+  estimated_delivery_days?: string;
+  estimated_delivery_label?: string;
+  cash_on_delivery?: CashOnDeliveryAvailability;
+}
+
+/** A placed order; a guest's comes with the token that lets them view it. */
+export type PlacedOrder = Order & { guest_token?: string };
+
+export interface OrderList {
+  data: Order[];
+  meta: { current_page: number; per_page: number; total_pages: number; total_count: number };
+}
+
 export const orderService = {
   previewOrder(payload: PreviewOrderPayload) {
-    return api({
+    return api<OrderQuote>({
       url: '/orders/preview',
       method: 'post',
       data: payload,
@@ -63,7 +101,7 @@ export const orderService = {
   },
 
   placeOrder(payload: PlaceOrderPayload) {
-    return api({
+    return api<PlacedOrder>({
       url: '/orders',
       method: 'post',
       data: payload,
@@ -71,18 +109,19 @@ export const orderService = {
   },
 
   getOrders() {
-    return api({
+    return api<OrderList>({
       url: '/orders',
       method: 'get',
     });
   },
 
-  getOrder(orderId: number | string, guestToken?: string) {
+  /** T: the order shape the caller reads (the API's full Order by default). */
+  getOrder<T = Order>(orderId: number | string, guestToken?: string) {
     const headers: Record<string, string> = {};
     if (guestToken) {
       headers['X-Guest-Order-Token'] = guestToken;
     }
-    return api({
+    return api<T>({
       url: `/orders/${orderId}`,
       method: 'get',
       headers,
@@ -94,7 +133,7 @@ export const orderService = {
     if (guestToken) {
       headers['X-Guest-Order-Token'] = guestToken;
     }
-    return api({
+    return api<Order>({
       url: `/orders/${orderId}/cancel`,
       method: 'patch',
       data: guestToken ? { guest_token: guestToken } : undefined,

@@ -46,17 +46,17 @@ class NotificationDelivery < ApplicationRecord
 
   scope :stalled, -> {
     where(status: "sending")
-      .where("last_attempted_at < ?", STALLED_TIMEOUT.ago)
+      .where(last_attempted_at: ...STALLED_TIMEOUT.ago)
   }
 
   scope :retryable_failures, -> {
     where(status: "failed")
-      .where("attempts_count < ?", MAX_ATTEMPTS)
-      .where("last_attempted_at < ?", 5.minutes.ago)
+      .where(attempts_count: ...MAX_ATTEMPTS)
+      .where(last_attempted_at: ...5.minutes.ago)
   }
 
   def self.already_delivered?(notification_type, record)
-    where(notification_type: notification_type.to_s, record: record, status: "delivered").exists?
+    exists?(notification_type: notification_type.to_s, record: record, status: "delivered")
   end
 
   # Claims the delivery record for sending with concurrency lock, status tracking, and retry tracking.

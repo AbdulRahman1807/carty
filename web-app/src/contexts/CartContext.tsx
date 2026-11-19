@@ -1,48 +1,10 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { cartService, CartResponse, CartItem, CartMergePayloadItem, CartMergeRejectedItem, type CartSummary } from '../services/cartService';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { CartContext, type AddToCartOptions, type MigrationNotice } from './useCart';
+import { cartService, CartResponse, CartMergePayloadItem, type CartSummary } from '../services/cartService';
 import { guestCart, GuestCartItem, PendingMigrationRecord } from '../services/guestCart';
-import { useAuth } from './AuthContext';
-import { useStorefront } from './StorefrontContext';
-import type { Money } from '../lib/money';
-
-interface AddToCartOptions {
-    productName?: string;
-    variantName?: string;
-    price?: Money;
-    image?: string;
-}
-
-export interface MigrationNotice {
-    mergedCount: number;
-    rejectedItems: CartMergeRejectedItem[];
-}
-
-interface CartContextType {
-    cart: CartResponse | null;
-    items: CartItem[];
-    itemCount: number;
-    /**
-     * The cart's totals as priced by the server (subtotal, estimated shipping and GST, total,
-     * free-shipping progress). Pages show these; the browser does no money arithmetic.
-     * null while a guest cart is being priced, or when the cart is empty.
-     */
-    summary: CartSummary | null;
-    isLoading: boolean;
-    error: string | null;
-    migrationNotice: MigrationNotice | null;
-    isMigrationPending: boolean;
-    addToCart: (productId: string | number, quantity: number, variantId?: string | number, options?: AddToCartOptions) => Promise<void>;
-    updateQuantity: (itemId: number, quantity: number) => Promise<void>;
-    removeFromCart: (itemId: number) => Promise<void>;
-    refreshCart: () => Promise<void>;
-    clearCart: () => void;
-    removePurchasedItems: (orderNumber: string, purchased: { product_variant_id?: number | null; quantity: number }[]) => Promise<void>;
-    dismissMigrationNotice: () => void;
-    retryMigration: () => Promise<void>;
-    clearRejectedGuestItems: () => void;
-}
-
-const CartContext = createContext<CartContextType | undefined>(undefined);
+import { useAuth } from './useAuth';
+import { useStorefront } from './useStorefront';
+import { apiErrorMessage } from '../utils/apiError';
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
     const { isAuthenticated } = useAuth();
@@ -219,7 +181,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 console.error('Failed to merge guest cart:', response.message || response.error);
                 await refreshCart();
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             // Ambiguous failure: retain migration ID and pending payload for idempotent retry
             console.error('Error during guest cart migration:', err);
             await refreshCart();
@@ -291,7 +253,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
     }, [isAuthenticated, tenantSlug, migrateGuestCart, refreshCart]);
 
-
     const addToCart = async (
         productId: string | number,
         quantity: number,
@@ -333,8 +294,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                             : 'Failed to add item'
                 );
             }
-        } catch (err: any) {
-            const msg = err?.message || 'Failed to add item to cart';
+        } catch (err: unknown) {
+            const msg = apiErrorMessage(err, 'Failed to add item to cart');
             setError(msg);
             throw new Error(msg);
         } finally {
@@ -376,8 +337,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 setError(msg);
                 throw new Error(msg);
             }
-        } catch (err: any) {
-            const msg = err?.message || err?.response?.data?.error || 'Failed to update quantity';
+        } catch (err: unknown) {
+            const msg = apiErrorMessage(err, 'Failed to update quantity');
             setError(msg);
             throw new Error(msg);
         } finally {
@@ -410,8 +371,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 setError(msg);
                 throw new Error(msg);
             }
-        } catch (err: any) {
-            const msg = err?.message || err?.response?.data?.error || 'Failed to remove item';
+        } catch (err: unknown) {
+            const msg = apiErrorMessage(err, 'Failed to remove item');
             setError(msg);
             throw new Error(msg);
         } finally {
@@ -490,12 +451,4 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             {children}
         </CartContext.Provider>
     );
-}
-
-export function useCart() {
-    const context = useContext(CartContext);
-    if (context === undefined) {
-        throw new Error('useCart must be used within a CartProvider');
-    }
-    return context;
 }

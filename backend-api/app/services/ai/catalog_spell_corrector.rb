@@ -75,5 +75,6 @@ module Ai
         AND levenshtein(word, token) <= max_edits
       ORDER BY token, levenshtein(word, token), similarity(word, token) DESC, nentry DESC
     SQL
+    private_constant :SUGGESTIONS_SQL
   end
 end

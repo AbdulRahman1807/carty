@@ -18,6 +18,15 @@ export interface GuestCartItem extends CartItem {
   attempted_quantity?: number;
 }
 
+/** A line as saved by older versions, which marked a tried line with a flag instead of a count. */
+type StoredGuestCartItem = GuestCartItem & { attempted?: boolean };
+
+/** What the cart page tells a shopper after their guest cart was merged into their account. */
+export interface MigrationNoticeRecord {
+  mergedCount: number;
+  rejectedItems: CartMergeRejectedItem[];
+}
+
 export interface PendingMigrationRecord {
   migration_id: string;
   items: CartMergePayloadItem[];
@@ -168,7 +177,7 @@ function writeItems(items: GuestCartItem[], tenantSlug?: string | null) {
   window.localStorage.setItem(key, JSON.stringify(items));
 }
 
-export function consolidateGuestItems(items: GuestCartItem[]): GuestCartItem[] {
+export function consolidateGuestItems(items: StoredGuestCartItem[]): GuestCartItem[] {
   const map = new Map<string, GuestCartItem>();
 
   for (const item of items) {
@@ -181,7 +190,7 @@ export function consolidateGuestItems(items: GuestCartItem[]): GuestCartItem[] {
     let itemAttempted = 0;
     if (item.attempted_quantity !== undefined && item.attempted_quantity !== null) {
       itemAttempted = normalizeNumber(item.attempted_quantity, 0);
-    } else if ((item as any).attempted === true) {
+    } else if (item.attempted === true) {
       itemAttempted = qty;
     } else {
       itemAttempted = 0;
@@ -197,8 +206,10 @@ export function consolidateGuestItems(items: GuestCartItem[]): GuestCartItem[] {
       existing.attempted_quantity = (existing.attempted_quantity || 0) + itemAttempted;
       existing.attempted_quantity = Math.max(0, Math.min(existing.quantity, existing.attempted_quantity));
     } else {
+      // The legacy flag is replaced by attempted_quantity.
+      const { attempted: _legacyFlag, ...line } = item;
       map.set(key, {
-        ...item,
+        ...line,
         product_id: pId,
         product_variant_id: pvId,
         quantity: qty,
@@ -206,7 +217,6 @@ export function consolidateGuestItems(items: GuestCartItem[]): GuestCartItem[] {
         total: lineTotal(price, qty),
         attempted_quantity: itemAttempted,
       });
-      delete (map.get(key) as any).attempted;
     }
   }
 
@@ -365,7 +375,7 @@ export const guestCart = {
     this.clearNotice(tenantSlug);
   },
 
-  getNotice(tenantSlug?: string | null): { mergedCount: number; rejectedItems: any[] } | null {
+  getNotice(tenantSlug?: string | null): MigrationNoticeRecord | null {
     if (typeof window === 'undefined') {
       return null;
     }
@@ -386,7 +396,7 @@ export const guestCart = {
     }
   },
 
-  setNotice(notice: { mergedCount: number; rejectedItems: any[] }, tenantSlug?: string | null) {
+  setNotice(notice: MigrationNoticeRecord, tenantSlug?: string | null) {
     if (typeof window === 'undefined') {
       return;
     }
@@ -552,7 +562,7 @@ export const guestCart = {
       const mapKey = `${pId}:${pvId}`;
       const unfulfilled = it.unfulfilled_quantity !== undefined
         ? normalizeNumber(it.unfulfilled_quantity, 0)
-        : normalizeNumber((it as any).quantity, 0);
+        : normalizeNumber(it.requested_quantity, 0);
       rejectedMap.set(mapKey, (rejectedMap.get(mapKey) || 0) + unfulfilled);
     }
 

@@ -35,18 +35,18 @@ class ActiveRecordEncryptionConfigTest < ActiveSupport::TestCase
       simulate_production_key_check.call({
         "ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY" => "a" * 32,
         "ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY" => "b" * 32,
-        "ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT" => ""
+        "ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT" => "",
       })
     end
     assert_includes err.message, "ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT"
-    refute_includes err.message, "a" * 32 # Never print secrets
+    assert_not_includes err.message, "a" * 32 # Never print secrets
   end
 
   test "succeeds in production when all keys are present" do
     keys = {
       "ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY" => "primary_key_32_bytes_test_ok!!",
       "ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY" => "determ_key_32_bytes_test_ok!!!",
-      "ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT" => "salt_key_32_bytes_test_ok!!!!!"
+      "ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT" => "salt_key_32_bytes_test_ok!!!!!",
     }
 
     result = nil

@@ -29,7 +29,7 @@ class Review < ApplicationRecord
 
   MODERATION_EVENTS = { "approved" => :approve, "rejected" => :reject, "pending" => :resubmit }.freeze
 
-  belongs_to :organization, foreign_key: :org_id
+  belongs_to :organization, foreign_key: :org_id, inverse_of: :reviews
   belongs_to :product
   belongs_to :user
   belongs_to :moderated_by, class_name: "User", optional: true
@@ -43,7 +43,6 @@ class Review < ApplicationRecord
   validates :body, presence: true, length: { maximum: 5000 }
   validates :title, length: { maximum: 255 }, allow_blank: true
   validates :user_id, uniqueness: { scope: :product_id, message: "has already reviewed this product" }
-  validates :org_id, presence: true
 
   scope :approved, -> { where(status: "approved") }
   scope :pending, -> { where(status: "pending") }

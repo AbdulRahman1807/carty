@@ -26,7 +26,7 @@ module Ai
       /\A\s*(?:who\s+are\s+you|what\s+is\s+your\s+name|what\s+can\s+you\s+do)\??/i,
       /\A\s*(?:hi|hello|hey|good\s+(?:morning|afternoon|evening)|howdy)\b[!.?]?\s*\z/i,
       /\A\s*(?:thank\s+you|thanks|bye|goodbye|see\s+ya)\b[!.?]?\s*\z/i,
-      /\A\s*(?:yes|no|yep|nope|ok|okay|sure)\b[!.?]?\s*\z/i
+      /\A\s*(?:yes|no|yep|nope|ok|okay|sure)\b[!.?]?\s*\z/i,
     ].freeze
 
     PRONOUN_FOLLOWUP_PATTERNS = [
@@ -34,7 +34,7 @@ module Ai
       /\b(?:the\s+first(?:\s+one)?|the\s+second(?:\s+one)?|the\s+third(?:\s+one)?)\b/i,
       /\b(?:the\s+cheaper(?:\s+one)?|the\s+more\s+expensive(?:\s+one)?)\b/i,
       /\b(?:tell\s+me\s+more|more\s+details|does\s+it\s+come\s+in|is\s+it\s+available)\b/i,
-      /\b(?:compare(?:\s+them)?|which\s+(?:one\s+is|is)\s+better)\b/i
+      /\b(?:compare(?:\s+them)?|which\s+(?:one\s+is|is)\s+better)\b/i,
     ].freeze
 
     def self.call(message:, conversation_history: [], organization: nil)
@@ -79,13 +79,13 @@ module Ai
       # Determine intent
       intent = if is_comparison?(raw)
                  :compare
-               elsif referenced_ids.any? && is_followup?(raw)
+      elsif referenced_ids.any? && is_followup?(raw)
                  :followup_detail
-               elsif extracted_filters.any?
+      elsif extracted_filters.any?
                  :constrained_search
-               else
+      else
                  :discovery
-               end
+      end
 
       Result.new(
         raw_query: raw,
@@ -118,10 +118,9 @@ module Ai
       # Price: between X and Y
       if working.match?(/\bbetween\s+[$₹€£]?\s*(\d+(?:\.\d+)?)\s*(?:and|to|-)\s*[$₹€£]?\s*(\d+(?:\.\d+)?)\b/i)
         working.gsub!(/\bbetween\s+[$₹€£]?\s*(\d+(?:\.\d+)?)\s*(?:and|to|-)\s*[$₹€£]?\s*(\d+(?:\.\d+)?)\b/i) do
-          p1 = Regexp.last_match(1).to_f
-          p2 = Regexp.last_match(2).to_f
-          filters[:min_price] = [p1, p2].min
-          filters[:max_price] = [p1, p2].max
+          low, high = [Regexp.last_match(1).to_f, Regexp.last_match(2).to_f].minmax
+          filters[:min_price] = low
+          filters[:max_price] = high
           ""
         end
       end

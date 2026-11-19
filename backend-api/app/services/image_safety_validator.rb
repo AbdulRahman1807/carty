@@ -9,27 +9,27 @@ class ImageSafetyValidator
   ALLOWED_FORMATS = {
     "image/jpeg" => {
       extensions: %w[.jpg .jpeg],
-      description: "JPEG"
+      description: "JPEG",
     },
     "image/png" => {
       extensions: %w[.png],
-      description: "PNG"
+      description: "PNG",
     },
     "image/gif" => {
       extensions: %w[.gif],
-      description: "GIF"
+      description: "GIF",
     },
     "image/webp" => {
       extensions: %w[.webp],
-      description: "WebP"
-    }
+      description: "WebP",
+    },
   }.freeze
 
   DANGEROUS_PATTERNS = [
     /<(?:script|svg|html|iframe|object|embed|applet|form|body|head|math)/i,
     /\b(?:javascript|vbscript):/i,
     /(?:<\?php|<\?=|<!DOCTYPE)/i,
-    /(?:xmlns\s*=\s*['"]http:\/\/www\.w3\.org\/2000\/svg['"])/i
+    /(?:xmlns\s*=\s*['"]http:\/\/www\.w3\.org\/2000\/svg['"])/i,
   ].freeze
 
   class << self
@@ -116,8 +116,6 @@ class ImageSafetyValidator
       bytes = source.read
       source.rewind if source.respond_to?(:rewind)
       bytes&.b
-    else
-      nil
     end
   end
 
@@ -189,13 +187,13 @@ class ImageSafetyValidator
       next if (0xD0..0xD7).include?(marker) || marker == 0x01
 
       return nil if pos + 2 > data.bytesize
-      len = data[pos..pos + 1].unpack1("n")
+      len = data[pos..(pos + 1)].unpack1("n")
       return nil if len < 2 || pos + len > data.bytesize
 
       if sof_markers.include?(marker)
         return nil if len < 7
-        height = data[pos + 3..pos + 4].unpack1("n")
-        width = data[pos + 5..pos + 6].unpack1("n")
+        height = data[(pos + 3)..(pos + 4)].unpack1("n")
+        width = data[(pos + 5)..(pos + 6)].unpack1("n")
       end
 
       pos += len
@@ -216,16 +214,16 @@ class ImageSafetyValidator
     height = nil
 
     while pos + 8 <= data.bytesize
-      chunk_len = data[pos..pos + 3].unpack1("N")
-      chunk_type = data[pos + 4..pos + 7]
+      chunk_len = data[pos..(pos + 3)].unpack1("N")
+      chunk_type = data[(pos + 4)..(pos + 7)]
 
       # Chunk data + 4-byte CRC cannot exceed file boundary
       return nil if pos + 8 + chunk_len + 4 > data.bytesize
 
       if chunk_type == "IHDR".b
         return nil if has_ihdr || chunk_len != 13
-        width = data[pos + 8..pos + 11].unpack1("N")
-        height = data[pos + 12..pos + 15].unpack1("N")
+        width = data[(pos + 8)..(pos + 11)].unpack1("N")
+        height = data[(pos + 12)..(pos + 15)].unpack1("N")
         has_ihdr = true
       elsif chunk_type == "IDAT".b
         return nil unless has_ihdr
@@ -280,17 +278,16 @@ class ImageSafetyValidator
     when "VP8L"
       return nil if data.bytesize < 25
       return nil unless data.getbyte(20) == 0x2F
-      b0, b1, b2, b3 = data[21..24].bytes
-      width = 1 + (((b1 & 0x3F) << 8) | b0)
-      height = 1 + (((b3 & 0x0F) << 10) | (b2 << 2) | ((b1 & 0xC0) >> 6))
+      # Lossless WebP: 14-bit width and height minus one, packed little-endian after the signature.
+      bytes = data[21..24].bytes
+      width = 1 + (((bytes[1] & 0x3F) << 8) | bytes[0])
+      height = 1 + (((bytes[3] & 0x0F) << 10) | (bytes[2] << 2) | ((bytes[1] & 0xC0) >> 6))
       [width, height]
     when "VP8X"
       return nil if data.bytesize < 30
       width = 1 + (data.getbyte(24) | (data.getbyte(25) << 8) | (data.getbyte(26) << 16))
       height = 1 + (data.getbyte(27) | (data.getbyte(28) << 8) | (data.getbyte(29) << 16))
       [width, height]
-    else
-      nil
     end
   end
 
@@ -299,14 +296,14 @@ class ImageSafetyValidator
       valid: true,
       mime_type: mime,
       width: width,
-      height: height
+      height: height,
     }
   end
 
   def failure(error_message)
     {
       valid: false,
-      error: error_message
+      error: error_message,
     }
   end
 end

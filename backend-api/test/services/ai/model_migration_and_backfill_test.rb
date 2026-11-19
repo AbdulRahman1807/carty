@@ -74,24 +74,24 @@ module Ai
       retrieved_ids = res.products.map(&:id)
 
       assert_includes retrieved_ids, @p_openai.id
-      refute_includes retrieved_ids, @p_legacy.id, "Legacy row with NULL embedding_model must NOT be retrieved"
-      refute_includes retrieved_ids, @p_dev.id, "Row with dev-keyword-v1 must NOT be retrieved for text-embedding-3-small"
+      assert_not_includes retrieved_ids, @p_legacy.id, "Legacy row with NULL embedding_model must NOT be retrieved"
+      assert_not_includes retrieved_ids, @p_dev.id, "Row with dev-keyword-v1 must NOT be retrieved for text-embedding-3-small"
     end
 
     test "Product#embedding_synced? requires explicit model match and rejects NULL model" do
       # Legacy product with NULL model is never considered synced
-      refute @p_legacy.embedding_synced?("text-embedding-3-small")
-      refute @p_legacy.embedding_synced?("dev-keyword-v1")
-      refute @p_legacy.embedding_synced?
+      assert_not @p_legacy.embedding_synced?("text-embedding-3-small")
+      assert_not @p_legacy.embedding_synced?("dev-keyword-v1")
+      assert_not @p_legacy.embedding_synced?
 
       # Dev product matches dev-keyword-v1, but is stale for text-embedding-3-small
       assert @p_dev.embedding_synced?("dev-keyword-v1")
-      refute @p_dev.embedding_synced?("text-embedding-3-small")
+      assert_not @p_dev.embedding_synced?("text-embedding-3-small")
       assert @p_dev.embedding_stale?("text-embedding-3-small")
 
       # OpenAI product matches text-embedding-3-small
       assert @p_openai.embedding_synced?("text-embedding-3-small")
-      refute @p_openai.embedding_synced?("dev-keyword-v1")
+      assert_not @p_openai.embedding_synced?("dev-keyword-v1")
     end
 
     test "partial backfill allows incremental migration without leaking stale vectors" do
@@ -111,7 +111,7 @@ module Ai
       res_after = ProductRetrievalService.call(organization: @org, query: "search", provider: provider)
       assert_includes res_after.products.map(&:id), @p_dev.id
       assert_includes res_after.products.map(&:id), @p_openai.id
-      refute_includes res_after.products.map(&:id), @p_legacy.id
+      assert_not_includes res_after.products.map(&:id), @p_legacy.id
     end
   end
 end

@@ -14,8 +14,8 @@ gem "puma", ">= 5.0"
 gem "bcrypt", "~> 3.1.7"
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
-gem "tzinfo-data", platforms: %i[ windows jruby ]
 gem "blueprinter"
+gem "tzinfo-data", platforms: %i[ windows jruby ]
 
 # Use the database-backed adapters for Rails.cache and Active Job
 gem "solid_cache"
@@ -29,11 +29,11 @@ gem "kamal", require: false
 # Authorization
 gem "cancancan"
 gem "jwt"
-gem "rack-cors"
 gem "rack-attack"
+gem "rack-cors"
 # Razorpay REST API client transport (RazorpayGateway calls the API directly)
-gem "httparty", "~> 0.24"
 gem "aws-sdk-s3", require: false
+gem "httparty", "~> 0.24"
 
 
 # Active Storage variants: resized AVIF/WebP/JPEG product images (libvips, see ResponsiveImage)
@@ -49,18 +49,18 @@ gem "aasm", "~> 5.5"
 # Shopping assistant embeddings, computed locally with an open-source model (ONNX); no API
 gem "informers", "~> 1.3"
 
-# Use Rack CORS for handling Cross-Origin Resource Sharing (CORS), making cross-origin Ajax possible
-  gem 'will_paginate', '~> 3.3'
+  # Use Rack CORS for handling Cross-Origin Resource Sharing (CORS), making cross-origin Ajax possible
+  gem "will_paginate", "~> 3.3"
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem "debug", platforms: %i[ mri windows ], require: "debug/prelude"
 
   # Static analysis for security vulnerabilities [https://brakemanscanner.org/]
-  gem "brakeman", require: false
-  gem 'rswag'
   gem "awesome_print"
+  gem "brakeman", require: false
   gem "pry"
   gem "pry-byebug"
+  gem "rswag"
 
   # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
   gem "rubocop-rails-omakase", require: false

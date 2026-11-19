@@ -6,7 +6,7 @@ class DatabasePoolConfigurationTest < ActiveSupport::TestCase
   POOL_ENV_KEYS = %w[DB_POOL RAILS_DB_POOL RAILS_MAX_THREADS].freeze
 
   def setup
-    @original_env = POOL_ENV_KEYS.each_with_object({}) { |k, h| h[k] = ENV[k] }
+    @original_env = POOL_ENV_KEYS.index_with { |k| ENV[k] }
   end
 
   def teardown
@@ -211,12 +211,6 @@ class DatabasePoolConfigurationTest < ActiveSupport::TestCase
 
   def resolve_puma_threads
     raw = ENV["RAILS_MAX_THREADS"]
-    if raw.nil?
-      3
-    elsif raw.to_s.strip.match?(/\A[1-9]\d*\z/)
-      raw.to_s.strip.to_i
-    else
-      3
-    end
+    raw.to_s.strip.match?(/\A[1-9]\d*\z/) ? raw.to_s.strip.to_i : 3
   end
 end

@@ -72,7 +72,7 @@ class CartConcurrencyTest < ActiveSupport::TestCase
     ActiveRecord::Base.connection.execute(
       ActiveRecord::Base.sanitize_sql([
         "INSERT INTO carts (user_id, org_id, created_at, updated_at) VALUES (?, ?, NOW(), NOW())",
-        @user.id, @org.id
+        @user.id, @org.id,
       ])
     )
 
@@ -81,10 +81,9 @@ class CartConcurrencyTest < ActiveSupport::TestCase
       ActiveRecord::Base.connection.execute(
         ActiveRecord::Base.sanitize_sql([
           "INSERT INTO carts (user_id, org_id, created_at, updated_at) VALUES (?, ?, NOW(), NOW())",
-          @user.id, @org.id
+          @user.id, @org.id,
         ])
       )
     end
   end
 end
-

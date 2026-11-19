@@ -32,7 +32,7 @@ class AiProviderContractTest < ActiveSupport::TestCase
 
     vec = provider.generate_embedding("classic leather jacket")
     assert_equal 384, vec.length
-    assert vec.all? { |v| v.is_a?(Numeric) && v.to_f.finite? }
+    assert(vec.all? { |v| v.is_a?(Numeric) && v.to_f.finite? })
     assert_equal 1.0, vec[0] # jacket maps to index 0
 
     assert_raises(Ai::ValidationError) do
@@ -47,7 +47,7 @@ class AiProviderContractTest < ActiveSupport::TestCase
 
     vec = provider.generate_embedding("any search query")
     assert_equal 384, vec.length
-    assert vec.all? { |v| v.is_a?(Numeric) && v.to_f.finite? }
+    assert(vec.all? { |v| v.is_a?(Numeric) && v.to_f.finite? })
 
     assert_raises(Ai::ValidationError) do
       provider.generate_embedding(nil)
@@ -64,7 +64,7 @@ class AiProviderContractTest < ActiveSupport::TestCase
       object: "list",
       data: [{ object: "embedding", index: 0, embedding: fake_vector }],
       model: "text-embedding-3-small",
-      usage: { prompt_tokens: 5, total_tokens: 5 }
+      usage: { prompt_tokens: 5, total_tokens: 5 },
     }.to_json
 
     success_resp = Net::HTTPSuccess.new("1.1", "200", "OK")
@@ -74,7 +74,7 @@ class AiProviderContractTest < ActiveSupport::TestCase
     stub_net_http(success_resp) do
       vec = provider.generate_embedding("shoes")
       assert_equal 384, vec.length
-      assert vec.all? { |v| v.is_a?(Numeric) && v.to_f.finite? }
+      assert(vec.all? { |v| v.is_a?(Numeric) && v.to_f.finite? })
     end
 
     assert_raises(Ai::ValidationError) do
@@ -91,7 +91,7 @@ class AiProviderContractTest < ActiveSupport::TestCase
 
     messages = [
       { role: "system", content: "You are a shopping assistant" },
-      { role: "user", content: "<catalog_context>ID: 42 | Denim Jacket | $79.99</catalog_context>\nI need a jacket" }
+      { role: "user", content: "<catalog_context>ID: 42 | Denim Jacket | $79.99</catalog_context>\nI need a jacket" },
     ]
 
     res = provider.chat_completion(messages: messages)
@@ -135,7 +135,7 @@ class AiProviderContractTest < ActiveSupport::TestCase
     success_body = {
       choices: [{ index: 0, message: { role: "assistant", content: '{"message":"Cool shoes"}' } }],
       model: "gpt-4o-mini",
-      usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 }
+      usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
     }.to_json
 
     success_resp = Net::HTTPSuccess.new("1.1", "200", "OK")
@@ -191,7 +191,7 @@ class AiProviderContractTest < ActiveSupport::TestCase
     success_body = {
       choices: [{ index: 0, message: { role: "assistant", content: '{"message":"Cool jacket"}' }, finish_reason: "stop" }],
       model: "openai/gpt-oss-120b",
-      usage: { prompt_tokens: 12, completion_tokens: 6, total_tokens: 18 }
+      usage: { prompt_tokens: 12, completion_tokens: 6, total_tokens: 18 },
     }.to_json
 
     success_resp = Net::HTTPSuccess.new("1.1", "200", "OK")
