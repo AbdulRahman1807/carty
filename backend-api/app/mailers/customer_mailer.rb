@@ -104,10 +104,13 @@ class CustomerMailer < ApplicationMailer
   # cancelled_by: "customer" or "store". refund_amount: what the cancellation refunds (the refund
   # itself runs in the background and is confirmed by refund_processed). The store's internal
   # cancellation notes are never shown.
-  def order_cancelled(order, cancelled_by: nil, refund_amount: nil)
+  # undelivered: the courier brought it back (OrderFulfillmentService.return_to_origin!).
+  def order_cancelled(order, cancelled_by: nil, refund_amount: nil, undelivered: false)
     prepare_order(order)
     @cancelled_by_customer = cancelled_by.to_s == "customer"
-    @was_paid = order.invoice_number.present?
+    @undelivered = ActiveModel::Type::Boolean.new.cast(undelivered) == true
+    # Paid online: the refund is on its way. A cash-on-delivery order was never paid.
+    @was_paid = order.payment_status != "unpaid"
     @refund_amount = refund_amount.present? ? BigDecimal(refund_amount.to_s) : BigDecimal("0")
     mail(reply_to: @support_email, to: order.customer_email,
          subject: "Order Cancelled: ##{order.order_number} - #{@store_name}")

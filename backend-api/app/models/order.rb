@@ -41,6 +41,11 @@ class Order < ApplicationRecord
 
   PAYMENT_STATUSES = %w[unpaid paid refunded partially_refunded].freeze
 
+  # How the customer pays: online through Razorpay before the order is confirmed, or in cash to
+  # the courier on delivery (CashOnDelivery). A cash-on-delivery order is confirmed when it is
+  # placed and becomes paid when it is delivered.
+  PAYMENT_METHODS = %w[online cash_on_delivery].freeze
+
   # The order lifecycle (AASM state machine on the status column). Status changes go through
   # these events, never by writing status: each event knows which statuses it may start from,
   # and every transition is recorded on the order's timeline (OrderFulfillmentEvent) with who
@@ -56,6 +61,7 @@ class Order < ApplicationRecord
   #                                       └──reject_return──▶ delivered        (partial return) └──────────▶ delivered
   #   any other status ──flag_for_review──▶ payment_requires_review ──resolve_review(to)──▶ confirmed|processing|shipped|delivered
   #                                                                  └──cancel──▶ cancelled
+  #   shipped ──return_to_origin──▶ cancelled   (the courier couldn't deliver and brought it back: "RTO")
   #
   # "return_rejected" is kept for orders saved before rejected returns went straight back to
   # "delivered"; nothing enters it any more.
@@ -83,6 +89,13 @@ class Order < ApplicationRecord
     event :deliver do
       before { self.delivered_at = Time.current }
       transitions from: :shipped, to: :delivered
+    end
+
+    # The courier couldn't deliver (refused, unreachable, wrong address) and returned the parcel
+    # to the store: the order ends cancelled (OrderFulfillmentService.return_to_origin!).
+    event :return_to_origin do
+      before { self.cancelled_at ||= Time.current }
+      transitions from: :shipped, to: :cancelled
     end
 
     # By the customer or the team before shipment (OrderCancellationService), or by the expiry
@@ -131,6 +144,7 @@ class Order < ApplicationRecord
     start_processing: "processing",
     ship: "shipped",
     deliver: "delivered",
+    return_to_origin: "returned_to_origin",
     cancel: "cancelled",
     request_return: "return_requested",
     approve_return: "return_approved",
@@ -176,6 +190,7 @@ class Order < ApplicationRecord
   validates :order_number, presence: true, uniqueness: true
   validates :status, inclusion: { in: STATUSES }
   validates :payment_status, inclusion: { in: PAYMENT_STATUSES }
+  validates :payment_method, inclusion: { in: PAYMENT_METHODS }
   validates :total, numericality: { greater_than_or_equal_to: 0 }
   validates :subtotal, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   validates :tax, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
@@ -193,8 +208,8 @@ class Order < ApplicationRecord
 
   before_validation :set_defaults, on: :create
   before_validation :generate_order_number, on: :create
+  before_save :assign_invoice_number, if: :invoice_due?
   before_create :set_guest_token_if_needed
-  before_save :assign_invoice_number, if: -> { will_save_change_to_payment_status?(to: "paid") && invoice_number.blank? }
   after_create :record_initial_event
 
   def valid_status_transition?(new_status)
@@ -204,6 +219,15 @@ class Order < ApplicationRecord
 
   def can_cancel?
     may_cancel?
+  end
+
+  def cash_on_delivery?
+    payment_method == "cash_on_delivery"
+  end
+
+  # What the courier collects at the door: the total, until the cash is recorded on delivery.
+  def amount_due_on_delivery
+    cash_on_delivery? && unpaid? && !cancelled? ? total : BigDecimal("0")
   end
 
   def return_window
@@ -495,7 +519,14 @@ class Order < ApplicationRecord
     @initial_order_creation = false
   end
 
-  # Sequential GST invoice number, issued once when payment is first received.
+  # The GST tax invoice is issued once: when an online payment is received, or, for cash on
+  # delivery, when the goods are shipped (GST requires the invoice by the time the goods leave).
+  def invoice_due?
+    return false if invoice_number.present?
+
+    will_save_change_to_payment_status?(to: "paid") || (cash_on_delivery? && will_save_change_to_status?(to: "shipped"))
+  end
+
   def assign_invoice_number
     return unless organization
 
@@ -551,7 +582,10 @@ class Order < ApplicationRecord
   def set_defaults
     self.status ||= "pending"
     self.payment_status ||= "unpaid"
-    self.expires_at ||= EXPIRES_AFTER.from_now
+    self.payment_method ||= "online"
+    # Only an online order waits for its payment; a cash-on-delivery order holds its stock until
+    # it is delivered or cancelled.
+    self.expires_at ||= EXPIRES_AFTER.from_now unless cash_on_delivery?
     self.inventory_released = false if inventory_released.nil?
     self.discount ||= 0.0
     self.pricing_details ||= {}

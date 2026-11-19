@@ -6,7 +6,11 @@
 
   <p style="font-size: 16px; line-height: 1.5;">Hello <strong><%= @customer_name %></strong>,</p>
   <p style="font-size: 15px; line-height: 1.5; color: #334155;">
+    <% if @order.cash_on_delivery? %>
+    Thank you for your order! It's confirmed, and we are preparing your items for shipment. Please keep <strong><%= inr(@order.total) %></strong> ready to pay the courier in cash when it arrives.
+    <% else %>
     Thank you for your order! Your payment has been successfully verified, and we are preparing your items for shipment.
+    <% end %>
   </p>
 
   <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; margin: 20px 0;">
@@ -20,8 +24,12 @@
         <td style="text-align: right; color: #0f172a;"><%= email_date(@order.created_at) %></td>
       </tr>
       <tr>
-        <td style="color: #64748b; padding: 4px 0;">Payment Status:</td>
+        <td style="color: #64748b; padding: 4px 0;">Payment:</td>
+        <% if @order.cash_on_delivery? %>
+        <td style="text-align: right; color: #0f172a; font-weight: 600;">Cash on delivery</td>
+        <% else %>
         <td style="text-align: right; color: #16a34a; font-weight: 600;">Paid (Verified)</td>
+        <% end %>
       </tr>
       <% if @payment&.gateway_payment_id.present? %>
       <tr>
@@ -74,7 +82,7 @@
         <td style="padding: 4px 0; text-align: right; color: #1e293b;"><%= inr(@order.shipping_fee) %></td>
       </tr>
       <tr style="font-size: 16px; font-weight: 700; color: #0f172a;">
-        <td style="padding: 8px 0; border-top: 1px solid #e2e8f0;">Total Paid:</td>
+        <td style="padding: 8px 0; border-top: 1px solid #e2e8f0;"><%= @order.cash_on_delivery? ? "To pay on delivery:" : "Total Paid:" %></td>
         <td style="padding: 8px 0; text-align: right; border-top: 1px solid #e2e8f0; color: #2563eb;"><%= inr(@order.total) %></td>
       </tr>
       <% if (gst_line = gst_summary_line(@order)) %>

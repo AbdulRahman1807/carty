@@ -92,6 +92,9 @@ en:
       order_expired:
         message: "Order has expired and inventory has been released"
         status: :unprocessable_entity
+      order_not_payable:
+        message: "This order can't be paid online"
+        status: :unprocessable_entity
       invalid_amount:
         message: "Order total must be greater than zero"
         status: :unprocessable_entity

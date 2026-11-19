@@ -16,6 +16,11 @@ module EmailHelper
     time&.in_time_zone("Asia/Kolkata")&.strftime("%-d %B %Y")
   end
 
+  # How a refund the store paid itself reached the customer (RefundOperation#refund_method).
+  def refund_method_label(refund_method)
+    { "upi" => "UPI", "bank_transfer" => "bank transfer", "cash" => "cash" }.fetch(refund_method.to_s, refund_method.to_s.humanize(capitalize: false))
+  end
+
   # "Product (Variant)", leaving out a product's default variant ("<Product> - Default" or a
   # variant named like the product), which only repeats the product name.
   def item_label(order_item)

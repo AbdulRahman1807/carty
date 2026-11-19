@@ -6,7 +6,11 @@
 
   <p style="font-size: 16px; line-height: 1.5;">Hello <strong><%= @customer_name %></strong>,</p>
   <p style="font-size: 15px; line-height: 1.5; color: #334155;">
+    <% if @refund_operation.manual? %>
+    We've refunded you for Order <strong><%= @order.order_number %></strong> by <%= refund_method_label(@refund_operation.refund_method) %>.
+    <% else %>
     A refund has been successfully initiated for Order <strong><%= @order.order_number %></strong>.
+    <% end %>
   </p>
 
   <div style="background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; padding: 16px; margin: 20px 0;">
@@ -19,10 +23,12 @@
         <td style="color: #047857; padding: 4px 0;">Order Number:</td>
         <td style="font-weight: 600; text-align: right; color: #065f46;"><%= @order.order_number %></td>
       </tr>
+      <% if (reference = @refund_operation.gateway_refund_id.presence || @refund_operation.external_reference.presence) %>
       <tr>
         <td style="color: #047857; padding: 4px 0;">Refund Reference:</td>
-        <td style="text-align: right; font-family: monospace; color: #065f46;"><%= @refund_operation.gateway_refund_id %></td>
+        <td style="text-align: right; font-family: monospace; color: #065f46;"><%= reference %></td>
       </tr>
+      <% end %>
       <% if @payment&.gateway_payment_id.present? %>
       <tr>
         <td style="color: #047857; padding: 4px 0;">Original Payment:</td>
@@ -32,9 +38,11 @@
     </table>
   </div>
 
+  <% unless @refund_operation.manual? %>
   <p style="font-size: 14px; color: #475569; line-height: 1.5;">
     The refunded amount will be credited back to your original source of payment (bank account, credit/debit card, or UPI). It typically takes <strong>5 to 7 business days</strong> to reflect in your statement depending on your issuing bank.
   </p>
+  <% end %>
 
   <div style="margin-top: 28px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 13px; color: #94a3b8; text-align: center;">
     <% if @support_email.present? %>

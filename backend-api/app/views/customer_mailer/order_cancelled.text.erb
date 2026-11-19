@@ -2,7 +2,9 @@ ORDER CANCELLED - <%= @store_name %>
 =======================================
 Hello <%= @customer_name %>,
 
-<% if @cancelled_by_customer -%>
+<% if @undelivered -%>
+The courier couldn't deliver order <%= @order.order_number %> and returned it to us, so we've cancelled it.
+<% elsif @cancelled_by_customer -%>
 As you requested, order <%= @order.order_number %> has been cancelled.
 <% else -%>
 We're sorry: we've had to cancel order <%= @order.order_number %>.

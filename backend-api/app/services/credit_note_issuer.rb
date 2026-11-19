@@ -1,46 +1,58 @@
 # frozen_string_literal: true
 
-# Issues the GST credit note for a processed refund. Called from
-# RefundService.apply_refund_success! inside the order + payment row locks, so it runs
-# exactly once per refund and its number is allocated in the same transaction (gapless).
+# Issues GST credit notes against an order's tax invoice:
+# - for a processed refund (issue_for_refund!), called from RefundService.apply_refund_success!
+#   inside the order + payment row locks, so it runs exactly once per refund;
+# - for a cash-on-delivery order the courier brought back undelivered (issue_for_undelivered!):
+#   its invoice was issued at shipment, nothing was paid, and the whole supply is reversed.
+# Either way the number is allocated in the same transaction (gapless).
 #
-# Tax reversal is proportional to the refunded share of the invoice total, computed
-# CUMULATIVELY: each note reverses round(X * refunded_so_far / total) minus what earlier
+# Tax reversal is proportional to the credited share of the invoice total, computed
+# CUMULATIVELY: each note reverses round(X * credited_so_far / total) minus what earlier
 # notes already reversed. Partial refunds therefore never drift, and once the whole invoice
-# value is refunded the notes sum exactly to the original invoice's taxable value and tax.
+# value is credited the notes sum exactly to the original invoice's taxable value and tax.
 #
 # No credit note is issued when:
 #   - the order has no tax invoice (nothing to credit against), or
 #   - the payment is a duplicate (it was never part of the invoiced supply).
-# Refunds beyond the invoice total are not credited (the excess is flagged as a discrepancy).
+# Nothing beyond the invoice total is credited (an excess refund is flagged as a discrepancy).
 class CreditNoteIssuer
   ZERO = BigDecimal("0")
 
   def self.issue_for_refund!(refund_op)
-    new(refund_op).issue!
+    return nil if refund_op.payment.duplicate_of_payment_id.present?
+    return refund_op.credit_note if refund_op.credit_note
+
+    new(refund_op.payment.order, amount: refund_op.amount, reason: refund_op.reason,
+                                 payment: refund_op.payment, refund_op: refund_op).issue!
   end
 
-  def initialize(refund_op)
+  # The rest of the invoice, for an order returned undelivered with nothing paid.
+  def self.issue_for_undelivered!(order)
+    new(order, amount: order.total, reason: order.cancellation_reason.presence || "Returned undelivered").issue!
+  end
+
+  def initialize(order, amount:, reason:, payment: nil, refund_op: nil)
+    @order = order
+    @amount = BigDecimal(amount.to_s)
+    @reason = reason
+    @payment = payment
     @refund_op = refund_op
-    @payment = refund_op.payment
-    @order = @payment.order
   end
 
   def issue!
     return nil if @order.invoice_number.blank?
-    return nil if @payment.duplicate_of_payment_id.present?
-    return @refund_op.credit_note if @refund_op.respond_to?(:credit_note) && @refund_op.credit_note
 
     invoice_total = BigDecimal(@order.total.to_s)
     return nil unless invoice_total.positive?
 
-    previously_refunded = invoiced_refunds.where.not(id: @refund_op.id).sum(:amount).to_d
-    remaining = [invoice_total - previously_refunded, ZERO].max
-    amount = [BigDecimal(@refund_op.amount.to_s), remaining].min
+    previously_credited = @order.credit_notes.sum(:amount).to_d
+    remaining = [invoice_total - previously_credited, ZERO].max
+    amount = [@amount, remaining].min
     return nil unless amount.positive?
 
-    ratio_before = previously_refunded / invoice_total
-    ratio_after = [previously_refunded + amount, invoice_total].min / invoice_total
+    ratio_before = previously_credited / invoice_total
+    ratio_after = [previously_credited + amount, invoice_total].min / invoice_total
 
     tax = tax_details
     components = tax["components"].is_a?(Hash) ? tax["components"] : {}
@@ -79,16 +91,11 @@ class CreditNoteIssuer
       supply_type: tax["supply_type"],
       place_of_supply: tax["place_of_supply"],
       lines: Array(tax["lines"]).map { |l| credit_line(l, ratio_before, ratio_after) },
-      reason: @refund_op.reason
+      reason: @reason
     )
   end
 
   private
-
-  # Processed refunds on the invoiced (non-duplicate) payments of this order.
-  def invoiced_refunds
-    RefundOperation.processed.where(payment_id: @order.payments.where(duplicate_of_payment_id: nil).select(:id))
-  end
 
   def tax_details
     pd = @order.pricing_details

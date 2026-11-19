@@ -11,6 +11,8 @@ class OrderFulfillmentEvent < ApplicationRecord
     processing
     shipped
     delivered
+    returned_to_origin
+    payment_collected
     cancelled
     return_requested
     return_approved
@@ -34,7 +36,7 @@ class OrderFulfillmentEvent < ApplicationRecord
     when "status_change", "processing"
       case to_status
       when "pending" then "Order placed"
-      when "confirmed" then "Payment confirmed and order placed"
+      when "confirmed" then order.cash_on_delivery? ? "Order confirmed: pay in cash on delivery" : "Payment confirmed and order placed"
       when "processing" then "Order is being packed and prepared for dispatch"
       when "shipped"
         carrier_info = metadata["carrier_name"].presence || order.carrier_name
@@ -62,6 +64,10 @@ class OrderFulfillmentEvent < ApplicationRecord
       end
     when "delivered"
       "Package delivered"
+    when "returned_to_origin"
+      "The courier couldn't deliver the package and returned it to us"
+    when "payment_collected"
+      "Cash payment of #{Inr.format(BigDecimal(metadata['amount'].to_s))} received on delivery"
     when "cancelled"
       "Order cancelled"
     when "return_requested"

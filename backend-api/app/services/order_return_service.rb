@@ -195,7 +195,11 @@ class OrderReturnService
   # The store team physically receives returned goods at the warehouse and restocks inventory. The refund is
   # queued as ReturnRefundJob in the same transaction (Solid Queue uses the primary database), so
   # it commits with the receipt and the Razorpay call never runs under this order's row lock.
-  def self.receive_and_complete!(order_return:, admin:, restock: true, refund_amount: nil, notes: nil)
+  #
+  # An order paid in cash on delivery can't be refunded through Razorpay: the team refunds the
+  # customer itself (UPI, bank transfer or cash) and says how here, with the transfer's
+  # reference, and the job records that refund (RefundService.record_manual_refund).
+  def self.receive_and_complete!(order_return:, admin:, restock: true, refund_amount: nil, notes: nil, refund_method: nil, refund_reference: nil)
     authorize_store_team!(order_return, admin)
 
     order = order_return.order
@@ -234,6 +238,14 @@ class OrderReturnService
           )
         end
 
+        payment = refundable_payment(order)
+        if payment&.cash? && final_refund.positive? && RefundOperation::MANUAL_REFUND_METHODS.exclude?(refund_method.to_s)
+          raise ReturnError.new(
+            "This order was paid in cash on delivery. Refund the customer by UPI, bank transfer or cash, then say how you refunded them.",
+            :unprocessable_entity
+          )
+        end
+
         order_return.assign_attributes(
           received_at: Time.current,
           received_by: admin,
@@ -261,7 +273,11 @@ class OrderReturnService
             restocked: restock,
           }.compact
         )
-        ReturnRefundJob.perform_later(order_return.id, admin.id) if final_refund.positive? && refundable_payment(order)
+        if final_refund.positive? && payment
+          refund_args = [order_return.id, admin.id]
+          refund_args += [refund_method.to_s, refund_reference.to_s.strip.presence] if payment.cash?
+          ReturnRefundJob.perform_later(*refund_args)
+        end
         Notifications.deliver_later("return_received", order_return)
 
         {
@@ -275,7 +291,8 @@ class OrderReturnService
 
   # Refunds a received return's agreed amount. Runs in ReturnRefundJob, outside any order lock.
   # Safe to run more than once: it does nothing once this return's refund has been started.
-  def self.issue_refund!(order_return, actor: nil)
+  # refund_method / reference: how the team refunded a cash-on-delivery payment itself.
+  def self.issue_refund!(order_return, actor: nil, refund_method: nil, reference: nil)
     return nil unless order_return&.status == "completed"
 
     amount = order_return.refund_amount.to_d
@@ -284,6 +301,13 @@ class OrderReturnService
 
     key = refund_idempotency_key(order_return, payment)
     return nil if payment.refund_operations.exists?(idempotency_key: key)
+
+    if payment.cash?
+      return RefundService.record_manual_refund(
+        payment: payment, amount: amount, refund_method: refund_method, reference: reference,
+        reason: "Return refund for return ##{order_return.id}: #{order_return.reason}", actor: actor, idempotency_key: key
+      )
+    end
 
     RefundService.process_refund(
       payment: payment,

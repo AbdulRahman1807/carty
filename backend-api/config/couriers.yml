@@ -1,0 +1,28 @@
+# Couriers the store team can choose when marking an order shipped (Courier).
+#
+# tracking_url: the courier's public tracking page for one shipment, with %{tracking_number}
+#   where the AWB goes. Couriers whose tracking page takes the number in a form instead have
+#   only tracking_page, and the customer enters the number shown in their shipping email.
+# Checked against each courier's site in November 2026. A courier changing its site breaks
+# only the link, never the order: the team can paste a link by hand when shipping.
+- code: delhivery
+  name: Delhivery
+  tracking_url: "https://www.delhivery.com/track-v2/package/%{tracking_number}"
+- code: bluedart
+  name: Blue Dart
+  tracking_url: "https://www.bluedart.com/web/guest/trackdartresultthirdparty?trackFor=0&trackNo=%{tracking_number}"
+- code: xpressbees
+  name: Xpressbees
+  tracking_url: "https://www.xpressbees.com/shipment/tracking?awbNo=%{tracking_number}"
+- code: ekart
+  name: Ekart
+  tracking_url: "https://ekartlogistics.com/shipmenttrack/%{tracking_number}"
+- code: dtdc
+  name: DTDC
+  tracking_page: "https://www.dtdc.com/track-your-shipment/"
+- code: india_post
+  name: India Post
+  tracking_page: "https://www.indiapost.gov.in/"
+- code: shadowfax
+  name: Shadowfax
+  tracking_page: "https://www.shadowfax.in/track"

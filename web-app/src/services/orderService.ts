@@ -1,9 +1,19 @@
 import api from '../api/apiService';
 
+/** How the customer pays: online through Razorpay, or in cash to the courier. */
+export type PaymentMethod = 'online' | 'cash_on_delivery';
+
+/** Whether an order may be paid in cash on delivery, and if not, why (from the order preview). */
+export interface CashOnDeliveryAvailability {
+  available: boolean;
+  reason: string | null;
+}
+
 export interface PlaceOrderPayload {
   order: {
     /** The total the customer saw, as a decimal string; the server refuses the order if its own total differs. */
     expected_total?: string;
+    payment_method?: PaymentMethod;
     address_id?: number;
     shipping_address?: {
       full_name: string;

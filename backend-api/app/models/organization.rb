@@ -143,6 +143,10 @@ class Organization < ApplicationRecord
     "credit_note_prefix" => "CN",
     "auto_refund_duplicate_payments" => false,
     "return_window_days" => 14,
+    # Cash on delivery (CashOnDelivery): off until the store turns it on; the largest order
+    # total it will send unpaid, nil for no limit.
+    "cod_enabled" => false,
+    "cod_max_order_value" => nil,
     # Staff who receive new-order, payment-review and return emails (up to 5 addresses).
     # Empty means the store's support email is used.
     "order_notification_emails" => []
@@ -344,7 +348,9 @@ class Organization < ApplicationRecord
         shipping_flat_rate: decimal_setting(eff_biz["shipping_flat_rate"]),
         tax_rate: decimal_setting(eff_biz["tax_rate"]),
         prices_include_tax: eff_biz["prices_include_tax"].nil? ? true : ActiveModel::Type::Boolean.new.cast(eff_biz["prices_include_tax"]),
-        return_window_days: eff_biz["return_window_days"].to_i
+        return_window_days: eff_biz["return_window_days"].to_i,
+        cash_on_delivery: CashOnDelivery.enabled?(self),
+        cod_max_order_value: (decimal_setting(eff_biz["cod_max_order_value"]) if eff_biz["cod_max_order_value"].present?),
       }
     }
   end
@@ -625,6 +631,13 @@ class Organization < ApplicationRecord
         next unless InvoiceSequence.where(org_id: id, document_type: document_type, fiscal_year: fiscal_year).where("last_number > 0").exists?
 
         errors.add(:business_settings, "#{config[:setting]} can't change during financial year #{fiscal_year} because documents have already been issued in this series; it can be changed from 1 April")
+      end
+    end
+
+    if business_settings["cod_max_order_value"].present?
+      limit = BigDecimal(business_settings["cod_max_order_value"].to_s, exception: false)
+      unless Inr.valid_amount?(business_settings["cod_max_order_value"]) && limit.positive?
+        errors.add(:business_settings, "cod_max_order_value must be a positive amount with at most two decimals, or blank for no limit")
       end
     end
 

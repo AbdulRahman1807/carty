@@ -3,7 +3,7 @@ class Ability
 
   def initialize(user)
     alias_action :autocomplete, :timeline, to: :read
-    alias_action :processing, :ship, :deliver, to: :update
+    alias_action :processing, :ship, :deliver, :return_to_origin, to: :update
 
     store_id = Current.store&.id || user&.org_id
 

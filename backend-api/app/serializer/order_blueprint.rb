@@ -7,7 +7,10 @@ class OrderBlueprint < Blueprinter::Base
   fields :order_number, :status, :payment_status, :subtotal, :discount, :tax, :shipping_fee, :total,
          :coupon_id, :coupon_code, :pricing_details, :carrier_name, :tracking_number, :tracking_url,
          :shipped_at, :delivered_at, :cancelled_at, :cancellation_reason, :created_at, :expires_at,
-         :invoice_number, :invoiced_at
+         :invoice_number, :invoiced_at, :payment_method
+
+  # What the courier collects in cash at the door (zero unless an unpaid cash-on-delivery order).
+  field(:amount_due_on_delivery) { |order| order.amount_due_on_delivery }
 
   field :is_expired do |order|
     order.expired?
@@ -40,6 +43,8 @@ class OrderBlueprint < Blueprinter::Base
   view :admin do
     # What the status buttons offer, from the order lifecycle (Order#team_next_statuses).
     field(:next_statuses) { |order, _options| order.team_next_statuses }
+    # Whether the team can record that the courier brought the parcel back undelivered.
+    field(:can_return_to_origin) { |order, _options| order.may_return_to_origin? }
     association :order_fulfillment_events, blueprint: OrderFulfillmentEventBlueprint, view: :admin
     association :order_returns, blueprint: OrderReturnBlueprint, view: :admin
     association :payments, blueprint: PaymentBlueprint, view: :admin

@@ -129,7 +129,10 @@ module Api
             admin: current_user,
             restock: restock,
             refund_amount: refund_amount,
-            notes: notes
+            notes: notes,
+            # How the team refunded an order paid in cash on delivery (Razorpay can't).
+            refund_method: params[:refund_method].presence,
+            refund_reference: params[:refund_reference].presence
           )
           render_success(OrderReturnBlueprint.render_as_json(@order_return.reload, view: :admin), "return_completed")
         rescue OrderReturnService::ReturnError => e

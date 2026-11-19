@@ -637,6 +637,11 @@ export default function Profile() {
                                   <span className="text-base text-neutral-900">
                                     Total: <span className="font-bold text-xl ml-1">{formatMoney(order.total)}</span>
                                   </span>
+                                  {toPaise(order.amount_due_on_delivery) > 0 && (
+                                    <span className="sm:border-l sm:border-neutral-200 sm:pl-4 text-emerald-700 font-semibold">
+                                      Cash on delivery: pay {formatMoney(order.amount_due_on_delivery)} when it arrives
+                                    </span>
+                                  )}
                                   {order.created_at && (
                                     <span className="sm:border-l sm:border-neutral-200 sm:pl-4">
                                       {new Date(order.created_at).toLocaleDateString("en-IN", {
@@ -694,7 +699,9 @@ export default function Profile() {
                                     </span>
                                   )}
 
-                                  {order.status === "pending" && !(order.is_expired || (order.expires_at && new Date(order.expires_at) <= new Date())) && (
+                                  {/* An unpaid online checkout, or a cash-on-delivery order not yet shipped, can be cancelled. */}
+                                  {((order.status === "pending" && !(order.is_expired || (order.expires_at && new Date(order.expires_at) <= new Date()))) ||
+                                    (order.payment_method === "cash_on_delivery" && ["confirmed", "processing"].includes(order.status))) && (
                                     <button
                                       disabled={cancellingId === order.id}
                                       onClick={() => handleCancelOrder(order.id)}

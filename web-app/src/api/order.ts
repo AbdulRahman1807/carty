@@ -39,6 +39,27 @@ export interface RefundOperation {
     next_reconciliation_at?: string;
     created_at: string;
     updated_at: string;
+    /** "razorpay", or how the store refunded a cash-on-delivery payment itself. */
+    refund_method?: "razorpay" | "upi" | "bank_transfer" | "cash";
+    /** The UPI / bank transfer reference the store recorded with a refund it paid itself. */
+    external_reference?: string | null;
+}
+
+/** How the store refunded a customer who paid in cash on delivery. */
+export type ManualRefundMethod = "upi" | "bank_transfer" | "cash";
+
+export const MANUAL_REFUND_METHODS: { value: ManualRefundMethod; label: string }[] = [
+    { value: "upi", label: "UPI" },
+    { value: "bank_transfer", label: "Bank transfer" },
+    { value: "cash", label: "Cash" },
+];
+
+/** A courier the team can pick when shipping (GET /admin/couriers). */
+export interface Courier {
+    code: string;
+    name: string;
+    /** True when the tracking link goes straight to this shipment; otherwise to the courier's tracking page. */
+    links_to_shipment: boolean;
 }
 
 export interface Payment {
@@ -90,6 +111,11 @@ export interface Order {
     status: "pending" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled" | "payment_requires_review"
         | "return_requested" | "return_approved" | "return_rejected" | "returned";
     payment_status: "unpaid" | "paid" | "refunded" | "partially_refunded";
+    payment_method?: "online" | "cash_on_delivery";
+    /** What the courier collects at the door (zero unless an unpaid cash-on-delivery order). */
+    amount_due_on_delivery?: Money;
+    /** Admin view: the courier brought it back undelivered can be recorded (a shipped order). */
+    can_return_to_origin?: boolean;
     subtotal: Money;
     discount?: Money;
     coupon_code?: string;
@@ -158,6 +184,16 @@ const OrderAPI = {
     /** A status change from the order screen; shipping needs the carrier and tracking number. */
     update(id: number, payload: StatusChange) {
         return apiService.patch<Order>(`${BASE_PATH}/${id}`, { order: payload });
+    },
+
+    /** The courier couldn't deliver and brought the parcel back: cancels the order. */
+    returnToOrigin(id: number, payload: { reason?: string; restock: boolean }) {
+        return apiService.patch<Order>(`${BASE_PATH}/${id}/return_to_origin`, payload);
+    },
+
+    /** The couriers offered when marking an order shipped. */
+    couriers() {
+        return apiService.get<Courier[]>("/admin/couriers");
     },
 };
 

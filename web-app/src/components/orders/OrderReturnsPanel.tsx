@@ -5,6 +5,7 @@ import Button from '../ui/Button';
 import { useAuth } from '../../contexts/AuthContext';
 import { RETURN_STATUS_LABELS, ReturnsAPI, type OrderReturn } from '../../api/returns';
 import { formatMoney, paiseToDecimal, toPaise, type Money } from '../../lib/money';
+import { MANUAL_REFUND_METHODS, type ManualRefundMethod } from '../../api/order';
 
 const money = (value: Money) => formatMoney(value, { showPaise: true });
 // The refund field accepts rupees with at most two decimals.
@@ -19,15 +20,21 @@ const STATUS_STYLE: Record<OrderReturn['status'], string> = {
     completed: 'bg-green-100 text-green-700',
 };
 
-type Step = { kind: 'approve' } | { kind: 'reject' } | { kind: 'receive'; refund: string; restock: boolean };
+type Step =
+    | { kind: 'approve' }
+    | { kind: 'reject' }
+    | { kind: 'receive'; refund: string; restock: boolean; refundMethod: ManualRefundMethod | ''; refundReference: string };
 
 /**
  * The store team's side of returns, inside an order: review a request (approve, which emails the
  * customer the return address, or decline with a reason), then mark the items received, which
  * restocks them and refunds the customer. Staff can refund up to the returned items' value; only
  * the owner can refund more (the API enforces both).
+ *
+ * paidInCash: the order was paid in cash on delivery, so Razorpay can't refund it. The team pays
+ * the customer back itself and records how (UPI, bank transfer or cash) and the reference.
  */
-export default function OrderReturnsPanel({ returns, onChanged }: { returns: OrderReturn[]; onChanged: () => void }) {
+export default function OrderReturnsPanel({ returns, onChanged, paidInCash = false }: { returns: OrderReturn[]; onChanged: () => void; paidInCash?: boolean }) {
     const { isOwner } = useAuth();
     const [openId, setOpenId] = useState<number | null>(null);
     const [step, setStep] = useState<Step | null>(null);
@@ -59,8 +66,13 @@ export default function OrderReturnsPanel({ returns, onChanged }: { returns: Ord
                 await ReturnsAPI.reject(ret.id, note.trim());
                 toast.success('Return declined. The customer has been emailed the reason.');
             } else {
-                await ReturnsAPI.receive(ret.id, { restock: step.restock, refund_amount: paiseToDecimal(toPaise(step.refund)), notes: note.trim() || undefined });
-                toast.success('Return received. The refund has been started.');
+                await ReturnsAPI.receive(ret.id, {
+                    restock: step.restock,
+                    refund_amount: paiseToDecimal(toPaise(step.refund)),
+                    notes: note.trim() || undefined,
+                    ...(paidInCash ? { refund_method: step.refundMethod || undefined, refund_reference: step.refundReference.trim() || undefined } : {}),
+                });
+                toast.success(paidInCash ? 'Return received and your refund recorded.' : 'Return received. The refund has been started.');
             }
             close();
             onChanged();
@@ -77,6 +89,8 @@ export default function OrderReturnsPanel({ returns, onChanged }: { returns: Ord
         if (!REFUND_INPUT.test(refund)) return true;
         return !isOwner && toPaise(refund) > toPaise(ret.refund_amount);
     };
+    // A cash-paid refund needs to say how the customer was paid back.
+    const refundMethodMissing = () => paidInCash && step?.kind === 'receive' && toPaise(step.refund) > 0 && !step.refundMethod;
 
     return (
         <div className="space-y-4">
@@ -144,6 +158,38 @@ export default function OrderReturnsPanel({ returns, onChanged }: { returns: Ord
                                         </label>
                                     </div>
                                 )}
+                                {step.kind === 'receive' && paidInCash && (
+                                    <div className="space-y-2">
+                                        <p className="text-xs text-neutral-600">
+                                            This order was paid in cash on delivery, so it can't be refunded online. Pay the customer back
+                                            yourself, then record how.
+                                        </p>
+                                        <div className="flex flex-wrap items-end gap-4">
+                                            <label className="text-sm">
+                                                <span className="block text-xs font-semibold text-neutral-700 mb-1">Refunded by</span>
+                                                <select
+                                                    value={step.refundMethod}
+                                                    onChange={(e) => setStep({ ...step, refundMethod: e.target.value as ManualRefundMethod | '' })}
+                                                    className="w-40 rounded-lg border border-neutral-300 text-sm py-1.5 px-2 bg-white"
+                                                >
+                                                    <option value="">Choose</option>
+                                                    {MANUAL_REFUND_METHODS.map((m) => (
+                                                        <option key={m.value} value={m.value}>{m.label}</option>
+                                                    ))}
+                                                </select>
+                                            </label>
+                                            <label className="text-sm flex-1 min-w-[12rem]">
+                                                <span className="block text-xs font-semibold text-neutral-700 mb-1">Reference (UPI or bank transfer, optional)</span>
+                                                <input
+                                                    maxLength={100}
+                                                    value={step.refundReference}
+                                                    onChange={(e) => setStep({ ...step, refundReference: e.target.value })}
+                                                    className="w-full rounded-lg border border-neutral-300 text-sm py-1.5 px-2"
+                                                />
+                                            </label>
+                                        </div>
+                                    </div>
+                                )}
                                 {refundInvalid(ret) && (
                                     <p className="text-xs text-red-600">
                                         {isOwner ? 'Enter a valid amount.' : `Staff can refund up to ${money(ret.refund_amount)}; ask the owner for more.`}
@@ -168,9 +214,9 @@ export default function OrderReturnsPanel({ returns, onChanged }: { returns: Ord
                                         variant={step.kind === 'reject' ? 'danger' : 'primary'}
                                         onClick={() => run(ret)}
                                         isLoading={busy}
-                                        disabled={(step.kind === 'reject' && note.trim() === '') || refundInvalid(ret)}
+                                        disabled={(step.kind === 'reject' && note.trim() === '') || refundInvalid(ret) || refundMethodMissing()}
                                     >
-                                        {step.kind === 'approve' ? 'Approve return' : step.kind === 'reject' ? 'Decline return' : 'Mark received and refund'}
+                                        {step.kind === 'approve' ? 'Approve return' : step.kind === 'reject' ? 'Decline return' : paidInCash ? 'Mark received and record refund' : 'Mark received and refund'}
                                     </Button>
                                 </div>
                             </div>
@@ -185,7 +231,7 @@ export default function OrderReturnsPanel({ returns, onChanged }: { returns: Ord
                                 {ret.status === 'approved' && (
                                     <Button
                                         size="sm"
-                                        onClick={() => start(ret, { kind: 'receive', refund: paiseToDecimal(toPaise(ret.refund_amount)), restock: true })}
+                                        onClick={() => start(ret, { kind: 'receive', refund: paiseToDecimal(toPaise(ret.refund_amount)), restock: true, refundMethod: '', refundReference: '' })}
                                     >
                                         Items received
                                     </Button>

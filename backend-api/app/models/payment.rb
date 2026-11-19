@@ -12,7 +12,10 @@ class Payment < ApplicationRecord
   delegate :org_id, :organization, to: :order, allow_nil: true
 
   STATUSES = %w[pending completed failed refunded partially_refunded].freeze
-  PROVIDERS = %w[razorpay cod].freeze
+  # razorpay: paid online at checkout. cash_on_delivery: collected by the courier at the door
+  # (CashOnDelivery.record_collection!); Razorpay knows nothing about it, so it is never audited
+  # against or refunded through the gateway (RefundService.record_manual_refund).
+  PROVIDERS = %w[razorpay cash_on_delivery].freeze
 
   include AASM
   include StatusLifecycle
@@ -42,15 +45,18 @@ class Payment < ApplicationRecord
 
   validates :amount, presence: true, numericality: { greater_than: 0 }
   validates :status, inclusion: { in: STATUSES }
+  validates :provider, inclusion: { in: PROVIDERS }
 
   scope :pending, -> { where(status: "pending") }
   scope :completed, -> { where(status: "completed") }
   scope :failed, -> { where(status: "failed") }
   scope :refunded, -> { where(status: %w[refunded partially_refunded]) }
+  scope :through_razorpay, -> { where(provider: "razorpay") }
 
   # Batch 2B Audit Scopes:
   scope :eligible_for_active_refund_audit, -> {
-    where(status: %w[completed partially_refunded])
+    through_razorpay
+      .where(status: %w[completed partially_refunded])
       .where(financial_discrepancy: false)
       .where(requires_manual_review: false)
       .where(created_at: LOOKBACK_WINDOW.ago..)
@@ -58,7 +64,8 @@ class Payment < ApplicationRecord
   }
 
   scope :eligible_for_settled_refund_audit, -> {
-    where(status: "refunded")
+    through_razorpay
+      .where(status: "refunded")
       .where(financial_discrepancy: false)
       .where(requires_manual_review: false)
       .where(created_at: LOOKBACK_WINDOW.ago..)
@@ -76,12 +83,18 @@ class Payment < ApplicationRecord
     duplicate_of_payment_id.present?
   end
 
+  # Collected in cash by the courier, so refunded by the store outside Razorpay.
+  def cash?
+    provider == "cash_on_delivery"
+  end
+
   scope :requiring_operator_review, -> {
     where("financial_discrepancy = TRUE OR requires_manual_review = TRUE")
   }
 
   scope :aged_with_unresolved_operations, -> {
-    where(payments: { created_at: ...LOOKBACK_WINDOW.ago })
+    through_razorpay
+      .where(payments: { created_at: ...LOOKBACK_WINDOW.ago })
       .joins(:refund_operations)
       .where(refund_operations: { status: %w[submitted reconciliation_needed] })
       .where("payments.last_refund_audited_at IS NULL OR payments.last_refund_audited_at <= ?", 7.days.ago)

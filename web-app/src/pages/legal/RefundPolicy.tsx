@@ -9,6 +9,7 @@ export default function RefundPolicy() {
   const contact = storefront?.contact || {};
   const policies = storefront?.policies || {};
   const returnWindowDays = policies.return_window_days ?? 14;
+  const offersCashOnDelivery = Boolean(policies.cash_on_delivery);
 
   return (
     <div className="min-h-screen bg-neutral-50 py-12 px-4 sm:px-6 lg:px-8">
@@ -147,7 +148,7 @@ export default function RefundPolicy() {
               4. Mode of Refund & Processing Timelines
             </h2>
             <p className="text-xs text-neutral-600">
-              All refunds are initiated directly through <strong>Razorpay</strong> back to the original payment source:
+              Refunds for orders paid online are initiated directly through <strong>Razorpay</strong> back to the original payment source:
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200">
@@ -163,6 +164,13 @@ export default function RefundPolicy() {
                 <p className="text-neutral-500">Credited to source account within 3 to 5 banking days.</p>
               </div>
             </div>
+            {offersCashOnDelivery && (
+              <p className="text-xs text-neutral-600">
+                <strong>Orders paid in cash on delivery</strong> can't be refunded online. Once your return is received, we
+                refund you by UPI or bank transfer and email you the transfer reference. An order the courier couldn't deliver
+                is cancelled with nothing to pay.
+              </p>
+            )}
           </section>
 
           {/* Contact Support */}

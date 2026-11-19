@@ -216,7 +216,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
       tax: BigDecimal("0.00"),
       shipping_fee: BigDecimal("0.00"),
       total: @variant.price * 2,
-      payment_method: "razorpay"
+      payment_method: "online"
     )
     item = order.order_items.create!(
       product: @product,
@@ -251,7 +251,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
       tax: BigDecimal("0.00"),
       shipping_fee: BigDecimal("0.00"),
       total: BigDecimal("100.00"),
-      payment_method: "razorpay"
+      payment_method: "online"
     )
     payment = order.payments.create!(
       provider: "razorpay",
@@ -314,7 +314,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
       tax: BigDecimal("0.00"),
       shipping_fee: BigDecimal("0.00"),
       total: BigDecimal("49.99"),
-      payment_method: "razorpay"
+      payment_method: "online"
     )
     order_item = order.order_items.build(
       product: @product,
@@ -401,7 +401,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
       tax: BigDecimal("18.00"),
       shipping_fee: BigDecimal("0.00"),
       total: BigDecimal("118.00"),
-      payment_method: "razorpay"
+      payment_method: "online"
     )
 
     order_paid_confirmed = @customer.orders.create!(
@@ -412,7 +412,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
       tax: BigDecimal("9.00"),
       shipping_fee: BigDecimal("50.00"),
       total: BigDecimal("109.00"),
-      payment_method: "razorpay"
+      payment_method: "online"
     )
 
     order_delivered = @customer.orders.create!(
@@ -423,7 +423,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
       tax: BigDecimal("13.50"),
       shipping_fee: BigDecimal("0.00"),
       total: BigDecimal("88.50"),
-      payment_method: "razorpay"
+      payment_method: "online"
     )
 
     get "/api/v1/orders", headers: token_headers_for(@admin)

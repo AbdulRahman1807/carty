@@ -71,6 +71,7 @@ Rails.application.routes.draw do
           patch :processing
           patch :ship
           patch :deliver
+          patch :return_to_origin
           get   :timeline
           get   :fulfillment_events
           post  :return_request
@@ -160,6 +161,7 @@ Rails.application.routes.draw do
         resource :homepage, only: [:show, :update], controller: "homepage"
         resources :payment_reviews, only: [:index]
         resources :orders, only: [:create]
+        resources :couriers, only: [:index]
         resources :customers, only: [] do
           resources :addresses, only: [:index], controller: "customer_addresses"
         end

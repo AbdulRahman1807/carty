@@ -4,7 +4,12 @@
 # (rows locked in id order), the order priced by PricingService and saved, and a coupon
 # reserved. Used by storefront checkout (OrdersController#create) and by the store team
 # creating an order for a customer (Admin::OrdersController#create), so both follow the same
-# rules. Payment happens afterwards, through Razorpay, in both cases.
+# rules.
+#
+# The order's payment_method says how it is paid. An online order is paid afterwards through
+# Razorpay and expires if it isn't. A cash-on-delivery order (CashOnDelivery) is confirmed in
+# the same transaction it is placed in: its coupon is used, the purchased items leave the
+# customer's cart and the confirmation emails go out, as for a paid online order.
 #
 # The caller builds the order (customer, store, and how long it is held unpaid) and resolves
 # the delivery address. Problems are added to order.errors; the result says how to answer.
@@ -19,12 +24,14 @@ class OrderPlacement
   #   the confirmation and tax invoice need the address's email.
   # expected_total: the total the customer was shown; the order is refused if it differs.
   # placed_by_store_team: the team is placing it for the customer (messages say "this customer").
-  def self.call(order:, items:, shipping_address:, coupon_code: nil, expected_total: nil, require_contact_email: false, placed_by_store_team: false)
-    new(order, items, shipping_address, coupon_code, expected_total, require_contact_email, placed_by_store_team).call
+  # actor: who placed it, for the order timeline (the customer, or the team member).
+  def self.call(order:, items:, shipping_address:, coupon_code: nil, expected_total: nil, require_contact_email: false, placed_by_store_team: false, actor: nil)
+    new(order, items, shipping_address, coupon_code, expected_total, require_contact_email, placed_by_store_team, actor).call
   end
 
-  def initialize(order, items, shipping_address, coupon_code, expected_total, require_contact_email, placed_by_store_team)
+  def initialize(order, items, shipping_address, coupon_code, expected_total, require_contact_email, placed_by_store_team, actor)
     @placed_by_store_team = placed_by_store_team
+    @actor = actor || order.user
     @order = order
     @items = items
     @shipping_address = shipping_address || {}
@@ -39,6 +46,7 @@ class OrderPlacement
 
     @order.shipping_address = @shipping_address.to_json
     place!
+    after_cash_on_delivery_placed if placed? && @order.cash_on_delivery?
     result
   end
 
@@ -46,6 +54,10 @@ class OrderPlacement
 
   def result(status = nil)
     Result.new(order: @order, status: status)
+  end
+
+  def placed?
+    @order.persisted? && @order.errors.empty?
   end
 
   def refuse(message, status = nil)
@@ -74,6 +86,12 @@ class OrderPlacement
   end
 
   def check_payments
+    unless Order::PAYMENT_METHODS.include?(@order.payment_method)
+      return refuse("Choose how to pay: online or cash on delivery")
+    end
+    # Cash on delivery needs the order's total, so it is checked once the order is priced.
+    return if @order.cash_on_delivery?
+
     gateway = RazorpayGateway.for_store(@order.organization)
     return if gateway&.configured?
 
@@ -123,7 +141,24 @@ class OrderPlacement
       if coupon.present? && pricing[:discount] > 0
         @order.create_coupon_redemption!(coupon: coupon, user: @order.user, discount_amount: pricing[:discount], status: "reserved")
       end
+
+      confirm_cash_on_delivery! if @order.cash_on_delivery?
     end
+  end
+
+  # Nothing to wait for: the order is confirmed and its coupon used, as payment would.
+  def confirm_cash_on_delivery!
+    @order.confirm!(actor: @actor, notes: "Cash on delivery: #{Inr.format(@order.total)} to be collected by the courier",
+                    metadata: { "payment_method" => "cash_on_delivery" })
+    @order.confirm_coupon_redemption!
+  end
+
+  # After the order commits: the purchased items leave the cart and the confirmation emails
+  # go out (a store-placed order still emails the customer and the team).
+  def after_cash_on_delivery_placed
+    PaymentConfirmation.remove_purchased_from_cart(@order)
+    Notifications.deliver_later("order_confirmation", @order)
+    Notifications.deliver_later("staff_new_order", @order)
   end
 
   def value(item, key)
@@ -201,6 +236,11 @@ class OrderPlacement
 
     if pricing[:total].to_d <= 0 && pricing[:subtotal].to_d > 0 && pricing[:discount].to_d < pricing[:subtotal].to_d
       rollback!("Invalid order total calculated by store pricing engine")
+    end
+
+    if @order.cash_on_delivery?
+      cod = CashOnDelivery.availability(organization: @order.organization, total: pricing[:total], address: @shipping_address)
+      rollback!(cod.reason) unless cod.available
     end
 
     if @expected_total.present?

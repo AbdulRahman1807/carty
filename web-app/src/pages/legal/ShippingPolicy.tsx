@@ -11,6 +11,8 @@ export default function ShippingPolicy() {
   const policies = storefront?.policies || {};
   const freeShippingThreshold = policies.free_shipping_threshold ?? 999;
   const shippingFlatRate = policies.shipping_flat_rate ?? 50;
+  const offersCashOnDelivery = Boolean(policies.cash_on_delivery);
+  const codLimit = policies.cod_max_order_value;
 
   return (
     <div className="min-h-screen bg-neutral-50 py-12 px-4 sm:px-6 lg:px-8">
@@ -109,9 +111,21 @@ export default function ShippingPolicy() {
             <ul className="list-disc pl-5 space-y-1 text-xs text-neutral-600">
               <li>Assigned courier partner name (e.g., Delhivery, BlueDart, Shiprocket).</li>
               <li>A unique airway bill / tracking number.</li>
-              <li>A direct live tracking URL accessible from your customer order history timeline.</li>
+              <li>A tracking link, also shown in your order history.</li>
             </ul>
           </section>
+
+          {offersCashOnDelivery && (
+            <section className="space-y-3">
+              <h2 className="text-base font-bold text-neutral-900 border-b border-neutral-100 pb-2">Cash on Delivery</h2>
+              <p className="text-xs text-neutral-600">
+                You can choose to pay the courier in cash when your parcel arrives, for deliveries in India
+                {codLimit ? <> and orders up to {formatMoney(codLimit)}</> : null}. Your order is confirmed when you place it;
+                please keep the order total ready, and a phone number on the delivery address so the courier can reach you. If
+                a parcel can't be delivered or is refused, it comes back to us and the order is cancelled.
+              </p>
+            </section>
+          )}
 
           {/* Section 4: Damaged or Missing Shipments */}
           <section className="space-y-3">

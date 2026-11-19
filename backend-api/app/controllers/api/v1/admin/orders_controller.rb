@@ -5,10 +5,12 @@ module Api
     module Admin
       # The store team creates an order for a customer (a phone or WhatsApp order, say). Like a
       # Shopify draft order: the team chooses the customer, the delivery address and the items;
-      # the server prices the order, takes the items out of stock and emails the customer a link
-      # to pay online. The order is placed by OrderPlacement under the same rules as checkout,
-      # and is paid through Razorpay like any other; it stays unpaid, holding its stock, for
-      # Order::PAYMENT_REQUEST_VALID_FOR.
+      # the server prices the order and takes the items out of stock. The order is placed by
+      # OrderPlacement under the same rules as checkout, and is paid one of two ways:
+      # - online (the default): the customer is emailed a link to pay through Razorpay, and the
+      #   order stays unpaid, holding its stock, for Order::PAYMENT_REQUEST_VALID_FOR;
+      # - cash on delivery, if the store offers it: the order is confirmed at once and the
+      #   customer gets the usual confirmation email.
       class OrdersController < ApplicationController
         include ResponseRenderingConcern
 
@@ -16,7 +18,8 @@ module Api
 
         # POST /api/v1/admin/orders
         # { customer_id, address_id (one of the customer's saved addresses) | shipping_address,
-        #   items: [{ product_id, product_variant_id, quantity }], expected_total }
+        #   items: [{ product_id, product_variant_id, quantity }], expected_total,
+        #   payment_method: "online" (default) | "cash_on_delivery" }
         def create
           store = current_store
           customer = User.where(org_id: store.id, role: "customer").without_guest_checkout.find_by(id: params[:customer_id])
@@ -29,24 +32,33 @@ module Api
           shipping_address = delivery_address(customer)
           return render_error("common.not_found", "That address isn't one of the customer's saved addresses", :not_found) if shipping_address.nil?
 
-          order = Order.new(organization: store, user: customer, expires_at: Order::PAYMENT_REQUEST_VALID_FOR.from_now)
+          payment_method = params[:payment_method].presence || "online"
+          order = Order.new(organization: store, user: customer, payment_method: payment_method)
+          order.expires_at = Order::PAYMENT_REQUEST_VALID_FOR.from_now unless order.cash_on_delivery?
           placement = OrderPlacement.call(
             order: order,
             items: params[:items],
             shipping_address: shipping_address,
             expected_total: params[:expected_total].presence,
-            placed_by_store_team: true
+            placed_by_store_team: true,
+            actor: current_user
           )
           return handle_response(order, nil, nil, placement.status) unless placement.placed?
 
           ActivityEvent.record!(
             action: "order.created_for_customer", actor: current_user, subject: order, store: store,
-            metadata: { order_number: order.order_number, customer_name: customer.name, total: Inr.decimal(order.total) }
+            metadata: { order_number: order.order_number, customer_name: customer.name, total: Inr.decimal(order.total),
+                        payment_method: order.payment_method, }
           )
-          Notifications.deliver_later("order_payment_request", order)
+          # A cash-on-delivery order was confirmed by OrderPlacement, which sent its confirmation.
+          Notifications.deliver_later("order_payment_request", order) unless order.cash_on_delivery?
 
-          render_success(OrderBlueprint.render_as_json(order, view: :admin), "common.created",
-                         "Order #{order.order_number} created. #{customer.name} has been emailed a link to pay.", :created)
+          message = if order.cash_on_delivery?
+            "Order #{order.order_number} created and confirmed. The courier collects #{Inr.format(order.total)} on delivery."
+          else
+            "Order #{order.order_number} created. #{customer.name} has been emailed a link to pay."
+          end
+          render_success(OrderBlueprint.render_as_json(order, view: :admin), "common.created", message, :created)
         end
 
         private

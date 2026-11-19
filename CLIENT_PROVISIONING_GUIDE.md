@@ -131,7 +131,8 @@ A theme file may contain only `theme`, `colors`, `typography` and `layout`; inva
 - **Store details:** name, tagline, description, public contact details, and uploads for the logo (shown in the store header) and favicon (browser tab and phone home-screen icon; a square 512 × 512 PNG works best). The support email set here is used in every customer email (and is where customer replies go). **Order notification emails** (up to 5) receive the staff emails: new paid orders, payments that need review, duplicate payments and return requests. If left empty, they go to the support email.
 - **Legal & tax:** legal entity, GSTIN, grievance officer, GST state (shown read-only when the GSTIN decides it), default GST rate, and invoice and credit-note prefixes (locked once that financial year's series has started).
 - **Shipping & returns:** flat rate, free-shipping threshold and return window.
-- **Payments:** read-only Razorpay status (see Step 7).
+- **Payments:** cash on delivery (off by default; an optional largest order total sent cash on delivery) and the read-only Razorpay status (see Step 7). With cash on delivery on, checkout offers it for deliveries in India with a phone number; the order is confirmed when placed, its GST invoice is issued when it ships, and it is marked paid when the team marks it delivered. A parcel the courier brings back is recorded with **Returned by courier** on the order (cancelled, restocked, invoice reversed by a credit note). Returns of cash-paid orders are refunded by the team (UPI, bank transfer or cash), who record how and the reference.
+- **Couriers:** shipping an order offers Delhivery, Blue Dart, Xpressbees, Ekart, DTDC, India Post and Shadowfax (`backend-api/config/couriers.yml`); the customer's tracking link is made from the tracking number (DTDC, India Post and Shadowfax link to their tracking page). Any other courier can be typed in with its own link.
 - **Store status:** publish or return to draft, plus the launch checklist.
 
 ### Step 6: Catalog Setup & Media Upload
@@ -156,8 +157,8 @@ All are sent once per event, in the store's own name, by a background job after 
 
 | To | When |
 |---|---|
-| Customer | Order confirmed; payment failed; payment under review; order shipped (courier and tracking); delivered (with the return deadline); cancelled (paid orders only, with the refund); return requested, approved (with the return address), rejected, received; refund processed |
-| Staff | New paid order; payment needs review; duplicate payment; return requested |
+| Customer | Order confirmed (paid, or cash on delivery with the amount to keep ready); payment failed; payment under review; order shipped (courier and tracking); delivered (with the return deadline); cancelled (confirmed orders only, with any refund; also when the courier brings it back); return requested, approved (with the return address), rejected, received; refund processed |
+| Staff | New order (paid, or cash on delivery); payment needs review; duplicate payment; return requested |
 
 ### Step 8: Pre-Launch Smoke Testing
 First run the launch checklist. It fails (non-zero exit) on anything that blocks real orders or compliance: legal details, GST registration (including the demo GSTIN), the support email, Razorpay keys and webhook secret, and products in stock. The same checklist is on the admin dashboard.
@@ -169,7 +170,7 @@ bin/rails store:launch_check
 Then verify the critical paths:
 1. **Health Check:** `curl -f https://store.clientdomain.com/api/v1/health` (returns 200 OK).
 2. **Storefront Config:** `curl -s https://store.clientdomain.com/api/v1/storefront/config` answers 403 with only the store's branding while it is a draft, and 200 with the full settings once published.
-3. **Cart & Test Checkout:** Place a test order using Razorpay Test Mode card numbers.
+3. **Cart & Test Checkout:** Place a test order using Razorpay Test Mode card numbers. If the store offers cash on delivery, place one that way too, then mark it shipped and delivered and check it shows as paid.
 4. **Webhook Processing:** Verify that simulated webhook calls transition the order to `confirmed` and `paid`.
 5. **Customer Registration & Verification:** Verify that customer signups deliver verification emails.
 6. **Server-Rendered Pages:** while the store is a draft, `curl -s https://store.clientdomain.com/ | grep -o '<title>[^<]*'` shows "Coming soon | <store name>"; signed in, the team sees the real pages under a preview notice. After publishing, the title is the store's own, and a product page's source contains its name, price and a `<link rel="canonical">`. `docker compose -f docker-compose.prod.yml ps storefront` reports `healthy`.

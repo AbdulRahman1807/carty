@@ -17,8 +17,9 @@ import type { Product } from "../../types/product";
  * The store team creates an order for a customer (a phone or WhatsApp order, say), like a
  * Shopify draft order: choose the customer, where to deliver and what they're buying. The
  * server prices it (the same quote checkout uses) and, once created, takes the items out of
- * stock and emails the customer a link to pay online. The team never sets prices, status or
- * payment.
+ * stock. The customer is emailed a link to pay online, or, when the store offers cash on
+ * delivery and the order qualifies, it is confirmed at once and paid to the courier. The team
+ * never sets prices or status, and never records a payment by hand.
  */
 
 interface SellableVariant {
@@ -44,6 +45,7 @@ interface Quote {
     total: Money;
     serviceable?: boolean;
     error_message?: string | null;
+    cash_on_delivery?: { available: boolean; reason: string | null };
 }
 
 const MAX_PER_LINE = 25; // Order::MAX_QUANTITY_PER_LINE
@@ -99,6 +101,7 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
     const [quote, setQuote] = useState<Quote | null>(null);
     const [quoteError, setQuoteError] = useState<string | null>(null);
     const [quoting, setQuoting] = useState(false);
+    const [paymentMethod, setPaymentMethod] = useState<"online" | "cash_on_delivery">("online");
 
     useEffect(() => {
         if (!isOpen) return;
@@ -110,6 +113,7 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
         setLines([]);
         setQuote(null);
         setQuoteError(null);
+        setPaymentMethod("online");
     }, [isOpen]);
 
     /* ── Customer ── */
@@ -187,7 +191,10 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
         orderService.previewOrder({ items: quoteItems, shipping_address: address })
             .then((res: { success?: boolean; data?: Quote; message?: string }) => {
                 if (!current) return;
-                if (res.success && res.data && res.data.serviceable !== false) setQuote(res.data);
+                if (res.success && res.data && res.data.serviceable !== false) {
+                    setQuote(res.data);
+                    if (!res.data.cash_on_delivery?.available) setPaymentMethod("online");
+                }
                 else setQuoteError(res.data?.error_message || res.message || "This order can't be priced.");
             })
             .catch((err: { message?: string }) => {
@@ -211,18 +218,26 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
                 ...(savedAddress ? { address_id: savedAddress.id } : { shipping_address: typedAddress }),
                 items,
                 expected_total: String(quote.total),
+                payment_method: paymentMethod,
             },
             customer.name,
         );
     };
+    const cashOnDelivery = paymentMethod === "cash_on_delivery";
 
     const footer = (
         <div className="flex w-full flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-slate-500">The customer is emailed a link to pay online. Items are held for 3 days.</p>
+            <p className="text-xs text-slate-500">
+                {cashOnDelivery
+                    ? "The order is confirmed now and the customer is emailed. The courier collects the total."
+                    : "The customer is emailed a link to pay online. Items are held for 3 days."}
+            </p>
             <div className="flex gap-2">
                 <Button variant="outline" onClick={onClose} disabled={isLoading}>Cancel</Button>
                 <Button onClick={handleCreate} disabled={!canCreate} isLoading={isLoading}>
-                    {quote ? `Create order and email link (${formatMoney(quote.total)})` : "Create order and email link"}
+                    {cashOnDelivery
+                        ? `Create cash-on-delivery order${quote ? ` (${formatMoney(quote.total)})` : ""}`
+                        : quote ? `Create order and email link (${formatMoney(quote.total)})` : "Create order and email link"}
                 </Button>
             </div>
         </div>
@@ -390,6 +405,30 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
                             </dl>
                         )}
                     </div>
+                )}
+
+                {/* Payment */}
+                {quote && (
+                    <fieldset className="space-y-2">
+                        <legend className="text-[11px] font-bold uppercase tracking-widest text-slate-500">Payment</legend>
+                        <label className="flex items-center gap-2 text-sm text-slate-700">
+                            <input type="radio" name="staff_payment_method" checked={!cashOnDelivery} onChange={() => setPaymentMethod("online")} />
+                            Email the customer a link to pay online
+                        </label>
+                        <label className={`flex items-center gap-2 text-sm ${quote.cash_on_delivery?.available ? "text-slate-700" : "text-slate-400"}`}>
+                            <input
+                                type="radio"
+                                name="staff_payment_method"
+                                checked={cashOnDelivery}
+                                disabled={!quote.cash_on_delivery?.available}
+                                onChange={() => setPaymentMethod("cash_on_delivery")}
+                            />
+                            Cash on delivery
+                            {!quote.cash_on_delivery?.available && quote.cash_on_delivery?.reason && (
+                                <span className="text-xs">({quote.cash_on_delivery.reason})</span>
+                            )}
+                        </label>
+                    </fieldset>
                 )}
             </div>
         </Modal>

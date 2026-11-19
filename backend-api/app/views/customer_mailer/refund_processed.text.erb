@@ -2,19 +2,27 @@ REFUND PROCESSED - <%= @store_name %>
 =======================================
 Hello <%= @customer_name %>,
 
+<% if @refund_operation.manual? -%>
+We've refunded you for Order <%= @order.order_number %> by <%= refund_method_label(@refund_operation.refund_method) %>.
+<% else -%>
 A refund has been successfully initiated for Order <%= @order.order_number %>.
+<% end -%>
 
 REFUND DETAILS
 ---------------------------------------
 Refund Amount:    <%= inr(@refund_operation.amount) %>
 Order Number:     <%= @order.order_number %>
-Refund Reference: <%= @refund_operation.gateway_refund_id %>
+<% if (reference = @refund_operation.gateway_refund_id.presence || @refund_operation.external_reference.presence) -%>
+Refund Reference: <%= reference %>
+<% end -%>
 <% if @payment&.gateway_payment_id.present? -%>
 Original Payment: <%= @payment.gateway_payment_id %>
 <% end -%>
 
+<% unless @refund_operation.manual? -%>
 TIMELINE
 Funds will be returned to your original payment method within 5-7 business days depending on your bank.
+<% end -%>
 
 <% if @support_email.present? -%>
 Questions? Reach us at <%= @support_email %>.

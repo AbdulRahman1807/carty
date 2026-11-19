@@ -2,13 +2,21 @@ ORDER CONFIRMATION - <%= @store_name %>
 =======================================
 Hello <%= @customer_name %>,
 
+<% if @order.cash_on_delivery? -%>
+Thank you for your order! It's confirmed, and we are preparing your items for shipment. Please keep <%= inr(@order.total) %> ready to pay the courier in cash when it arrives.
+<% else -%>
 Thank you for your order! Your payment has been successfully verified, and we are preparing your items for shipment.
+<% end -%>
 
 ORDER DETAILS
 ---------------------------------------
 Order Number:     <%= @order.order_number %>
 Order Date:       <%= email_date(@order.created_at) %>
+<% if @order.cash_on_delivery? -%>
+Payment:          Cash on delivery
+<% else -%>
 Payment Status:   Paid (Verified)
+<% end -%>
 <% if @payment&.gateway_payment_id.present? -%>
 Payment Reference: <%= @payment.gateway_payment_id %>
 <% end -%>
@@ -27,7 +35,7 @@ Subtotal:         <%= inr(@order.subtotal) %>
 Discount:         -<%= inr(@order.discount) %><% if @order.coupon_code.present? %> (<%= @order.coupon_code %>)<% end %>
 <% end -%>
 Shipping:         <%= inr(@order.shipping_fee) %>
-TOTAL PAID:       <%= inr(@order.total) %>
+<%= @order.cash_on_delivery? ? "TO PAY ON DELIVERY:" : "TOTAL PAID:      " %> <%= inr(@order.total) %>
 <% if (gst_line = gst_summary_line(@order)) -%>
                   <%= gst_line %>
 <% end -%>

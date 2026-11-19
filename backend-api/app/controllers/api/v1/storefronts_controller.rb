@@ -341,6 +341,8 @@ module Api
           :credit_note_prefix,
           :auto_refund_duplicate_payments,
           :return_window_days,
+          :cod_enabled,
+          :cod_max_order_value,
           order_notification_emails: []
         )
       end

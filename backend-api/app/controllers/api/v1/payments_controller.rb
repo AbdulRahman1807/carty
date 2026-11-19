@@ -30,6 +30,10 @@ module Api
             return render_error("payments.order_cancelled", "Order has been cancelled", :unprocessable_entity)
           end
 
+          if order.cash_on_delivery?
+            return render_error("payments.order_not_payable", "This order is paid in cash on delivery", :unprocessable_entity)
+          end
+
           unless order.status == "pending" && order.payment_status == "unpaid"
             return render_error(
               "payments.order_not_payable",
@@ -520,14 +524,28 @@ module Api
           )
         end
 
-        result = RefundService.process_refund(
-          payment: payment,
-          amount: amount,
-          reason: params[:reason],
-          actor: current_user,
-          idempotency_key: idempotency_key,
-          log_activity: true
-        )
+        result = if payment.cash?
+          # Collected in cash on delivery: the owner refunded the customer and records how.
+          RefundService.record_manual_refund(
+            payment: payment,
+            amount: amount,
+            refund_method: params[:refund_method],
+            reference: params[:refund_reference],
+            reason: params[:reason],
+            actor: current_user,
+            idempotency_key: idempotency_key,
+            log_activity: true
+          )
+        else
+          RefundService.process_refund(
+            payment: payment,
+            amount: amount,
+            reason: params[:reason],
+            actor: current_user,
+            idempotency_key: idempotency_key,
+            log_activity: true
+          )
+        end
 
         if result[:success]
           status_symbol = result[:status_code] || (result[:status] == "pending" ? :accepted : :ok)

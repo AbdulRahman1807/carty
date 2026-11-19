@@ -19,6 +19,12 @@
     </table>
   </div>
 
+  <% if @order.amount_due_on_delivery.positive? %>
+    <p style="font-size: 15px; line-height: 1.5; color: #334155;">
+      <strong>Cash on delivery:</strong> please keep <strong><%= inr(@order.amount_due_on_delivery) %></strong> ready to pay the courier.
+    </p>
+  <% end %>
+
   <% if @order.tracking_url.present? %>
     <%= render "emails/button", url: @order.tracking_url, label: "Track your package" %>
   <% end %>
