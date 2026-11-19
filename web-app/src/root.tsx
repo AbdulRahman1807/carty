@@ -63,6 +63,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <head>
                 <meta charSet="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
+                {/* MUI's style engine (used by the admin data grids) looks for this tag when it loads
+                    and, if the page doesn't have one, adds it to the top of <head> straight away,
+                    before React hydrates. React then finds a <head> that doesn't match the server's,
+                    throws the server-rendered document away and renders it again, and MUI goes on
+                    writing its styles into the discarded <head>, leaving the grids unstyled. Rendering
+                    the tag here means nothing is added.
+                    https://mui.com/material-ui/integrations/interoperability/#css-injection-order */}
+                <meta name="emotion-insertion-point" content="" />
                 <Meta />
                 <Links />
                 <link rel="icon" href={config.favicon_url || '/logo.svg'} />

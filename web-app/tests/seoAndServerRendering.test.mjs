@@ -199,6 +199,16 @@ describe('SEO-04 — server-rendered theme', () => {
     });
     assert.deepEqual(themeVariables({}), {});
   });
+
+  it("the document's <head> has MUI's style insertion point, so MUI adds nothing before hydration", async () => {
+    // Without it, MUI's style engine prepends the tag to <head> when it loads, the document no
+    // longer matches the server's, React re-renders it from scratch and the data grids lose
+    // their styles (they are written into the discarded <head>).
+    const fs = await import('node:fs');
+    const root = fs.readFileSync(new URL('../src/root.tsx', import.meta.url), 'utf-8');
+    const head = root.slice(root.indexOf('<head>'), root.indexOf('</head>'));
+    assert.match(head, /<meta name="emotion-insertion-point" content="" \/>/);
+  });
 });
 
 describe('SEO-05 — one address per page (permanent redirects and real 404s)', () => {
