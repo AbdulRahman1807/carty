@@ -16,8 +16,12 @@ import {
 } from "../../hooks/useCategory";
 
 import CategoryModal from "../../components/categories/CategoryModal";
-import { CategoryPayload } from "../../api/category";
+import type { Category, CategoryPayload } from "../../api/category";
+
+/** A category from the API, with its picture as the form's list of images. */
+type CategoryRow = Category & { images: string[] };
 import CategoryDataGrid from "../../components/categories/CategoryDataGrid";
+import { apiErrorMessage } from '../../utils/apiError';
 
 export default function AdminCategories() {
   const [page, setPage] = useState(1);
@@ -28,16 +32,10 @@ export default function AdminCategories() {
   const [isViewOpen, setIsViewOpen] = useState(false);
 
   const rawCategories = data?.data ?? [];
-    const categories = rawCategories
-      .map((c: any) => ({
-        ...c,
-        images: c.image_url ? [c.image_url] : [],
-      }))
-      .sort((a: any, b: any) => {
-        const aOrder = a.sort_order ?? 0;
-        const bOrder = b.sort_order ?? 0;
-        return aOrder - bOrder;
-      });
+  // In the form's shape (one picture as a list), in display order.
+  const categories: CategoryRow[] = rawCategories
+    .map((c) => ({ ...c, images: c.image_url ? [c.image_url] : [] }))
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
   const meta = data?.meta;
   const activeCategoryCount =
     allCategoriesData?.data?.filter((category) => category.is_active).length ?? 0;
@@ -51,20 +49,17 @@ export default function AdminCategories() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const [selectedCategory, setSelectedCategory] =
-    useState<any>(null);
+  const [selectedCategory, setSelectedCategory] = useState<CategoryRow | null>(null);
 
   const handleCreate = async (payload: CategoryPayload) => {
     try {
       await createMutation.mutateAsync(payload);
       toast.success("Category created");
       setIsCreateOpen(false);
-    } catch (err: any) {
-        const message = err?.message || "Validation failed";
-        message.split(",").forEach((msg: string) => {
-          toast.error(msg.trim());
-        });
-      }
+    } catch (err: unknown) {
+      // One toast per validation problem (the API joins them with commas).
+      apiErrorMessage(err, "Validation failed").split(",").forEach((msg) => toast.error(msg.trim()));
+    }
   };
 
   const handleUpdate = async (payload: Partial<CategoryPayload>) => {
@@ -79,12 +74,10 @@ export default function AdminCategories() {
       setIsEditOpen(false);
       setIsViewOpen(false); 
       setSelectedCategory(null);
-    } catch (err: any) {
-        const message = err?.message || "Validation failed";
-        message.split(",").forEach((msg: string) => {
-          toast.error(msg.trim());
-        });
-      }
+    } catch (err: unknown) {
+      // One toast per validation problem (the API joins them with commas).
+      apiErrorMessage(err, "Validation failed").split(",").forEach((msg) => toast.error(msg.trim()));
+    }
   };
 
   const handleDelete = async () => {
@@ -95,14 +88,8 @@ export default function AdminCategories() {
       toast.success("Category deleted");
       setIsDeleteOpen(false);
       setSelectedCategory(null);
-    } catch (error: any) {
-        const message =
-          error?.message ||
-          error?.error?.error ||
-          error?.error?.message ||
-          "Failed to delete category";
-
-        toast.error(message);
+    } catch (error: unknown) {
+        toast.error(apiErrorMessage(error, "Failed to delete category"));
       }
   };
 
@@ -206,7 +193,7 @@ export default function AdminCategories() {
               setIsEditOpen(true);
             }}
             onDelete={(cat) => {
-              setSelectedCategory(cat);
+              setSelectedCategory({ ...cat, images: cat.image_url ? [cat.image_url] : [] });
               setIsDeleteOpen(true);
             }}
             onView={(cat) => {

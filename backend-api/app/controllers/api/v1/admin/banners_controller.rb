@@ -69,8 +69,8 @@ module Api
         end
 
         def banner_params
-          params.require(:banner).permit(:title, :subtitle, :button_label, :link_url, :starts_at, :ends_at, :is_active,
-                                         :image, :mobile_image, :remove_mobile_image)
+          params.expect(banner: [:title, :subtitle, :button_label, :link_url, :starts_at, :ends_at, :is_active,
+                                 :image, :mobile_image, :remove_mobile_image,])
         end
 
         def banner_attributes

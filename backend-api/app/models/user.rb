@@ -30,7 +30,7 @@ class User < ApplicationRecord
   enum :role, {
     owner: "owner",
     staff: "staff",
-    customer: "customer"
+    customer: "customer",
   }
   STORE_TEAM_ROLES = %w[owner staff].freeze
 
@@ -43,7 +43,7 @@ class User < ApplicationRecord
   validates :email_address, uniqueness: { scope: :org_id, conditions: -> { where(deleted_at: nil) }, message: "is already in use" }
   validates :phone_number, uniqueness: { scope: :org_id, conditions: -> { where(deleted_at: nil) }, message: "is already in use" }, allow_blank: true
 
-  belongs_to :organization, foreign_key: :org_id
+  belongs_to :organization, foreign_key: :org_id, inverse_of: :users
   normalizes :email_address, with: ->(e) { e.strip.downcase }
   normalizes :phone_number, with: ->(phone) { phone.to_s.gsub(/\D/, "") }
 
@@ -87,7 +87,7 @@ class User < ApplicationRecord
   def generate_email_verification_token!
     raw_token = SecureRandom.urlsafe_base64(32)
     digest = Digest::SHA256.hexdigest(raw_token)
-    update_columns(
+    update_columns( # rubocop:disable Rails/SkipsModelValidations -- token bookkeeping only
       email_verification_token_digest: digest,
       email_verification_sent_at: Time.current
     )
@@ -177,15 +177,15 @@ class User < ApplicationRecord
       # 3. Anonymize personal identifiable information in historical order snapshots
       #    and customer order returns while preserving financial and tax audit fields
       orders.find_each(&:anonymize_customer_pii!)
-      OrderReturn.where(user_id: id).update_all(reason: "Return requested by customer", admin_notes: "[REDACTED]")
+      OrderReturn.where(user_id: id).update_all(reason: "Return requested by customer", admin_notes: "[REDACTED]") # rubocop:disable Rails/SkipsModelValidations -- anonymising returns in one statement
 
       # 4. Scrub direct notification delivery records
-      NotificationDelivery.where(record_type: "User", record_id: id).update_all(recipient: "anonymized@deleted.local")
+      NotificationDelivery.where(record_type: "User", record_id: id).update_all(recipient: "anonymized@deleted.local") # rubocop:disable Rails/SkipsModelValidations -- anonymising delivery records in one statement
       if original_email.present?
-        NotificationDelivery.where(recipient: original_email).update_all(recipient: "anonymized@deleted.local")
+        NotificationDelivery.where(recipient: original_email).update_all(recipient: "anonymized@deleted.local") # rubocop:disable Rails/SkipsModelValidations -- anonymising delivery records in one statement
       end
       if original_phone.present?
-        NotificationDelivery.where(recipient: original_phone).update_all(recipient: "anonymized@deleted.local")
+        NotificationDelivery.where(recipient: original_phone).update_all(recipient: "anonymized@deleted.local") # rubocop:disable Rails/SkipsModelValidations -- anonymising delivery records in one statement
       end
 
       # 5. Anonymize user record while preserving referential integrity for orders

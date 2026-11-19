@@ -21,6 +21,14 @@ module Api
         )
       end
 
+      # GET /api/v1/addresses/:id
+      def show
+        render_success(
+          AddressBlueprint.render_as_json(@address),
+          nil,
+          "Address retrieved successfully"
+        )
+      end
       # POST /api/v1/addresses
       def create
         address = current_user.addresses.build(address_params)
@@ -43,14 +51,6 @@ module Api
         end
       end
 
-      # GET /api/v1/addresses/:id
-      def show
-        render_success(
-          AddressBlueprint.render_as_json(@address),
-          nil,
-          "Address retrieved successfully"
-        )
-      end
 
       # PATCH/PUT /api/v1/addresses/:id
       def update
@@ -91,7 +91,7 @@ module Api
       end
 
       def address_params
-        params.require(:address).permit(
+        params.expect(address: [
           :full_name,
           :phone_number,
           :address_line_1,
@@ -101,8 +101,8 @@ module Api
           :postal_code,
           :country,
           :is_default,
-          :address_type
-        )
+          :address_type,
+        ])
       end
     end
   end

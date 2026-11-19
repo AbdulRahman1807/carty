@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Package, CheckCircle, AlertTriangle, XCircle } from "lucide-react";
 import { toast } from "react-toastify/unstyled";
 
@@ -18,6 +18,21 @@ import { useCategories } from "../../hooks/useCategory";
 
 import ProductDataGrid from "../../components/products/ProductDataGrid";
 import ProductViewModal from "../../components/products/ProductViewModal";
+import { productToFormValues, type ProductFormValues } from "../../components/products/productForm";
+import type { Product } from "../../types/product";
+import type { ProductPayload } from "../../services/productService";
+import { apiErrorMessage } from "../../utils/apiError";
+
+// The create form's starting values. A constant: the modal resets its draft whenever this
+// object changes, so a fresh literal on every render would wipe what's being typed.
+const NEW_PRODUCT: ProductFormValues = {
+  name: "",
+  slug: "",
+  description: "",
+  status: "active",
+  images: [],
+  variants: [{ price: "", sku: "", stock: 0 }],
+};
 
 export default function AdminProducts() {
   const [page, setPage] = useState(1);
@@ -28,11 +43,11 @@ export default function AdminProducts() {
   ========================= */
   const { data, isLoading } = useProducts(page, pageSize);
 
-  const products = (data as any)?.data ?? [];
-  const meta = (data as any)?.meta;
+  const products = data?.data ?? [];
+  const meta = data?.meta;
 
   const { data: categoriesResponse } = useCategories(1, 100);
-  const categories = (categoriesResponse as any)?.data ?? [];
+  const categories = (categoriesResponse?.data ?? []).map((c) => ({ id: Number(c.id), name: c.name }));
 
   const createMutation = useCreateProduct();
   const updateMutation = useUpdateProduct();
@@ -40,60 +55,49 @@ export default function AdminProducts() {
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<any>(null);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isViewOpen, setIsViewOpen] = useState(false);
-  const [viewProduct, setViewProduct] = useState<any>(null);
+  const [viewProduct, setViewProduct] = useState<Product | null>(null);
   const [modalMode, setModalMode] = useState<"view" | "edit">("view");
+  const viewProductValues = useMemo(() => (viewProduct ? productToFormValues(viewProduct) : null), [viewProduct]);
 
-  const handleCreate = async (payload: any) => {
+  // The API reports every validation problem in one comma-separated message: one toast each.
+  const toastEach = (err: unknown, fallback: string) =>
+    apiErrorMessage(err, fallback).split(",").forEach((msg) => toast.error(msg.trim()));
+
+  const handleCreate = async (payload: ProductPayload) => {
     try {
-    await createMutation.mutateAsync(payload);
-    toast.success("Product created");
-    setIsCreateOpen(false);
-  } catch (err: any) {
-    const message = err?.message || "Validation failed";
-    message.split(",").forEach((msg: string) => {
-      toast.error(msg.trim());
-    });
-  }
-};
+      await createMutation.mutateAsync(payload);
+      toast.success("Product created");
+      setIsCreateOpen(false);
+    } catch (err: unknown) {
+      toastEach(err, "Validation failed");
+    }
+  };
 
-  const handleUpdate = async (payload: any) => {
+  const handleUpdate = async (payload: ProductPayload) => {
     if (!payload?.id) {
       toast.error("Missing product ID");
       return;
     }
 
     try {
-      await updateMutation.mutateAsync({
-        id: payload.id,
-        data: payload,
-      });
-
+      await updateMutation.mutateAsync({ id: Number(payload.id), data: payload });
       toast.success("Product updated");
       setIsViewOpen(false);
       setViewProduct(null);
-    } catch (err: any) {
-        const messages =
-          Array.isArray(err?.message)
-            ? err.message
-            : typeof err?.message === "string"
-            ? err.message.split(",")
-            : ["Validation failed"];
-
-        messages.forEach((msg: string) => {
-          toast.error(msg.trim());
-        });
-      }
+    } catch (err: unknown) {
+      toastEach(err, "Validation failed");
+    }
   };
 
-  const handleView = (product: any) => {
+  const handleView = (product: Product) => {
     setViewProduct(product);
     setModalMode("view");
     setIsViewOpen(true);
   };
 
-  const handleEdit = (product: any) => {
+  const handleEdit = (product: Product) => {
     setViewProduct(product);
     setModalMode("edit");
     setIsViewOpen(true);
@@ -103,50 +107,28 @@ export default function AdminProducts() {
     if (!selectedProduct) return;
 
     try {
-      await deleteMutation.mutateAsync(selectedProduct.id);
-
+      await deleteMutation.mutateAsync(Number(selectedProduct.id));
       toast.success("Product deleted");
       setIsDeleteOpen(false);
       setSelectedProduct(null);
-
-    } catch (err: any) {
-      const message =
-        err?.message ||
-        err?.error ||
-        err?.response?.data?.message ||
-        "Cannot delete product";
-
-      toast.error(message);
+    } catch (err: unknown) {
+      toast.error(apiErrorMessage(err, "Cannot delete product"));
     }
-};
+  };
 
   const handlePageSizeChange = (newPageSize: number) => {
     setPageSize(newPageSize);
     setPage(1);
   };
 
-  // Calculate statistics
-const activeProducts = products.filter(
-  (p: any) => p?.status === "active"
-).length;
-
-const lowStockProducts = products.filter((p: any) => {
-  const totalStock =
-    p?.variants?.reduce(
-      (sum: number, v: any) => sum + (v?.stock ?? 0),
-      0
-    ) ?? 0;
-
-  return totalStock > 0 && totalStock < 20;
-}).length;
-
-const outOfStockProducts = products.filter((p: any) => {
-  const variants = p?.variants ?? [];
-
-  if (variants.length === 0) return true;
-
-  return variants.every((v: any) => (v?.stock ?? 0) === 0);
-}).length;
+  // Statistics for this page of products
+  const totalStock = (product: Product) => (product.variants ?? []).reduce((sum, v) => sum + (v.stock ?? 0), 0);
+  const activeProducts = products.filter((p) => p.status === "active").length;
+  const lowStockProducts = products.filter((p) => {
+    const stock = totalStock(p);
+    return stock > 0 && stock < 20;
+  }).length;
+  const outOfStockProducts = products.filter((p) => totalStock(p) === 0).length;
 
   return (
     <div className="space-y-6">
@@ -262,20 +244,7 @@ const outOfStockProducts = products.filter((p: any) => {
       <ProductViewModal
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
-        product={{
-          name: "",
-          slug: "",
-          description: "",
-          status: "active",
-          images: [],
-          variants: [
-            {
-              price: "",
-              sku: "",
-              stock: 0,
-            }
-          ],
-        }}
+        product={NEW_PRODUCT}
         categories={categories}
         initialMode="edit"
         onSave={handleCreate}
@@ -299,7 +268,7 @@ const outOfStockProducts = products.filter((p: any) => {
           setIsViewOpen(false);
           setViewProduct(null);
         }}
-        product={viewProduct}
+        product={viewProductValues}
         categories={categories}
         initialMode={modalMode}
         onSave={handleUpdate}

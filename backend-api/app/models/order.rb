@@ -1,5 +1,5 @@
 class Order < ApplicationRecord
-  belongs_to :organization, foreign_key: :org_id
+  belongs_to :organization, foreign_key: :org_id, inverse_of: :orders
   belongs_to :user
   belongs_to :coupon, optional: true
   has_many :order_items, dependent: :destroy
@@ -10,8 +10,13 @@ class Order < ApplicationRecord
   has_many :order_returns, dependent: :destroy
   has_many :credit_notes, dependent: :restrict_with_exception
 
-  around_destroy :track_destroying_order, prepend: true
+  before_validation :set_defaults, on: :create
+  before_validation :generate_order_number, on: :create
+  before_save :assign_invoice_number, if: :invoice_due?
   around_save :track_initial_order_creation, prepend: true
+  before_create :set_guest_token_if_needed
+  after_create :record_initial_event
+  around_destroy :track_destroying_order, prepend: true
 
   attr_accessor :raw_guest_token, :expected_total
 
@@ -206,11 +211,6 @@ class Order < ApplicationRecord
   scope :cancelled, -> { where(status: "cancelled") }
   scope :returns, -> { where(status: %w[return_requested return_approved return_rejected returned]) }
 
-  before_validation :set_defaults, on: :create
-  before_validation :generate_order_number, on: :create
-  before_save :assign_invoice_number, if: :invoice_due?
-  before_create :set_guest_token_if_needed
-  after_create :record_initial_event
 
   def valid_status_transition?(new_status)
     return true if status == new_status # Idempotent no-op
@@ -303,7 +303,7 @@ class Order < ApplicationRecord
     with_lock do
       return false if inventory_released?
 
-      order_items.includes(:product_variant).each do |item|
+      order_items.includes(:product_variant).find_each do |item|
         variant = item.product_variant
         next unless variant
 
@@ -314,7 +314,7 @@ class Order < ApplicationRecord
 
       coupon_redemption&.release!
 
-      update_columns(inventory_released: true)
+      update_columns(inventory_released: true) # rubocop:disable Rails/SkipsModelValidations -- a flag on an order whose financial terms are locked
       true
     end
   end
@@ -379,7 +379,7 @@ class Order < ApplicationRecord
       "city" => (parsed[:city] || parsed[:town]).presence,
       "state" => (parsed[:state] || parsed[:province] || parsed[:region]).presence,
       "zip_code" => (parsed[:zip_code] || parsed[:postal_code] || parsed[:pincode] || parsed[:pin]).presence,
-      "country" => (parsed[:country] || parsed[:country_code] || "IN").presence
+      "country" => (parsed[:country] || parsed[:country_code] || "IN").presence,
     }.compact
 
     anonymized.to_json
@@ -398,18 +398,18 @@ class Order < ApplicationRecord
       attrs_to_update[:cancellation_reason] = "Cancelled by customer"
     end
 
-    update_columns(attrs_to_update) if attrs_to_update.any?
+    update_columns(attrs_to_update) if attrs_to_update.any? # rubocop:disable Rails/SkipsModelValidations -- anonymising an order whose financial terms are locked
 
     payments.find_each do |payment|
       payment.anonymize_customer_pii! if payment.respond_to?(:anonymize_customer_pii!)
     end
 
     NotificationDelivery.where(record_type: "Order", record_id: id).find_each do |nd|
-      nd.update_columns(recipient: "anonymized@deleted.local")
+      nd.update_columns(recipient: "anonymized@deleted.local") # rubocop:disable Rails/SkipsModelValidations -- anonymising delivery records
     end
 
     order_returns.find_each do |ret|
-      ret.update_columns(reason: "Return requested by customer", admin_notes: "[REDACTED]")
+      ret.update_columns(reason: "Return requested by customer", admin_notes: "[REDACTED]") # rubocop:disable Rails/SkipsModelValidations -- anonymising return records
     end
   end
 
@@ -474,7 +474,7 @@ class Order < ApplicationRecord
     self.total = pricing[:total]
     self.pricing_details = pricing[:pricing_details]
 
-    update_columns(
+    update_columns( # rubocop:disable Rails/SkipsModelValidations -- totals of an unlocked order, recalculated in place
       subtotal: subtotal,
       discount: discount,
       shipping_fee: shipping_fee,

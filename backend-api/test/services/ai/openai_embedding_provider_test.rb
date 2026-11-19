@@ -39,11 +39,11 @@ module Ai
           {
             object: "embedding",
             index: 0,
-            embedding: @valid_384_vector
-          }
+            embedding: @valid_384_vector,
+          },
         ],
         model: "text-embedding-3-small",
-        usage: { prompt_tokens: 10, total_tokens: 10 }
+        usage: { prompt_tokens: 10, total_tokens: 10 },
       }.to_json
 
       fake_http_response = Net::HTTPSuccess.new("1.1", "200", "OK")
@@ -66,7 +66,7 @@ module Ai
     test "raises ValidationError on dimension mismatch" do
       wrong_dim_vector = [0.1, 0.2, 0.3]
       response_body = {
-        data: [{ embedding: wrong_dim_vector }]
+        data: [{ embedding: wrong_dim_vector }],
       }.to_json
 
       fake_response = Net::HTTPSuccess.new("1.1", "200", "OK")
@@ -108,7 +108,7 @@ module Ai
           @provider.generate_embedding("Sample document")
         end
         assert_match(/authentication failed with HTTP 401/i, error.message)
-        refute_includes error.message, @api_key
+        assert_not_includes error.message, @api_key
       end
     end
 

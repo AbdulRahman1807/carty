@@ -68,10 +68,10 @@ module Api
                 "amount" => amount,
                 "currency" => currency,
                 "status" => event == "payment.failed" ? "failed" : "captured",
-                "error_description" => event == "payment.failed" ? "Payment failed at bank" : nil
-              }
-            }
-          }
+                "error_description" => event == "payment.failed" ? "Payment failed at bank" : nil,
+              },
+            },
+          },
         }
       end
 
@@ -97,7 +97,7 @@ module Api
           "razorpay_signature" => "sec_rzp_456",
           "key_secret" => "secret_key_789",
           "webhook_secret" => "secret_wh_012",
-          "order_id" => 123
+          "order_id" => 123,
         })
         assert_equal "[FILTERED]", filtered["signature"]
         assert_equal "[FILTERED]", filtered["razorpay_signature"]
@@ -132,11 +132,11 @@ module Api
         assert expected_paise > 0
 
         post api_v1_payments_create_order_url, params: {
-          order_id: @order.id
+          order_id: @order.id,
         }, headers: @headers, as: :json
 
         assert_response :created
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         data = json["data"]
 
         assert_not_nil data["razorpay_order_id"]
@@ -155,11 +155,11 @@ module Api
 
         post api_v1_payments_create_order_url, params: {
           order_id: @order.id,
-          amount: 100
+          amount: 100,
         }, headers: @headers, as: :json
 
         assert_response :created
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         data = json["data"]
 
         assert_equal expected_paise, data["amount"]
@@ -169,21 +169,21 @@ module Api
 
       test "Step 2.2: retries are idempotent and reuse existing pending Razorpay order" do
         post api_v1_payments_create_order_url, params: {
-          order_id: @order.id
+          order_id: @order.id,
         }, headers: @headers, as: :json
 
         assert_response :created
-        first_data = JSON.parse(response.body)["data"]
+        first_data = response.parsed_body["data"]
         first_rzp_order_id = first_data["razorpay_order_id"]
         assert_equal false, first_data["is_reused"]
         assert_equal 1, @order.payments.count
 
         post api_v1_payments_create_order_url, params: {
-          order_id: @order.id
+          order_id: @order.id,
         }, headers: @headers, as: :json
 
         assert_response :ok
-        second_data = JSON.parse(response.body)["data"]
+        second_data = response.parsed_body["data"]
 
         assert_equal first_rzp_order_id, second_data["razorpay_order_id"]
         assert_equal true, second_data["is_reused"]
@@ -202,11 +202,11 @@ module Api
         @order.update!(payment_status: "paid")
 
         post api_v1_payments_create_order_url, params: {
-          order_id: @order.id
+          order_id: @order.id,
         }, headers: @headers, as: :json
 
         assert_response :unprocessable_entity
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_includes json["error"].downcase, "already been paid"
       end
 
@@ -214,11 +214,11 @@ module Api
         @order.update!(status: "cancelled")
 
         post api_v1_payments_create_order_url, params: {
-          order_id: @order.id
+          order_id: @order.id,
         }, headers: @headers, as: :json
 
         assert_response :unprocessable_entity
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_includes json["error"].downcase, "cancelled"
       end
 
@@ -227,11 +227,11 @@ module Api
         @order.update!(expires_at: 10.minutes.ago)
 
         post api_v1_payments_create_order_url, params: {
-          order_id: @order.id
+          order_id: @order.id,
         }, headers: @headers, as: :json
 
         assert_response :unprocessable_entity
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_includes json["error"].downcase, "expired"
 
         assert_equal "cancelled", @order.reload.status
@@ -258,7 +258,7 @@ module Api
         other_order.reload
 
         post api_v1_payments_create_order_url, params: {
-          order_id: other_order.id
+          order_id: other_order.id,
         }, headers: @headers, as: :json
 
         assert_response :forbidden
@@ -291,11 +291,11 @@ module Api
 
         # Attempt to create payment without guest token
         post api_v1_payments_create_order_url, params: {
-          order_id: guest_order.id
+          order_id: guest_order.id,
         }, as: :json
 
         assert_response :unauthorized
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal "Valid guest order authorization token is required", json["error"]
       end
 
@@ -325,7 +325,7 @@ module Api
 
         # Attempt with spoofed / wrong token
         post api_v1_payments_create_order_url, params: {
-          order_id: guest_order.id
+          order_id: guest_order.id,
         }, headers: { "X-Guest-Order-Token" => "tampered_token_xyz" }, as: :json
 
         assert_response :unauthorized
@@ -360,7 +360,7 @@ module Api
 
         # Attacker tries to use Token A against Order B's order_id
         post api_v1_payments_create_order_url, params: {
-          order_id: guest_order_b.id
+          order_id: guest_order_b.id,
         }, headers: { "X-Guest-Order-Token" => token_a }, as: :json
 
         assert_response :unauthorized
@@ -392,11 +392,11 @@ module Api
         valid_token = guest_order.raw_guest_token
 
         post api_v1_payments_create_order_url, params: {
-          order_id: guest_order.id
+          order_id: guest_order.id,
         }, headers: { "X-Guest-Order-Token" => valid_token }, as: :json
 
         assert_response :created
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_not_nil json["data"]["razorpay_order_id"]
         assert_equal (guest_order.total * 100).to_i, json["data"]["amount"]
       end
@@ -428,11 +428,11 @@ module Api
 
         post api_v1_payments_create_order_url, params: {
           order_id: guest_order.id,
-          guest_token: valid_token
+          guest_token: valid_token,
         }, as: :json
 
         assert_response :created
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_not_nil json["data"]["razorpay_order_id"]
       end
 
@@ -460,7 +460,7 @@ module Api
         )
 
         post api_v1_payments_create_order_url, params: {
-          order_id: guest_order.id
+          order_id: guest_order.id,
         }, headers: @headers, as: :json
 
         assert_response :forbidden
@@ -491,7 +491,7 @@ module Api
         )
 
         post api_v1_payments_create_order_url, params: {
-          order_id: guest_order.id
+          order_id: guest_order.id,
         }, headers: admin_headers, as: :json
 
         assert_response :created
@@ -541,7 +541,7 @@ module Api
         valid_token = guest_order.raw_guest_token
 
         post api_v1_payments_create_order_url, params: {
-          order_id: guest_order.id
+          order_id: guest_order.id,
         }, headers: { "X-Guest-Order-Token" => "Bearer #{valid_token}" }, as: :json
 
         assert_response :created
@@ -549,7 +549,7 @@ module Api
 
       test "Step 2.2: unauthenticated request for registered customer order is rejected" do
         post api_v1_payments_create_order_url, params: {
-          order_id: @order.id
+          order_id: @order.id,
         }, as: :json
 
         assert_response :unauthorized
@@ -568,11 +568,11 @@ module Api
           order_id: @order.id,
           razorpay_order_id: rzp_order_id,
           razorpay_payment_id: rzp_payment_id,
-          razorpay_signature: valid_sig
+          razorpay_signature: valid_sig,
         }, headers: @headers, as: :json
 
         assert_response :ok
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal true, json["success"]
         assert_equal "confirmed", json["data"]["status"]
         assert_equal "paid", json["data"]["payment_status"]
@@ -592,7 +592,7 @@ module Api
           order_id: @order.id,
           razorpay_order_id: rzp_order_id,
           razorpay_payment_id: rzp_payment_id,
-          razorpay_signature: "forged_signature_hex"
+          razorpay_signature: "forged_signature_hex",
         }, headers: @headers, as: :json
 
         assert_response :unprocessable_entity
@@ -630,11 +630,11 @@ module Api
           order_id: other_order.id,
           razorpay_order_id: rzp_order_id,
           razorpay_payment_id: rzp_payment_id,
-          razorpay_signature: valid_sig
+          razorpay_signature: valid_sig,
         }, headers: @headers, as: :json
 
         assert_response :unprocessable_entity
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_includes json["error"].downcase, "not belong"
       end
 
@@ -650,11 +650,11 @@ module Api
           razorpay_order_id: rzp_order_id,
           razorpay_payment_id: rzp_payment_id,
           razorpay_signature: valid_sig,
-          amount: 999999
+          amount: 999999,
         }, headers: @headers, as: :json
 
         assert_response :unprocessable_entity
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_includes json["error"].downcase, "amount mismatch"
 
         # Currency mismatch
@@ -663,11 +663,11 @@ module Api
           razorpay_order_id: rzp_order_id,
           razorpay_payment_id: rzp_payment_id,
           razorpay_signature: valid_sig,
-          currency: "USD"
+          currency: "USD",
         }, headers: @headers, as: :json
 
         assert_response :unprocessable_entity
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_includes json["error"].downcase, "currency mismatch"
       end
 
@@ -699,11 +699,11 @@ module Api
           order_id: guest_order.id,
           razorpay_order_id: rzp_order_id,
           razorpay_payment_id: rzp_payment_id,
-          razorpay_signature: valid_sig
+          razorpay_signature: valid_sig,
         }, as: :json
 
         assert_response :unauthorized
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal "Valid guest order authorization token is required", json["error"]
       end
 
@@ -734,7 +734,7 @@ module Api
           order_id: guest_order.id,
           razorpay_order_id: rzp_order_id,
           razorpay_payment_id: rzp_payment_id,
-          razorpay_signature: valid_sig
+          razorpay_signature: valid_sig,
         }, headers: { "X-Guest-Order-Token" => "invalid_guest_token" }, as: :json
 
         assert_response :unauthorized
@@ -768,11 +768,11 @@ module Api
           order_id: guest_order.id,
           razorpay_order_id: rzp_order_id,
           razorpay_payment_id: rzp_payment_id,
-          razorpay_signature: valid_sig
+          razorpay_signature: valid_sig,
         }, headers: { "X-Guest-Order-Token" => valid_token }, as: :json
 
         assert_response :ok
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal true, json["success"]
         assert_equal "confirmed", json["data"]["status"]
         assert_equal "paid", json["data"]["payment_status"]
@@ -808,7 +808,7 @@ module Api
           order_id: guest_order.id,
           razorpay_order_id: rzp_order_id,
           razorpay_payment_id: rzp_payment_id,
-          razorpay_signature: valid_sig
+          razorpay_signature: valid_sig,
         }, headers: @headers, as: :json
 
         assert_response :forbidden
@@ -829,11 +829,11 @@ module Api
           order_id: @order.id,
           razorpay_order_id: rzp_order_id,
           razorpay_payment_id: rzp_payment_id,
-          razorpay_signature: valid_sig
+          razorpay_signature: valid_sig,
         }, headers: @headers, as: :json
 
         assert_response :ok
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal "payment_requires_review", json["data"]["status"]
         assert_equal true, json["data"]["requires_review"]
 
@@ -857,7 +857,7 @@ module Api
              headers: { "X-Razorpay-Signature" => sig, "CONTENT_TYPE" => "application/json" }
 
         assert_response :ok
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal "success", json["status"]
 
         assert_equal "confirmed", @order.reload.status
@@ -881,7 +881,7 @@ module Api
 
       test "Step 2.4: durable webhook deduplication rejects duplicate delivery without duplicate side effects" do
         rzp_order_id = "order_test_wh3"
-        payment = create_pending_payment(@order, rzp_order_id)
+        create_pending_payment(@order, rzp_order_id)
         fixed_event_id = "evt_dedup_test_001"
         payload = webhook_payload(event: "payment.captured", order_id: rzp_order_id, event_id: fixed_event_id)
         raw_body = payload.to_json
@@ -893,7 +893,7 @@ module Api
              headers: { "X-Razorpay-Signature" => sig, "CONTENT_TYPE" => "application/json" }
 
         assert_response :ok
-        assert_equal "success", JSON.parse(response.body)["status"]
+        assert_equal "success", response.parsed_body["status"]
         assert_equal 1, PaymentEvent.where(event_id: fixed_event_id).count
 
         # Delivery 2: Exact duplicate event_id
@@ -902,9 +902,9 @@ module Api
              headers: { "X-Razorpay-Signature" => sig, "CONTENT_TYPE" => "application/json" }
 
         assert_response :ok
-        json2 = JSON.parse(response.body)
-        assert_equal "already_processed", json2["status"]
-        assert_equal fixed_event_id, json2["event_id"]
+        json_2 = response.parsed_body
+        assert_equal "already_processed", json_2["status"]
+        assert_equal fixed_event_id, json_2["event_id"]
         # Database constraint prevented second event record
         assert_equal 1, PaymentEvent.where(event_id: fixed_event_id).count
       end
@@ -926,7 +926,7 @@ module Api
              headers: { "X-Razorpay-Signature" => sig, "CONTENT_TYPE" => "application/json" }
 
         assert_response :ok
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal "already_completed", json["status"]
         assert_equal "confirmed", @order.reload.status
       end
@@ -949,7 +949,7 @@ module Api
              headers: { "X-Razorpay-Signature" => sig, "CONTENT_TYPE" => "application/json" }
 
         assert_response :ok
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal "preserved_completed_state", json["status"]
 
         # Status must remain strictly completed and confirmed!
@@ -1016,7 +1016,7 @@ module Api
              headers: { "X-Razorpay-Signature" => sig, "CONTENT_TYPE" => "application/json" }
 
         assert_response :ok
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal "amount_mismatch", json["status"]
 
         assert_equal "payment_requires_review", @order.reload.status
@@ -1036,7 +1036,7 @@ module Api
              headers: { "X-Razorpay-Signature" => sig, "CONTENT_TYPE" => "application/json" }
 
         assert_response :ok
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal "currency_mismatch", json["status"]
 
         assert_equal "payment_requires_review", @order.reload.status
@@ -1057,7 +1057,7 @@ module Api
                headers: { "X-Razorpay-Signature" => sig, "CONTENT_TYPE" => "application/json" }
 
           assert_response :internal_server_error
-          json = JSON.parse(response.body)
+          json = response.parsed_body
           assert_equal "Webhook processing error", json["error"]
           assert_equal "pending", @order.reload.status
         end
@@ -1076,7 +1076,7 @@ module Api
                headers: { "X-Razorpay-Signature" => sig, "CONTENT_TYPE" => "application/json" }
 
           assert_response :ok
-          json = JSON.parse(response.body)
+          json = response.parsed_body
           assert_equal "already_processed", json["status"]
         end
       end
@@ -1104,11 +1104,11 @@ module Api
         post api_v1_payments_refund_url, params: {
           payment_id: payment.id,
           idempotency_key: "rfnd_success_key_1",
-          reason: "Late payment resolved via full refund"
+          reason: "Late payment resolved via full refund",
         }, headers: admin_headers, as: :json
 
         assert_response :ok
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal "refunded", json["data"]["payment_status"]
         assert_not_nil json["data"]["refund_id"]
 
@@ -1129,11 +1129,11 @@ module Api
 
         post api_v1_payments_refund_url, params: {
           payment_id: payment.id,
-          reason: "No key provided"
+          reason: "No key provided",
         }, headers: admin_headers, as: :json
 
         assert_response :bad_request
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_includes json["error"].downcase, "idempotency"
       end
 
@@ -1145,14 +1145,14 @@ module Api
         # Too short (< 10 chars, Razorpay min length)
         post api_v1_payments_refund_url, params: {
           payment_id: payment.id,
-          idempotency_key: "short_9ch"
+          idempotency_key: "short_9ch",
         }, headers: admin_headers, as: :json
         assert_response :unprocessable_entity
 
         # Invalid characters (spaces, special chars)
         post api_v1_payments_refund_url, params: {
           payment_id: payment.id,
-          idempotency_key: "invalid key with spaces!"
+          idempotency_key: "invalid key with spaces!",
         }, headers: admin_headers, as: :json
         assert_response :unprocessable_entity
       end
@@ -1171,11 +1171,11 @@ module Api
         RazorpayGateway.stub(:for_store, pending_gateway) do
           post api_v1_payments_refund_url, params: {
             payment_id: payment.id,
-            idempotency_key: idempotency_key
+            idempotency_key: idempotency_key,
           }, headers: admin_headers, as: :json
 
           assert_response :accepted
-          json = JSON.parse(response.body)
+          json = response.parsed_body
           assert_equal "accepted", json["message"]
           assert_equal "submitted", json["data"]["operation_status"]
 
@@ -1196,26 +1196,26 @@ module Api
         post api_v1_payments_refund_url, params: {
           payment_id: payment.id,
           idempotency_key: idempotency_key,
-          reason: "Customer requested return"
+          reason: "Customer requested return",
         }, headers: admin_headers, as: :json
 
         assert_response :ok
-        data1 = JSON.parse(response.body)["data"]
-        assert_equal false, data1["is_reused"]
-        refund_id = data1["refund_id"]
+        data_1 = response.parsed_body["data"]
+        assert_equal false, data_1["is_reused"]
+        refund_id = data_1["refund_id"]
         assert_equal 1, payment.refund_operations.count
 
         # Attempt 2 (retry with same key)
         post api_v1_payments_refund_url, params: {
           payment_id: payment.id,
           idempotency_key: idempotency_key,
-          reason: "Customer requested return"
+          reason: "Customer requested return",
         }, headers: admin_headers, as: :json
 
         assert_response :ok
-        data2 = JSON.parse(response.body)["data"]
-        assert_equal true, data2["is_reused"]
-        assert_equal refund_id, data2["refund_id"]
+        data_2 = response.parsed_body["data"]
+        assert_equal true, data_2["is_reused"]
+        assert_equal refund_id, data_2["refund_id"]
         assert_equal 1, payment.refund_operations.count
       end
 
@@ -1229,7 +1229,7 @@ module Api
         post api_v1_payments_refund_url, params: {
           payment_id: payment.id,
           amount: 40.0,
-          idempotency_key: idempotency_key
+          idempotency_key: idempotency_key,
         }, headers: admin_headers, as: :json
         assert_response :ok
 
@@ -1237,10 +1237,10 @@ module Api
         post api_v1_payments_refund_url, params: {
           payment_id: payment.id,
           amount: 50.0,
-          idempotency_key: idempotency_key
+          idempotency_key: idempotency_key,
         }, headers: admin_headers, as: :json
         assert_response :unprocessable_entity
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_includes json["error"], "cannot alter amount"
       end
 
@@ -1254,7 +1254,7 @@ module Api
         post api_v1_payments_refund_url, params: {
           payment_id: payment.id,
           idempotency_key: "rfnd_shipped_order_key",
-          reason: "Damaged item partial return"
+          reason: "Damaged item partial return",
         }, headers: admin_headers, as: :json
 
         assert_response :ok
@@ -1275,7 +1275,7 @@ module Api
         RazorpayGateway.stub(:for_store, timeout_gateway) do
           post api_v1_payments_refund_url, params: {
             payment_id: payment.id,
-            idempotency_key: idempotency_key
+            idempotency_key: idempotency_key,
           }, headers: admin_headers, as: :json
 
           assert_response :service_unavailable
@@ -1292,13 +1292,13 @@ module Api
 
         # Customer attempt
         post api_v1_payments_refund_url, params: {
-          payment_id: payment.id
+          payment_id: payment.id,
         }, headers: customer_headers, as: :json
         assert_response :forbidden
 
         # Unauthenticated attempt
         post api_v1_payments_refund_url, params: {
-          payment_id: payment.id
+          payment_id: payment.id,
         }, as: :json
         assert_response :unauthorized
       end
@@ -1309,11 +1309,11 @@ module Api
 
         post api_v1_payments_refund_url, params: {
           payment_id: payment.id,
-          idempotency_key: "rfnd_key_pending_payment"
+          idempotency_key: "rfnd_key_pending_payment",
         }, headers: admin_headers, as: :json
 
         assert_response :unprocessable_entity
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_includes json["error"].downcase, "only completed"
       end
 
@@ -1329,27 +1329,27 @@ module Api
           payment_id: payment.id,
           amount: 20.0,
           idempotency_key: "rfnd_multi_partial_key_1",
-          reason: "Damaged item 1"
+          reason: "Damaged item 1",
         }, headers: admin_headers, as: :json
         assert_response :ok
-        d1 = JSON.parse(response.body)["data"]
-        assert_equal false, d1["is_reused"]
-        op1_id = d1["refund_id"]
+        d_1 = response.parsed_body["data"]
+        assert_equal false, d_1["is_reused"]
+        op1_id = d_1["refund_id"]
 
         # Second ₹20 refund (same amount, distinct idempotency_key)
         post api_v1_payments_refund_url, params: {
           payment_id: payment.id,
           amount: 20.0,
           idempotency_key: "rfnd_multi_partial_key_2",
-          reason: "Damaged item 2"
+          reason: "Damaged item 2",
         }, headers: admin_headers, as: :json
         assert_response :ok
-        d2 = JSON.parse(response.body)["data"]
-        assert_equal false, d2["is_reused"]
-        op2_id = d2["refund_id"]
+        d_2 = response.parsed_body["data"]
+        assert_equal false, d_2["is_reused"]
+        op2_id = d_2["refund_id"]
 
-        refute_equal op1_id, op2_id
-        refute_equal d1["idempotency_key"], d2["idempotency_key"]
+        assert_not_equal op1_id, op2_id
+        assert_not_equal d_1["idempotency_key"], d_2["idempotency_key"]
         assert_equal 2, payment.reload.refund_operations.count
         assert_equal 40.0, payment.total_refunded_amount.to_f
         assert_equal (@order.total - 40.0).to_f, payment.remaining_refundable_amount.to_f
@@ -1378,8 +1378,8 @@ module Api
             "payment" => {
               "entity" => {
                 "id" => payment.gateway_payment_id,
-                "order_id" => payment.payment_reference
-              }
+                "order_id" => payment.payment_reference,
+              },
             },
             "refund" => {
               "entity" => {
@@ -1388,11 +1388,11 @@ module Api
                 "amount" => 30000,
                 "status" => "processed",
                 "notes" => {
-                  "idempotency_key" => refund_intent_key
-                }
-              }
-            }
-          }
+                  "idempotency_key" => refund_intent_key,
+                },
+              },
+            },
+          },
         }.to_json
 
         wh_sig = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, wh_payload)
@@ -1419,8 +1419,8 @@ module Api
             "payment" => {
               "entity" => {
                 "id" => payment.gateway_payment_id,
-                "order_id" => payment.payment_reference
-              }
+                "order_id" => payment.payment_reference,
+              },
             },
             "refund" => {
               "entity" => {
@@ -1428,10 +1428,10 @@ module Api
                 "payment_id" => payment.gateway_payment_id,
                 "amount" => 50000,
                 "status" => "processed",
-                "notes" => { "refund_reason" => "Razorpay Dashboard initiated refund" }
-              }
-            }
-          }
+                "notes" => { "refund_reason" => "Razorpay Dashboard initiated refund" },
+              },
+            },
+          },
         }.to_json
 
         wh_sig = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, wh_payload)
@@ -1468,8 +1468,8 @@ module Api
             "payment" => {
               "entity" => {
                 "id" => payment.gateway_payment_id,
-                "order_id" => payment.payment_reference
-              }
+                "order_id" => payment.payment_reference,
+              },
             },
             "refund" => {
               "entity" => {
@@ -1477,10 +1477,10 @@ module Api
                 "payment_id" => payment.gateway_payment_id,
                 "amount" => 25000,
                 "error_description" => "Bank declined refund",
-                "notes" => {}
-              }
-            }
-          }
+                "notes" => {},
+              },
+            },
+          },
         }.to_json
 
         wh_sig = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, wh_payload)
@@ -1507,7 +1507,7 @@ module Api
           body: { "id" => "rfnd_hdr_test_1", "amount" => 10000, "status" => "processed" }.to_json
         )
 
-        HTTParty.stub(:post, ->(url, options) {
+        HTTParty.stub(:post, ->(_url, options) {
           captured_headers = options[:headers]
           mock_response
         }) do
@@ -1536,22 +1536,22 @@ module Api
         valid_wh_sig = webhook_signature(raw_body)
 
         # Thread 1: verify; Thread 2: webhook
-        t1 = Thread.new do
+        t_1 = Thread.new do
           post api_v1_payments_verify_url, params: {
             order_id: @order.id,
             razorpay_order_id: rzp_order_id,
             razorpay_payment_id: rzp_payment_id,
-            razorpay_signature: valid_chk_sig
+            razorpay_signature: valid_chk_sig,
           }, headers: @headers, as: :json
         end
 
-        t2 = Thread.new do
+        t_2 = Thread.new do
           post api_v1_payments_webhook_url,
                params: raw_body,
                headers: { "X-Razorpay-Signature" => valid_wh_sig, "CONTENT_TYPE" => "application/json" }
         end
 
-        [t1, t2].each(&:join)
+        [t_1, t_2].each(&:join)
 
         # Order must be confirmed and paid exactly once with no deadlock
         assert_equal "confirmed", @order.reload.status
@@ -1609,7 +1609,7 @@ module Api
              as: :json
 
         assert_response :not_found
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal "Order not found", json["error"]
       end
 
@@ -1655,13 +1655,13 @@ module Api
                order_id: other_order.id,
                razorpay_order_id: rzp_order_id,
                razorpay_payment_id: rzp_payment_id,
-               razorpay_signature: valid_sig
+               razorpay_signature: valid_sig,
              },
              headers: { "X-Guest-Order-Token" => other_token },
              as: :json
 
         assert_response :forbidden
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert_equal "Not authorized to access this order", json["error"]
       end
 
@@ -1697,7 +1697,7 @@ module Api
                  as: :json
 
             assert_response :not_found
-            json = JSON.parse(response.body)
+            json = response.parsed_body
             assert_equal "Order not found", json["error"]
           end
         end
@@ -1739,13 +1739,13 @@ module Api
                    order_id: guest_order.id,
                    razorpay_order_id: rzp_order_id,
                    razorpay_payment_id: rzp_payment_id,
-                   razorpay_signature: valid_sig
+                   razorpay_signature: valid_sig,
                  },
                  headers: { "X-Guest-Order-Token" => valid_token },
                  as: :json
 
             assert_response :forbidden
-            json = JSON.parse(response.body)
+            json = response.parsed_body
             assert_equal "Not authorized to access this order", json["error"]
           end
         end
@@ -1787,12 +1787,12 @@ module Api
              params: { order_id: other_order.id },
              headers: {
                "X-Store-Slug" => other_store.slug,
-               "X-Guest-Order-Token" => other_token
+               "X-Guest-Order-Token" => other_token,
              },
              as: :json
 
         assert_response :created
-        pay_data = JSON.parse(response.body)["data"]
+        pay_data = response.parsed_body["data"]
         rzp_order_id = pay_data["razorpay_order_id"]
         assert_not_nil rzp_order_id
 
@@ -1805,11 +1805,11 @@ module Api
                order_id: other_order.id,
                razorpay_order_id: rzp_order_id,
                razorpay_payment_id: rzp_payment_id,
-               razorpay_signature: valid_sig
+               razorpay_signature: valid_sig,
              },
              headers: {
                "X-Store-Slug" => other_store.slug,
-               "X-Guest-Order-Token" => other_token
+               "X-Guest-Order-Token" => other_token,
              },
              as: :json
 

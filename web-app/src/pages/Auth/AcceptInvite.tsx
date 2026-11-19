@@ -4,7 +4,7 @@ import { Lock, Package, CheckCircle2, User as UserIcon, AlertTriangle } from 'lu
 import { toast } from 'react-toastify/unstyled';
 import { ROUTES } from '../../config/routes.constants';
 import { BRAND } from '../../config/ui.config';
-import { useStorefront } from '../../contexts/StorefrontContext';
+import { useStorefront } from '../../contexts/useStorefront';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import PasswordStrengthIndicator from '../../components/auth/PasswordStrengthIndicator';

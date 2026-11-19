@@ -12,12 +12,10 @@ class ReviewEligibilityService
     return false if user.respond_to?(:guest?) && user.guest?
 
     Order.joins(:order_items)
-         .where(
-           user_id: user.id,
-           org_id: product.org_id,
-           payment_status: QUALIFYING_PAYMENT_STATUS,
-           status: QUALIFYING_ORDER_STATUSES,
-           order_items: { product_id: product.id }
-         ).exists?
+         .exists?(user_id: user.id,
+                  org_id: product.org_id,
+                  payment_status: QUALIFYING_PAYMENT_STATUS,
+                  status: QUALIFYING_ORDER_STATUSES,
+                  order_items: { product_id: product.id })
   end
 end

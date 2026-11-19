@@ -100,7 +100,7 @@ class GenerateProductEmbeddingJob < ApplicationJob
       end
 
       # Persist vector, source hash, model identity, and timestamp
-      fresh_product.update_columns(
+      fresh_product.update_columns( # rubocop:disable Rails/SkipsModelValidations -- saving through callbacks would queue another embedding job
         embedding: vector,
         embedding_source_hash: current_hash,
         embedding_model: active_provider.model_id,
@@ -115,7 +115,7 @@ class GenerateProductEmbeddingJob < ApplicationJob
 
   def clean_ineligible_product(product)
     if product.embedding.present? || product.embedding_source_hash.present? || product.embedded_at.present? || product.embedding_model.present?
-      product.update_columns(embedding: nil, embedding_source_hash: nil, embedded_at: nil, embedding_model: nil)
+      product.update_columns(embedding: nil, embedding_source_hash: nil, embedded_at: nil, embedding_model: nil) # rubocop:disable Rails/SkipsModelValidations -- saving through callbacks would queue another embedding job
       Rails.logger.info("[GenerateProductEmbeddingJob] Cleared embedding for ineligible Product ##{product.id} (status: #{product.status})")
     end
   end

@@ -2,7 +2,7 @@ require "test_helper"
 
 class CorsSecurityTest < ActiveSupport::TestCase
   test "production CORS fails safely by rejecting all origins when ALLOWED_ORIGINS is missing or empty" do
-    app = ->(env) { [200, { "content-type" => "text/plain" }, ["OK"]] }
+    app = ->(_env) { [200, { "content-type" => "text/plain" }, ["OK"]] }
 
     allowed_origins = "".split(",").map(&:strip).reject(&:empty?)
 
@@ -22,7 +22,7 @@ class CorsSecurityTest < ActiveSupport::TestCase
       "HTTP_ORIGIN" => "https://malicious-site.com",
       "REQUEST_METHOD" => "OPTIONS",
       "HTTP_ACCESS_CONTROL_REQUEST_METHOD" => "GET",
-      "PATH_INFO" => "/api/v1/health"
+      "PATH_INFO" => "/api/v1/health",
     }
 
     _status, headers, _body = cors.call(env)
@@ -33,7 +33,7 @@ class CorsSecurityTest < ActiveSupport::TestCase
     env_get = {
       "HTTP_ORIGIN" => "https://malicious-site.com",
       "REQUEST_METHOD" => "GET",
-      "PATH_INFO" => "/api/v1/health"
+      "PATH_INFO" => "/api/v1/health",
     }
     _status, headers_get, _body = cors.call(env_get)
     assert_nil headers_get["access-control-allow-origin"]
@@ -41,7 +41,7 @@ class CorsSecurityTest < ActiveSupport::TestCase
   end
 
   test "production CORS permits requests from explicitly configured ALLOWED_ORIGINS" do
-    app = ->(env) { [200, { "content-type" => "text/plain" }, ["OK"]] }
+    app = ->(_env) { [200, { "content-type" => "text/plain" }, ["OK"]] }
 
     allowed_origins = "https://carty-app.example.com,https://admin.carty.com".split(",").map(&:strip).reject(&:empty?)
 
@@ -61,7 +61,7 @@ class CorsSecurityTest < ActiveSupport::TestCase
       "HTTP_ORIGIN" => "https://carty-app.example.com",
       "REQUEST_METHOD" => "OPTIONS",
       "HTTP_ACCESS_CONTROL_REQUEST_METHOD" => "GET",
-      "PATH_INFO" => "/api/v1/health"
+      "PATH_INFO" => "/api/v1/health",
     }
     _status, headers, _body = cors.call(env)
     assert_equal "https://carty-app.example.com", headers["access-control-allow-origin"] || headers["Access-Control-Allow-Origin"]
@@ -71,7 +71,7 @@ class CorsSecurityTest < ActiveSupport::TestCase
       "HTTP_ORIGIN" => "https://evil.com",
       "REQUEST_METHOD" => "OPTIONS",
       "HTTP_ACCESS_CONTROL_REQUEST_METHOD" => "GET",
-      "PATH_INFO" => "/api/v1/health"
+      "PATH_INFO" => "/api/v1/health",
     }
     _status, headers_unauth, _body = cors.call(env_unauthorized)
     assert_nil headers_unauth["access-control-allow-origin"]

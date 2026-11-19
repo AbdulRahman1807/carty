@@ -20,8 +20,7 @@ module Api
           return handle_response(success: false, error: "Invalid or expired reset token", status: :unprocessable_entity)
         end
 
-        if user.update(params.permit(:password, :password_confirmation))
-          user.update_column(:password_changed_at, Time.current)
+        if user.update(params.permit(:password, :password_confirmation).merge(password_changed_at: Time.current))
           UserSession.revoke_all_for!(user)
           # An invited team member who resets their password has proved they read that inbox.
           TeamMembershipService.complete_invitation!(user)

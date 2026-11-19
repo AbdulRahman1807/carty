@@ -24,13 +24,8 @@
 # Any libraries that use a connection pool or another resource pool should
 # be configured to provide at least as many connections as the number of
 raw_threads = ENV["RAILS_MAX_THREADS"]
-threads_count = if raw_threads.nil?
-  3
-elsif raw_threads.to_s.strip.match?(/\A[1-9]\d*\z/)
-  raw_threads.to_s.strip.to_i
-else
-  3
-end
+# RAILS_MAX_THREADS when it's a positive whole number, otherwise 3.
+threads_count = raw_threads.to_s.strip.match?(/\A[1-9]\d*\z/) ? raw_threads.to_s.strip.to_i : 3
 threads threads_count, threads_count
 
 # Specifies the `port` that Puma will listen on to receive requests; default is 3000.

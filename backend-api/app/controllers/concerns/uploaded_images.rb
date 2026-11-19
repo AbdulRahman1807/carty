@@ -31,6 +31,6 @@ module UploadedImages
   end
 
   def render_image_error(message)
-    render json: { success: false, error: message }, status: :unprocessable_entity
+    render json: { success: false, error: message }, status: :unprocessable_content
   end
 end

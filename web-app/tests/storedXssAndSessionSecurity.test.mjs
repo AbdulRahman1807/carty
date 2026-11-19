@@ -67,10 +67,10 @@ describe('Stored Cross-Site Scripting (XSS) & Ingestion Remediation', () => {
     let renderToStaticMarkup;
 
     before(async () => {
-        const safeHtmlModule = await import('../src/components/common/SafeHtml.tsx');
-        sanitizeHtml = safeHtmlModule.sanitizeHtml;
-        stripHtml = safeHtmlModule.stripHtml;
-        SafeHtml = safeHtmlModule.SafeHtml;
+        const sanitizer = await import('../src/lib/sanitizeHtml.ts');
+        sanitizeHtml = sanitizer.sanitizeHtml;
+        stripHtml = sanitizer.stripHtml;
+        SafeHtml = (await import('../src/components/common/SafeHtml.tsx')).SafeHtml;
 
         React = (await import('react')).default;
         renderToStaticMarkup = (await import('react-dom/server')).renderToStaticMarkup;
@@ -440,7 +440,7 @@ describe('Frontend Rich-Text Sinks Regression Audit', () => {
         const chatCardPath = path.join(webAppDir, 'src/components/chat/ChatProductCard.tsx');
         const content = fs.readFileSync(chatCardPath, 'utf8');
 
-        assert.match(content, /import\s+\{\s*stripHtml\s*\}\s+from\s+['"]\.\.\/common\/SafeHtml['"]/);
+        assert.match(content, /import\s+\{\s*stripHtml\s*\}\s+from\s+['"]\.\.\/\.\.\/lib\/sanitizeHtml['"]/);
         assert.match(content, /\{stripHtml\(product\.description\)\}/);
     });
 

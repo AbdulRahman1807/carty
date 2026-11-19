@@ -17,45 +17,19 @@ import {
 } from "lucide-react";
 import { z } from "zod";
 import { SafeHtml } from "../common/SafeHtml";
+import type { ImageItem, ProductFormValues, Variant } from "./productForm";
+import type { ProductPayload } from "../../services/productService";
 
 /* ─── Types ─────────────────────────────────────── */
-type Variant = {
-  id?: number;
-  name?: string;
-  price: string;
-  sku: string;
-  stock: number;
-  _destroy?: boolean;
-};
-
-type ImageItem = {
-  id?: number;
-  url: string;
-  thumbnail_url?: string;
-};
-
-type Product = {
-  id?: number;
-  name: string;
-  description?: string;
-  slug: string;
-  status: string;
-  images: (string | ImageItem)[];
-  category?: { id?: number; name: string };
-  category_id?: number;
-  variants?: Variant[];
-  product_attributes?: any[];
-};
-
-type DraftProduct = Omit<Product, "images"> & {
+type DraftProduct = Omit<ProductFormValues, "images"> & {
   images: ImageItem[];
 };
 
 interface Props {
-  product: Product | null;
+  product: ProductFormValues | null;
   isOpen: boolean;
   onClose: () => void;
-  onSave?: (updated: Product) => void;
+  onSave?: (payload: ProductPayload) => void;
   categories?: { id: number; name: string }[];
   initialMode?: "view" | "edit";
 }
@@ -276,7 +250,7 @@ export default function ProductModal({
     const orderedIds = draft.images
       .map((i) => i.id)
       .filter((id): id is number => typeof id === "number");
-    const payload: any = {
+    const payload: ProductPayload = {
       ...draft,
       images: newFiles.length ? newFiles : undefined,
       delete_image_ids: deletedImageIds.length ? deletedImageIds : undefined,
@@ -300,7 +274,7 @@ export default function ProductModal({
   const addVariant = () =>
     setDraft((p) => p ? { ...p, variants: [...(p.variants ?? []), { price: "", sku: "", stock: 0 }] } : p);
 
-  const updateVariant = (idx: number, key: keyof Variant, val: any) => {
+  const updateVariant = <K extends keyof Variant>(idx: number, key: K, val: Variant[K]) => {
     setDraft((p) =>
       p ? { ...p, variants: p.variants?.map((v, i) => i === idx ? { ...v, [key]: val } : v) } : p
     );
@@ -704,7 +678,7 @@ export default function ProductModal({
                                 <input
                                   type={field === "price" || field === "stock" ? "number" : "text"}
                                   placeholder={field === "price" ? "0.00" : field === "stock" ? "0" : field === "sku" ? "SKU-001" : "e.g. Large"}
-                                  value={(v as any)[field] ?? ""}
+                                  value={v[field] ?? ""}
                                   disabled={!isEdit}
                                   onChange={(e) =>
                                     updateVariant(

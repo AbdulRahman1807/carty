@@ -11,24 +11,42 @@ import { toast } from 'react-toastify/unstyled';
 // --------------------
 // API Response Types
 // --------------------
-export interface ApiResponse<T = any> {
+export interface ApiResponse<T = unknown> {
     success: boolean;
     data?: T;
-    error?: any;
+    error?: unknown;
     message?: string;
     status?: number;
-    headers?: any;
+    headers?: AxiosResponse['headers'];
+}
+
+/** What `service` rejects with when a request fails: the server's body and a message to show. */
+export interface ApiError {
+    success: false;
+    error?: unknown;
+    status?: number;
+    message: string;
+}
+
+/** The JSON body the Rails API answers with ({ success, data, message } or { errors }). */
+interface BackendBody {
+    success?: boolean;
+    data?: unknown;
+    message?: string;
+    error?: unknown;
+    errors?: unknown;
 }
 
 // --------------------
 // Utils
 // --------------------
-const formatError = (error: any): string => {
+const formatError = (error: unknown): string => {
     if (!error) return '';
     if (typeof error === 'string') return error;
     if (Array.isArray(error)) return error.join(', ');
     if (typeof error === 'object') {
-        if (error.message && typeof error.message === 'string') return error.message;
+        const { message } = error as { message?: unknown };
+        if (message && typeof message === 'string') return message;
         // If it's a Rails error object like { phone: ["is taken"], email: ["is taken"] }
         return Object.entries(error)
             .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(', ') : msgs}`)
@@ -138,26 +156,26 @@ export type ApiRequestConfig = Omit<AxiosRequestConfig, 'url' | 'method'>;
 export interface ServiceConfig extends ApiRequestConfig {
     url: string;
     method: 'get' | 'post' | 'put' | 'patch' | 'delete';
-    data?: any;
-    params?: any;
+    data?: unknown;
+    params?: unknown;
 }
 
-export async function service<T = any>(
+export async function service<T = unknown>(
     config: ServiceConfig
 ): Promise<ApiResponse<T>> {
     try {
         const response = await apiClient(config);
-        const backend = response.data;
+        const backend = response.data as BackendBody | undefined;
 
         return {
             success: backend?.success ?? true,
-            data: backend?.data ?? backend,
+            data: (backend?.data ?? backend) as T,
             status: response.status,
             headers: response.headers,
         };
 
-    } catch (error: any) {
-        if (axios.isAxiosError(error)) {
+    } catch (error: unknown) {
+        if (axios.isAxiosError<BackendBody & { data?: { message?: string } }>(error)) {
             const backendError = error.response?.data;
 
             const message =
@@ -169,34 +187,27 @@ export async function service<T = any>(
                 error.message ||
                 'Something went wrong';
 
-            return Promise.reject({
-                success: false,
-                error: backendError,
-                status: error.response?.status,
-                message,
-            });
+            const rejection: ApiError = { success: false, error: backendError, status: error.response?.status, message };
+            return Promise.reject(rejection);
         }
 
         toast.error('Network error');
 
-        return Promise.reject({
-            success: false,
-            status: 500,
-            message: 'Network error'
-        });
+        const rejection: ApiError = { success: false, status: 500, message: 'Network error' };
+        return Promise.reject(rejection);
     }
 }
 
 export const apiService = {
-    get: <T = any>(url: string, params?: any, config?: ApiRequestConfig) =>
+    get: <T = unknown>(url: string, params?: unknown, config?: ApiRequestConfig) =>
         service<T>({ ...config, url, method: 'get', ...(params !== undefined ? { params } : {}) }),
-    post: <T = any>(url: string, data?: any, config?: ApiRequestConfig) =>
+    post: <T = unknown>(url: string, data?: unknown, config?: ApiRequestConfig) =>
         service<T>({ ...config, url, method: 'post', ...(data !== undefined ? { data } : {}) }),
-    put: <T = any>(url: string, data?: any, config?: ApiRequestConfig) =>
+    put: <T = unknown>(url: string, data?: unknown, config?: ApiRequestConfig) =>
         service<T>({ ...config, url, method: 'put', ...(data !== undefined ? { data } : {}) }),
-    patch: <T = any>(url: string, data?: any, config?: ApiRequestConfig) =>
+    patch: <T = unknown>(url: string, data?: unknown, config?: ApiRequestConfig) =>
         service<T>({ ...config, url, method: 'patch', ...(data !== undefined ? { data } : {}) }),
-    delete: <T = any>(url: string, config?: ApiRequestConfig) =>
+    delete: <T = unknown>(url: string, config?: ApiRequestConfig) =>
         service<T>({ ...config, url, method: 'delete' }),
 };
 

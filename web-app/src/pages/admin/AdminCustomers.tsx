@@ -9,7 +9,7 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import { TableRowSkeleton } from "../../components/ui/Skeleton";
 
 import { useUsers, useUpdateUser, useDeleteUser } from "../../hooks/useUsers";
-import { useAuth } from "../../contexts/AuthContext";
+import { useAuth } from "../../contexts/useAuth";
 import { ROUTES } from "../../config/routes.constants";
 
 import CustomerForm from "../../components/users/CustomerForm";

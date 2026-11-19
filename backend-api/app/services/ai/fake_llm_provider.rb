@@ -10,10 +10,11 @@ module Ai
     attr_accessor :responses, :calls, :error_to_raise, :default_response, :model_id
 
     def initialize(default_response: nil, model_id: "fake-llm-v1")
+      super()
       @model_id = model_id
       @default_response = default_response || {
         "message" => "Here are the recommended products based on your catalog search.",
-        "recommended_product_ids" => []
+        "recommended_product_ids" => [],
       }.to_json
       @responses = {}
       @calls = []
@@ -27,7 +28,7 @@ module Ai
         messages: messages,
         response_format: response_format,
         max_tokens: max_tokens,
-        temperature: temperature
+        temperature: temperature,
       }
       @calls << call_record
 
@@ -43,7 +44,7 @@ module Ai
 
       content = if @responses.key?(query_text)
                   @responses[query_text]
-                else
+      else
                   matched = @responses.find do |pattern, _|
                     if pattern.is_a?(Regexp)
                       query_text.match?(pattern)
@@ -52,7 +53,7 @@ module Ai
                     end
                   end
                   matched ? matched[1] : @default_response
-                end
+      end
       content_str = content.is_a?(Hash) ? content.to_json : content.to_s
 
       Response.new(

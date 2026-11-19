@@ -54,7 +54,7 @@ module Api
         end
 
         def announcement_params
-          params.require(:announcement).permit(:message, :link_label, :link_url, :starts_at, :ends_at, :is_active)
+          params.expect(announcement: [:message, :link_label, :link_url, :starts_at, :ends_at, :is_active])
         end
 
         def save_announcement(announcement, action:, status:, before: {})

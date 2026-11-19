@@ -24,16 +24,16 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     old_token = session_token_for(@user, auth_time: 10.minutes.ago.to_i)
 
     patch "/api/v1/account/password",
-      params: {
-        current_password: "password123",
-        password: "newpassword123",
-        password_confirmation: "newpassword123"
-      },
-      headers: { "Authorization" => "Bearer #{old_token}" },
-      as: :json
+          params: {
+            current_password: "password123",
+            password: "newpassword123",
+            password_confirmation: "newpassword123",
+          },
+          headers: { "Authorization" => "Bearer #{old_token}" },
+          as: :json
 
     assert_response :success
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_equal true, body["success"]
     assert body["data"]["token"].present?
     new_token = body["data"]["token"]
@@ -53,76 +53,76 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     # Verify refresh with old token is also REVOKED
     post "/api/v1/refresh", headers: { "Authorization" => "Bearer #{old_token}" }
     assert_response :unauthorized
-    refresh_body = JSON.parse(response.body)
+    refresh_body = response.parsed_body
     assert_includes refresh_body["error"], "Session revoked due to password change"
   end
 
   test "PATCH /api/v1/account/password rejects incorrect current password" do
     patch "/api/v1/account/password",
-      params: {
-        current_password: "wrong_password",
-        password: "newpassword123",
-        password_confirmation: "newpassword123"
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+          params: {
+            current_password: "wrong_password",
+            password: "newpassword123",
+            password_confirmation: "newpassword123",
+          },
+          headers: auth_headers_for(@user),
+          as: :json
 
     assert_response :unprocessable_entity
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_equal false, body["success"]
     assert_includes body["error"], "Current password is incorrect"
   end
 
   test "PATCH /api/v1/account/password rejects unchanged password" do
     patch "/api/v1/account/password",
-      params: {
-        current_password: "password123",
-        password: "password123",
-        password_confirmation: "password123"
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+          params: {
+            current_password: "password123",
+            password: "password123",
+            password_confirmation: "password123",
+          },
+          headers: auth_headers_for(@user),
+          as: :json
 
     assert_response :unprocessable_entity
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_includes body["error"], "must be different from current password"
   end
 
   test "PATCH /api/v1/account/password validates password confirmation and minimum length" do
     # Mismatch
     patch "/api/v1/account/password",
-      params: {
-        current_password: "password123",
-        password: "newpassword123",
-        password_confirmation: "different_password"
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+          params: {
+            current_password: "password123",
+            password: "newpassword123",
+            password_confirmation: "different_password",
+          },
+          headers: auth_headers_for(@user),
+          as: :json
     assert_response :unprocessable_entity
 
     # Too short (< 8 chars)
     patch "/api/v1/account/password",
-      params: {
-        current_password: "password123",
-        password: "short",
-        password_confirmation: "short"
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+          params: {
+            current_password: "password123",
+            password: "short",
+            password_confirmation: "short",
+          },
+          headers: auth_headers_for(@user),
+          as: :json
     assert_response :unprocessable_entity
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_includes body["error"], "is too short"
   end
 
   test "password change responses never leak password_digest or internal credentials" do
     patch "/api/v1/account/password",
-      params: {
-        current_password: "password123",
-        password: "newpassword123",
-        password_confirmation: "newpassword123"
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+          params: {
+            current_password: "password123",
+            password: "newpassword123",
+            password_confirmation: "newpassword123",
+          },
+          headers: auth_headers_for(@user),
+          as: :json
 
     assert_response :success
     assert_not_includes response.body, "password_digest"
@@ -136,23 +136,23 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
 
   test "DELETE /api/v1/account requires password reauthentication" do
     delete "/api/v1/account",
-      params: { password: "" },
-      headers: auth_headers_for(@user),
-      as: :json
+           params: { password: "" },
+           headers: auth_headers_for(@user),
+           as: :json
 
     assert_response :unprocessable_entity
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_includes body["error"], "Password confirmation is required"
     assert_not @user.reload.deleted?
 
     # Wrong password
     delete "/api/v1/account",
-      params: { password: "wrong_password" },
-      headers: auth_headers_for(@user),
-      as: :json
+           params: { password: "wrong_password" },
+           headers: auth_headers_for(@user),
+           as: :json
 
     assert_response :unprocessable_entity
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_includes body["error"], "Password is incorrect"
     assert_not @user.reload.deleted?
   end
@@ -191,12 +191,12 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
 
     # Delete account
     delete "/api/v1/account",
-      params: { password: "password123" },
-      headers: { "Authorization" => "Bearer #{valid_token}" },
-      as: :json
+           params: { password: "password123" },
+           headers: { "Authorization" => "Bearer #{valid_token}" },
+           as: :json
 
     assert_response :success
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_equal true, body["data"]["deleted"]
 
     @user.reload
@@ -241,9 +241,9 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
 
     # Repeated deletion attempt with old token fails authentication
     delete "/api/v1/account",
-      params: { password: "password123" },
-      headers: { "Authorization" => "Bearer #{valid_token}" },
-      as: :json
+           params: { password: "password123" },
+           headers: { "Authorization" => "Bearer #{valid_token}" },
+           as: :json
     assert_response :unauthorized
   end
 
@@ -293,9 +293,9 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
 
     # Delete @user
     delete "/api/v1/account",
-      params: { password: "password123" },
-      headers: auth_headers_for(@user),
-      as: :json
+           params: { password: "password123" },
+           headers: auth_headers_for(@user),
+           as: :json
 
     assert_response :success
 
@@ -345,7 +345,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
         "email" => "account_holder@example.com",
         "contact" => "+919876543299",
         "amount" => 10000,
-        "currency" => "INR"
+        "currency" => "INR",
       }
     )
     delivery = NotificationDelivery.create!(
@@ -357,9 +357,9 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     )
 
     delete "/api/v1/account",
-      params: { password: "password123" },
-      headers: auth_headers_for(@user),
-      as: :json
+           params: { password: "password123" },
+           headers: auth_headers_for(@user),
+           as: :json
 
     assert_response :success
 
@@ -375,9 +375,9 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
 
   test "DELETE /api/v1/me alias route performs secure account deletion" do
     delete "/api/v1/me",
-      params: { password: "password123" },
-      headers: auth_headers_for(@user),
-      as: :json
+           params: { password: "password123" },
+           headers: auth_headers_for(@user),
+           as: :json
 
     assert_response :success
     assert @user.reload.deleted?
@@ -402,9 +402,9 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     assert Review.exists?(review.id)
 
     delete "/api/v1/account",
-      params: { password: "password123" },
-      headers: auth_headers_for(@user),
-      as: :json
+           params: { password: "password123" },
+           headers: auth_headers_for(@user),
+           as: :json
 
     assert_response :success
     assert_not Review.exists?(review.id)
@@ -429,9 +429,9 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
 
     # User deletes their account
     delete "/api/v1/account",
-      params: { password: "password123" },
-      headers: auth_headers_for(@user),
-      as: :json
+           params: { password: "password123" },
+           headers: auth_headers_for(@user),
+           as: :json
 
     assert_response :success
     assert @user.reload.deleted?
@@ -444,7 +444,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
       "vpa" => "alicesmith@oksbi",
       "card" => { "name" => "Alice Smith", "last4" => "4242", "network" => "Visa" },
       "amount" => 15000,
-      "currency" => "INR"
+      "currency" => "INR",
     })
 
     payment.reload
@@ -474,9 +474,9 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     )
 
     delete "/api/v1/account",
-      params: { password: "password123" },
-      headers: auth_headers_for(@user),
-      as: :json
+           params: { password: "password123" },
+           headers: auth_headers_for(@user),
+           as: :json
 
     assert_response :success
     assert @user.reload.deleted?
@@ -510,9 +510,9 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     )
 
     delete "/api/v1/account",
-      params: { password: "password123" },
-      headers: auth_headers_for(@user),
-      as: :json
+           params: { password: "password123" },
+           headers: auth_headers_for(@user),
+           as: :json
 
     assert_response :success
     assert @user.reload.deleted?
@@ -548,9 +548,9 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     )
 
     delete "/api/v1/account",
-      params: { password: "password123" },
-      headers: auth_headers_for(@user),
-      as: :json
+           params: { password: "password123" },
+           headers: auth_headers_for(@user),
+           as: :json
 
     assert_response :success
     assert @user.reload.deleted?
@@ -561,7 +561,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
       "email" => "account_holder@example.com",
       "contact" => "+919876543210",
       "amount" => 10000,
-      "currency" => "INR"
+      "currency" => "INR",
     })
 
     refund_op.reload

@@ -1,86 +1,68 @@
 import { apiService } from '../api/apiService';
+import type { Product } from '../types/product';
 
-function buildProductFormData(data: any) {
+/** A page of products (GET /products). */
+export interface ProductPage {
+  data: Product[];
+  meta: { current_page: number; per_page: number; total_pages: number; total_count: number };
+}
+
+/**
+ * What the product form sends: the product's own fields (name, status, category_id...), its
+ * variants, and images to add (File), remove or reorder.
+ */
+export interface ProductPayload {
+  [field: string]: unknown;
+  id?: number | string;
+  variants_attributes?: object[];
+  variants?: object[];
+  images?: unknown[];
+  delete_image_ids?: number[];
+  image_order_ids?: number[];
+}
+
+// Sent as multipart form fields (product[...]) so images can be uploaded with the product.
+function buildProductFormData(data: ProductPayload) {
   const fd = new FormData();
 
+  (data.variants_attributes ?? data.variants ?? []).forEach((variant, index) => {
+    Object.entries(variant).forEach(([field, value]) => {
+      if (value !== undefined && value !== null) {
+        fd.append(`product[variants_attributes][${index}][${field}]`, String(value));
+      }
+    });
+  });
+  (data.images ?? []).forEach((image) => {
+    if (image instanceof File) fd.append('product[images][]', image);
+  });
+  (data.delete_image_ids ?? []).forEach((id) => fd.append('product[delete_image_ids][]', String(id)));
+  (data.image_order_ids ?? []).forEach((id) => fd.append('product[image_order_ids][]', String(id)));
+
+  // The product's own fields (name, price, category_id...); lists and objects are handled above.
   Object.entries(data).forEach(([key, value]) => {
-
-    if (key === "category") return;
-
-    if (
-      (key === 'variants' || key === 'variants_attributes') &&
-      Array.isArray(value)
-    ) {
-      value.forEach((variant: any, index: number) => {
-        Object.entries(variant).forEach(([vk, vv]) => {
-          if (vv !== undefined && vv !== null) {
-            fd.append(
-              `product[variants_attributes][${index}][${vk}]`,
-              String(vv)
-            );
-          }
-        });
-      });
-      return;
-    }
-
-    if (key === 'images' && Array.isArray(value)) {
-      value.forEach((img: any) => {
-        if (img instanceof File) {
-          fd.append('product[images][]', img);
-        }
-      });
-      return;
-    }
-
-    if (key === 'existing_images' && Array.isArray(value)) {
-      value.forEach((img: string) => {
-        fd.append('product[existing_images][]', img);
-      });
-      return;
-    }
-
-    if (key === 'delete_image_ids' && Array.isArray(value)) {
-      value.forEach((id: number) => {
-        fd.append('product[delete_image_ids][]', String(id));
-      });
-      return;
-    }
-
-    if (key === 'image_order_ids' && Array.isArray(value)) {
-      value.forEach((id: number) => {
-        fd.append('product[image_order_ids][]', String(id));
-      });
-      return;
-    }
-
-    if (
-      value !== undefined &&
-      value !== null &&
-      typeof value !== "object"
-    ) {
+    if (value !== undefined && value !== null && typeof value !== 'object') {
       fd.append(`product[${key}]`, String(value));
     }
-      });
+  });
 
-      return fd;
+  return fd;
 }
 
 export const productService = {
   getProducts: (params?: { page?: number; per_page?: number; search?: string; sort?: string; preview_store_slug?: string; preview_tenant_slug?: string }) =>
-    apiService.get('/products', params),
+    apiService.get<ProductPage>('/products', params),
 
   getProduct: (id: string | number) =>
-    apiService.get(`/products/${id}`),
+    apiService.get<Product>(`/products/${id}`),
 
-  createProduct: async (data: any) => {
+  createProduct: async (data: ProductPayload) => {
     const formData = buildProductFormData(data);
-    return apiService.post('/products', formData);
+    return apiService.post<Product>('/products', formData);
   },
 
-  updateProduct: async (id: number, data: any) => {
+  updateProduct: async (id: number, data: ProductPayload) => {
     const formData = buildProductFormData(data);
-    return apiService.put(`/products/${id}`, formData);
+    return apiService.put<Product>(`/products/${id}`, formData);
   },
 
   deleteProduct: (id: string | number) =>

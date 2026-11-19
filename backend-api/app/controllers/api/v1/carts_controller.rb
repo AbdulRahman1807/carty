@@ -115,7 +115,7 @@ module Api
             merged_items: result.merged_items,
             rejected_items: result.rejected_items,
             is_reused: result.is_reused,
-            migration_id: result.migration_id
+            migration_id: result.migration_id,
           })
         else
           render_error("common.operation_failed", result.error, result.status_code || :unprocessable_entity)
@@ -124,7 +124,7 @@ module Api
 
       def acknowledge_prices
         cart = find_or_create_cart
-        cart.cart_items.includes(:product, :product_variant).each do |item|
+        cart.cart_items.includes(:product, :product_variant).find_each do |item|
           variant = item.product_variant
           product = item.product
           next unless product && variant && product.org_id == cart.org_id && variant.product_id == product.id
@@ -132,7 +132,7 @@ module Api
           server_price = variant.price
           if server_price.present?
             new_total = (server_price.to_d * item.quantity.to_i).round(2, BigDecimal::ROUND_HALF_UP)
-            item.update_columns(price: server_price, total: new_total)
+            item.update_columns(price: server_price, total: new_total) # rubocop:disable Rails/SkipsModelValidations -- refreshes the saved line price only
           end
         end
         render_success(cart_json(cart.reload), nil, "Prices acknowledged and updated")
@@ -221,7 +221,7 @@ module Api
               if product&.images&.attached?
                 ResponsiveImage.new(product.images.attachments.first, :product).as_json[:thumbnail_url]
               end
-            )
+            ),
           }
         end
 
@@ -236,7 +236,7 @@ module Api
           summary: CartSummary.call(
             lines: items_payload.map { |i| { product_variant_id: i[:product_variant_id], quantity: i[:quantity] } },
             organization: cart.organization
-          )
+          ),
         }
       end
     end

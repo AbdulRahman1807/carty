@@ -16,7 +16,8 @@ const LOGGED_IN_HINT_KEY = 'carty_logged_in';
 const LEGACY_STORAGE_KEY = 'shophub_auth_token';
 
 let inMemoryToken: string | null = null;
-let inFlightLogoutPromise: Promise<any> | null = null;
+// The logout in progress (authService.logoutUser); its result doesn't matter here, only that it ends.
+let inFlightLogoutPromise: Promise<unknown> | null = null;
 
 export const TokenManager = {
     /**
@@ -79,14 +80,14 @@ export const TokenManager = {
     /**
      * Records an active in-flight logout promise to synchronize state across asynchronous calls.
      */
-    setLogoutPromise: (promise: Promise<any> | null): void => {
+    setLogoutPromise: (promise: Promise<unknown> | null): void => {
         inFlightLogoutPromise = promise;
     },
 
     /**
      * Retrieves the active in-flight logout promise, if one exists.
      */
-    getLogoutPromise: (): Promise<any> | null => {
+    getLogoutPromise: (): Promise<unknown> | null => {
         return inFlightLogoutPromise;
     },
 

@@ -117,7 +117,7 @@ class CartMigrationService
               product_variant_id: variant_id,
               requested_quantity: qty,
               unfulfilled_quantity: [qty, 0].max,
-              reason: qty <= 0 ? "Quantity must be greater than zero" : "Invalid product or variant specification"
+              reason: qty <= 0 ? "Quantity must be greater than zero" : "Invalid product or variant specification",
             }
             next
           end
@@ -126,7 +126,7 @@ class CartMigrationService
           aggregated_items[key] ||= {
             product_id: product_id.to_i,
             product_variant_id: variant_id.to_i,
-            quantity: 0
+            quantity: 0,
           }
           aggregated_items[key][:quantity] += qty
         end
@@ -151,7 +151,7 @@ class CartMigrationService
               variant_name: nil,
               requested_quantity: requested_qty,
               unfulfilled_quantity: requested_qty,
-              reason: "Product not found or unavailable in this store"
+              reason: "Product not found or unavailable in this store",
             }
             next
           end
@@ -165,7 +165,7 @@ class CartMigrationService
               variant_name: nil,
               requested_quantity: requested_qty,
               unfulfilled_quantity: requested_qty,
-              reason: "Product variant not found"
+              reason: "Product variant not found",
             }
             next
           end
@@ -181,7 +181,7 @@ class CartMigrationService
               variant_name: variant.name,
               requested_quantity: requested_qty,
               unfulfilled_quantity: requested_qty,
-              reason: "Out of stock"
+              reason: "Out of stock",
             }
             next
           end
@@ -205,7 +205,7 @@ class CartMigrationService
               requested_quantity: requested_qty,
               unfulfilled_quantity: requested_qty,
               current_quantity_in_cart: existing_qty,
-              reason: "Maximum available stock (#{variant.stock}) already in cart"
+              reason: "Maximum available stock (#{variant.stock}) already in cart",
             }
           elsif target_qty > variant.stock
             added_qty = variant.stock - existing_qty
@@ -221,7 +221,7 @@ class CartMigrationService
               quantity_added: added_qty,
               total_quantity: variant.stock,
               adjusted: true,
-              original_requested: requested_qty
+              original_requested: requested_qty,
             }
             rejected_items << {
               product_id: product.id,
@@ -230,7 +230,7 @@ class CartMigrationService
               variant_name: variant.name,
               requested_quantity: requested_qty,
               unfulfilled_quantity: unfulfilled_qty,
-              reason: "Quantity adjusted to maximum available stock (#{variant.stock})"
+              reason: "Quantity adjusted to maximum available stock (#{variant.stock})",
             }
           else
             cart_item.quantity = target_qty
@@ -243,7 +243,7 @@ class CartMigrationService
               variant_name: variant.name,
               quantity_added: requested_qty,
               total_quantity: target_qty,
-              adjusted: false
+              adjusted: false,
             }
           end
         end

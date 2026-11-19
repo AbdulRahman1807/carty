@@ -48,17 +48,17 @@ class ExpireUnpaidOrdersJobTest < ActiveJob::TestCase
 
   test "Case 2: running the job twice does not restore inventory twice" do
     initial_stock = @variant.stock
-    order = create_order_with_variant(3, 5.minutes.ago)
+    create_order_with_variant(3, 5.minutes.ago)
     assert_equal initial_stock - 3, @variant.reload.stock
 
     # Run 1
-    result1 = ExpireUnpaidOrdersJob.perform_now
-    assert_equal 1, result1[:expired]
+    result_1 = ExpireUnpaidOrdersJob.perform_now
+    assert_equal 1, result_1[:expired]
     assert_equal initial_stock, @variant.reload.stock
 
     # Run 2
-    result2 = ExpireUnpaidOrdersJob.perform_now
-    assert_equal 0, result2[:expired]
+    result_2 = ExpireUnpaidOrdersJob.perform_now
+    assert_equal 0, result_2[:expired]
     # Inventory must remain exactly initial_stock, NOT initial_stock + 3
     assert_equal initial_stock, @variant.reload.stock
   end
@@ -95,15 +95,15 @@ class ExpireUnpaidOrdersJobTest < ActiveJob::TestCase
   end
 
   test "Case 5: one malformed order does not prevent processing other expired orders" do
-    order1 = create_order_with_variant(1, 10.minutes.ago)
-    order1.update_columns(order_number: "ORD-SIMULATED_FAULT-#{order1.id}")
-    order2 = create_order_with_variant(1, 10.minutes.ago)
+    order_1 = create_order_with_variant(1, 10.minutes.ago)
+    order_1.update_columns(order_number: "ORD-SIMULATED_FAULT-#{order_1.id}")
+    order_2 = create_order_with_variant(1, 10.minutes.ago)
 
     result = ExpireUnpaidOrdersJob.perform_now
     assert_equal 1, result[:expired] # order2 succeeded
     assert_equal 1, result[:errors]  # order1 handled gracefully without failing the batch
-    assert_equal "cancelled", order2.reload.status
-    assert_equal "pending", order1.reload.status
+    assert_equal "cancelled", order_2.reload.status
+    assert_equal "pending", order_1.reload.status
   end
 
   test "Case 6: temporary database failure can be retried safely" do
@@ -111,9 +111,9 @@ class ExpireUnpaidOrdersJobTest < ActiveJob::TestCase
     order.update_columns(order_number: "ORD-SIMULATED_FAULT-#{order.id}")
 
     # First attempt fails due to simulated database error
-    result1 = ExpireUnpaidOrdersJob.perform_now
-    assert_equal 0, result1[:expired]
-    assert_equal 1, result1[:errors]
+    result_1 = ExpireUnpaidOrdersJob.perform_now
+    assert_equal 0, result_1[:expired]
+    assert_equal 1, result_1[:errors]
     assert_equal "pending", order.reload.status
     assert_not order.inventory_released?
 
@@ -121,9 +121,9 @@ class ExpireUnpaidOrdersJobTest < ActiveJob::TestCase
     order.update_columns(order_number: "ORD-CLEARED-#{order.id}")
 
     # Second attempt succeeds
-    result2 = ExpireUnpaidOrdersJob.perform_now
-    assert_equal 1, result2[:expired]
-    assert_equal 0, result2[:errors]
+    result_2 = ExpireUnpaidOrdersJob.perform_now
+    assert_equal 1, result_2[:expired]
+    assert_equal 0, result_2[:errors]
     assert_equal "cancelled", order.reload.status
     assert order.inventory_released?
   end
@@ -133,7 +133,7 @@ class ExpireUnpaidOrdersJobTest < ActiveJob::TestCase
     stock_before = @variant.reload.stock
 
     # Simulate race: thread 1 simulates customer completing payment, thread 2 runs expiration
-    t1 = Thread.new do
+    t_1 = Thread.new do
       order.with_lock do
         unless order.inventory_released?
           order.update!(status: "confirmed", payment_status: "paid")
@@ -141,11 +141,11 @@ class ExpireUnpaidOrdersJobTest < ActiveJob::TestCase
       end
     end
 
-    t2 = Thread.new do
+    t_2 = Thread.new do
       ExpireUnpaidOrdersJob.perform_now
     end
 
-    [t1, t2].each(&:join)
+    [t_1, t_2].each(&:join)
 
     order.reload
     # State must be fully consistent:
@@ -165,7 +165,7 @@ class ExpireUnpaidOrdersJobTest < ActiveJob::TestCase
   test "Case 8: batch_size limit strictly bounds processing scope (JOB-01)" do
     # Create 4 expired orders with staggered expiration times
     orders = 4.times.map do |i|
-      create_order_with_variant(1, (20 - i * 2).minutes.ago)
+      create_order_with_variant(1, (20 - (i * 2)).minutes.ago)
     end
 
     # Request batch_size of exactly 2
@@ -199,8 +199,8 @@ class ExpireUnpaidOrdersJobTest < ActiveJob::TestCase
     assert_equal "pending", order_newest.reload.status
 
     # Process next candidate (batch_size: 1)
-    result2 = ExpireUnpaidOrdersJob.perform_now(1)
-    assert_equal 1, result2[:expired]
+    result_2 = ExpireUnpaidOrdersJob.perform_now(1)
+    assert_equal 1, result_2[:expired]
     assert_equal "cancelled", order_middle.reload.status, "Second oldest expired order must be prioritized"
     assert_equal "pending", order_newest.reload.status
   end

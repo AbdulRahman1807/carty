@@ -65,7 +65,7 @@ module Ai
 
       assert_includes product_ids, @p_shirt.id
       assert_includes product_ids, @p_unembedded.id, "Un-embedded product must be discoverable via category match"
-      refute_includes product_ids, @p_headphones.id
+      assert_not_includes product_ids, @p_headphones.id
     end
 
     test "exact SKU query ranks exact match first" do
@@ -88,7 +88,7 @@ module Ai
       product_ids = result.products.map(&:id)
 
       assert_includes product_ids, @p_shirt.id
-      refute_includes product_ids, @p_competitor.id, "Store B products must NEVER leak into Store A results"
+      assert_not_includes product_ids, @p_competitor.id, "Store B products must NEVER leak into Store A results"
     end
 
     test "applies price constraints dynamically" do
@@ -102,7 +102,7 @@ module Ai
       product_ids = result.products.map(&:id)
 
       assert_includes product_ids, @p_shirt.id # $25.00
-      refute_includes product_ids, @p_unembedded.id # $35.00 > $30.00
+      assert_not_includes product_ids, @p_unembedded.id # $35.00 > $30.00
     end
 
     test "returns empty results for completely irrelevant out-of-catalog queries" do
@@ -164,7 +164,7 @@ module Ai
       )
       assert res_a.success?
       assert_includes res_a.products.map(&:id), p_child_a.id
-      refute_includes res_a.products.map(&:id), p_child_b.id
+      assert_not_includes res_a.products.map(&:id), p_child_b.id
 
       # 2. Searching Org A using Org B's category ID must NEVER leak Org B's products
       res_cross = HybridRetrievalService.call(
@@ -173,7 +173,7 @@ module Ai
         filters: { category_id: parent_b.id }
       )
       assert res_cross.success?
-      refute_includes res_cross.products.map(&:id), p_child_b.id
+      assert_not_includes res_cross.products.map(&:id), p_child_b.id
       assert_empty res_cross.products
     end
     test "corrects misspellings against the store's own catalogue" do
@@ -189,7 +189,7 @@ module Ai
       result = HybridRetrievalService.call(organization: @org_a, query: "linen trousers")
 
       assert result.success?
-      refute_includes result.products.map(&:id), @p_unembedded.id
+      assert_not_includes result.products.map(&:id), @p_unembedded.id
     end
 
     test "a product found by several retrievers ranks by their fused reciprocal ranks" do
@@ -228,7 +228,7 @@ module Ai
                                            filters: { referenced_product_ids: [@p_headphones.id, @p_competitor.id] })
 
       assert_includes result.products.map(&:id), @p_headphones.id
-      refute_includes result.products.map(&:id), @p_competitor.id, "another store's product is never included"
+      assert_not_includes result.products.map(&:id), @p_competitor.id, "another store's product is never included"
     end
   end
 end

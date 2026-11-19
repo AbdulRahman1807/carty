@@ -79,6 +79,11 @@ jobs:
           cd web-app
           npm ci
 
+      - name: Lint Frontend (ESLint)
+        run: |
+          cd web-app
+          npm run lint
+
       - name: Run Frontend Tests
         run: |
           cd web-app
@@ -137,8 +142,8 @@ jobs:
           cd backend-api
           bundle exec brakeman -q --ensure-ignore-notes --no-pager
 
-      - name: Run RuboCop Security Audit
+      - name: Run RuboCop (style, lint, Rails and security cops)
         run: |
           cd backend-api
-          bundle exec rubocop --only Security
+          bundle exec rubocop
 

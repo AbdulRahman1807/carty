@@ -59,7 +59,7 @@ class UserSession < ApplicationRecord
   def self.revoke_all_for!(user, scrub: false)
     attrs = { revoked_at: Time.current, updated_at: Time.current }
     attrs.merge!(ip_address: nil, user_agent: nil) if scrub
-    where(user_id: user.id, revoked_at: nil).update_all(attrs)
+    where(user_id: user.id, revoked_at: nil).update_all(attrs) # rubocop:disable Rails/SkipsModelValidations -- revokes every session in one statement
   end
 
   # Rotates the session behind a refresh token and returns the new access token.
@@ -110,7 +110,7 @@ class UserSession < ApplicationRecord
         org_id: user.org_id,
         role: user.role,
         jti: jti,
-        auth_time: authenticated_at.to_i
+        auth_time: authenticated_at.to_i,
       },
       [self.class.access_ttl_for(user).from_now, expires_at].min
     )

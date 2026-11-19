@@ -16,13 +16,13 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
         "theme" => "vibrant",
         "colors" => {
           "primary" => "#ff0055",
-          "accent" => "#00e5ff"
-        }
+          "accent" => "#00e5ff",
+        },
       }
       org.business_settings = {
         "shipping_flat_rate" => 75.0,
         "free_shipping_threshold" => 1500.0,
-        "return_window_days" => 30
+        "return_window_days" => 30,
       }
     end
 
@@ -61,7 +61,7 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
     get "/api/v1/storefront/config", headers: { "X-Tenant-Slug" => @org_a.slug }
 
     assert_response :ok
-    json = JSON.parse(response.body)
+    json = response.parsed_body
 
     assert json["success"]
     assert_equal @org_a.id, json["data"]["organization"]["id"]
@@ -79,11 +79,11 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
   test "two organizations have different storefront configurations" do
     get "/api/v1/storefront/config", headers: { "X-Tenant-Slug" => @org_a.slug }
     assert_response :ok
-    json_a = JSON.parse(response.body)["data"]["storefront_config"]
+    json_a = response.parsed_body["data"]["storefront_config"]
 
     get "/api/v1/storefront/config", headers: { "X-Tenant-Slug" => @org_b.slug }
     assert_response :ok
-    json_b = JSON.parse(response.body)["data"]["storefront_config"]
+    json_b = response.parsed_body["data"]["storefront_config"]
 
     assert_equal "Carty", json_a["store_name"]
     assert_equal "Boutique B Store", json_b["store_name"]
@@ -100,18 +100,18 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
 
     body_str = response.body.downcase
-    refute_includes body_str, "razorpay"
-    refute_includes body_str, "secret"
-    refute_includes body_str, "password"
-    refute_includes body_str, "webhook"
-    refute_includes body_str, "private_key"
-    refute_includes body_str, "jwt"
+    assert_not_includes body_str, "razorpay"
+    assert_not_includes body_str, "secret"
+    assert_not_includes body_str, "password"
+    assert_not_includes body_str, "webhook"
+    assert_not_includes body_str, "private_key"
+    assert_not_includes body_str, "jwt"
   end
 
   test "request without tenant header succeeds and loads store configuration" do
     get "/api/v1/storefront/config"
     assert_response :ok
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_equal true, json["success"]
     assert_equal @org_a.name, json["data"]["organization"]["name"]
   end
@@ -119,7 +119,7 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
   test "nonexistent tenant slug fails safely with 404" do
     get "/api/v1/storefront/config", headers: { "X-Tenant-Slug" => "nonexistent-store-slug" }
     assert_response :not_found
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_equal false, json["success"]
   end
 
@@ -137,7 +137,7 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
     get "/api/v1/admin/storefront/config", headers: auth_headers_for(@admin_a)
 
     assert_response :ok
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert json["success"]
     assert_equal @org_a.id, json["data"]["organization"]["id"]
     assert_not_nil json["data"]["business_settings"]
@@ -150,7 +150,7 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
     get "/api/v1/admin/storefront/config", headers: headers
 
     assert_response :forbidden
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_equal false, json["success"]
   end
 
@@ -172,13 +172,13 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
     patch_payload = {
       storefront_config: {
         store_name: "Carty Premium",
-        tagline: "Elevated Living"
+        tagline: "Elevated Living",
       },
       business_settings: {
         shipping_flat_rate: 60.0,
         free_shipping_threshold: 1200.0,
-        return_window_days: 21
-      }
+        return_window_days: 21,
+      },
     }
 
     patch "/api/v1/admin/storefront/config",
@@ -187,7 +187,7 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
           headers: auth_headers_for(@admin_a)
 
     assert_response :ok
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert json["success"]
 
     @org_a.reload
@@ -199,8 +199,8 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
   test "cross-tenant admin cannot update other store configuration" do
     patch_payload = {
       storefront_config: {
-        store_name: "Hacked Store Name"
-      }
+        store_name: "Hacked Store Name",
+      },
     }
 
     # Admin B tries to update Store A
@@ -212,7 +212,7 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :forbidden
     @org_a.reload
-    refute_equal "Hacked Store Name", @org_a.name
+    assert_not_equal "Hacked Store Name", @org_a.name
   end
 
   # =========================================================================
@@ -222,7 +222,7 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
   test "theme settings can't be changed through the admin API" do
     before = @org_a.effective_storefront_config.slice("theme", "colors", "typography", "layout")
     [{ colors: { primary: "#000000" } }, { theme: "classic" }, { typography: { font_family: "Outfit" } },
-     { layout: { product_grid_columns: 2 } }].each do |change|
+     { layout: { product_grid_columns: 2 } },].each do |change|
       patch "/api/v1/admin/storefront/config", params: { storefront_config: change.merge(store_name: "Renamed") },
                                                as: :json, headers: auth_headers_for(@admin_a)
       assert_response :unprocessable_entity
@@ -238,9 +238,9 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
       storefront_config: {
         logo_url: "javascript:alert('xss')",
         navigation: [
-          { label: "Malicious", path: "javascript:stealCookies()" }
-        ]
-      }
+          { label: "Malicious", path: "javascript:stealCookies()" },
+        ],
+      },
     }
 
     patch "/api/v1/admin/storefront/config",
@@ -255,8 +255,8 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
     patch_payload = {
       storefront_config: {
         store_name: "Carty <script>alert(1)</script> Store",
-        tagline: "<b>Bold</b> fashion"
-      }
+        tagline: "<b>Bold</b> fashion",
+      },
     }
 
     patch "/api/v1/admin/storefront/config",
@@ -274,8 +274,8 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
     patch_payload = {
       business_settings: {
         shipping_flat_rate: -10.0,
-        return_window_days: 150
-      }
+        return_window_days: 150,
+      },
     }
 
     patch "/api/v1/admin/storefront/config",
@@ -284,7 +284,7 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
           headers: auth_headers_for(@admin_a)
 
     assert_response :unprocessable_entity
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_match(/shipping_flat_rate must be a non-negative amount/i, json["errors"].join)
     assert_match(/return_window_days must be a whole number between 0 and 90/i, json["errors"].join)
   end

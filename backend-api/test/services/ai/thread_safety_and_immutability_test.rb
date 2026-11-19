@@ -19,31 +19,31 @@ module Ai
       t1_observed = nil
       t2_observed = nil
 
-      q1 = Queue.new
-      q2 = Queue.new
+      q_1 = Queue.new
+      q_2 = Queue.new
 
-      t1 = Thread.new do
+      t_1 = Thread.new do
         EmbeddingProvider.with_provider(fake_a) do
-          q1.push(:ready)
-          q2.pop # wait until t2 has set its provider
+          q_1.push(:ready)
+          q_2.pop # wait until t2 has set its provider
           t1_observed = EmbeddingProvider.current.model_id
         end
       end
 
-      t2 = Thread.new do
-        q1.pop # wait until t1 has set its provider
+      t_2 = Thread.new do
+        q_1.pop # wait until t1 has set its provider
         EmbeddingProvider.with_provider(fake_b) do
-          q2.push(:ready)
+          q_2.push(:ready)
           t2_observed = EmbeddingProvider.current.model_id
         end
       end
 
-      t1.join(5)
-      t2.join(5)
+      t_1.join(5)
+      t_2.join(5)
 
       assert_equal "thread-a-provider", t1_observed
       assert_equal "thread-b-provider", t2_observed
-      refute_equal t1_observed, t2_observed
+      assert_not_equal t1_observed, t2_observed
     end
 
     test "Ai.with_configuration provides thread-scoped overrides and restores prior configuration" do

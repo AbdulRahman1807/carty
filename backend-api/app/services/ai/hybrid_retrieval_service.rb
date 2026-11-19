@@ -147,6 +147,7 @@ module Ai
            .pluck(:id)
     end
     SEARCH_TEXT_SQL = "lower(products.name || ' ' || coalesce(products.search_terms, ''))"
+    private_constant :SEARCH_TEXT_SQL
 
     # { product id => cosine distance }, nearest first, within the model's relevance cut-off.
     # Empty when the embedding model is unavailable: keyword search still answers.

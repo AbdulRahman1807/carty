@@ -75,11 +75,11 @@ module Api
         end
 
         def collection_params
-          params.require(:collection).permit(
+          params.expect(collection: [
             :name, :slug, :description, :kind, :sort_order, :is_active, :image, :remove_image,
             product_ids: [],
-            rules: [:min_price, :max_price, :attribute_key, :attribute_value, :added_within_days, :in_stock_only, { category_ids: [] }]
-          )
+            rules: [:min_price, :max_price, :attribute_key, :attribute_value, :added_within_days, :in_stock_only, { category_ids: [] }],
+          ])
         end
 
         def collection_attributes

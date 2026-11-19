@@ -33,7 +33,7 @@ class Api::V1::Phase5AcceptanceAuditTest < ActionDispatch::IntegrationTest
 
   test "Check 1: Account deletion rolls back entirely if transaction fails" do
     # Simulate database failure during save!
-    @user.define_singleton_method(:save!) do |*args|
+    @user.define_singleton_method(:save!) do |*_args|
       raise ActiveRecord::StatementInvalid, "Simulated database connection failure"
     end
 
@@ -73,9 +73,9 @@ class Api::V1::Phase5AcceptanceAuditTest < ActionDispatch::IntegrationTest
     )
 
     delete "/api/v1/account",
-      params: { password: "password123" },
-      headers: auth_headers_for(@user),
-      as: :json
+           params: { password: "password123" },
+           headers: auth_headers_for(@user),
+           as: :json
 
     assert_response :success
     @user.reload
@@ -87,8 +87,8 @@ class Api::V1::Phase5AcceptanceAuditTest < ActionDispatch::IntegrationTest
     assert_equal @user.id, reloaded_order.user_id
 
     # Verify order shipping snapshot anonymizes personal PII while preserving regional tax fields (DATA-01)
-    refute_includes reloaded_order.shipping_address, "742 Evergreen Terrace"
-    refute_includes reloaded_order.shipping_address, "Audit User"
+    assert_not_includes reloaded_order.shipping_address, "742 Evergreen Terrace"
+    assert_not_includes reloaded_order.shipping_address, "Audit User"
     assert_includes reloaded_order.shipping_address, "Deleted Customer"
     assert_includes reloaded_order.shipping_address, "[REDACTED]"
     assert_includes reloaded_order.shipping_address, "Mumbai"
@@ -107,23 +107,23 @@ class Api::V1::Phase5AcceptanceAuditTest < ActionDispatch::IntegrationTest
 
     # Perform password change
     patch "/api/v1/account/password",
-      params: {
-        current_password: "password123",
-        password: "newpassword123",
-        password_confirmation: "newpassword123"
-      },
-      headers: { "Authorization" => "Bearer #{token_before}" },
-      as: :json
+          params: {
+            current_password: "password123",
+            password: "newpassword123",
+            password_confirmation: "newpassword123",
+          },
+          headers: { "Authorization" => "Bearer #{token_before}" },
+          as: :json
 
     assert_response :success
-    token_during = JSON.parse(response.body)["data"]["token"]
+    token_during = response.parsed_body["data"]["token"]
     assert token_during.present?
 
     # Token issued AFTER password change (e.g. fresh login)
     post "/api/v1/login",
-      params: { email_address: @user.email_address, password: "newpassword123" },
-      as: :json
-    token_after = JSON.parse(response.body)["token"] || JSON.parse(response.body).dig("data", "token")
+         params: { email_address: @user.email_address, password: "newpassword123" },
+         as: :json
+    token_after = response.parsed_body["token"] || response.parsed_body.dig("data", "token")
     assert token_after.present?
 
     # 1. Token BEFORE must be rejected
@@ -187,8 +187,8 @@ class Api::V1::Phase5AcceptanceAuditTest < ActionDispatch::IntegrationTest
       Thread.new do
         ActiveRecord::Base.connection_pool.with_connection do
           post "/api/v1/email_verification/resend",
-            params: { email: @user.email_address },
-            as: :json
+               params: { email: @user.email_address },
+               as: :json
           responses << response.status
         end
       end
@@ -205,12 +205,12 @@ class Api::V1::Phase5AcceptanceAuditTest < ActionDispatch::IntegrationTest
   # =========================================================================
 
   test "Check 4: Concurrent default address updates preserve single default invariant" do
-    addr1 = Address.create!(
+    addr_1 = Address.create!(
       user: @user, full_name: "Addr 1", phone_number: "9876543201",
       address_line_1: "Street 1", city: "Mumbai", state: "Maharashtra",
       postal_code: "400050", is_default: true
     )
-    addr2 = Address.create!(
+    addr_2 = Address.create!(
       user: @user, full_name: "Addr 2", phone_number: "9876543201",
       address_line_1: "Street 2", city: "Mumbai", state: "Maharashtra",
       postal_code: "400051", is_default: false
@@ -220,12 +220,12 @@ class Api::V1::Phase5AcceptanceAuditTest < ActionDispatch::IntegrationTest
     threads = []
     threads << Thread.new do
       ActiveRecord::Base.connection_pool.with_connection do
-        addr1.make_default!
+        addr_1.make_default!
       end
     end
     threads << Thread.new do
       ActiveRecord::Base.connection_pool.with_connection do
-        addr2.make_default!
+        addr_2.make_default!
       end
     end
     threads.each(&:join)

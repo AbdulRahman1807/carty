@@ -2,13 +2,14 @@ import { useState, useEffect } from 'react';
 import { Trash2, Plus, Minus, ShoppingBag, ArrowRight, Tag, Check, AlertCircle, AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router';
 import { ROUTES } from '../config/routes.constants';
-import { useCart } from '../contexts/CartContext';
+import { useCart } from '../contexts/useCart';
 import { cartService } from '../services/cartService';
 import { toast } from 'react-toastify/unstyled';
 import { CartItemSkeleton } from '../components/ui/Skeleton';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { formatMoney, toPaise } from '../lib/money';
 import { includedGstNote } from '../utils/tax';
+import { apiErrorMessage } from '../utils/apiError';
 
 export default function Cart() {
   const {
@@ -38,8 +39,8 @@ export default function Cart() {
       await cartService.acknowledgePrices();
       await refreshCart();
       toast.success('Updated prices acknowledged');
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to acknowledge updated prices');
+    } catch (err: unknown) {
+      toast.error(apiErrorMessage(err, 'Failed to acknowledge updated prices'));
     } finally {
       setIsAcknowledgingPrices(false);
     }

@@ -17,9 +17,9 @@ export interface Category {
   products_count?: number;
 }
 
+/** A category's editable fields (its slug is made by the server from the name). */
 export interface CategoryPayload {
   name: string;
-  slug: string;
   parent_id?: number | null;
   is_active?: boolean;
   sort_order?: number;
@@ -36,9 +36,6 @@ const categoryToFormData = (payload: Partial<CategoryPayload>) => {
     fd.append("category[name]", payload.name);
   }
 
-  if (payload.slug !== undefined) {
-    fd.append("category[slug]", payload.slug);
-  }
 
   if (payload.parent_id !== undefined && payload.parent_id !== null) {
     fd.append("category[parent_id]", String(payload.parent_id));

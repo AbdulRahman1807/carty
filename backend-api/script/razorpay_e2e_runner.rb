@@ -27,7 +27,7 @@ user = User.find_by(role: :customer) || User.create!(
   organization: org,
   name: "Test Customer"
 )
-admin = User.find_by(role: :owner) || User.create!(
+User.find_by(role: :owner) || User.create!(
   email_address: "admin@cartyshop.store",
   password: "password123",
   password_confirmation: "password123",
@@ -131,10 +131,10 @@ webhook_payload_a = {
         "order_id" => rzp_order.id,
         "amount" => amount_paise,
         "currency" => "INR",
-        "status" => "captured"
-      }
-    }
-  }
+        "status" => "captured",
+      },
+    },
+  },
 }
 raw_webhook_a = webhook_payload_a.to_json
 wh_sig_a = generate_webhook_signature(raw_webhook_a, RazorpayService.webhook_secret)
@@ -176,7 +176,7 @@ results << {
   webhook_event_id: event_id_a,
   webhook_result: "success",
   duplicate_side_effects: "none",
-  passed: test_a_pass
+  passed: test_a_pass,
 }
 
 # ==============================================================================
@@ -195,7 +195,7 @@ begin
     payload: webhook_payload_a,
     status: "processing"
   )
-rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
+rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
   # Successfully recognized duplicate by unique database constraint!
   duplicate_handled = true
 end
@@ -229,7 +229,7 @@ results << {
   webhook_event_id: event_id_a,
   webhook_result: "already_processed",
   duplicate_side_effects: "none",
-  passed: test_b_pass
+  passed: test_b_pass,
 }
 
 # ==============================================================================
@@ -303,7 +303,7 @@ results << {
   webhook_event_id: event_id_c,
   webhook_result: "failure_recorded",
   duplicate_side_effects: "none",
-  passed: test_c_pass
+  passed: test_c_pass,
 }
 
 # ==============================================================================
@@ -348,7 +348,7 @@ rzp_payment_id_d = "pay_concurrent_#{SecureRandom.hex(6)}"
 event_id_d = "evt_concurrent_#{SecureRandom.hex(8)}"
 
 # Thread 1: Verification path
-t1 = Thread.new do
+t_1 = Thread.new do
   order_d.with_lock do
     payment_d.with_lock do
       unless payment_d.completed?
@@ -360,7 +360,7 @@ t1 = Thread.new do
 end
 
 # Thread 2: Webhook path
-t2 = Thread.new do
+t_2 = Thread.new do
   order_d.with_lock do
     payment_d.with_lock do
       unless payment_d.completed?
@@ -371,7 +371,7 @@ t2 = Thread.new do
   end
 end
 
-[t1, t2].each(&:join)
+[t_1, t_2].each(&:join)
 
 order_d.reload
 payment_d.reload
@@ -400,14 +400,14 @@ results << {
   webhook_event_id: event_id_d,
   webhook_result: "processed_concurrently_without_deadlock",
   duplicate_side_effects: "none",
-  passed: test_d_pass
+  passed: test_d_pass,
 }
 
 # ==============================================================================
 # TEST E: Late Payment After Inventory Release
 # ==============================================================================
 puts "\n[TEST E] Starting Late Payment Scenario..."
-initial_stock_e = variant.reload.stock
+variant.reload.stock
 
 order_e = Order.create!(
   user: user,
@@ -458,7 +458,7 @@ order_e.with_lock do
       order_e.update!(status: "payment_requires_review", payment_status: "paid")
       payment_e.mark_completed!({
         "id" => rzp_payment_id_e,
-        "note" => "Payment captured after inventory was restored; manual review required"
+        "note" => "Payment captured after inventory was restored; manual review required",
       })
     end
   end
@@ -490,13 +490,13 @@ results << {
   webhook_event_id: event_id_e,
   webhook_result: "flagged_payment_requires_review",
   duplicate_side_effects: "none",
-  passed: test_e_pass
+  passed: test_e_pass,
 }
 
 # ==============================================================================
 # SUMMARY TABLE
 # ==============================================================================
-puts "\n" + "=" * 80
+puts "\n" + ("=" * 80)
 puts " SUMMARY OF END-TO-END SANDBOX TEST RESULTS"
 puts "=" * 80
 printf("%-30s | %-12s | %-18s | %-10s\n", "Scenario", "Order ID", "Final Status", "Passed?")

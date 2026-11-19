@@ -28,12 +28,13 @@ module Ai
       "yoga" => 6,
       "mat" => 6,
       "fitness" => 6,
-      "headphone" => 7
+      "headphone" => 7,
     }.freeze
 
     attr_reader :model_id, :dimensions
 
     def initialize(model: nil, dimensions: nil)
+      super()
       @model_id = model.presence || MODEL_ID
       @dimensions = dimensions || DIMENSIONS
     end

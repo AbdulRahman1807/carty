@@ -1,4 +1,4 @@
-import { useStorefront } from '../../contexts/StorefrontContext';
+import { useStorefront } from '../../contexts/useStorefront';
 import { Mail, Phone, MapPin, Clock, Shield, ArrowLeft, MessageSquare, AlertCircle } from 'lucide-react';
 import { Link } from 'react-router';
 import { ROUTES } from '../../config/routes.constants';

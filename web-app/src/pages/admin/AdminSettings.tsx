@@ -24,11 +24,12 @@ import LaunchChecklistCard from '../../components/admin/LaunchChecklistCard';
 import TeamSettings from '../../components/admin/TeamSettings';
 import ActivityLog from '../../components/admin/ActivityLog';
 import BrandingUploader from '../../components/admin/BrandingUploader';
-import { useStorefront } from '../../contexts/StorefrontContext';
+import { useStorefront } from '../../contexts/useStorefront';
 import AdminPaymentSettings from './AdminPaymentSettings';
 import { storefrontApi } from '../../api/storefront';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/useAuth';
 import {
+  EntityStructure,
   StorefrontAdminResponse,
   StorefrontLegal,
   StoreBranding,
@@ -36,6 +37,7 @@ import {
 } from '../../types/storefront';
 import { toast } from 'react-toastify/unstyled';
 import { MAX_NOTIFICATION_EMAILS, notificationEmailsError, parseEmailList } from '../../utils/emailList';
+import { apiErrorMessage } from '../../utils/apiError';
 
 type SettingsTab = 'store' | 'legal' | 'shipping' | 'payments' | 'team' | 'activity' | 'status';
 const TABS: { id: SettingsTab; label: string; icon: typeof Store }[] = [
@@ -198,8 +200,8 @@ export default function AdminSettings() {
           setNotificationEmails((adminConfig.business_settings.order_notification_emails || []).join(', '));
         }
       }
-    } catch (err: any) {
-      const errorMsg = err.response?.data?.error || err.message || 'Failed to load storefront settings';
+    } catch (err: unknown) {
+      const errorMsg = apiErrorMessage(err, 'Failed to load storefront settings');
       toast.error(errorMsg, { toastId: `storefront-load-${errorMsg}` });
     } finally {
       setLoading(false);
@@ -274,9 +276,9 @@ export default function AdminSettings() {
       setOrgData(updated.organization);
       if (updated.tax_registration) setTaxRegistration(updated.tax_registration);
       toast.success('Settings saved');
-    } catch (err: any) {
-      const errorMsg = err.response?.data?.error || err.response?.data?.errors?.join(', ') || err.message;
-      toast.error(errorMsg || 'Failed to update storefront configuration', { toastId: `storefront-save-${errorMsg}` });
+    } catch (err: unknown) {
+      const errorMsg = apiErrorMessage(err, 'Failed to update storefront configuration');
+      toast.error(errorMsg, { toastId: `storefront-save-${errorMsg}` });
     } finally {
       setSaving(false);
     }
@@ -300,8 +302,8 @@ export default function AdminSettings() {
       const res = await storefrontApi.publishStore();
       setOrgData((prev) => prev ? { ...prev, status: 'published' } : prev);
       toast.success(res.message || 'Store is now live and published to the public!');
-    } catch (err: any) {
-      const errorMsg = err.response?.data?.error || 'Failed to publish store. Check prerequisites.';
+    } catch (err: unknown) {
+      const errorMsg = apiErrorMessage(err, 'Failed to publish store. Check prerequisites.');
       toast.error(errorMsg, { toastId: `storefront-publish-${errorMsg}` });
     } finally {
       setPublishing(false);
@@ -315,8 +317,8 @@ export default function AdminSettings() {
       const res = await storefrontApi.unpublishStore();
       setOrgData((prev) => prev ? { ...prev, status: 'draft' } : prev);
       toast.info(res.message || 'Storefront returned to draft mode. Public access is disabled.');
-    } catch (err: any) {
-      const errorMsg = err.response?.data?.error || 'Failed to unpublish store';
+    } catch (err: unknown) {
+      const errorMsg = apiErrorMessage(err, 'Failed to unpublish store');
       toast.error(errorMsg, { toastId: `storefront-unpublish-${errorMsg}` });
     } finally {
       setPublishing(false);
@@ -578,7 +580,7 @@ export default function AdminSettings() {
                 </label>
                 <select
                   value={legal.entity_structure || 'sole_proprietorship'}
-                  onChange={(e) => setLegal({ ...legal, entity_structure: e.target.value as any })}
+                  onChange={(e) => setLegal({ ...legal, entity_structure: e.target.value as EntityStructure })}
                   className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-300 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
                 >
                   <option value="sole_proprietorship">Sole Proprietorship (Individual / Merchant Owned)</option>

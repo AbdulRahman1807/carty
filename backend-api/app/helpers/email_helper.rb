@@ -36,7 +36,7 @@ module EmailHelper
     address = order.shipping_address.is_a?(String) ? (JSON.parse(order.shipping_address) rescue {}) : order.shipping_address.to_h
     address = address.to_h.stringify_keys
     city_line = [address["city"], address["state"], address["zip_code"].presence || address["postal_code"]].compact_blank.join(", ")
-    [address["full_name"].presence || address["name"], address["address"].presence || address["address_line1"], city_line,
+    [address["full_name"].presence || address["name"], address["address"].presence || address["address_line_1"], city_line,
      address["phone"].presence && "Phone: #{address['phone']}",].compact_blank
   end
 

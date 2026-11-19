@@ -6,9 +6,9 @@ import {
   CreditCard, Printer, Lock, ChevronRight
 } from 'lucide-react';
 import { ROUTES } from '../config/routes.constants';
-import { useAuth } from '../contexts/AuthContext';
-import { useStorefront } from '../contexts/StorefrontContext';
-import { useCart } from '../contexts/CartContext';
+import { useAuth } from '../contexts/useAuth';
+import { useStorefront } from '../contexts/useStorefront';
+import { useCart } from '../contexts/useCart';
 import { orderService } from '../services/orderService';
 import PaymentAPI, { loadRazorpayScript } from '../api/payment';
 import Badge from '../components/ui/Badge';
@@ -19,6 +19,9 @@ import { toast } from 'react-toastify/unstyled';
 import { includedGstNote, isTaxInclusive } from '../utils/tax';
 import { firstImage, ImageLike, thumbnailUrl } from '../utils/images';
 import { formatMoney, toPaise, type Money } from '../lib/money';
+import type { RazorpaySuccessResponse } from '../types/razorpay';
+import type { ApiError } from '../api/apiService';
+import { apiErrorMessage } from '../utils/apiError';
 
 export interface OrderItem {
   id: number;
@@ -59,7 +62,7 @@ export interface OrderDetail {
   tax: number | string;
   shipping_fee: number | string;
   total: number | string;
-  pricing_details?: any;
+  pricing_details?: unknown;
   invoice_number?: string | null;
   coupon_code?: string;
   carrier_name?: string;
@@ -70,6 +73,9 @@ export interface OrderDetail {
   cancelled_at?: string;
   cancellation_reason?: string;
   created_at: string;
+  /** An unpaid online order's reservation ends at expires_at; is_expired once it has. */
+  expires_at?: string | null;
+  is_expired?: boolean;
   shipping_address?: OrderShippingAddress;
   order_items: OrderItem[];
 }
@@ -120,9 +126,9 @@ export default function OrderConfirmation() {
     const token = getGuestToken();
 
     try {
-      const response = await orderService.getOrder(orderNumber, token);
-      if (response && (response.success || response.data)) {
-        const orderData = response.data?.data || response.data;
+      const response = await orderService.getOrder<OrderDetail>(orderNumber, token);
+      const orderData = response.data;
+      if (response.success && orderData) {
         setOrder(orderData);
 
         // Store token in tab-scoped sessionStorage for page refresh resilience
@@ -134,14 +140,12 @@ export default function OrderConfirmation() {
           }
         }
       } else {
-        setErrorCode(response?.status || 400);
-        setErrorMessage(response?.error || response?.message || 'Unable to retrieve order details.');
+        setErrorCode(response.status || 400);
+        setErrorMessage(response.message || 'Unable to retrieve order details.');
       }
-    } catch (err: any) {
-      const status = err?.status || err?.response?.status || 500;
-      const msg = err?.error || err?.response?.data?.error || err?.message || 'Failed to load order.';
-      setErrorCode(status);
-      setErrorMessage(msg);
+    } catch (err: unknown) {
+      setErrorCode((err as Partial<ApiError> | null)?.status || 500);
+      setErrorMessage(apiErrorMessage(err, 'Failed to load order.'));
     } finally {
       if (!isPolling) setLoading(false);
     }
@@ -187,7 +191,7 @@ export default function OrderConfirmation() {
       // Step 1: Idempotently get or reuse Razorpay gateway order
       const paymentRes = await PaymentAPI.createOrder(order.id, token);
       if (!paymentRes.success || !paymentRes.data) {
-        toast.error((paymentRes as any)?.error || 'Failed to initialize payment gateway. Please try again.');
+        toast.error(paymentRes.message || 'Failed to initialize payment gateway. Please try again.');
         fetchOrder(true);
         return;
       }
@@ -196,13 +200,13 @@ export default function OrderConfirmation() {
 
       // Step 2: Ensure Razorpay SDK is loaded
       const isLoaded = await loadRazorpayScript();
-      if (!isLoaded || !(window as any).Razorpay) {
+      if (!isLoaded || !window.Razorpay) {
         toast.error('Unable to load payment gateway. Please check your connection.');
         return;
       }
 
       // Step 3: Open Razorpay checkout modal
-      const rzp = new (window as any).Razorpay({
+      const rzp = new window.Razorpay({
         key: paymentData.key_id,
         amount: paymentData.amount,
         currency: paymentData.currency,
@@ -217,7 +221,7 @@ export default function OrderConfirmation() {
         theme: {
           color: storefront?.colors?.primary || '#4f46e5',
         },
-        handler: async (response: any) => {
+        handler: async (response: RazorpaySuccessResponse) => {
           try {
             const verifyRes = await PaymentAPI.verify({
               order_id: paymentData.order_id,
@@ -246,8 +250,8 @@ export default function OrderConfirmation() {
       });
 
       rzp.open();
-    } catch (err: any) {
-      toast.error(err?.message || 'Could not initiate payment.');
+    } catch (err: unknown) {
+      toast.error(apiErrorMessage(err, 'Could not initiate payment.'));
     } finally {
       setRetryingPayment(false);
     }
@@ -487,8 +491,8 @@ export default function OrderConfirmation() {
           {/* Action Row for Unpaid / Actionable Order */}
           {(() => {
             const isExpired = Boolean(
-              (order as any).is_expired ||
-              ((order as any).expires_at && new Date((order as any).expires_at) <= new Date())
+              order.is_expired ||
+              (order.expires_at && new Date(order.expires_at) <= new Date())
             );
             if (isUnpaid && isExpired) {
               return (

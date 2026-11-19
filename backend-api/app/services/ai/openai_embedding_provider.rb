@@ -26,6 +26,7 @@ module Ai
       read_timeout: nil,
       api_base: nil
     )
+      super()
       cfg = defined?(::Ai.configuration) ? ::Ai.configuration : nil
       @api_key = api_key
       openai_model = (cfg&.embedding_provider == "openai" ? cfg.embedding_model : nil) || ENV["OPENAI_EMBEDDING_MODEL"].presence

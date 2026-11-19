@@ -47,15 +47,15 @@ module Api
         target_org = current_store || Current.store
         scope = Product.accessible_by(current_ability)
         scope = scope.where(org_id: target_org.id) if target_org.present?
-        @product = scope.find(params[:product_id])
+        @product = scope.find(params.expect(:product_id))
       end
 
       def set_variant
-        @variant = @product.variants.find(params[:id])
+        @variant = @product.variants.find(params.expect(:id))
       end
 
       def variant_params
-        params.require(:variant).permit(:name, :price, :stock)
+        params.expect(variant: [:name, :price, :stock])
       end
     end
   end

@@ -13,10 +13,10 @@ class GenerateProductEmbeddingJobTest < ActiveJob::TestCase
       organization: @org,
       category: @category,
       variants_attributes: [
-        { name: "Matte Black", sku: "HP-BLK-01", price: 299.00, stock: 25, is_active: true }
+        { name: "Matte Black", sku: "HP-BLK-01", price: 299.00, stock: 25, is_active: true },
       ],
       product_attributes_attributes: [
-        { key: "Connectivity", value: "Bluetooth 5.3" }
+        { key: "Connectivity", value: "Bluetooth 5.3" },
       ]
     )
 
@@ -40,7 +40,7 @@ class GenerateProductEmbeddingJobTest < ActiveJob::TestCase
     assert_equal expected_hash, @product.embedding_source_hash
     assert_not_nil @product.embedded_at
     assert @product.embedding_synced?
-    refute @product.embedding_stale?
+    assert_not @product.embedding_stale?
   end
 
   test "idempotently skips API call when embedding is already current" do
@@ -65,7 +65,7 @@ class GenerateProductEmbeddingJobTest < ActiveJob::TestCase
     in_flight_provider = Object.new
     product_to_modify = @product
 
-    in_flight_provider.define_singleton_method(:generate_embedding) do |_doc, input_type: :query|
+    in_flight_provider.define_singleton_method(:generate_embedding) do |_doc, **|
       # In the middle of the API call, another process or admin edits the product!
       product_to_modify.update_columns(name: "Ultra Smart Audio Headphones v2")
       Array.new(384) { 0.1234 }

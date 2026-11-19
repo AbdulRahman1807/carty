@@ -18,7 +18,7 @@ class Collection < ApplicationRecord
   # Rules of an automatic collection; a product must match all that are set.
   RULE_KEYS = %w[category_ids min_price max_price attribute_key attribute_value added_within_days in_stock_only].freeze
 
-  belongs_to :organization, foreign_key: :org_id, inverse_of: false
+  belongs_to :organization, foreign_key: :org_id, inverse_of: :collections
   has_many :collection_products, -> { order(:position, :id) }, dependent: :delete_all, inverse_of: :collection
   has_one_attached :image
 

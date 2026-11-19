@@ -26,7 +26,6 @@ module Ai
     DEFAULT_GROQ_LLM_MODEL = "openai/gpt-oss-120b"
     DEFAULT_DEV_LLM_MODEL = "dev-catalog-v1"
 
-    attr_writer :ai_enabled
     attr_accessor :llm_provider,
                   :llm_api_key,
                   :llm_model,
@@ -174,24 +173,15 @@ module Ai
 
     def resolve_llm_api_key
       ENV["LLM_API_KEY"].presence ||
-        case @llm_provider
-        when "groq"
+        if @llm_provider == "groq"
           ENV["GROQ_API_KEY"].presence || ENV["OPENAI_API_KEY"].presence
-        when "openai"
-          ENV["OPENAI_API_KEY"].presence || credentials_openai_key
         else
           ENV["OPENAI_API_KEY"].presence || credentials_openai_key
         end
     end
 
     def resolve_embedding_api_key
-      ENV["EMBEDDING_API_KEY"].presence ||
-        case @embedding_provider
-        when "openai"
-          ENV["OPENAI_API_KEY"].presence || credentials_openai_key
-        else
-          ENV["OPENAI_API_KEY"].presence || credentials_openai_key
-        end
+      ENV["EMBEDDING_API_KEY"].presence || ENV["OPENAI_API_KEY"].presence || credentials_openai_key
     end
 
     def default_llm_model_for(provider)
@@ -207,7 +197,6 @@ module Ai
       case provider
       when "groq" then "https://api.groq.com/openai/v1"
       when "openai" then "https://api.openai.com/v1"
-      else nil
       end
     end
 
@@ -223,7 +212,6 @@ module Ai
     def default_embedding_api_base_for(provider)
       case provider
       when "openai" then "https://api.openai.com/v1"
-      else nil
       end
     end
 
@@ -300,9 +288,7 @@ module Ai
       yield(configuration) if block_given?
     end
 
-    def freeze!
-      configuration.freeze!
-    end
+    delegate :freeze!, to: :configuration
 
     def with_configuration(**overrides)
       cloned = configuration.dup

@@ -119,7 +119,7 @@ class ReviewTest < ActiveSupport::TestCase
 
     # Add second approved review from another user
     other_user = users(:admin)
-    review2 = Review.create!(
+    review_2 = Review.create!(
       product: @product,
       user: other_user,
       rating: 5,
@@ -136,7 +136,7 @@ class ReviewTest < ActiveSupport::TestCase
     assert_equal 5.0, @product.average_rating.to_f
 
     # Deleting review2 resets aggregates to 0
-    review2.destroy!
+    review_2.destroy!
     assert_equal 0, @product.reload.reviews_count
     assert_equal 0.0, @product.average_rating.to_f
   end
@@ -158,15 +158,15 @@ class ReviewTest < ActiveSupport::TestCase
     assert_equal 3.0, @product.average_rating.to_f
 
     # Add second review with rating 4
-    user2 = User.create!(
+    user_2 = User.create!(
       email_address: "reviewer2_unique@example.com",
       password: "password123",
       role: "customer",
       organization: @org
     )
-    review2 = Review.create!(
+    Review.create!(
       product: @product,
-      user: user2,
+      user: user_2,
       rating: 4,
       body: "Good 4 star",
       status: "approved"

@@ -83,7 +83,7 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
     )
 
     assert_not product.valid?
-    assert product.errors[:images].any? { |msg| msg.downcase.include?("svg") || msg.downcase.include?("invalid") }
+    assert(product.errors[:images].any? { |msg| msg.downcase.include?("svg") || msg.downcase.include?("invalid") })
   end
 
   test "product rejects executable or non-image uploads" do
@@ -124,7 +124,7 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
 
     assert_not product.valid?, "Disguised SVG image must be rejected by magic byte detection"
     assert product.errors[:images].any? { |msg| msg.downcase.include?("svg") || msg.downcase.include?("disguised") || msg.downcase.include?("invalid") },
-      "Expected rejection of disguised SVG, got: #{product.errors[:images].join(', ')}"
+           "Expected rejection of disguised SVG, got: #{product.errors[:images].join(', ')}"
   end
 
   test "product detects and rejects arbitrary text file disguised as JPG via pure magic byte inspection" do
@@ -144,7 +144,7 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
 
     assert_not product.valid?, "Text script disguised as JPEG must be rejected by magic-byte inspection"
     assert product.errors[:images].any? { |msg| msg.downcase.include?("disguised") || msg.downcase.include?("application/octet-stream") || msg.downcase.include?("invalid") },
-      "Expected rejection of disguised text file, got: #{product.errors[:images].join(', ')}"
+           "Expected rejection of disguised text file, got: #{product.errors[:images].join(', ')}"
   end
 
   test "product rejects empty 0-byte image file uploads" do
@@ -164,7 +164,7 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
 
     assert_not product.valid?, "0-byte file must be rejected"
     assert product.errors[:images].any? { |msg| msg.downcase.include?("empty") || msg.downcase.include?("invalid") },
-      "Expected rejection of empty file, got: #{product.errors[:images].join(', ')}"
+           "Expected rejection of empty file, got: #{product.errors[:images].join(', ')}"
   end
 
   test "product sanitization strips protocol-relative URLs from product descriptions" do
@@ -232,7 +232,7 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
     )
     product.variants.build(name: "Default", sku: "SEC-POLY-001", price: 199.00, stock: 5)
 
-    polyglot_payload = "GIF89a/*" + "<script>alert('PWNED_VIA_POLYGLOT')</script>" + "*/=1;\x00" * 30
+    polyglot_payload = "GIF89a/*" + "<script>alert('PWNED_VIA_POLYGLOT')</script>" + ("*/=1;\x00" * 30)
     product.images.attach(
       io: StringIO.new(polyglot_payload),
       filename: "disguised.gif",
@@ -241,7 +241,7 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
 
     assert_not product.valid?, "Polyglot GIF with embedded script must fail validation"
     assert product.errors[:images].any? { |msg| msg.downcase.include?("polyglot") || msg.downcase.include?("forbidden") || msg.downcase.include?("failed") },
-      "Expected rejection of polyglot GIF, got: #{product.errors[:images].join(', ')}"
+           "Expected rejection of polyglot GIF, got: #{product.errors[:images].join(', ')}"
   end
 
   test "product detects and rejects truncated JPEG missing SOF header dimensions" do
@@ -254,7 +254,7 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
     product.variants.build(name: "Default", sku: "SEC-TRUNC-001", price: 199.00, stock: 5)
 
     # Truncated JFIF with valid magic bytes but no Start of Frame (SOF) marker
-    truncated_data = ([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46] + [0]*30).pack("C*")
+    truncated_data = ([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46] + ([0]*30)).pack("C*")
     product.images.attach(
       io: StringIO.new(truncated_data),
       filename: "truncated.jpg",
@@ -263,7 +263,7 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
 
     assert_not product.valid?, "Truncated JPEG missing SOF marker must fail validation"
     assert product.errors[:images].any? { |msg| msg.downcase.include?("truncated") || msg.downcase.include?("malformed") || msg.downcase.include?("failed") },
-      "Expected rejection of truncated JPEG, got: #{product.errors[:images].join(', ')}"
+           "Expected rejection of truncated JPEG, got: #{product.errors[:images].join(', ')}"
   end
 
   test "product detects and rejects format mismatch between file extension and detected MIME" do
@@ -276,16 +276,16 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
     product.variants.build(name: "Default", sku: "SEC-MIS-001", price: 199.00, stock: 5)
 
     # Valid 1x1 GIF bytes disguised with a .png extension
-    gif_1x1 = "GIF89a\x01\x00\x01\x00\x80\x00\x00\xFF\xFF\xFF\x00\x00\x00!\xF9\x04\x00\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
+    one_pixel_gif = "GIF89a\x01\x00\x01\x00\x80\x00\x00\xFF\xFF\xFF\x00\x00\x00!\xF9\x04\x00\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
     product.images.attach(
-      io: StringIO.new(gif_1x1),
+      io: StringIO.new(one_pixel_gif),
       filename: "avatar.png",
       content_type: "image/png"
     )
 
     assert_not product.valid?, "Image with mismatched extension and detected format must fail validation"
     assert product.errors[:images].any? { |msg| msg.downcase.include?("match") || msg.downcase.include?("extension") || msg.downcase.include?("failed") },
-      "Expected rejection of mismatched extension, got: #{product.errors[:images].join(', ')}"
+           "Expected rejection of mismatched extension, got: #{product.errors[:images].join(', ')}"
   end
 
   test "product detects and rejects pixel-flood decompression bomb exceeding dimension limits" do
@@ -307,7 +307,7 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
 
     assert_not product.valid?, "Pixel-flood image exceeding maximum dimension limits must fail validation"
     assert product.errors[:images].any? { |msg| msg.downcase.include?("dimension") || msg.downcase.include?("exceed") || msg.downcase.include?("failed") },
-      "Expected rejection of decompression bomb, got: #{product.errors[:images].join(', ')}"
+           "Expected rejection of decompression bomb, got: #{product.errors[:images].join(', ')}"
   end
 
   test "category detects and rejects polyglot and decompression bomb image uploads" do
@@ -321,7 +321,7 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
     )
 
     assert_not cat.valid?, "Category must reject polyglot GIF uploads"
-    assert cat.errors[:image].any? { |msg| msg.downcase.include?("polyglot") || msg.downcase.include?("failed") }
+    assert(cat.errors[:image].any? { |msg| msg.downcase.include?("polyglot") || msg.downcase.include?("failed") })
   end
 
   test "product permits fully valid JPEG, PNG, GIF, and WebP images" do
@@ -356,7 +356,7 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
     # Valid JPEG prefix + 1.2MB padding + embedded script payload + trailer
     valid_blob = ActiveStorage::Blob.where(content_type: "image/jpeg").first&.download ||
       [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x01, 0x00, 0x48, 0x00, 0x48, 0x00, 0x00,
-       0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01, 0x11, 0x00, 0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00].pack("C*")
+       0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01, 0x11, 0x00, 0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00,].pack("C*")
     payload = valid_blob + ("\x00" * 1_200_000).b + "<script>alert('EVIL_IN_MIDDLE')</script>".b + "\xFF\xD9".b
 
     product.images.attach(
@@ -366,7 +366,7 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
     )
 
     assert_not product.valid?, "Script inserted at 1.2MB must be detected by full-buffer scanner"
-    assert product.errors[:images].any? { |msg| msg.downcase.include?("forbidden") || msg.downcase.include?("disguised") || msg.downcase.include?("failed") }
+    assert(product.errors[:images].any? { |msg| msg.downcase.include?("forbidden") || msg.downcase.include?("disguised") || msg.downcase.include?("failed") })
   end
 
   test "product detects and rejects pseudo-PNG missing IDAT and IEND chunks" do
@@ -387,7 +387,7 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
     )
 
     assert_not product.valid?, "PNG lacking IDAT and IEND chunks must fail validation"
-    assert product.errors[:images].any? { |msg| msg.downcase.include?("truncated") || msg.downcase.include?("malformed") || msg.downcase.include?("failed") }
+    assert(product.errors[:images].any? { |msg| msg.downcase.include?("truncated") || msg.downcase.include?("malformed") || msg.downcase.include?("failed") })
   end
 
   test "product detects and rejects pseudo-GIF missing image descriptor and trailer" do
@@ -400,7 +400,7 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
     product.variants.build(name: "Default", sku: "SEC-GIF-001", price: 199.00, stock: 5)
 
     # 30-byte truncated GIF lacking image descriptor (0x2C) and trailer (0x3B)
-    pseudo_gif = "GIF89a\x01\x00\x01\x00".b + "\x00".b * 20
+    pseudo_gif = "GIF89a\x01\x00\x01\x00".b + ("\x00".b * 20)
     product.images.attach(
       io: StringIO.new(pseudo_gif),
       filename: "incomplete.gif",
@@ -408,7 +408,7 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
     )
 
     assert_not product.valid?, "GIF lacking image descriptor and trailer must fail validation"
-    assert product.errors[:images].any? { |msg| msg.downcase.include?("truncated") || msg.downcase.include?("malformed") || msg.downcase.include?("failed") }
+    assert(product.errors[:images].any? { |msg| msg.downcase.include?("truncated") || msg.downcase.include?("malformed") || msg.downcase.include?("failed") })
   end
 
   test "multi-file upload fails atomically leaving zero orphaned blobs when one file is invalid" do
@@ -420,7 +420,7 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
       0x39, 0x3D, 0x38, 0x32, 0x3C, 0x2E, 0x33, 0x34, 0x32, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01,
       0x11, 0x00, 0xFF, 0xC4, 0x00, 0x1F, 0x00, 0x00, 0x01, 0x05, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00,
       0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0xFF, 0xDA, 0x00, 0x08, 0x01,
-      0x01, 0x00, 0x00, 0x3F, 0x00, 0x7F, 0x00, 0xFF, 0xD9
+      0x01, 0x00, 0x00, 0x3F, 0x00, 0x7F, 0x00, 0xFF, 0xD9,
     ].pack("C*")
 
     product = Product.new(
@@ -445,6 +445,6 @@ class ProductSanitizationAndSecurityTest < ActiveSupport::TestCase
     assert_not product.save, "Product save must fail when any attached file is invalid"
     assert_not product.persisted?, "Product must not be persisted on validation failure"
     assert_equal 0, ActiveStorage::Blob.where(filename: ["valid_part.jpg", "invalid_part.jpg"]).count,
-      "No orphaned blobs should be committed when multi-file save fails"
+                 "No orphaned blobs should be committed when multi-file save fails"
   end
 end

@@ -4,7 +4,7 @@
 class Address < ApplicationRecord
   ADDRESS_TYPES = %w[shipping billing].freeze
 
-  belongs_to :organization, foreign_key: :org_id
+  belongs_to :organization, foreign_key: :org_id, inverse_of: :addresses
   belongs_to :user
 
   before_validation :assign_org_id, on: :create
@@ -20,7 +20,6 @@ class Address < ApplicationRecord
   validates :postal_code, presence: true, if: :postal_required?
   validates :country, presence: true, length: { maximum: 50 }
   validates :address_type, presence: true, inclusion: { in: ADDRESS_TYPES }
-  validates :org_id, presence: true
 
   validate :validate_postal_code_format
   validate :validate_phone_number_format
@@ -32,7 +31,7 @@ class Address < ApplicationRecord
 
   def make_default!
     user.with_lock do
-      user.addresses.where(address_type: address_type).where.not(id: id).update_all(is_default: false)
+      user.addresses.where(address_type: address_type).where.not(id: id).update_all(is_default: false) # rubocop:disable Rails/SkipsModelValidations -- one statement clears the other defaults
       update!(is_default: true)
     end
   end
@@ -124,7 +123,7 @@ class Address < ApplicationRecord
 
     # Atomically unset any existing default for this user and address_type
     user.with_lock do
-      user.addresses.where(address_type: address_type).where.not(id: id).update_all(is_default: false)
+      user.addresses.where(address_type: address_type).where.not(id: id).update_all(is_default: false) # rubocop:disable Rails/SkipsModelValidations -- one statement clears the other defaults
     end
   end
 end

@@ -1,4 +1,5 @@
-import type { OrderReturn } from './returns';
+import type { OrderReturn, ReturnOptions } from './returns';
+import type { ImageLike } from '../utils/images';
 import { apiService } from "./apiService";
 import type { Money } from '../lib/money';
 
@@ -15,7 +16,8 @@ export interface OrderItem {
     price: Money;
     quantity: number;
     total: Money;
-    product?: any;
+    /** The product as it is now (for its picture and link). */
+    product?: { id: number; name?: string; slug?: string; images?: ImageLike[] };
 }
 
 export interface RefundOperation {
@@ -122,7 +124,8 @@ export interface Order {
     tax: Money;
     shipping_fee: Money;
     total: Money;
-    pricing_details?: any;
+    /** The pricing snapshot taken at checkout (read with utils/tax). */
+    pricing_details?: unknown;
     carrier_name?: string | null;
     tracking_number?: string | null;
     tracking_url?: string | null;
@@ -152,6 +155,8 @@ export interface Order {
     order_items: OrderItem[];
     payments?: Payment[];
     refund_operations?: RefundOperation[];
+    /** Customer view: whether (and what) they can still return. */
+    return_options?: ReturnOptions;
     /** Return requests (the store team's view includes internal notes). */
     order_returns?: OrderReturn[];
 }

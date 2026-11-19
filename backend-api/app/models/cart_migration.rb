@@ -4,7 +4,7 @@
 class CartMigration < ApplicationRecord
   belongs_to :cart
   belongs_to :user
-  belongs_to :organization, foreign_key: :org_id
+  belongs_to :organization, foreign_key: :org_id, inverse_of: false
 
   validates :migration_id, presence: true, uniqueness: true
   validates :status, presence: true
@@ -16,4 +16,3 @@ class CartMigration < ApplicationRecord
     status == "completed" || status == "partial"
   end
 end
-

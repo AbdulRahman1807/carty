@@ -27,8 +27,8 @@ class OrganizationTest < ActiveSupport::TestCase
         "contact" => {
           "email" => "contact@acme.test",
           "address" => "123 Market St, Mumbai, India",
-          "phone" => "+91 98765 00000"
-        }
+          "phone" => "+91 98765 00000",
+        },
       }
     )
 
@@ -41,7 +41,7 @@ class OrganizationTest < ActiveSupport::TestCase
   test "public contact details fall back to the legal customer-care details, and the support email is shared" do
     @org.update!(storefront_config: {
       "legal" => { "customer_support_email" => "care@acme.test", "customer_support_phone" => "+91 90000 00000",
-                   "registered_address" => "1 Legal Lane, Pune" },
+                   "registered_address" => "1 Legal Lane, Pune", },
     })
     effective = @org.effective_storefront_config
     assert_equal "care@acme.test", effective.dig("contact", "email"), "footer and Contact Us read contact.email"
@@ -82,9 +82,9 @@ class OrganizationTest < ActiveSupport::TestCase
             "designation" => "Nodal Grievance Redressal Officer",
             "email" => "grievance@acmeretail.test",
             "phone" => "+91 98765 43210",
-            "address" => "456 Corporate Ave, Mumbai 400001, Maharashtra, India"
-          }
-        }
+            "address" => "456 Corporate Ave, Mumbai 400001, Maharashtra, India",
+          },
+        },
       }
     )
 
@@ -94,13 +94,13 @@ class OrganizationTest < ActiveSupport::TestCase
 
   test "validates entity structure from allowed whitelist" do
     @org.storefront_config = {
-      "legal" => { "entity_structure" => "invalid_structure" }
+      "legal" => { "entity_structure" => "invalid_structure" },
     }
     assert_not @org.valid?
     assert_match(/must be one of: sole_proprietorship, partnership, limited_liability_partnership/i, @org.errors[:storefront_config].join(", "))
 
     @org.storefront_config = {
-      "legal" => { "entity_structure" => "limited_liability_partnership" }
+      "legal" => { "entity_structure" => "limited_liability_partnership" },
     }
     assert @org.valid?
   end
@@ -109,8 +109,8 @@ class OrganizationTest < ActiveSupport::TestCase
     @org.storefront_config = {
       "legal" => {
         "entity_structure" => "private_limited_company",
-        "registration_number" => "INVALID_CIN"
-      }
+        "registration_number" => "INVALID_CIN",
+      },
     }
     assert_not @org.valid?
     assert_match(/valid 21-character Corporate Identification Number/i, @org.errors[:storefront_config].join(", "))
@@ -118,8 +118,8 @@ class OrganizationTest < ActiveSupport::TestCase
     @org.storefront_config = {
       "legal" => {
         "entity_structure" => "private_limited_company",
-        "registration_number" => "U74999MH2023PTC123456"
-      }
+        "registration_number" => "U74999MH2023PTC123456",
+      },
     }
     assert @org.valid?
   end
@@ -128,8 +128,8 @@ class OrganizationTest < ActiveSupport::TestCase
     @org.storefront_config = {
       "legal" => {
         "entity_structure" => "limited_liability_partnership",
-        "registration_number" => "INVALID_LLPIN"
-      }
+        "registration_number" => "INVALID_LLPIN",
+      },
     }
     assert_not @org.valid?
     assert_match(/valid LLP Identification Number/i, @org.errors[:storefront_config].join(", "))
@@ -137,8 +137,8 @@ class OrganizationTest < ActiveSupport::TestCase
     @org.storefront_config = {
       "legal" => {
         "entity_structure" => "limited_liability_partnership",
-        "registration_number" => "AAA-1234"
-      }
+        "registration_number" => "AAA-1234",
+      },
     }
     assert @org.valid?
   end
@@ -146,16 +146,16 @@ class OrganizationTest < ActiveSupport::TestCase
   test "validates GSTIN format when provided" do
     @org.storefront_config = {
       "legal" => {
-        "gstin" => "12345NOT_A_GSTIN"
-      }
+        "gstin" => "12345NOT_A_GSTIN",
+      },
     }
     assert_not @org.valid?
     assert_match(/valid 15-character GSTIN/i, @org.errors[:storefront_config].join(", "))
 
     @org.storefront_config = {
       "legal" => {
-        "gstin" => "27AAPFU0955K1ZV"
-      }
+        "gstin" => "27AAPFU0955K1ZV",
+      },
     }
     assert @org.valid?
   end
@@ -169,9 +169,9 @@ class OrganizationTest < ActiveSupport::TestCase
           "gstin" => "27aapfu0955k1zv",
           "grievance_officer" => {
             "name" => "Jane <i>Officer</i>",
-            "email" => "GRIEVANCE@ACME.TEST"
-          }
-        }
+            "email" => "GRIEVANCE@ACME.TEST",
+          },
+        },
       }
     )
 
@@ -198,9 +198,9 @@ class OrganizationTest < ActiveSupport::TestCase
             "designation" => "Nodal Grievance Redressal Officer",
             "email" => "grievance@acmeretail.test",
             "phone" => "+91 98765 43210",
-            "address" => "456 Corporate Ave, Mumbai 400001, Maharashtra, India"
-          }
-        }
+            "address" => "456 Corporate Ave, Mumbai 400001, Maharashtra, India",
+          },
+        },
       }
     )
 

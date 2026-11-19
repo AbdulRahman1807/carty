@@ -5,7 +5,7 @@ import { UI_CONFIG } from '../../config/ui.config';
 import Input from '../../components/ui/Input';
 import AuthSidePanel from '../../components/auth/AuthSidePanel';
 import { useState } from 'react';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/useAuth';
 import { toast } from 'react-toastify/unstyled';
 import { isStoreTeam } from '../../utils/roles';
 
@@ -29,8 +29,7 @@ export default function Login() {
       const response = await login(identifier, password);
       if (response.success) {
         toast.success(messages.success.loginSuccess);
-        const user = (response as any).user;
-        if (isStoreTeam(user)) {
+        if (isStoreTeam(response.user)) {
           navigate(ROUTES.ADMIN_DASHBOARD, { replace: true });
         } else {
           navigate(from === ROUTES.LOGIN ? ROUTES.HOME : from, { replace: true });

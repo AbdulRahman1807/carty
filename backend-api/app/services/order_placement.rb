@@ -186,9 +186,9 @@ class OrderPlacement
       variant_id = value(item, :product_variant_id)
       variant = if variant_id.present? && variant_id.to_i > 0
                   product.variants.find_by(id: variant_id)
-                elsif product.variants.count == 1
+      elsif product.variants.count == 1
                   product.variants.first
-                end
+      end
       rollback!("Variant not found") unless variant
       rollback!("#{variant.name.presence || product.name} is no longer available for purchase") unless variant.is_active?
 

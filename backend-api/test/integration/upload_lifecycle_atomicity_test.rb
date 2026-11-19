@@ -15,7 +15,7 @@ class UploadLifecycleAtomicityTest < ActionDispatch::IntegrationTest
     @token = session_token_for(@admin)
     @headers = {
       "Authorization" => "Bearer #{@token}",
-      "Accept" => "application/json"
+      "Accept" => "application/json",
     }
 
     @category = Category.create!(name: "Test Category", organization: @org)
@@ -29,7 +29,7 @@ class UploadLifecycleAtomicityTest < ActionDispatch::IntegrationTest
       0x39, 0x3D, 0x38, 0x32, 0x3C, 0x2E, 0x33, 0x34, 0x32, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x01, 0x00, 0x01, 0x01, 0x01,
       0x11, 0x00, 0xFF, 0xC4, 0x00, 0x1F, 0x00, 0x00, 0x01, 0x05, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00,
       0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0xFF, 0xDA, 0x00, 0x08, 0x01,
-      0x01, 0x00, 0x00, 0x3F, 0x00, 0x7F, 0x00, 0xFF, 0xD9
+      0x01, 0x00, 0x00, 0x3F, 0x00, 0x7F, 0x00, 0xFF, 0xD9,
     ].pack("C*")
   end
 
@@ -49,13 +49,13 @@ class UploadLifecycleAtomicityTest < ActionDispatch::IntegrationTest
              category_id: @category.id,
              status: "active",
              variants_attributes: [{ name: "Def", sku: "FAIL-IMG-001", price: 100, stock: 5 }],
-             images: [uploaded_invalid]
-           }
+             images: [uploaded_invalid],
+           },
          },
          headers: @headers
 
     assert_response :unprocessable_entity
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_equal false, json["success"]
     assert json["error"].to_s.downcase.include?("failed file validation") || json["error"].to_s.downcase.include?("image")
 
@@ -83,13 +83,13 @@ class UploadLifecycleAtomicityTest < ActionDispatch::IntegrationTest
              category_id: @category.id,
              status: "active",
              variants_attributes: [{ name: "Def", sku: "MULTI-FAIL-001", price: 50, stock: 2 }],
-             images: [uploaded_valid, uploaded_invalid]
-           }
+             images: [uploaded_valid, uploaded_invalid],
+           },
          },
          headers: @headers
 
     assert_response :unprocessable_entity
-    json = JSON.parse(response.body)
+    json = response.parsed_body
     assert_equal false, json["success"]
     assert json["error"].to_s.downcase.include?("failed file validation")
 
@@ -127,8 +127,8 @@ class UploadLifecycleAtomicityTest < ActionDispatch::IntegrationTest
             product: {
               name: "New Should-Fail Name",
               delete_image_ids: [original_attachment_id],
-              images: [uploaded_invalid]
-            }
+              images: [uploaded_invalid],
+            },
           },
           headers: @headers
 
@@ -159,8 +159,8 @@ class UploadLifecycleAtomicityTest < ActionDispatch::IntegrationTest
           params: {
             category: {
               name: "Renamed Category",
-              image: uploaded_invalid
-            }
+              image: uploaded_invalid,
+            },
           },
           headers: @headers
 

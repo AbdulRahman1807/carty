@@ -28,8 +28,8 @@ module Api
                 current_page: returns.current_page,
                 per_page: returns.per_page,
                 total_pages: returns.total_pages,
-                total_count: returns.total_entries
-              }
+                total_count: returns.total_entries,
+              },
             }
           )
         else
@@ -48,8 +48,8 @@ module Api
                 current_page: returns.current_page,
                 per_page: returns.per_page,
                 total_pages: returns.total_pages,
-                total_count: returns.total_entries
-              }
+                total_count: returns.total_entries,
+              },
             }
           )
         end
@@ -124,7 +124,7 @@ module Api
         notes = params[:notes].presence || params.dig(:order_return, :notes)
 
         begin
-          result = OrderReturnService.receive_and_complete!(
+          OrderReturnService.receive_and_complete!(
             order_return: @order_return,
             admin: current_user,
             restock: restock,

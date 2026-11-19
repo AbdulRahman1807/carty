@@ -21,7 +21,7 @@ module Api
             {
               email: result[:user].email_address,
               email_verified: true,
-              email_verified_at: result[:user].email_verified_at
+              email_verified_at: result[:user].email_verified_at,
             },
             nil,
             "Email verified successfully"
@@ -37,9 +37,9 @@ module Api
         scope = User.active
         user = if email.present?
                  scope.find_by(email_address: email)
-               else
+        else
                  current_user
-               end
+        end
 
         # Avoid account enumeration: always return success even if user not found or deleted
         if user.nil? || user.deleted?
@@ -88,7 +88,7 @@ module Api
           {
             email: current_user.email_address,
             email_verified: current_user.email_verified?,
-            email_verified_at: current_user.email_verified_at
+            email_verified_at: current_user.email_verified_at,
           },
           nil,
           "Email verification status retrieved"

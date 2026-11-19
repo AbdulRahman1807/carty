@@ -37,7 +37,7 @@ class DataCleanupRakeTest < ActiveSupport::TestCase
         city: "Chennai",
         state: "Tamil Nadu",
         zip_code: "600001",
-        country: "IN"
+        country: "IN",
       }.to_json
     )
 
@@ -51,7 +51,7 @@ class DataCleanupRakeTest < ActiveSupport::TestCase
         "email" => "historical_person@example.com",
         "contact" => "+919876543299",
         "amount" => 10000,
-        "currency" => "INR"
+        "currency" => "INR",
       }
     )
 
@@ -88,7 +88,7 @@ class DataCleanupRakeTest < ActiveSupport::TestCase
         city: "Delhi",
         state: "Delhi",
         zip_code: "110001",
-        country: "IN"
+        country: "IN",
       }.to_json
     )
   end
@@ -130,8 +130,8 @@ class DataCleanupRakeTest < ActiveSupport::TestCase
 
     # Historical order of deleted user is sanitized
     @historical_order.reload
-    refute_includes @historical_order.shipping_address, "Historical Person"
-    refute_includes @historical_order.shipping_address, "99 Old Road"
+    assert_not_includes @historical_order.shipping_address, "Historical Person"
+    assert_not_includes @historical_order.shipping_address, "99 Old Road"
     assert_includes @historical_order.shipping_address, "Deleted Customer"
     assert_includes @historical_order.shipping_address, "[REDACTED]"
     assert_includes @historical_order.shipping_address, "Chennai"
@@ -182,7 +182,7 @@ class DataCleanupRakeTest < ActiveSupport::TestCase
         city: "Hyderabad",
         state: "Telangana",
         zip_code: "500001",
-        country: "IN"
+        country: "IN",
       }.to_json
     )
 
@@ -224,7 +224,7 @@ class DataCleanupRakeTest < ActiveSupport::TestCase
     end
 
     @historical_order.reload
-    refute_includes @historical_order.shipping_address, "99 Old Road"
+    assert_not_includes @historical_order.shipping_address, "99 Old Road"
     assert_includes @historical_order.shipping_address, "[REDACTED]"
 
     return_record.reload

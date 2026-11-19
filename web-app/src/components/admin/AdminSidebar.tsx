@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router';
 import { LayoutDashboard, Package, ShoppingBag, Users, ChevronLeft, ChevronRight, Tags, Settings, Layers, Store } from 'lucide-react';
 import { ROUTES, ADMIN_NAV_ITEMS } from '../../config/routes.constants';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/useAuth';
 
 interface AdminSidebarProps {
     isCollapsed: boolean;

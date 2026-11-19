@@ -1,6 +1,6 @@
 Rails.application.routes.draw do
   # Swagger UI
-  if Rails.env.development? || Rails.env.test?
+  if Rails.env.local?
     mount Rswag::Ui::Engine => "/api-docs"
     mount Rswag::Api::Engine => "/api-docs"
   end
@@ -128,7 +128,7 @@ Rails.application.routes.draw do
       resources :users, except: [:create]
 
       # Storefront Configuration
-      get   "storefront/home", to: "storefront_home#show"
+      get "storefront/home", to: "storefront_home#show"
       resources :collections, only: [:index, :show], param: :slug
       get   "storefront/config", to: "storefronts#show"
       get   "admin/storefront/config", to: "storefronts#admin_show"

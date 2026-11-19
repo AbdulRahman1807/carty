@@ -30,7 +30,7 @@ namespace :data do
       refund_ops_anonymized: 0,
       notifications_anonymized: 0,
       returns_anonymized: 0,
-      errors: 0
+      errors: 0,
     }
 
     # Resolve store filter if provided
@@ -67,8 +67,8 @@ namespace :data do
       logger.info("Targeting single order: #{order.order_number} (ID: #{order.id})")
 
       # Inspect scope of modifications
-      needs_snapshot = (order.shipping_address.present? && !order.shipping_address.include?("[REDACTED]")) ||
-                       (order.billing_address.present? && !order.billing_address.include?("[REDACTED]"))
+      needs_snapshot = (order.shipping_address.present? && order.shipping_address.exclude?("[REDACTED]")) ||
+                       (order.billing_address.present? && order.billing_address.exclude?("[REDACTED]"))
       needs_canc = order.cancelled? && order.cancellation_reason.present? && order.cancellation_reason != "Cancelled by customer"
       payments_count = order.payments.count
       refund_ops_count = order.payments.flat_map(&:refund_operations).size
@@ -140,10 +140,10 @@ namespace :data do
         # Process user orders
         user.orders.find_each do |order|
           needs_snapshot_scrub = false
-          if order.shipping_address.present? && !order.shipping_address.include?("[REDACTED]")
+          if order.shipping_address.present? && order.shipping_address.exclude?("[REDACTED]")
             needs_snapshot_scrub = true
           end
-          if order.billing_address.present? && !order.billing_address.include?("[REDACTED]")
+          if order.billing_address.present? && order.billing_address.exclude?("[REDACTED]")
             needs_snapshot_scrub = true
           end
           if order.cancelled? && order.cancellation_reason.present? && order.cancellation_reason != "Cancelled by customer"
@@ -189,7 +189,7 @@ namespace :data do
                 else
                   scrubbed_ro = ro.gateway_response.deep_dup
                   payment.scrub_pii_hash!(scrubbed_ro)
-                  ro.update_columns(gateway_response: scrubbed_ro)
+                  ro.update_columns(gateway_response: scrubbed_ro) # rubocop:disable Rails/SkipsModelValidations -- one-off data repair
                 end
               end
             end
@@ -204,7 +204,7 @@ namespace :data do
             if dry_run
               logger.info("    [Dry-Run] Would anonymize #{notif_count} order notification deliveries for Order ##{order.id}")
             else
-              order_deliveries.update_all(recipient: "anonymized@deleted.local")
+              order_deliveries.update_all(recipient: "anonymized@deleted.local") # rubocop:disable Rails/SkipsModelValidations -- one-off data repair
               logger.info("    [Applied] Anonymized #{notif_count} order notification deliveries for Order ##{order.id}")
             end
           end
@@ -219,7 +219,7 @@ namespace :data do
           if dry_run
             logger.info("  [Dry-Run] Would anonymize #{u_notif_count} user notification deliveries for User ##{user.id}")
           else
-            user_deliveries.update_all(recipient: "anonymized@deleted.local")
+            user_deliveries.update_all(recipient: "anonymized@deleted.local") # rubocop:disable Rails/SkipsModelValidations -- one-off data repair
           end
         end
 
@@ -230,7 +230,7 @@ namespace :data do
           if dry_run
             logger.info("  [Dry-Run] Would anonymize #{user_returns.count} order returns for User ##{user.id}")
           else
-            user_returns.update_all(reason: "Return requested by customer", admin_notes: "[REDACTED]")
+            user_returns.update_all(reason: "Return requested by customer", admin_notes: "[REDACTED]") # rubocop:disable Rails/SkipsModelValidations -- one-off data repair
           end
         end
 

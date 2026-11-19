@@ -132,14 +132,14 @@ class Rack::Attack
       "Retry-After" => retry_after.to_s,
       "X-RateLimit-Limit" => limit.to_s,
       "X-RateLimit-Remaining" => "0",
-      "X-RateLimit-Reset" => (now + retry_after).to_s
+      "X-RateLimit-Reset" => (now + retry_after).to_s,
     }
 
     body = {
       error: {
         code: "rate_limit_exceeded",
-        message: "Too many requests. Please try again later."
-      }
+        message: "Too many requests. Please try again later.",
+      },
     }.to_json
 
     [429, headers, [body]]

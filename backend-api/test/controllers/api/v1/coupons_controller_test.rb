@@ -20,17 +20,17 @@ class Api::V1::CouponsControllerTest < ActionDispatch::IntegrationTest
     initial_redemptions = coupon.redemptions_count
 
     post "/api/v1/coupons/validate",
-      params: {
-        code: "VALID15",
-        items: [
-          { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 }
-        ]
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           code: "VALID15",
+           items: [
+             { product_id: @product.id, product_variant_id: @variant.id, quantity: 2 },
+           ],
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :success
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_equal true, body["data"]["valid"]
     assert_equal coupon.id, body["data"]["coupon_id"]
     assert_equal "VALID15", body["data"]["code"]
@@ -51,17 +51,17 @@ class Api::V1::CouponsControllerTest < ActionDispatch::IntegrationTest
     )
 
     post "/api/v1/coupons/validate",
-      params: {
-        code: "PASTEXPIRED",
-        items: [
-          { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
-        ]
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           code: "PASTEXPIRED",
+           items: [
+             { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 },
+           ],
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :unprocessable_entity
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_includes body["error"], "Coupon has expired"
   end
 
@@ -75,41 +75,41 @@ class Api::V1::CouponsControllerTest < ActionDispatch::IntegrationTest
     )
 
     post "/api/v1/coupons/validate",
-      params: {
-        code: "MIN1000",
-        items: [
-          { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 } # 29.99 < 1000
-        ]
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           code: "MIN1000",
+           items: [
+             { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }, # 29.99 < 1000
+           ],
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :unprocessable_entity
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_includes body["error"], "Order subtotal must be at least"
   end
 
   test "POST /api/v1/coupons/validate returns 404 for unknown coupon code" do
     post "/api/v1/coupons/validate",
-      params: {
-        code: "NONEXISTENT",
-        items: [
-          { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }
-        ]
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           code: "NONEXISTENT",
+           items: [
+             { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 },
+           ],
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :not_found
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_includes body["error"], "Coupon not found"
   end
 
   test "POST /api/v1/coupons/validate returns 400 when missing required parameters" do
     post "/api/v1/coupons/validate",
-      params: { code: "" },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: { code: "" },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :bad_request
   end

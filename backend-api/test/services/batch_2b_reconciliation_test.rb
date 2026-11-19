@@ -5,9 +5,7 @@ require "test_helper"
 
 class Batch2bReconciliationTest < ActiveSupport::TestCase
   setup do
-    # rubocop:disable Rails/SkipsModelValidations
     RefundOperation.where(status: %w[submitted reconciliation_needed rate_limited]).update_all(status: "processed")
-    # rubocop:enable Rails/SkipsModelValidations
     @org = Organization.create!(name: "Test Store", slug: "test-store-#{SecureRandom.hex(4)}", is_active: true)
     @customer = User.create!(
       email_address: "cust_batch2b_#{SecureRandom.hex(4)}@test.local",

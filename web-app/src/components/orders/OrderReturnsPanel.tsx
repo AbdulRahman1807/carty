@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import { Undo2 } from 'lucide-react';
 import Button from '../ui/Button';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/useAuth';
 import { RETURN_STATUS_LABELS, ReturnsAPI, type OrderReturn } from '../../api/returns';
 import { formatMoney, paiseToDecimal, toPaise, type Money } from '../../lib/money';
 import { MANUAL_REFUND_METHODS, type ManualRefundMethod } from '../../api/order';

@@ -14,7 +14,7 @@ class OrderReturnBlueprint < Blueprinter::Base
         product_name: item.order_item&.product_name,
         quantity: item.quantity,
         price: item.order_item&.price,
-        reason: item.reason
+        reason: item.reason,
       }
     end
   end
@@ -30,7 +30,7 @@ class OrderReturnBlueprint < Blueprinter::Base
         {
           id: order_return.user.id,
           name: order_return.user.name,
-          email: order_return.user.email_address
+          email: order_return.user.email_address,
         }
       end
     end
@@ -39,7 +39,7 @@ class OrderReturnBlueprint < Blueprinter::Base
         {
           id: order_return.actioned_by.id,
           name: order_return.actioned_by.name,
-          role: order_return.actioned_by.role
+          role: order_return.actioned_by.role,
         }
       end
     end
@@ -48,7 +48,7 @@ class OrderReturnBlueprint < Blueprinter::Base
         {
           id: order_return.received_by.id,
           name: order_return.received_by.name,
-          role: order_return.received_by.role
+          role: order_return.received_by.role,
         }
       end
     end

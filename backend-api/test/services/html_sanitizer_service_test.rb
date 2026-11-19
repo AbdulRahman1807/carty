@@ -15,7 +15,7 @@ class HtmlSanitizerServiceTest < ActiveSupport::TestCase
   end
 
   test "strips nested and malformed script tags" do
-    payload = '<p>Description</p><script><script>alert(1)</script></script>'
+    payload = "<p>Description</p><script><script>alert(1)</script></script>"
     sanitized = HtmlSanitizerService.sanitize(payload)
 
     assert_no_match(/<script/i, sanitized)
@@ -31,7 +31,7 @@ class HtmlSanitizerServiceTest < ActiveSupport::TestCase
       '<body onload="alert(1)">',
       '<div onmouseover="alert(\'hover\')" onclick="doEvil()">Hover me</div>',
       '<a href="https://example.com" onfocus="evil()">Click</a>',
-      '<input type="text" autofocus onfocus="alert(1)">'
+      '<input type="text" autofocus onfocus="alert(1)">',
     ]
 
     payloads.each do |payload|
@@ -47,7 +47,7 @@ class HtmlSanitizerServiceTest < ActiveSupport::TestCase
       '<a href="javascript:alert(1)">Click for discount</a>',
       '<a href="javascript:void(0)" onclick="evil()">Click</a>',
       '<a href="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">Free Gift</a>',
-      '<a href="vbscript:msgbox(1)">VBScript</a>'
+      '<a href="vbscript:msgbox(1)">VBScript</a>',
     ]
 
     dangerous_links.each do |link|
@@ -61,7 +61,7 @@ class HtmlSanitizerServiceTest < ActiveSupport::TestCase
       '<a href="//attacker.com">Phishing 1</a>',
       '<a href="/\\\\attacker.com">Phishing 2</a>',
       '<a href="\\\\\\\\attacker.com">Phishing 3</a>',
-      '<a href="//evil.com/login" target="_blank">Fake Login</a>'
+      '<a href="//evil.com/login" target="_blank">Fake Login</a>',
     ]
 
     protocol_relative.each do |link|
@@ -92,9 +92,9 @@ class HtmlSanitizerServiceTest < ActiveSupport::TestCase
     input = '<a href="https://external.com" target="_blank" rel="nofollow">External Link</a>'
     clean = HtmlSanitizerService.sanitize(input)
 
-    assert_includes clean, 'nofollow'
-    assert_includes clean, 'noopener'
-    assert_includes clean, 'noreferrer'
+    assert_includes clean, "nofollow"
+    assert_includes clean, "noopener"
+    assert_includes clean, "noreferrer"
   end
 
   # 5. Dangerous Elements (iframes, objects, embeds, styles)
@@ -103,9 +103,9 @@ class HtmlSanitizerServiceTest < ActiveSupport::TestCase
       '<iframe src="https://evil.com/phishing"></iframe>',
       '<object data="evil.swf"></object>',
       '<embed src="evil.swf">',
-      '<style>body { display: none; } p { color: red; }</style><p>Visible</p>',
+      "<style>body { display: none; } p { color: red; }</style><p>Visible</p>",
       '<meta http-equiv="refresh" content="0;url=https://attacker.com">',
-      '<base href="https://attacker.com/">'
+      '<base href="https://attacker.com/">',
     ]
 
     dangerous_elements.each do |element|

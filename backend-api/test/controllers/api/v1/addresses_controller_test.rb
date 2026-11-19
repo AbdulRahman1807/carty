@@ -22,26 +22,26 @@ class Api::V1::AddressesControllerTest < ActionDispatch::IntegrationTest
   test "POST /api/v1/addresses creates an address with server-enforced ownership" do
     assert_difference("Address.count", 1) do
       post "/api/v1/addresses",
-        params: {
-          address: {
-            full_name: "Rahul Sharma",
-            phone_number: "9876543210",
-            address_line_1: "Flat 402, Sunshine Apts",
-            address_line_2: "Bandra West",
-            city: "Mumbai",
-            state: "Maharashtra",
-            postal_code: "400050",
-            country: "IN",
-            user_id: 999999, # MUST be ignored
-            org_id: 999999   # MUST be ignored
-          }
-        },
-        headers: auth_headers_for(@user),
-        as: :json
+           params: {
+             address: {
+               full_name: "Rahul Sharma",
+               phone_number: "9876543210",
+               address_line_1: "Flat 402, Sunshine Apts",
+               address_line_2: "Bandra West",
+               city: "Mumbai",
+               state: "Maharashtra",
+               postal_code: "400050",
+               country: "IN",
+               user_id: 999999, # MUST be ignored
+               org_id: 999999,   # MUST be ignored
+             },
+           },
+           headers: auth_headers_for(@user),
+           as: :json
     end
 
     assert_response :created
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_equal true, body["success"]
     assert_equal "Rahul Sharma", body["data"]["full_name"]
     assert_equal "400050", body["data"]["postal_code"]
@@ -54,7 +54,7 @@ class Api::V1::AddressesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "GET /api/v1/addresses lists only the current user's addresses" do
-    addr1 = Address.create!(
+    addr_1 = Address.create!(
       user: @user, full_name: "User Home", phone_number: "9876543210",
       address_line_1: "Home", city: "Mumbai", state: "Maharashtra",
       postal_code: "400050", is_default: true
@@ -68,9 +68,9 @@ class Api::V1::AddressesControllerTest < ActionDispatch::IntegrationTest
 
     get "/api/v1/addresses", headers: auth_headers_for(@user)
     assert_response :success
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_equal 1, body["data"].length
-    assert_equal addr1.id, body["data"].first["id"]
+    assert_equal addr_1.id, body["data"].first["id"]
   end
 
   test "GET /api/v1/addresses/:id retrieves user's address" do
@@ -82,7 +82,7 @@ class Api::V1::AddressesControllerTest < ActionDispatch::IntegrationTest
 
     get "/api/v1/addresses/#{addr.id}", headers: auth_headers_for(@user)
     assert_response :success
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_equal addr.id, body["data"]["id"]
     assert_equal "User Home", body["data"]["full_name"]
   end
@@ -95,12 +95,12 @@ class Api::V1::AddressesControllerTest < ActionDispatch::IntegrationTest
     )
 
     patch "/api/v1/addresses/#{addr.id}",
-      params: { address: { full_name: "Updated Name", city: "Pune" } },
-      headers: auth_headers_for(@user),
-      as: :json
+          params: { address: { full_name: "Updated Name", city: "Pune" } },
+          headers: auth_headers_for(@user),
+          as: :json
 
     assert_response :success
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_equal "Updated Name", body["data"]["full_name"]
     assert_equal "Pune", body["data"]["city"]
     assert_equal "Updated Name", addr.reload.full_name
@@ -120,22 +120,22 @@ class Api::V1::AddressesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "PATCH /api/v1/addresses/:id/set_default updates default address" do
-    addr1 = Address.create!(
+    addr_1 = Address.create!(
       user: @user, full_name: "Home", phone_number: "9876543210",
       address_line_1: "Home", city: "Mumbai", state: "Maharashtra",
       postal_code: "400050", is_default: true
     )
-    addr2 = Address.create!(
+    addr_2 = Address.create!(
       user: @user, full_name: "Office", phone_number: "9876543210",
       address_line_1: "Office", city: "Mumbai", state: "Maharashtra",
       postal_code: "400051", is_default: false
     )
 
-    patch "/api/v1/addresses/#{addr2.id}/set_default", headers: auth_headers_for(@user)
+    patch "/api/v1/addresses/#{addr_2.id}/set_default", headers: auth_headers_for(@user)
     assert_response :success
 
-    assert_not addr1.reload.is_default
-    assert addr2.reload.is_default
+    assert_not addr_1.reload.is_default
+    assert addr_2.reload.is_default
   end
 
   # =========================================================================
@@ -155,9 +155,9 @@ class Api::V1::AddressesControllerTest < ActionDispatch::IntegrationTest
 
     # Update attempt
     patch "/api/v1/addresses/#{other_addr.id}",
-      params: { address: { full_name: "Hacked" } },
-      headers: auth_headers_for(@user),
-      as: :json
+          params: { address: { full_name: "Hacked" } },
+          headers: auth_headers_for(@user),
+          as: :json
     assert_response :not_found
     assert_equal "Secret", other_addr.reload.full_name
 
@@ -193,15 +193,15 @@ class Api::V1::AddressesControllerTest < ActionDispatch::IntegrationTest
 
     # Create order using saved address_id
     post "/api/v1/orders",
-      params: {
-        address_id: saved_addr.id,
-        items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }]
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           address_id: saved_addr.id,
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :created
-    order_id = JSON.parse(response.body)["data"]["id"]
+    order_id = response.parsed_body["data"]["id"]
     order = Order.find(order_id)
     assert_includes order.shipping_address, "Original Street 123"
 

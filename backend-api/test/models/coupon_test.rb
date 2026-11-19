@@ -124,20 +124,20 @@ class CouponTest < ActiveSupport::TestCase
       max_redemptions_per_user: 1
     )
 
-    order1 = Order.create!(org_id: @org.id, user: @user, shipping_address: "{}", coupon: coupon)
-    order2 = Order.create!(org_id: @org.id, user: @user, shipping_address: "{}", coupon: coupon)
+    order_1 = Order.create!(org_id: @org.id, user: @user, shipping_address: "{}", coupon: coupon)
+    order_2 = Order.create!(org_id: @org.id, user: @user, shipping_address: "{}", coupon: coupon)
 
-    redemption1 = CouponRedemption.create!(coupon: coupon, order: order1, user: @user, discount_amount: 50, status: "reserved")
+    redemption_1 = CouponRedemption.create!(coupon: coupon, order: order_1, user: @user, discount_amount: 50, status: "reserved")
     assert_equal 1, coupon.active_redemptions_count
     assert coupon.user_limit_reached?(@user)
     assert_not coupon.global_limit_reached?
 
-    redemption2 = CouponRedemption.create!(coupon: coupon, order: order2, user: @user, discount_amount: 50, status: "confirmed")
+    CouponRedemption.create!(coupon: coupon, order: order_2, user: @user, discount_amount: 50, status: "confirmed")
     assert_equal 2, coupon.active_redemptions_count
     assert coupon.global_limit_reached?
 
     # Released redemption does not count towards active limits
-    redemption1.update!(status: "released")
+    redemption_1.update!(status: "released")
     assert_equal 1, coupon.active_redemptions_count
     assert_not coupon.global_limit_reached?
   end

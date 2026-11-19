@@ -1,4 +1,20 @@
-import { apiService } from "./apiService";
+import { apiService, type ApiError } from "./apiService";
+
+/** POST /payments/refund: the refund recorded or started for a payment. */
+export interface RefundResult {
+    payment_id: number;
+    order_id: number;
+    order_status: string;
+    payment_status: string;
+    refund_id?: string | null;
+    idempotency_key: string;
+    status: string;
+    operation_status: string;
+    is_reused: boolean;
+}
+
+/** The refund-intent fields that decide where an intent is stored. */
+type RefundScope = Parameters<typeof getRefundStorageKey>[0];
 
 export interface CreatePaymentOrderResponse {
     razorpay_order_id: string;
@@ -33,7 +49,7 @@ export interface VerifyPaymentResponse {
 export const loadRazorpayScript = (): Promise<boolean> => {
     return new Promise((resolve) => {
         if (typeof window === "undefined") return resolve(false);
-        if ((window as any).Razorpay) return resolve(true);
+        if (window.Razorpay) return resolve(true);
 
         const script = document.createElement("script");
         script.src = "https://checkout.razorpay.com/v1/checkout.js";
@@ -127,9 +143,10 @@ export function saveStoredIntent(storageKey: string, intent: StoredRefundIntent)
     }
     try {
         storage.setItem(storageKey, JSON.stringify(intent));
-    } catch (err: any) {
+    } catch (err: unknown) {
+        const reason = err instanceof Error ? err.message : "Storage write error";
         throw new RefundStorageUnavailableError(
-            `Failed to persist refund idempotency intent: ${err?.message || "Storage write error"}. Refund aborted to prevent duplicate gateway operations.`
+            `Failed to persist refund idempotency intent: ${reason}. Refund aborted to prevent duplicate gateway operations.`
         );
     }
 }
@@ -345,7 +362,7 @@ const PaymentAPI = {
         }
 
         try {
-            const response = await apiService.post("/payments/refund", {
+            const response = await apiService.post<RefundResult>("/payments/refund", {
                 ...payload,
                 idempotency_key: idempotencyKey,
             }, {
@@ -354,13 +371,12 @@ const PaymentAPI = {
                 },
             });
 
-            const refundData = (response.data?.data || response.data) as any;
+            const refundData = response.data;
+            // Razorpay accepted the refund but hasn't settled it yet (HTTP 202, still "submitted").
             const isPendingGateway =
                 response.status === 202 ||
                 refundData?.operation_status === "submitted" ||
-                refundData?.status === "submitted" ||
-                response.message === "accepted" ||
-                (response.data as any)?.message === "accepted";
+                refundData?.status === "submitted";
 
             if (isPendingGateway) {
                 // Gateway accepted but pending settlement:
@@ -374,7 +390,7 @@ const PaymentAPI = {
                     amount_paise: payload.amount_paise,
                     reason: payload.reason,
                     status: "pending_gateway",
-                    gateway_refund_id: refundData?.refund_id || refundData?.gateway_refund_id,
+                    gateway_refund_id: refundData?.refund_id ?? undefined,
                     user_id: payload.user_id || existing?.user_id,
                     org_id: payload.org_id || existing?.org_id,
                     created_at: existing?.created_at || Date.now(),
@@ -387,11 +403,11 @@ const PaymentAPI = {
             }
 
             return response;
-        } catch (error: any) {
+        } catch (error: unknown) {
             // Fatal client errors (400, 422) where request was rejected without creating server intent:
             // e.g. amount exceeds balance, invalid params.
             // Retire from storage so user can correct the input.
-            const httpStatus = error.status || error.response?.status;
+            const httpStatus = (error as Partial<ApiError> | null)?.status;
             if (httpStatus === 400 || httpStatus === 422) {
                 removeStoredIntent(storageKey);
             }
@@ -406,7 +422,7 @@ const PaymentAPI = {
         isRazorpayOrderId = false,
         scopeOptions?: { userId?: string | number; orgId?: string | number }
     ): StoredRefundIntent | null {
-        const payload: any = isRazorpayOrderId
+        const payload: RefundScope = isRazorpayOrderId
             ? { razorpay_order_id: String(paymentIdOrOrderId) }
             : { payment_id: Number(paymentIdOrOrderId) };
         if (scopeOptions?.userId) payload.user_id = scopeOptions.userId;
@@ -420,7 +436,7 @@ const PaymentAPI = {
         isRazorpayOrderId = false,
         scopeOptions?: { userId?: string | number; orgId?: string | number }
     ) {
-        const payload: any = isRazorpayOrderId
+        const payload: RefundScope = isRazorpayOrderId
             ? { razorpay_order_id: String(paymentIdOrOrderId) }
             : { payment_id: Number(paymentIdOrOrderId) };
         if (scopeOptions?.userId) payload.user_id = scopeOptions.userId;

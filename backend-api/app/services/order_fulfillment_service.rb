@@ -156,9 +156,7 @@ class OrderFulfillmentService
     end
   end
 
-  private
-
-  def self.authorize_admin_actor!(order, actor)
+  private_class_method def self.authorize_admin_actor!(order, actor)
     return if actor == :system
 
     unless actor.is_a?(User) && actor.store_team? && actor.org_id == order.org_id
@@ -166,7 +164,7 @@ class OrderFulfillmentService
     end
   end
 
-  def self.validate_tracking_data!(carrier_name, tracking_number, tracking_url)
+  private_class_method def self.validate_tracking_data!(carrier_name, tracking_number, tracking_url)
     carrier = carrier_name.to_s.strip
     tracking = tracking_number.to_s.strip
 

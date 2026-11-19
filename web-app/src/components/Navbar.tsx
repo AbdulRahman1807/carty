@@ -3,11 +3,11 @@ import { ShoppingCart, Search, Menu, X, User as UserIcon, Heart, Package, LogOut
 import { Link, useNavigate } from 'react-router';
 import { useState, useRef, useEffect } from 'react';
 import { ROUTES } from '../config/routes.constants';
-import { useAuth } from '../contexts/AuthContext';
-import { useCart } from '../contexts/CartContext';
+import { useAuth } from '../contexts/useAuth';
+import { useCart } from '../contexts/useCart';
 import { NAVBAR, BRAND } from '../config/ui.config';
 import { addWishlistListener, getWishlistCount } from '../utils/wishlist';
-import { useStorefront } from '../contexts/StorefrontContext';
+import { useStorefront } from '../contexts/useStorefront';
 import { isStoreTeam } from '../utils/roles';
 import ResponsiveImage from './ui/ResponsiveImage';
 

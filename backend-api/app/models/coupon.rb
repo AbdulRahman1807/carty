@@ -4,7 +4,7 @@
 class Coupon < ApplicationRecord
   DISCOUNT_TYPES = %w[percentage fixed_amount].freeze
 
-  belongs_to :organization, foreign_key: :org_id
+  belongs_to :organization, foreign_key: :org_id, inverse_of: :coupons
   belongs_to :category, optional: true
   has_many :coupon_redemptions, dependent: :destroy
   has_many :orders, dependent: :nullify
@@ -45,9 +45,7 @@ class Coupon < ApplicationRecord
     coupon_redemptions.where(status: %w[reserved confirmed])
   end
 
-  def active_redemptions_count
-    active_redemptions.count
-  end
+  delegate :count, to: :active_redemptions, prefix: true
 
   def user_redemptions_count(user)
     return 0 unless user.present? && user.id.present?
@@ -60,7 +58,7 @@ class Coupon < ApplicationRecord
   end
 
   def user_limit_reached?(user)
-    return false unless max_redemptions_per_user.present?
+    return false if max_redemptions_per_user.blank?
     return true if user.nil? # Guest users cannot redeem user-limited coupons
 
     user_redemptions_count(user) >= max_redemptions_per_user

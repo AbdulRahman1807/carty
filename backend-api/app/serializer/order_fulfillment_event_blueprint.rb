@@ -28,13 +28,13 @@ class OrderFulfillmentEventBlueprint < Blueprinter::Base
           id: event.user.id,
           name: event.user.name,
           email: event.user.email_address,
-          role: event.user.role
+          role: event.user.role,
         }
       else
         {
           id: nil,
           name: "System",
-          role: "system"
+          role: "system",
         }
       end
     end

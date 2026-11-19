@@ -2,17 +2,16 @@
 # frozen_string_literal: true
 
 class Cart < ApplicationRecord
-  belongs_to :organization, foreign_key: :org_id
+  belongs_to :organization, foreign_key: :org_id, inverse_of: false
   belongs_to :user
   has_many :cart_items, dependent: :destroy
   has_many :cart_migrations, dependent: :destroy
 
   before_validation :set_org_id_from_user, on: :create, if: -> { org_id.blank? && user.present? }
 
-  validates :org_id, presence: true
-  validates :user_id, presence: true, uniqueness: {
+  validates :user_id, uniqueness: {
     scope: :org_id,
-    message: "already has a cart for this organization"
+    message: "already has a cart for this organization",
   }
   validate :user_matches_organization
 
@@ -51,4 +50,3 @@ class Cart < ApplicationRecord
     end
   end
 end
-

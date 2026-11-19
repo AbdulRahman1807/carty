@@ -19,7 +19,7 @@ class Api::V1::ChatControllerTest < ActionDispatch::IntegrationTest
       organization: @org,
       category: @category,
       variants_attributes: [
-        { name: "One Size", sku: "BN-01", price: 29.99, stock: 15, is_active: true }
+        { name: "One Size", sku: "BN-01", price: 29.99, stock: 15, is_active: true },
       ]
     )
     @product.update_columns(
@@ -32,7 +32,7 @@ class Api::V1::ChatControllerTest < ActionDispatch::IntegrationTest
     @fake_embedding = Ai::FakeEmbeddingProvider.new(default_vector: @vec)
     @fake_llm = Ai::FakeLlmProvider.new(default_response: {
       "message" => "We recommend the Polar Fleece Beanie for cold winter days.",
-      "recommended_product_ids" => [@product.id]
+      "recommended_product_ids" => [@product.id],
     }.to_json)
   end
 
@@ -40,8 +40,8 @@ class Api::V1::ChatControllerTest < ActionDispatch::IntegrationTest
     post api_v1_chat_url, params: {}, as: :json
 
     assert_response :bad_request
-    json = JSON.parse(response.body)
-    refute json["success"]
+    json = response.parsed_body
+    assert_not json["success"]
     assert_match(/Message is required and cannot be blank/i, json["error"])
   end
 
@@ -49,8 +49,8 @@ class Api::V1::ChatControllerTest < ActionDispatch::IntegrationTest
     post api_v1_chat_url, params: { message: "   \n\t  " }, as: :json
 
     assert_response :bad_request
-    json = JSON.parse(response.body)
-    refute json["success"]
+    json = response.parsed_body
+    assert_not json["success"]
     assert_match(/Message is required and cannot be blank/i, json["error"])
   end
 
@@ -59,8 +59,8 @@ class Api::V1::ChatControllerTest < ActionDispatch::IntegrationTest
     post api_v1_chat_url, params: { message: long_msg }, as: :json
 
     assert_response :bad_request
-    json = JSON.parse(response.body)
-    refute json["success"]
+    json = response.parsed_body
+    assert_not json["success"]
     assert_match(/exceeds maximum allowed length/i, json["error"])
   end
 
@@ -72,8 +72,8 @@ class Api::V1::ChatControllerTest < ActionDispatch::IntegrationTest
            as: :json
 
       assert_response :not_found
-      json = JSON.parse(response.body)
-      refute json["success"]
+      json = response.parsed_body
+      assert_not json["success"]
       assert_match(/Store not found/i, json["error"])
     end
   end
@@ -86,7 +86,7 @@ class Api::V1::ChatControllerTest < ActionDispatch::IntegrationTest
              as: :json
 
         assert_response :ok
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert json["success"]
 
         data = json["data"]
@@ -115,7 +115,7 @@ class Api::V1::ChatControllerTest < ActionDispatch::IntegrationTest
   test "accepts and processes conversation history" do
     history = [
       { role: "user", content: "Hi, I am shopping for winter clothes." },
-      { role: "assistant", content: "Hello! We have beanies, jackets, and gloves." }
+      { role: "assistant", content: "Hello! We have beanies, jackets, and gloves." },
     ]
 
     Ai::LlmProvider.with_provider(@fake_llm) do
@@ -123,18 +123,18 @@ class Api::V1::ChatControllerTest < ActionDispatch::IntegrationTest
         post api_v1_chat_url,
              params: {
                message: "Show me hats",
-               messages: history
+               messages: history,
              },
              as: :json
 
         assert_response :ok
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert json["success"]
 
         # Verify history was forwarded to LLM
         assert_equal 1, @fake_llm.call_count
         call_messages = @fake_llm.calls.first[:messages]
-        assert call_messages.any? { |m| m[:content] == "Hi, I am shopping for winter clothes." }
+        assert(call_messages.any? { |m| m[:content] == "Hi, I am shopping for winter clothes." })
       end
     end
   end
@@ -148,8 +148,8 @@ class Api::V1::ChatControllerTest < ActionDispatch::IntegrationTest
         post api_v1_chat_url, params: { message: "Recommend a gift" }, as: :json
 
         assert_response :service_unavailable
-        json = JSON.parse(response.body)
-        refute json["success"]
+        json = response.parsed_body
+        assert_not json["success"]
         assert_match(/AI Shopping Assistant is temporarily unavailable/i, json["error"])
       end
     end
@@ -164,9 +164,9 @@ class Api::V1::ChatControllerTest < ActionDispatch::IntegrationTest
         post api_v1_chat_url, params: { message: "fleece beanie" }, as: :json
 
         assert_response :ok
-        json = JSON.parse(response.body)
+        json = response.parsed_body
         assert json["success"]
-        assert_equal [@product.id], json.dig("data", "products").map { |p| p["id"] }
+        assert_equal([@product.id], json.dig("data", "products").map { |p| p["id"] })
       end
     end
   end
@@ -202,7 +202,7 @@ class Api::V1::ChatControllerTest < ActionDispatch::IntegrationTest
           assert response.headers["Retry-After"].present?
           assert_equal "application/json; charset=utf-8", response.headers["Content-Type"]
 
-          json = JSON.parse(response.body)
+          json = response.parsed_body
           assert_equal "rate_limit_exceeded", json.dig("error", "code")
           assert_match(/Too many requests/i, json.dig("error", "message"))
         end

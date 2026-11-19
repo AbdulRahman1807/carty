@@ -1,8 +1,8 @@
 // web-app/src/components/chat/ChatPanel.tsx
 import React, { useEffect, useRef } from 'react';
 import { X, RotateCcw, Bot } from 'lucide-react';
-import { useChat } from '../../contexts/ChatContext';
-import { useStorefront } from '../../contexts/StorefrontContext';
+import { useChat } from '../../contexts/useChat';
+import { useStorefront } from '../../contexts/useStorefront';
 import { ChatMessageList } from './ChatMessageList';
 import { ChatInput } from './ChatInput';
 

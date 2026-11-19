@@ -16,7 +16,7 @@ class NotificationJobTest < ActiveJob::TestCase
       payment_status: "paid",
       shipping_address: {
         name: "Test Customer",
-        email: "customer.notify@example.com"
+        email: "customer.notify@example.com",
       }.to_json
     )
 

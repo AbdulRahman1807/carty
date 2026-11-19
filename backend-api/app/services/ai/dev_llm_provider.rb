@@ -13,6 +13,7 @@ module Ai
     attr_reader :model_id
 
     def initialize(model: nil)
+      super()
       @model_id = model.presence || MODEL_ID
     end
 
@@ -20,7 +21,8 @@ module Ai
       @model_id
     end
 
-    def chat_completion(messages:, response_format: nil, max_tokens: nil, temperature: nil)
+    # Same signature as the real providers; the offline provider ignores the generation settings.
+    def chat_completion(messages:, response_format: nil, max_tokens: nil, temperature: nil) # rubocop:disable Lint/UnusedMethodArgument
       raise ValidationError, "Messages array cannot be empty" if messages.blank?
 
       last_user_message = messages.reverse.find { |m| (m[:role] || m["role"]).to_s == "user" }
@@ -30,7 +32,7 @@ module Ai
       product_lines = []
       if raw_content =~ /<catalog_context>\s*(.*?)\s*<\/catalog_context>/m
         context_body = $1
-        product_lines = context_body.strip.split("\n").reject(&:blank?)
+        product_lines = context_body.strip.split("\n").compact_blank
       end
 
       recommended_ids = []
@@ -54,7 +56,7 @@ module Ai
 
       response_payload = {
         "message" => text,
-        "recommended_product_ids" => recommended_ids
+        "recommended_product_ids" => recommended_ids,
       }
 
       Response.new(

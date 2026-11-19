@@ -36,7 +36,7 @@ class ProductEmbeddingSchemaTest < ActiveSupport::TestCase
       organization: @org,
       category: @category,
       variants_attributes: [
-        { name: "Default Variant", sku: "VEC-BASE-001", price: 1999.00, stock: 10, is_active: true }
+        { name: "Default Variant", sku: "VEC-BASE-001", price: 1999.00, stock: 10, is_active: true },
       ]
     )
 
@@ -58,7 +58,7 @@ class ProductEmbeddingSchemaTest < ActiveSupport::TestCase
       organization: @org,
       category: @category,
       variants_attributes: [
-        { name: "Standard", sku: "VEC-DIM-384", price: 1299.00, stock: 5, is_active: true }
+        { name: "Standard", sku: "VEC-DIM-384", price: 1299.00, stock: 5, is_active: true },
       ]
     )
 

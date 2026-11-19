@@ -51,7 +51,7 @@ module Crudable
       handle_response(@resource)
     end
   end
-  
+
   # DELETE /resources/:id
   def destroy
   if @resource.destroy
@@ -73,7 +73,7 @@ end
   end
 
   def set_resource
-    @resource = scoped_collection.find(params[:id])
+    @resource = scoped_collection.find(params.expect(:id))
   end
 
   # 🧠 Infer model

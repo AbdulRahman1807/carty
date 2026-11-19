@@ -10,7 +10,7 @@ class PricingServiceCouponTest < ActiveSupport::TestCase
   end
 
   test "calculates order with percentage coupon and snapshots coupon metadata" do
-    coupon = Coupon.create!(
+    Coupon.create!(
       org_id: @org.id,
       code: "DISCOUNT10",
       discount_type: "percentage",
@@ -49,7 +49,7 @@ class PricingServiceCouponTest < ActiveSupport::TestCase
   end
 
   test "calculates order with fixed amount coupon" do
-    coupon = Coupon.create!(
+    Coupon.create!(
       org_id: @org.id,
       code: "FLAT20",
       discount_type: "fixed_amount",
@@ -73,7 +73,7 @@ class PricingServiceCouponTest < ActiveSupport::TestCase
     # Configure free shipping threshold at 100.0
     ShippingCalculator.free_shipping_threshold = 100.0
 
-    coupon = Coupon.create!(
+    Coupon.create!(
       org_id: @org.id,
       code: "BIG30",
       discount_type: "fixed_amount",
@@ -98,7 +98,7 @@ class PricingServiceCouponTest < ActiveSupport::TestCase
   end
 
   test "invalid or expired coupon raises PricingError and cannot reduce payable amount" do
-    expired_coupon = Coupon.create!(
+    Coupon.create!(
       org_id: @org.id,
       code: "EXPIREDNOW",
       discount_type: "percentage",

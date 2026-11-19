@@ -218,7 +218,7 @@ class OrderReturnService
 
         # Restock inventory if appropriate
         if restock
-          order_return.order_return_items.includes(order_item: :product_variant).each do |ret_item|
+          order_return.order_return_items.includes(order_item: :product_variant).find_each do |ret_item|
             variant = ret_item.order_item&.product_variant
             next unless variant
 
@@ -283,7 +283,7 @@ class OrderReturnService
         {
           order_return: order_return,
           already_completed: false,
-          refund_amount: final_refund
+          refund_amount: final_refund,
         }
       end
     end

@@ -1,4 +1,4 @@
-import { useStorefront } from '../../contexts/StorefrontContext';
+import { useStorefront } from '../../contexts/useStorefront';
 import { ShieldCheck, Lock, UserX, Database, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router';
 import { ROUTES } from '../../config/routes.constants';

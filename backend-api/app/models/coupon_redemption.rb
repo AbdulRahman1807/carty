@@ -42,7 +42,7 @@ class CouponRedemption < ApplicationRecord
       return false if released?
 
       redeem!
-      Coupon.increment_counter(:redemptions_count, coupon_id)
+      Coupon.increment_counter(:redemptions_count, coupon_id) # rubocop:disable Rails/SkipsModelValidations -- atomic counter
       true
     end
   end
@@ -54,7 +54,7 @@ class CouponRedemption < ApplicationRecord
       was_confirmed = confirmed?
       release_reservation!
       if was_confirmed
-        Coupon.where(id: coupon_id).where("redemptions_count > 0").update_all("redemptions_count = redemptions_count - 1")
+        Coupon.where(id: coupon_id).where("redemptions_count > 0").update_all("redemptions_count = redemptions_count - 1") # rubocop:disable Rails/SkipsModelValidations -- atomic counter, never below zero
       end
       true
     end

@@ -3,14 +3,15 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ShoppingCart, Check, ArrowRight, Package, AlertCircle } from 'lucide-react';
 import { ChatProductRecommendation, ChatProductVariant } from '../../types/chat';
-import { useCart } from '../../contexts/CartContext';
+import { useCart } from '../../contexts/useCart';
 import { getProductRoute } from '../../config/routes.constants';
 import { toast } from 'react-toastify/unstyled';
-import { stripHtml } from '../common/SafeHtml';
+import { stripHtml } from '../../lib/sanitizeHtml';
 import ResponsiveImage from '../ui/ResponsiveImage';
 import { firstImage, thumbnailUrl } from '../../utils/images';
 import { formatPaise } from '../../lib/money';
 import { pricesInPaise } from '../../lib/seo';
+import { apiErrorMessage } from '../../utils/apiError';
 
 interface ChatProductCardProps {
   product: ChatProductRecommendation;
@@ -75,8 +76,8 @@ export const ChatProductCard: React.FC<ChatProductCardProps> = ({
         setJustAdded(true);
         toast.success(`Added ${product.name} to cart`);
         setTimeout(() => setJustAdded(false), 2500);
-      } catch (err: any) {
-        toast.error(err?.message || 'Failed to add item to cart');
+      } catch (err: unknown) {
+        toast.error(apiErrorMessage(err, 'Failed to add item to cart'));
       } finally {
         setIsAdding(false);
       }

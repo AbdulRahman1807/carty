@@ -15,9 +15,9 @@ class ExpireUnpaidOrdersJob < ApplicationJob
     parsed_batch = batch_size.to_s.to_i
     effective_batch_size = if parsed_batch > 0
                              [parsed_batch, MAX_BATCH_SIZE].min
-                           else
+    else
                              DEFAULT_BATCH_SIZE
-                           end
+    end
 
     # Bounded query: Find pending, unpaid orders whose expires_at timestamp has passed
     # and whose inventory has not yet been released.
@@ -25,7 +25,7 @@ class ExpireUnpaidOrdersJob < ApplicationJob
     # Use .each instead of .find_each so that the ORDER BY and LIMIT are strictly enforced
     # without ActiveRecord ignoring the custom order or raising batch warnings.
     candidates = Order.where(status: "pending", payment_status: "unpaid")
-                      .where("expires_at < ?", Time.current)
+                      .where(expires_at: ...Time.current)
                       .where(inventory_released: false)
                       .order(:expires_at)
                       .limit(effective_batch_size)
@@ -55,7 +55,7 @@ class ExpireUnpaidOrdersJob < ApplicationJob
     {
       processed: processed_count,
       expired: expired_count,
-      errors: errors_count
+      errors: errors_count,
     }
   end
 end

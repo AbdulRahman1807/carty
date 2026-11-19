@@ -1,4 +1,4 @@
-import { useStorefront } from '../contexts/StorefrontContext';
+import { useStorefront } from '../contexts/useStorefront';
 import type { StorefrontHome } from '../api/content';
 import { BRAND } from '../config/ui.config';
 import HeroBanners from '../components/home/HeroBanners';

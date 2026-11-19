@@ -1,6 +1,6 @@
 import { isRouteErrorResponse, type MetaDescriptor } from 'react-router';
 import type { StorefrontConfig, StorefrontOrganization } from '../types/storefront';
-import { DEFAULT_STOREFRONT_CONFIG } from '../contexts/StorefrontContext';
+import { DEFAULT_STOREFRONT_CONFIG } from '../contexts/storefrontDefaults';
 import type { SiteInfo } from './seo';
 
 export type RootStorefront = { organization: StorefrontOrganization; storefront_config: StorefrontConfig };

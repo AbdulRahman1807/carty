@@ -2,8 +2,8 @@ import { useState, useRef, useEffect } from 'react';
 import { User, LogOut, ChevronDown, AlertTriangle, Mail } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { ROUTES } from '../../config/routes.constants';
-import { useAuth } from '../../contexts/AuthContext';
-import { useStorefront } from '../../contexts/StorefrontContext';
+import { useAuth } from '../../contexts/useAuth';
+import { useStorefront } from '../../contexts/useStorefront';
 import { authService } from '../../api/authService';
 import { toast } from 'react-toastify/unstyled';
 

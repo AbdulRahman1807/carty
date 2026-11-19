@@ -28,7 +28,7 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     get "/api/v1/products/#{@product.id}/reviews", as: :json
 
     assert_response :success
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     reviews = body["data"]["data"]
     meta = body["data"]["meta"]
 
@@ -51,26 +51,26 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
 
   test "POST /api/v1/products/:product_id/reviews requires authentication" do
     post "/api/v1/products/#{@product.id}/reviews",
-      params: { review: { rating: 5, body: "Anonymous attempt" } },
-      as: :json
+         params: { review: { rating: 5, body: "Anonymous attempt" } },
+         as: :json
 
     assert_response :unauthorized
   end
 
   test "POST creates review with pending status and derives is_verified_purchase: false when not purchased" do
     post "/api/v1/products/#{@product.id}/reviews",
-      params: {
-        review: {
-          rating: 4,
-          title: "Looks cool",
-          body: "Haven't bought it yet, but design is nice"
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           review: {
+             rating: 4,
+             title: "Looks cool",
+             body: "Haven't bought it yet, but design is nice",
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :created
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     review_data = body["data"]
 
     assert_equal 4, review_data["rating"]
@@ -97,18 +97,18 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     order.save!
 
     post "/api/v1/products/#{@product.id}/reviews",
-      params: {
-        review: {
-          rating: 5,
-          title: "Verified Buyer Review",
-          body: "Fits perfectly, high quality cotton."
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           review: {
+             rating: 5,
+             title: "Verified Buyer Review",
+             body: "Fits perfectly, high quality cotton.",
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :created
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     review_data = body["data"]
 
     assert_equal 5, review_data["rating"]
@@ -118,20 +118,20 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
 
   test "POST ignores client-submitted status and is_verified_purchase tampering" do
     post "/api/v1/products/#{@product.id}/reviews",
-      params: {
-        review: {
-          rating: 5,
-          title: "Hack attempt",
-          body: "Trying to bypass moderation and verified status",
-          status: "approved",             # Spoofed status
-          is_verified_purchase: true      # Spoofed verified purchase
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           review: {
+             rating: 5,
+             title: "Hack attempt",
+             body: "Trying to bypass moderation and verified status",
+             status: "approved",             # Spoofed status
+             is_verified_purchase: true,      # Spoofed verified purchase
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :created
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     review_data = body["data"]
 
     # Server enforced status to pending and is_verified_purchase to false
@@ -143,17 +143,17 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     Review.create!(product: @product, user: @user, rating: 5, body: "First review")
 
     post "/api/v1/products/#{@product.id}/reviews",
-      params: {
-        review: {
-          rating: 3,
-          body: "Duplicate review attempt"
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: {
+           review: {
+             rating: 3,
+             body: "Duplicate review attempt",
+           },
+         },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :unprocessable_entity
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_includes body["error"], "You have already reviewed this product"
   end
 
@@ -165,9 +165,9 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     other_product.save!
 
     post "/api/v1/products/#{other_product.id}/reviews",
-      params: { review: { rating: 5, body: "Attempting review in another store" } },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: { review: { rating: 5, body: "Attempting review in another store" } },
+         headers: auth_headers_for(@user),
+         as: :json
 
     assert_response :forbidden
   end
@@ -180,19 +180,19 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     review = Review.create!(product: @product, user: @user, rating: 4, title: "My pending review", body: "In queue", status: "pending")
 
     get "/api/v1/products/#{@product.id}/reviews/my_review",
-      headers: auth_headers_for(@user),
-      as: :json
+        headers: auth_headers_for(@user),
+        as: :json
 
     assert_response :success
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_equal review.id, body["data"]["id"]
     assert_equal "pending", body["data"]["status"]
   end
 
   test "GET /my_review returns 404 if customer has not reviewed the product" do
     get "/api/v1/products/#{@product.id}/reviews/my_review",
-      headers: auth_headers_for(@user),
-      as: :json
+        headers: auth_headers_for(@user),
+        as: :json
 
     assert_response :not_found
   end
@@ -205,14 +205,14 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     review = Review.create!(product: @product, user: @user, rating: 4, body: "Initial body", status: "approved")
 
     patch "/api/v1/products/#{@product.id}/reviews/#{review.id}",
-      params: {
-        review: {
-          rating: 5,
-          body: "Updated body"
-        }
-      },
-      headers: auth_headers_for(@user),
-      as: :json
+          params: {
+            review: {
+              rating: 5,
+              body: "Updated body",
+            },
+          },
+          headers: auth_headers_for(@user),
+          as: :json
 
     assert_response :success
     assert_equal 5, review.reload.rating
@@ -225,9 +225,9 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     review = Review.create!(product: @product, user: @user, rating: 4, body: "Original body")
 
     patch "/api/v1/products/#{@product.id}/reviews/#{review.id}",
-      params: { review: { rating: 1, body: "Vandalism attempt" } },
-      headers: auth_headers_for(@other_user),
-      as: :json
+          params: { review: { rating: 1, body: "Vandalism attempt" } },
+          headers: auth_headers_for(@other_user),
+          as: :json
 
     assert_response :forbidden
     assert_equal 4, review.reload.rating
@@ -242,8 +242,8 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 1, @product.reload.reviews_count
 
     delete "/api/v1/products/#{@product.id}/reviews/#{review.id}",
-      headers: auth_headers_for(@user),
-      as: :json
+           headers: auth_headers_for(@user),
+           as: :json
 
     assert_response :success
     assert_equal 0, Review.where(id: review.id).count
@@ -255,8 +255,8 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     review = Review.create!(product: @product, user: @user, rating: 5, body: "Protected review")
 
     delete "/api/v1/products/#{@product.id}/reviews/#{review.id}",
-      headers: auth_headers_for(@other_user),
-      as: :json
+           headers: auth_headers_for(@other_user),
+           as: :json
 
     assert_response :forbidden
     assert Review.exists?(review.id)
@@ -271,9 +271,9 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
 
     # Approve
     patch "/api/v1/reviews/#{review.id}/moderate",
-      params: { status: "approved", moderation_note: "Verified content" },
-      headers: auth_headers_for(@admin),
-      as: :json
+          params: { status: "approved", moderation_note: "Verified content" },
+          headers: auth_headers_for(@admin),
+          as: :json
 
     assert_response :success
     assert_equal "approved", review.reload.status
@@ -282,9 +282,9 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
 
     # Reject
     patch "/api/v1/reviews/#{review.id}/moderate",
-      params: { status: "rejected", moderation_note: "Violates policy" },
-      headers: auth_headers_for(@admin),
-      as: :json
+          params: { status: "rejected", moderation_note: "Violates policy" },
+          headers: auth_headers_for(@admin),
+          as: :json
 
     assert_response :success
     assert_equal "rejected", review.reload.status
@@ -295,9 +295,9 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     review = Review.create!(product: @product, user: @user, rating: 5, body: "Customer attempt", status: "pending")
 
     patch "/api/v1/reviews/#{review.id}/moderate",
-      params: { status: "approved" },
-      headers: auth_headers_for(@user),
-      as: :json
+          params: { status: "approved" },
+          headers: auth_headers_for(@user),
+          as: :json
 
     assert_response :forbidden
     assert_equal "pending", review.reload.status
@@ -310,7 +310,7 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     # Filter pending
     get "/api/v1/reviews", params: { status: "pending" }, headers: auth_headers_for(@admin)
     assert_response :success
-    body = JSON.parse(response.body)
+    body = response.parsed_body
     assert_equal 1, body["data"]["data"].length
     assert_equal "pending", body["data"]["data"].first["status"]
 
@@ -353,7 +353,7 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     )
 
     get "/api/v1/products/#{@product.id}/reviews/my_review",
-      headers: auth_headers_for(@user)
+        headers: auth_headers_for(@user)
     assert_response :success
 
     raw_json = response.body
@@ -364,20 +364,20 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
   test "review creation and update responses NEVER expose author email address" do
     # Create
     post "/api/v1/products/#{@product.id}/reviews",
-      params: { review: { rating: 5, body: "New review body here" } },
-      headers: auth_headers_for(@user),
-      as: :json
+         params: { review: { rating: 5, body: "New review body here" } },
+         headers: auth_headers_for(@user),
+         as: :json
     assert_response :created
     assert_not_includes response.body, @user.email_address
     assert_not_includes response.body, "email_address"
 
-    review_id = JSON.parse(response.body)["data"]["id"]
+    review_id = response.parsed_body["data"]["id"]
 
     # Update
     patch "/api/v1/products/#{@product.id}/reviews/#{review_id}",
-      params: { review: { body: "Updated review body here" } },
-      headers: auth_headers_for(@user),
-      as: :json
+          params: { review: { body: "Updated review body here" } },
+          headers: auth_headers_for(@user),
+          as: :json
     assert_response :success
     assert_not_includes response.body, @user.email_address
     assert_not_includes response.body, "email_address"
@@ -394,17 +394,17 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
 
     # Admin accesses moderation: user email is present for store administration
     patch "/api/v1/reviews/#{review.id}/moderate",
-      params: { status: "approved" },
-      headers: auth_headers_for(@admin),
-      as: :json
+          params: { status: "approved" },
+          headers: auth_headers_for(@admin),
+          as: :json
     assert_response :success
     assert_includes response.body, @user.email_address
 
     # Non-admin attempt: strictly forbidden, no data exposed
     patch "/api/v1/reviews/#{review.id}/moderate",
-      params: { status: "rejected" },
-      headers: auth_headers_for(@user),
-      as: :json
+          params: { status: "rejected" },
+          headers: auth_headers_for(@user),
+          as: :json
     assert_response :forbidden
     assert_not_includes response.body, @user.email_address
   end

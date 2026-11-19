@@ -22,7 +22,7 @@ module Ai
             sku: "#{sku}-#{SecureRandom.hex(3)}",
             price: price,
             stock: stock,
-            is_active: true
+            is_active: true,
           }]
         )
         attrs.each do |k, v|
@@ -77,7 +77,7 @@ module Ai
       assert_includes ids, @c_jacket.id
       assert_includes ids, @c_jeans.id
       assert_includes ids, @c_unembedded_tee.id, "Un-embedded product must be discoverable in category search"
-      refute_includes ids, @comp_jacket.id, "Competitor products must never be retrieved"
+      assert_not_includes ids, @comp_jacket.id, "Competitor products must never be retrieved"
     end
 
     test "Domain 4: category query retrieves tools belonging to coffee brewing department" do
@@ -153,7 +153,7 @@ module Ai
       assert result.success?
       ids = result.products.map(&:id)
       assert_includes ids, @f_task_chair.id # $340 <= $500
-      refute_includes ids, @f_desk.id       # $780 > $500
+      assert_not_includes ids, @f_desk.id       # $780 > $500
     end
 
     test "Domain 3: in_stock filter strictly excludes zero-stock items" do
@@ -165,7 +165,7 @@ module Ai
 
       assert result.success?
       ids = result.products.map(&:id)
-      refute_includes ids, @c_out_of_stock_boots.id, "Out of stock items must be excluded when in_stock filter is active"
+      assert_not_includes ids, @c_out_of_stock_boots.id, "Out of stock items must be excluded when in_stock filter is active"
     end
 
     test "Domain 3: conflicting price bounds (min_price > max_price) returns empty set" do
@@ -212,7 +212,7 @@ module Ai
     test "Conversational follow-up: resolves structured product reference across shopping journey" do
       history = [
         { role: "user", content: "I need a coffee grinder" },
-        { role: "assistant", content: "I recommend the Precision Conical Burr Hand Grinder.", product_ids: [@s_grinder.id] }
+        { role: "assistant", content: "I recommend the Precision Conical Burr Hand Grinder.", product_ids: [@s_grinder.id] },
       ]
 
       interpreter_res = QueryInterpreter.call(
@@ -237,7 +237,7 @@ module Ai
     test "Conversational comparison: resolves multi-product references for comparative intent" do
       history = [
         { role: "user", content: "Show me pour over tools" },
-        { role: "assistant", content: "Here are top options", product_ids: [@s_grinder.id, @s_kettle.id] }
+        { role: "assistant", content: "Here are top options", product_ids: [@s_grinder.id, @s_kettle.id] },
       ]
 
       interpreter_res = QueryInterpreter.call(
@@ -253,7 +253,7 @@ module Ai
 
     test "Tenant isolation: cross-tenant reference injection is completely neutralized" do
       poisoned_history = [
-        { role: "assistant", content: "Check this out", product_ids: [@comp_jacket.id] }
+        { role: "assistant", content: "Check this out", product_ids: [@comp_jacket.id] },
       ]
 
       interpreter_res = QueryInterpreter.call(
@@ -270,7 +270,7 @@ module Ai
         filters: { referenced_product_ids: interpreter_res.referenced_product_ids }
       )
 
-      refute_includes retrieval_res.products.map(&:id), @comp_jacket.id
+      assert_not_includes retrieval_res.products.map(&:id), @comp_jacket.id
     end
 
     test "Tenant isolation: cross-tenant category filter cannot leak foreign products" do
@@ -333,7 +333,7 @@ module Ai
 
       assert result.success?
       jacket_hit = result.hits.find { |hit| hit.product.id == @c_jacket.id }
-      refute jacket_hit&.matched_by&.include?(:keyword), "Keyword search must not claim the canvas jacket matches"
+      assert_not jacket_hit&.matched_by&.include?(:keyword), "Keyword search must not claim the canvas jacket matches"
     end
 
     test "Positive control: 'genuine leather motorcycle jacket' retrieves leather jacket when in catalog" do
@@ -349,7 +349,7 @@ module Ai
       result = HybridRetrievalService.call(organization: @org, query: "carrara white marble executive conference desk")
 
       assert result.success?
-      refute_includes result.products.map(&:id), @f_desk.id, "Must not return walnut standing desk for marble conference desk request"
+      assert_not_includes result.products.map(&:id), @f_desk.id, "Must not return walnut standing desk for marble conference desk request"
       assert_empty result.products, "Must return empty set when catalog contains no marble desks"
     end
 
@@ -366,7 +366,7 @@ module Ai
       result = HybridRetrievalService.call(organization: @org, query: "true wireless bluetooth earbuds with charging case")
 
       assert result.success?
-      refute_includes result.products.map(&:id), @e_noise_cancelling.id, "Must not return over-ear headphones for earbuds request"
+      assert_not_includes result.products.map(&:id), @e_noise_cancelling.id, "Must not return over-ear headphones for earbuds request"
       assert_empty result.products, "Must return empty set when catalog contains no earbuds"
     end
 

@@ -3,7 +3,7 @@
 # issued; corrections are made by issuing further documents. A refund's note names its payment
 # and refund; an undelivered order's note has neither (CreditNoteIssuer).
 class CreditNote < ApplicationRecord
-  belongs_to :organization, foreign_key: :org_id
+  belongs_to :organization, foreign_key: :org_id, inverse_of: false
   belongs_to :order
   belongs_to :payment, optional: true
   belongs_to :refund_operation, optional: true

@@ -8,6 +8,9 @@ AllCops:
   NewCops: enable
   TargetRubyVersion: 3.3
   SuggestExtensions: false
+  # Migrations up to this one have already run; rewriting them to satisfy newer cops would make
+  # them differ from what built existing databases. Migrations after it are checked as usual.
+  MigratedSchemaVersion: "20261119120000"
   Exclude:
     - "bin/**/*"
     - "db/schema.rb"
@@ -69,6 +72,8 @@ Naming/MethodName:
 
 Naming/MethodParameterName:
   Enabled: true
+  # k as in the ranking metrics recall@k and precision@k.
+  AllowedNames: [at, by, db, id, in, io, ip, of, on, os, pp, to, k]
 
 Naming/VariableName:
   Enabled: true
@@ -76,6 +81,8 @@ Naming/VariableName:
 Naming/VariableNumber:
   Enabled: true
   EnforcedStyle: snake_case
+  # Names fixed by something outside the app: the API's URL version, S3, Ruby's iso8601 and AWS SDK operations.
+  AllowedIdentifiers: [v1, s3, iso8601, list_objects_v2]
 
 #################### Rails ###############################
 # https://docs.rubocop.org/rubocop-rails/cops.html
@@ -116,8 +123,19 @@ Rails/Pluck:
 Rails/SelectMap:
   Enabled: true
 
+# Tests and one-off scripts set records into exact states on purpose (an expired order, a
+# stalled refund); the app's own uses are each marked with why validations are skipped.
 Rails/SkipsModelValidations:
+  Exclude: ["db/seeds.rb", "test/**/*", "script/**/*"]
+
+# Seeds report what they created on the console.
+Rails/Output:
   Exclude: ["db/seeds.rb"]
+
+# The app is English-only and keeps every message next to the code that raises it; moving only
+# validation messages into locale files would split them across two conventions.
+Rails/I18nLocaleTexts:
+  Enabled: false
 
 Rails/TopLevelHashWithIndifferentAccess:
   Enabled: true

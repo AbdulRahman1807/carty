@@ -76,6 +76,6 @@ export interface ChatApiResponseData {
 export interface ChatApiResponse {
   success: boolean;
   data?: ChatApiResponseData;
-  error?: string | Record<string, any>;
+  error?: string | Record<string, unknown>;
   message?: string;
 }

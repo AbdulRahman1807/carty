@@ -1,6 +1,7 @@
 # app/controllers/concerns/authentication.rb
 module Authentication
   extend ActiveSupport::Concern
+  include CookieRequestForgeryProtection
 
   included do
     before_action :authenticate_request!
@@ -25,6 +26,7 @@ module Authentication
   end
 
   AUTH_COOKIE_NAME = "carty_auth_token"
+  private_constant :AUTH_COOKIE_NAME
 
   # ---- Helpers ----
 
@@ -64,93 +66,33 @@ module Authentication
     nil
   end
 
-  def valid_cookie_csrf_context?
-    return true if request.get? || request.head? || request.options?
-
-    # 1. Fetch Metadata: If browser sends Sec-Fetch-Site, non-same-origin/site requests are strictly blocked
-    sec_fetch_site = request.headers["Sec-Fetch-Site"]
-    if sec_fetch_site.present? && !%w[same-origin same-site none].include?(sec_fetch_site)
-      return false
-    end
-
-    # 2. Origin/Referer verification:
-    # Sibling subdomains send Sec-Fetch-Site: 'same-site', but an untrusted sibling subdomain
-    # (e.g. attacker.cartyshop.store) must NEVER be permitted to perform cookie-authenticated mutations.
-    origin = request.headers["Origin"].presence
-    if origin.present?
-      return false unless trusted_origin?(origin)
-    elsif (referer = request.headers["Referer"].presence)
-      begin
-        ref_uri = URI.parse(referer)
-        ref_origin = "#{ref_uri.scheme}://#{ref_uri.host}#{":#{ref_uri.port}" if ref_uri.port && ![80, 443].include?(ref_uri.port)}"
-        return false unless trusted_origin?(ref_origin)
-      rescue URI::InvalidURIError
-        return false
-      end
-    else
-      # If neither Origin nor Referer is present, only permit if browser's Sec-Fetch-Site explicitly confirms same-origin
-      return false unless sec_fetch_site == "same-origin"
-    end
-
-    # 3. Enforce custom header or json content type to block cross-origin HTML form submissions
-    has_custom_header = request.headers["X-Requested-With"].present? ||
-                         request.content_type.to_s.include?("application/json")
-    has_custom_header
-  end
-
-  def trusted_origin?(candidate_origin)
-    return false if candidate_origin.blank? || candidate_origin == "null"
-
-    allowed = if Rails.env.production?
-                ENV.fetch("ALLOWED_ORIGINS", "").split(",").map(&:strip).reject(&:empty?)
-              else
-                ENV.fetch("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000")
-                   .split(",").map(&:strip).reject(&:empty?)
-              end
-
-    # Check exact match with request base_url or explicit allowed origins
-    return true if candidate_origin == request.base_url
-    return true if allowed.include?(candidate_origin)
-
-    # Check host match with request host (ignoring scheme/port for internal proxies)
-    begin
-      parsed = URI.parse(candidate_origin)
-      return true if parsed.host.present? && parsed.host.downcase == request.host.downcase
-    rescue URI::InvalidURIError
-      return false
-    end
-
-    false
-  end
-
   def current_user
-    Current.user ||= begin
-      if (token = bearer_token) && (payload = JsonWebToken.decode(token))
-        user = User.find_by(id: payload[:user_id])
-        return nil if user.nil? || user.deleted?
-        if user.password_changed_at.present? && payload[:auth_time].to_i < user.password_changed_at.to_i
-          return nil
-        end
+    Current.user ||= user_from_bearer_token
+  end
 
-        # Token integrity verification:
-        # 1. If token claims an organization, it must match user's current org_id
-        if payload[:org_id].present? && payload[:org_id].to_i != user.org_id
-          return nil
-        end
+  # The signed-in user the request's token belongs to, or nil if there is no token or it is no
+  # longer valid. Sets @current_user_session to the live server-side session behind it.
+  def user_from_bearer_token
+    token = bearer_token
+    payload = token && JsonWebToken.decode(token)
+    return nil unless payload
 
-        # 2. If token claims a role, it must match user's current role (prevents privilege retention after role change)
-        if payload[:role].present? && payload[:role].to_s != user.role.to_s
-          return nil
-        end
+    user = User.find_by(id: payload[:user_id])
+    return nil if user.nil? || user.deleted?
+    return nil if user.password_changed_at.present? && payload[:auth_time].to_i < user.password_changed_at.to_i
 
-        # 3. Token must be backed by a live server-side session (revoked on logout / password change)
-        session = UserSession.find_active_for(payload)
-        return nil unless session
+    # Token integrity verification:
+    # 1. If token claims an organization, it must match user's current org_id
+    return nil if payload[:org_id].present? && payload[:org_id].to_i != user.org_id
+    # 2. If token claims a role, it must match user's current role (prevents privilege retention after role change)
+    return nil if payload[:role].present? && payload[:role].to_s != user.role.to_s
 
-        @current_user_session = session
-        user
-      end
-    end
+    # 3. Token must be backed by a live server-side session (revoked on logout / password change)
+    session = UserSession.find_active_for(payload)
+    return nil unless session
+
+    @current_user_session = session
+    user
   end
 
   def current_user_session

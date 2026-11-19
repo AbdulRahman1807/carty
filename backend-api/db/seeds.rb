@@ -18,7 +18,7 @@ categories = [
   "MENS FOOTWEAR",
   "HOODIES/SWEATSHIRTS",
   "ACCESSORIES",
-  "MENS FASHION"
+  "MENS FASHION",
 ]
 category_map = {}
 
@@ -38,7 +38,7 @@ products_data = [
     category: "MENS FASHION",
     price: 199.99,
     image_url: "https://images.unsplash.com/photo-1551028919-ac7d21422e91?auto=format&fit=crop&q=80&w=800",
-    sku: "JKT-001"
+    sku: "JKT-001",
   },
   {
     name: "Slim Fit Denim Jeans",
@@ -46,7 +46,7 @@ products_data = [
     category: "MENS JEANS",
     price: 49.99,
     image_url: "https://images.unsplash.com/photo-1542272454315-4c01d7abdf4a?auto=format&fit=crop&q=80&w=800",
-    sku: "JNS-002"
+    sku: "JNS-002",
   },
   {
     name: "Running Shoes",
@@ -54,7 +54,7 @@ products_data = [
     category: "MENS FOOTWEAR",
     price: 89.99,
     image_url: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&q=80&w=800",
-    sku: "SHS-003"
+    sku: "SHS-003",
   },
   {
     name: "Smart Watch Series 5",
@@ -62,7 +62,7 @@ products_data = [
     category: "ACCESSORIES",
     price: 299.99,
     image_url: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&q=80&w=800",
-    sku: "WTC-004"
+    sku: "WTC-004",
   },
   {
     name: "Minimalist Desk Lamp",
@@ -70,7 +70,7 @@ products_data = [
     category: "ACCESSORIES",
     price: 35.00,
     image_url: "https://images.unsplash.com/photo-1507473888900-52e1ad142756?auto=format&fit=crop&q=80&w=800",
-    sku: "LMP-005"
+    sku: "LMP-005",
   },
   {
     name: "Cotton T-Shirt",
@@ -78,7 +78,7 @@ products_data = [
     category: "MENS T-SHIRTS",
     price: 15.99,
     image_url: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&q=80&w=800",
-    sku: "TSH-006"
+    sku: "TSH-006",
   },
   {
     name: "Yoga Mat",
@@ -86,7 +86,7 @@ products_data = [
     category: "HOODIES/SWEATSHIRTS",
     price: 25.00,
     image_url: "https://images.unsplash.com/photo-1518611012118-696072aa579a?auto=format&fit=crop&q=80&w=800",
-    sku: "YGM-007"
+    sku: "YGM-007",
   },
   {
     name: "Wireless Headphones",
@@ -94,8 +94,8 @@ products_data = [
     category: "MENS ACCESSORIES",
     price: 150.00,
     image_url: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&q=80&w=800",
-    sku: "HDP-008"
-  }
+    sku: "HDP-008",
+  },
 ]
 
 products_data.each do |p_data|

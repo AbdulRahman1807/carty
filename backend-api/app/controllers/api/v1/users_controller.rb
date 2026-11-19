@@ -64,7 +64,7 @@ module Api
       # Email, password and role are never changed for someone else: customers change their own
       # through the account endpoints, and roles go through Admin::TeamMembersController.
       def resource_params
-        params.require(:user).permit(:name, :phone_number)
+        params.expect(user: [:name, :phone_number])
       end
 
       # --------------------

@@ -5,8 +5,8 @@ import {
   Trash2, Plus, Undo2
 } from 'lucide-react';
 
-import { useAuth } from '../contexts/AuthContext';
-import { useStorefront } from '../contexts/StorefrontContext';
+import { useAuth } from '../contexts/useAuth';
+import { useStorefront } from '../contexts/useStorefront';
 import { ROUTES } from '../config/routes.constants';
 import { toast } from 'react-toastify/unstyled';
 import { orderService } from '../services/orderService';
@@ -21,11 +21,15 @@ import UserAPI from '../api/users';
 import PaymentAPI, { loadRazorpayScript } from '../api/payment';
 import { addressService, Address, AddressPayload } from '../services/addressService';
 import AddressFormModal from '../components/address/AddressFormModal';
-import { getFlagEmoji } from '../components/ui/CountrySelector';
+import { getFlagEmoji } from '../utils/flags';
 import { includedGstNote, isTaxInclusive } from '../utils/tax';
 import ReturnRequestModal from '../components/orders/ReturnRequestModal';
 import OrderReturnSummary from '../components/orders/OrderReturnSummary';
 import { formatMoney, toPaise } from '../lib/money';
+import type { RazorpaySuccessResponse } from '../types/razorpay';
+import type { Order, OrderItem } from '../api/order';
+import { apiErrorMessage } from '../utils/apiError';
+import { firstImage, thumbnailUrl } from '../utils/images';
 
 type Tab = 'profile' | 'orders' | 'wishlist' | 'addresses';
 
@@ -53,12 +57,12 @@ const orderStatusLabel = (status: string) => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
-const getOrderItemImage = (item: any) => {
-  const images = item?.product?.images;
-  if (Array.isArray(images) && images.length > 0) {
-    return images[0]?.url || images[0]?.image_url || images[0];
-  }
-  return null;
+const getOrderItemImage = (item: OrderItem) => thumbnailUrl(firstImage(item.product?.images)) ?? null;
+
+/** The account tab named in the URL (?tab=orders), or the profile. */
+const tabFromSearchParams = (searchParams: URLSearchParams): Tab => {
+  const tab = searchParams.get('tab');
+  return tab && tab in TAB_META ? (tab as Tab) : 'profile';
 };
 
 export default function Profile() {
@@ -66,15 +70,10 @@ export default function Profile() {
   const { config: storefront } = useStorefront();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const getTabFromSearchParams = (): Tab => {
-    const tab = searchParams.get('tab');
-    return tab && tab in TAB_META ? (tab as Tab) : 'profile';
-  };
-
-  const initialTab = getTabFromSearchParams();
+  const initialTab = tabFromSearchParams(searchParams);
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
 
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [wishlistProducts, setWishlistProducts] = useState<Product[]>([]);
   const [wishlistLoading, setWishlistLoading] = useState(false);
@@ -84,7 +83,7 @@ export default function Profile() {
   const [payingOrderId, setPayingOrderId] = useState<number | null>(null);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [orderToCancel, setOrderToCancel] = useState<number | null>(null);
-  const [returnOrder, setReturnOrder] = useState<any | null>(null);
+  const [returnOrder, setReturnOrder] = useState<Order | null>(null);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState({ name: '', email: '' });
@@ -101,7 +100,7 @@ export default function Profile() {
   }, [activeTab, setSearchParams]);
 
   useEffect(() => {
-    const nextTab = getTabFromSearchParams();
+    const nextTab = tabFromSearchParams(searchParams);
     setActiveTab((current) => (current === nextTab ? current : nextTab));
   }, [searchParams]);
 
@@ -166,8 +165,8 @@ export default function Profile() {
           return true;
         }
       }
-    } catch (err: any) {
-      toast.error(err?.error?.message || err?.message || "Failed to save address");
+    } catch (err: unknown) {
+      toast.error(apiErrorMessage(err, "Failed to save address"));
       return false;
     }
   };
@@ -223,14 +222,14 @@ export default function Profile() {
     }
   };
 
-  const handleResumePayment = async (orderToPay: any) => {
+  const handleResumePayment = async (orderToPay: Order) => {
     if (!orderToPay || payingOrderId === orderToPay.id) return;
     setPayingOrderId(orderToPay.id);
 
     try {
       const paymentRes = await PaymentAPI.createOrder(orderToPay.id);
       if (!paymentRes.success || !paymentRes.data) {
-        toast.error((paymentRes as any)?.error || "Failed to initialize payment gateway. Please try again.");
+        toast.error(paymentRes.message || "Failed to initialize payment gateway. Please try again.");
         fetchOrders();
         return;
       }
@@ -238,12 +237,12 @@ export default function Profile() {
       const paymentData = paymentRes.data;
 
       const isLoaded = await loadRazorpayScript();
-      if (!isLoaded || !(window as any).Razorpay) {
+      if (!isLoaded || !window.Razorpay) {
         toast.error("Unable to load payment gateway script. Please check your connection.");
         return;
       }
 
-      const rzp = new (window as any).Razorpay({
+      const rzp = new window.Razorpay({
         key: paymentData.key_id,
         amount: paymentData.amount,
         currency: paymentData.currency,
@@ -258,7 +257,7 @@ export default function Profile() {
         theme: {
           color: storefront?.colors?.primary || "#4f46e5",
         },
-        handler: async (response: any) => {
+        handler: async (response: RazorpaySuccessResponse) => {
           try {
             const verifyRes = await PaymentAPI.verify({
               order_id: paymentData.order_id,
@@ -286,8 +285,8 @@ export default function Profile() {
       });
 
       rzp.open();
-    } catch (err: any) {
-      toast.error(err?.message || "Could not initiate payment.");
+    } catch (err: unknown) {
+      toast.error(apiErrorMessage(err, "Could not initiate payment."));
     } finally {
       setPayingOrderId(null);
     }
@@ -354,8 +353,8 @@ export default function Profile() {
       setIsEditingProfile(false);
       setProfileErrors({});
       toast.success('Profile updated successfully');
-    } catch (error: any) {
-      toast.error(error?.message || 'Failed to update profile');
+    } catch (error: unknown) {
+      toast.error(apiErrorMessage(error, 'Failed to update profile'));
     } finally {
       setIsSavingProfile(false);
     }
@@ -383,8 +382,8 @@ export default function Profile() {
         setIsConfirmModalOpen(false);
       }
 
-    } catch (error: any) {
-      toast.error(error?.message || error?.error?.error || "Failed to cancel order");
+    } catch (error: unknown) {
+      toast.error(apiErrorMessage(error, "Failed to cancel order"));
 
     } finally {
       setCancellingId(null);
@@ -577,7 +576,7 @@ export default function Profile() {
                       </div>
                     ) : (
                       <div className="space-y-6">
-                        {orders.map((order: any) => {
+                        {orders.map((order) => {
                           const statusClass =
                             ORDER_STATUS_COLORS[order.status?.toLowerCase?.()] ??
                             "bg-neutral-50 text-neutral-600 border-neutral-200";
@@ -734,7 +733,7 @@ export default function Profile() {
                                       Ordered Items
                                     </p>
                                     <div className="space-y-2.5">
-                                      {(order.order_items || []).map((item: any) => (
+                                      {(order.order_items || []).map((item) => (
                                         <div
                                           key={item.id}
                                           className="flex items-center justify-between gap-4 rounded-2xl bg-neutral-50 border border-neutral-100 px-5 py-3.5"
@@ -846,7 +845,7 @@ export default function Profile() {
                           name={product.name}
                           price={product.variants?.[0]?.price ?? product.price ?? 0}
                           stock={product.variants?.[0]?.stock ?? 0}
-                          images={product.images as any}
+                          images={product.images}
                           category={product.category?.name ?? 'Uncategorized'}
                         />
                       ))}
@@ -1006,11 +1005,11 @@ export default function Profile() {
         initialAddress={editingAddress}
       />
 
-      {returnOrder && (
+      {returnOrder?.return_options && (
         <ReturnRequestModal
           key={returnOrder.id}
           isOpen
-          order={returnOrder}
+          order={{ ...returnOrder, return_options: returnOrder.return_options }}
           onClose={() => setReturnOrder(null)}
           onRequested={fetchOrders}
         />

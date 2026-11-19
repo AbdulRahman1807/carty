@@ -15,9 +15,9 @@ class ProductRatingServiceTest < ActiveSupport::TestCase
   end
 
   test "calculates average rating, total count, and distribution for approved reviews" do
-    u1 = users(:customer)
-    u2 = users(:admin)
-    u3 = User.create!(
+    u_1 = users(:customer)
+    u_2 = users(:admin)
+    u_3 = User.create!(
       email_address: "reviewer3@example.com",
       password: "password123",
       role: "customer",
@@ -25,15 +25,15 @@ class ProductRatingServiceTest < ActiveSupport::TestCase
     )
 
     # 1 review with rating 5, 2 reviews with rating 4
-    Review.create!(product: @product, user: u1, rating: 5, body: "Great", status: "approved")
-    Review.create!(product: @product, user: u2, rating: 4, body: "Good", status: "approved")
-    Review.create!(product: @product, user: u3, rating: 4, body: "Nice", status: "approved")
+    Review.create!(product: @product, user: u_1, rating: 5, body: "Great", status: "approved")
+    Review.create!(product: @product, user: u_2, rating: 4, body: "Good", status: "approved")
+    Review.create!(product: @product, user: u_3, rating: 4, body: "Nice", status: "approved")
 
     # Pending and rejected reviews (MUST be ignored)
-    u4 = User.create!(email_address: "reviewer4@example.com", password: "password123", role: "customer", organization: @org)
-    u5 = User.create!(email_address: "reviewer5@example.com", password: "password123", role: "customer", organization: @org)
-    Review.create!(product: @product, user: u4, rating: 1, body: "Pending", status: "pending")
-    Review.create!(product: @product, user: u5, rating: 1, body: "Spam", status: "rejected")
+    u_4 = User.create!(email_address: "reviewer4@example.com", password: "password123", role: "customer", organization: @org)
+    u_5 = User.create!(email_address: "reviewer5@example.com", password: "password123", role: "customer", organization: @org)
+    Review.create!(product: @product, user: u_4, rating: 1, body: "Pending", status: "pending")
+    Review.create!(product: @product, user: u_5, rating: 1, body: "Spam", status: "rejected")
 
     aggregates = ProductRatingService.aggregates_for(@product)
 

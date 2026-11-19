@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import LaunchChecklistCard from '../../components/admin/LaunchChecklistCard';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth } from '../../contexts/useAuth';
 import Badge from '../../components/ui/Badge';
 import { useDashboard } from '../../hooks/useDashboard';
 import { useOrders } from '../../hooks/useOrder';
@@ -194,8 +194,8 @@ export default function Dashboard() {
   const { data: ordersData, isLoading: ordersLoading } = useOrders(1, 5);
   const { data: productsData, isLoading: productsLoading } = useProducts(1, 5);
 
-  const orders = (ordersData as any)?.data ?? [];
-  const products = (productsData as any)?.data ?? [];
+  const orders = ordersData?.data ?? [];
+  const products = productsData?.data ?? [];
 
   const today = new Date().toLocaleDateString('en-IN', {
     weekday: 'long',
@@ -325,7 +325,7 @@ export default function Dashboard() {
                     </td>
                   </tr>
                 ) : (
-                  orders.map((order: any) => (
+                  orders.map((order) => (
                     <tr key={order.id} className="hover:bg-primary-50/30 transition-colors cursor-pointer group">
                       <td className="px-6 py-3.5 whitespace-nowrap">
                         <span className="text-sm font-semibold text-neutral-900 group-hover:text-primary-700 transition-colors">
@@ -430,7 +430,7 @@ export default function Dashboard() {
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-              {products.map((product: any) => {
+              {products.map((product) => {
                 const imageUrl = thumbnailUrl(firstImage(product.images)) || product.image_url;
                 const variantCount = product.variants?.length ?? 0;
 

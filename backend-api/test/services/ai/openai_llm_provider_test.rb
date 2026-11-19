@@ -9,7 +9,7 @@ module Ai
       @provider = OpenaiLlmProvider.new(api_key: @api_key)
       @valid_messages = [
         { role: "system", content: "You are a helpful shopping assistant." },
-        { role: "user", content: "Do you have waterproof hiking boots?" }
+        { role: "user", content: "Do you have waterproof hiking boots?" },
       ]
     end
 
@@ -69,16 +69,16 @@ module Ai
             index: 0,
             message: {
               role: "assistant",
-              content: "{\"message\":\"Yes, we have waterproof hiking boots in stock!\",\"recommended_product_ids\":[10, 12]}"
+              content: "{\"message\":\"Yes, we have waterproof hiking boots in stock!\",\"recommended_product_ids\":[10, 12]}",
             },
-            finish_reason: "stop"
-          }
+            finish_reason: "stop",
+          },
         ],
         usage: {
           prompt_tokens: 120,
           completion_tokens: 45,
-          total_tokens: 165
-        }
+          total_tokens: 165,
+        },
       }.to_json
 
       fake_response = Net::HTTPSuccess.new("1.1", "200", "OK")
@@ -106,7 +106,7 @@ module Ai
       fake_response.instance_variable_set(:@read, true)
       fake_response.body = {
         choices: [{ message: { content: "{\"result\": \"ok\"}" } }],
-        usage: { total_tokens: 20 }
+        usage: { total_tokens: 20 },
       }.to_json
 
       stub_request_and_assert(fake_response) do |_, requested_body, _|
@@ -127,7 +127,7 @@ module Ai
             @provider.chat_completion(messages: @valid_messages)
           end
           assert_match(/authentication failed with HTTP #{code}/i, error.message)
-          refute_includes error.message, @api_key
+          assert_not_includes error.message, @api_key
         end
       end
     end
@@ -222,7 +222,7 @@ module Ai
       fake_response = Net::HTTPSuccess.new("1.1", "200", "OK")
       fake_response.instance_variable_set(:@read, true)
       fake_response.body = {
-        choices: [{ message: { role: "assistant", content: "   " } }]
+        choices: [{ message: { role: "assistant", content: "   " } }],
       }.to_json
 
       stub_request_and_assert(fake_response) do

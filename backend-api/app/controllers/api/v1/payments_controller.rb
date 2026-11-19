@@ -209,7 +209,7 @@ module Api
             end
             return render_success(
               { order_id: order.id, order_number: order.order_number, status: order.status,
-                payment_status: order.payment_status, requires_review: true, processing: false },
+                payment_status: order.payment_status, requires_review: true, processing: false, },
               "payments.requires_review"
             )
           end
@@ -224,7 +224,7 @@ module Api
             # webhook is authoritative and will confirm the order once settled.
             return render_success(
               { order_id: order.id, order_number: order.order_number, status: order.status,
-                payment_status: order.payment_status, requires_review: false, processing: true },
+                payment_status: order.payment_status, requires_review: false, processing: true, },
               "payments.processing",
               nil,
               :accepted
@@ -491,16 +491,10 @@ module Api
         order = payment.order
         return render_error("common.forbidden", "Not authorized for this store", :forbidden) unless order.org_id == current_user.org_id
 
-        amount = if params[:amount_paise].present?
-          begin
-            Inr.from_paise(params[:amount_paise])
-          rescue ArgumentError
-            return render_error("common.validation_error", "amount_paise must be a whole number of paise", :unprocessable_entity)
-          end
-        elsif params[:amount].present?
-          params[:amount].to_d.round(2)
-        else
-          payment.amount
+        begin
+          amount = requested_refund_amount(payment)
+        rescue ArgumentError
+          return render_error("common.validation_error", "amount_paise must be a whole number of paise", :unprocessable_entity)
         end
 
         # Require a valid idempotency key to prevent accidental duplicate refunds on retry
@@ -571,6 +565,18 @@ module Api
       end
 
       private
+
+      # The refund amount asked for: amount_paise (whole paise), amount (rupees), or else the
+      # whole payment. Raises ArgumentError for amount_paise that isn't a whole number.
+      def requested_refund_amount(payment)
+        if params[:amount_paise].present?
+          Inr.from_paise(params[:amount_paise])
+        elsif params[:amount].present?
+          params[:amount].to_d.round(2) # rubocop:disable Rails/StrongParametersExpect -- optional; the whole payment when absent
+        else
+          payment.amount
+        end
+      end
 
       def find_order
         target_org = current_user&.organization || Current.store || Organization.current_store

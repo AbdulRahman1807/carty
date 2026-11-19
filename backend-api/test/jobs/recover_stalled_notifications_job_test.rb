@@ -44,7 +44,7 @@ class RecoverStalledNotificationsJobTest < ActiveJob::TestCase
   end
 
   test "retries a failed delivery that has attempts remaining" do
-    delivery = NotificationDelivery.create!(
+    NotificationDelivery.create!(
       notification_type: "payment_failed",
       record: @payment,
       recipient: "test.stalled@example.com",

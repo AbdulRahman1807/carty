@@ -1075,15 +1075,15 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     File.write(db_plain, "db_plain")
     File.write(db_enc, "db_enc")
 
-    key1 = SecureRandom.hex(32)
-    key2 = SecureRandom.hex(32)
+    key_1 = SecureRandom.hex(32)
+    key_2 = SecureRandom.hex(32)
 
-    with_env("BACKUP_ENCRYPTION_KEY" => key1) do
+    with_env("BACKUP_ENCRYPTION_KEY" => key_1) do
       BackupManifest.generate(manifest_out, db_plain, db_enc, nil, nil)
     end
 
     err = assert_raises(RuntimeError) do
-      with_env("BACKUP_ENCRYPTION_KEY" => key2) do
+      with_env("BACKUP_ENCRYPTION_KEY" => key_2) do
         BackupManifest.verify_encrypted(manifest_out, db_enc)
       end
     end
@@ -1209,7 +1209,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     File.write(sample_blob, "AUTHORITATIVE_PRODUCT_IMAGE_BYTES_#{SecureRandom.hex(64)}")
     expected_blob_sha = Digest::SHA256.file(sample_blob).hexdigest
 
-    start_backup_time = Time.now
+    start_backup_time = Time.zone.now
 
     # 3. Execute backup producing DB archive, storage archive, and encrypted manifest
     env_backup = {
@@ -1229,7 +1229,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     out_b, err_b, status_b = Open3.capture3(env_backup, "bash", BACKUP_SCRIPT, "backup")
     assert status_b.success?, "Disaster recovery backup failed:\n#{err_b}\n#{out_b}"
 
-    backup_duration = Time.now - start_backup_time
+    backup_duration = Time.zone.now - start_backup_time
 
     # Verify all 3 encrypted artifacts exist
     db_archives = Dir.glob(File.join(vault_dir, "carty_backup_*.sql.gz.enc"))
@@ -1245,7 +1245,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     File.write(sample_blob, "DESTROYED_OR_CORRUPTED_BYTES")
 
     # 5. Measure Recovery Time Objective (RTO) and execute restoration drill
-    start_restore_time = Time.now
+    start_restore_time = Time.zone.now
 
     env_restore = {
       "DB_HOST" => db[:host],
@@ -1266,7 +1266,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     )
     assert status_r.success?, "Disaster recovery restore failed:\n#{err_r}\n#{out_r}"
 
-    rto_seconds = Time.now - start_restore_time
+    rto_seconds = Time.zone.now - start_restore_time
 
     # 6. Verify restored database integrity
     chk, _, st_chk = Open3.capture3(
@@ -2241,9 +2241,9 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     FileUtils.mkdir_p(backup_dir)
 
     # Create two state files
-    sf1 = File.join(backup_dir, ".restore_cutover_db1.state")
-    sf2 = File.join(backup_dir, ".restore_cutover_db2.state")
-    [sf1, sf2].each_with_index do |sf, idx|
+    sf_1 = File.join(backup_dir, ".restore_cutover_db1.state")
+    sf_2 = File.join(backup_dir, ".restore_cutover_db2.state")
+    [sf_1, sf_2].each_with_index do |sf, idx|
       File.write(sf, <<~STATE)
         VERSION=1
         TARGET_DB=db_#{idx}
@@ -2266,9 +2266,9 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     assert_match(/specify the target DB or state file/i, err)
 
     # 2. --all without --force
-    _out_all, err_all, status_all = Open3.capture3(env, "bash", BACKUP_SCRIPT, "rollback-cutover", "--all")
+    out_all, err_all, status_all = Open3.capture3(env, "bash", BACKUP_SCRIPT, "rollback-cutover", "--all")
     assert_not status_all.success?
-    assert_match(/rollback-cutover --all --force/i, err_all + _out_all)
+    assert_match(/rollback-cutover --all --force/i, err_all + out_all)
   end
 
   test "rollback_cutover status inspection mode is non-mutating" do
@@ -2432,7 +2432,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       "TARGET_DB" => target_db,
       "CONFIRM_DESTRUCTIVE_RESTORE" => "yes",
       "ALLOW_UNVERIFIED_RESTORE" => "yes",
-      "TEST_SIMULATE_CRASH_AFTER_DB_PROMOTION" => "yes"
+      "TEST_SIMULATE_CRASH_AFTER_DB_PROMOTION" => "yes",
     }
 
     # Restore without storage archive and simulate interruption after DB promotion
@@ -2476,7 +2476,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       "BACKUP_DIR" => File.join(@tmpdir, "backups"),
       "STORAGE_DIR" => File.join(@tmpdir, "empty_storage"),
       "BACKUP_ENCRYPTION_KEY" => test_key,
-      "BACKUP_OFFSITE_COMMAND" => "true"
+      "BACKUP_OFFSITE_COMMAND" => "true",
     }
 
     # Manually hold lock on src_db using flock
@@ -2571,7 +2571,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     File.write(stale_tmp, "stale_plaintext_dump")
 
     # Set mtime to 10 days ago (older than RETENTION_DAYS=5)
-    past_time = Time.now - (10 * 86400)
+    past_time = 10.days.ago.to_time # File.utime takes a plain Time
     [old_db, old_st, old_mf, new_db, new_st, new_mf, stale_tmp].each do |f|
       File.utime(past_time, past_time, f)
     end
@@ -2621,7 +2621,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     manifest = {
       "version" => "1.0",
       "database" => { "plaintext_sha256" => Digest::SHA256.hexdigest("db") },
-      "storage" => { "plaintext_sha256" => Digest::SHA256.hexdigest("storage") }
+      "storage" => { "plaintext_sha256" => Digest::SHA256.hexdigest("storage") },
     }
     File.write(manifest_file, JSON.pretty_generate(manifest))
 
@@ -2653,7 +2653,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       "BACKUP_DIR" => nil,
       "DATABASE_URL" => "",
       "DB_HOST" => "127.0.0.1",
-      "BACKUP_ENCRYPTION_KEY" => SecureRandom.hex(32)
+      "BACKUP_ENCRYPTION_KEY" => SecureRandom.hex(32),
     }
     cmd = %(
       source "#{BACKUP_SCRIPT}" 2>/dev/null || true
@@ -2687,7 +2687,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       "BACKUP_DIR" => backup_dir,
       "BACKUP_ENCRYPTION_KEY" => SecureRandom.hex(32),
       "BACKUP_OFFSITE_COMMAND" => "true",
-      "DATABASE_URL" => ""
+      "DATABASE_URL" => "",
     }
 
     _out_b, err_b, status_b = Open3.capture3(env, "bash", BACKUP_SCRIPT, "backup")
@@ -2714,7 +2714,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       "BACKUP_DIR" => backup_dir,
       "BACKUP_ENCRYPTION_KEY" => SecureRandom.hex(32),
       "BACKUP_OFFSITE_COMMAND" => "true",
-      "DATABASE_URL" => ""
+      "DATABASE_URL" => "",
     }
 
     _out, err, status = Open3.capture3(env, "bash", BACKUP_SCRIPT, "backup")
@@ -2735,7 +2735,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       "BACKUP_DIR" => nested_backups,
       "BACKUP_ENCRYPTION_KEY" => SecureRandom.hex(32),
       "BACKUP_OFFSITE_COMMAND" => "true",
-      "DATABASE_URL" => ""
+      "DATABASE_URL" => "",
     }
 
     _out_sym, err_sym, status_sym = Open3.capture3(env, "bash", BACKUP_SCRIPT, "backup")
@@ -2785,7 +2785,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       "BACKUP_ENCRYPTION_KEY" => test_key,
       "TARGET_DB" => target_db,
       "TARGET_STORAGE_DIR" => target_storage,
-      "CONFIRM_DESTRUCTIVE_RESTORE" => "yes"
+      "CONFIRM_DESTRUCTIVE_RESTORE" => "yes",
     }
 
     out, err, status = Open3.capture3(env_restore, "bash", BACKUP_SCRIPT, "restore", db_enc_dest, storage_enc_dest, manifest_enc_dest)
@@ -2836,7 +2836,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       "BACKUP_ENCRYPTION_KEY" => test_key,
       "TARGET_DB" => target_db,
       "CONFIRM_DESTRUCTIVE_RESTORE" => "yes",
-      "ALLOW_UNVERIFIED_RESTORE" => "yes"
+      "ALLOW_UNVERIFIED_RESTORE" => "yes",
     }
 
     out, err, status = Open3.capture3(env_restore, "bash", BACKUP_SCRIPT, "restore", db_enc_dest)
@@ -2888,7 +2888,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       "TARGET_DB" => target_db,
       "TARGET_STORAGE_DIR" => target_storage,
       "CONFIRM_DESTRUCTIVE_RESTORE" => "yes",
-      "TEST_SIMULATE_STORAGE_PROMOTION_FAILURE" => "yes"
+      "TEST_SIMULATE_STORAGE_PROMOTION_FAILURE" => "yes",
     }
 
     _out, err, status = Open3.capture3(env_restore, "bash", BACKUP_SCRIPT, "restore", db_enc_dest, storage_enc_dest, manifest_enc_dest)
@@ -2941,7 +2941,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       "TARGET_DB" => target_db,
       "TARGET_STORAGE_DIR" => target_storage,
       "CONFIRM_DESTRUCTIVE_RESTORE" => "yes",
-      "TEST_FORCE_TARGET_STORAGE_IS_MOUNTPOINT" => "1"
+      "TEST_FORCE_TARGET_STORAGE_IS_MOUNTPOINT" => "1",
     }
 
     out, err, status = Open3.capture3(env_restore, "bash", BACKUP_SCRIPT, "restore", db_enc_dest, storage_enc_dest, manifest_enc_dest)
@@ -2998,7 +2998,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       "TARGET_STORAGE_DIR" => target_storage,
       "CONFIRM_DESTRUCTIVE_RESTORE" => "yes",
       "TEST_FORCE_TARGET_STORAGE_IS_MOUNTPOINT" => "1",
-      "TEST_SIMULATE_STORAGE_PROMOTION_FAILURE" => "yes"
+      "TEST_SIMULATE_STORAGE_PROMOTION_FAILURE" => "yes",
     }
 
     _out, _err, status = Open3.capture3(env_restore, "bash", BACKUP_SCRIPT, "restore", db_enc_dest, storage_enc_dest, manifest_enc_dest)
@@ -3170,28 +3170,28 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     File.write(File.join(quarantine_dir, "asset_2.txt"), "ASSET_TWO")
 
     # Step 1: Initial failure on asset_2.txt
-    cmd1 = %(
+    cmd_1 = %(
       source "#{BACKUP_SCRIPT}" 2>/dev/null || true
       export TEST_INJECT_STORAGE_MOVE_FAIL_ITEM="asset_2.txt"
       export TEST_INJECT_STORAGE_MOVE_FAIL_OP="reinstate"
       reinstate_quarantined_storage "#{target_dir}" "#{quarantine_dir}" 1 0
     )
-    _out1, err1, status1 = Open3.capture3("bash", "-c", cmd1)
-    assert_not status1.success?
-    assert_match(/Failed to reinstate quarantined item 'asset_2.txt'/, err1)
+    _out_1, err_1, status_1 = Open3.capture3("bash", "-c", cmd_1)
+    assert_not status_1.success?
+    assert_match(/Failed to reinstate quarantined item 'asset_2.txt'/, err_1)
 
     assert File.directory?(quarantine_dir), "Quarantine dir preserved after first failure"
     assert File.exist?(File.join(target_dir, "asset_1.txt"))
     assert File.exist?(File.join(quarantine_dir, "asset_2.txt"))
 
     # Step 2: Retry without failure injection
-    cmd2 = %(
+    cmd_2 = %(
       source "#{BACKUP_SCRIPT}" 2>/dev/null || true
       export TEST_INJECT_STORAGE_MOVE_FAIL_ITEM=""
       reinstate_quarantined_storage "#{target_dir}" "#{quarantine_dir}" 1 0
     )
-    _out2, err2, status2 = Open3.capture3("bash", "-c", cmd2)
-    assert status2.success?, "Retry must succeed cleanly: #{err2}\n#{_out2}"
+    out_2, err_2, status_2 = Open3.capture3("bash", "-c", cmd_2)
+    assert status_2.success?, "Retry must succeed cleanly: #{err_2}\n#{out_2}"
 
     assert File.exist?(File.join(target_dir, "asset_1.txt"))
     assert File.exist?(File.join(target_dir, "asset_2.txt"))
@@ -3211,8 +3211,8 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       source "#{BACKUP_SCRIPT}" 2>/dev/null || true
       promote_storage_dir "#{staging_dir}" "#{target_dir}" 1
     )
-    _out, err, status = Open3.capture3("bash", "-c", cmd)
-    assert status.success?, "Normal promotion must succeed: #{err}\n#{_out}"
+    out, err, status = Open3.capture3("bash", "-c", cmd)
+    assert status.success?, "Normal promotion must succeed: #{err}\n#{out}"
 
     assert File.exist?(File.join(target_dir, "file_a.txt"))
     assert File.exist?(File.join(target_dir, ".hidden_b.txt"))
@@ -3255,7 +3255,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       "CONFIRM_DESTRUCTIVE_RESTORE" => "yes",
       "TEST_FORCE_TARGET_STORAGE_IS_MOUNTPOINT" => "1",
       "TEST_INJECT_STORAGE_MOVE_FAIL_OP" => "promote",
-      "TEST_INJECT_STORAGE_MOVE_FAIL_ITEM" => fail_item_name
+      "TEST_INJECT_STORAGE_MOVE_FAIL_ITEM" => fail_item_name,
     }
 
     _out, err, status = Open3.capture3(env_restore, "bash", BACKUP_SCRIPT, "restore", db_enc_dest, storage_enc_dest, manifest_enc_dest)
@@ -4069,17 +4069,17 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     FileUtils.mkdir_p(File.dirname(staging_like_archive))
     File.write(staging_like_archive, "fake_staging_content")
 
-    _out, stderr2, status2 = Open3.capture3(env, "bash", BACKUP_SCRIPT, "restore", staging_like_archive)
-    assert_not status2.success?, "Archive overlapping staging storage path must be rejected"
-    assert_match(/overlaps quarantine or staging storage path/, stderr2)
+    _out, stderr_2, status_2 = Open3.capture3(env, "bash", BACKUP_SCRIPT, "restore", staging_like_archive)
+    assert_not status_2.success?, "Archive overlapping staging storage path must be rejected"
+    assert_match(/overlaps quarantine or staging storage path/, stderr_2)
 
     # Case C: Archive path overlaps BACKUP_DIR state file
     state_like_archive = File.join(vault, ".restore_cutover_test.state")
     File.write(state_like_archive, "fake_state")
 
-    _out, stderr3, status3 = Open3.capture3(env, "bash", BACKUP_SCRIPT, "restore", state_like_archive)
-    assert_not status3.success?, "Archive overlapping protected cutover state path must be rejected"
-    assert_match(/overlaps protected state, lock, or temporary restore paths/, stderr3)
+    _out, stderr_3, status_3 = Open3.capture3(env, "bash", BACKUP_SCRIPT, "restore", state_like_archive)
+    assert_not status_3.success?, "Archive overlapping protected cutover state path must be rejected"
+    assert_match(/overlaps protected state, lock, or temporary restore paths/, stderr_3)
   end
 
   test "FIND-ADV-03: missing files, directories instead of files, and prohibited file types are strictly rejected" do
@@ -4244,14 +4244,14 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     File.write(db_in_storage, "fake_db")
     File.write(disc_manifest, "fake_manifest")
 
-    _out, stderr2, status2 = Open3.capture3(env, "bash", BACKUP_SCRIPT, "restore", db_in_storage)
-    assert_not status2.success?, "Restore with discovered manifest in storage must be rejected at input validation"
-    assert_match(/overlaps TARGET_STORAGE_DIR/, stderr2)
+    _out, stderr_2, status_2 = Open3.capture3(env, "bash", BACKUP_SCRIPT, "restore", db_in_storage)
+    assert_not status_2.success?, "Restore with discovered manifest in storage must be rejected at input validation"
+    assert_match(/overlaps TARGET_STORAGE_DIR/, stderr_2)
 
     # Entry point 3: download command to storage directory
-    _out, stderr3, status3 = Open3.capture3(env, "bash", BACKUP_SCRIPT, "download", "latest", target_storage)
-    assert_not status3.success?, "Download destination overlapping storage directory must be rejected"
-    assert_match(/Destination directory '.*' overlaps storage directory/, stderr3)
+    _out, stderr_3, status_3 = Open3.capture3(env, "bash", BACKUP_SCRIPT, "download", "latest", target_storage)
+    assert_not status_3.success?, "Download destination overlapping storage directory must be rejected"
+    assert_match(/Destination directory '.*' overlaps storage directory/, stderr_3)
   end
 
   def with_env(new_env)

@@ -19,6 +19,9 @@ export default tseslint.config(
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      // A leading underscore marks a value that is deliberately unused (a destructured field
+      // being dropped, an unused callback argument).
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true }],
       // Route modules export loader, meta and the like next to their component (React Router).
       'react-refresh/only-export-components': [
         'warn',
