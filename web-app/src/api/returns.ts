@@ -74,7 +74,14 @@ export const ReturnsAPI = {
     },
 
     /** Store team: the items are back; restock them and refund. */
-    receive(returnId: number, payload: { restock: boolean; refund_amount?: string; notes?: string }) {
+    receive(returnId: number, payload: {
+        restock: boolean;
+        refund_amount?: string;
+        notes?: string;
+        /** For an order paid in cash on delivery: how the team refunded the customer, and the reference. */
+        refund_method?: string;
+        refund_reference?: string;
+    }) {
         return apiService.patch<OrderReturn>(`/order_returns/${returnId}/receive`, payload);
     },
 };

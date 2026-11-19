@@ -35,11 +35,14 @@ export interface StaffOrderPayload {
     items: { product_id: number; product_variant_id: number; quantity: number }[];
     /** The total the team was shown (exact decimal string); the server refuses the order if it changed. */
     expected_total: string;
+    /** "online" (default): the customer is emailed a link to pay. "cash_on_delivery": confirmed at once. */
+    payment_method?: "online" | "cash_on_delivery";
 }
 
 /**
  * Orders the store team creates for a customer. The server prices the order and reserves the
- * stock; the customer is emailed a link and pays online (Razorpay).
+ * stock; the customer is emailed a link and pays online (Razorpay), or, if the store offers
+ * it, pays the courier in cash on delivery.
  */
 export const StaffOrderAPI = {
     create(payload: StaffOrderPayload) {

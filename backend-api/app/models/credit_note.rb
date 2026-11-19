@@ -1,10 +1,12 @@
-# GST credit note issued against a tax invoice when a refund reduces the value of the supply
-# (CGST Act s.34). Immutable once issued; corrections are made by issuing further documents.
+# GST credit note issued against a tax invoice when a refund reduces the value of the supply,
+# or when a cash-on-delivery order comes back undelivered (CGST Act s.34). Immutable once
+# issued; corrections are made by issuing further documents. A refund's note names its payment
+# and refund; an undelivered order's note has neither (CreditNoteIssuer).
 class CreditNote < ApplicationRecord
   belongs_to :organization, foreign_key: :org_id
   belongs_to :order
-  belongs_to :payment
-  belongs_to :refund_operation
+  belongs_to :payment, optional: true
+  belongs_to :refund_operation, optional: true
 
   validates :credit_note_number, :fiscal_year, :issued_at, :original_invoice_number, presence: true
   validates :amount, numericality: { greater_than: 0 }

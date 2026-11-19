@@ -9,6 +9,10 @@ Tracking number:  <%= @order.tracking_number %>
 <% if @order.tracking_url.present? -%>
 Track it:         <%= @order.tracking_url %>
 <% end -%>
+<% if @order.amount_due_on_delivery.positive? -%>
+
+Cash on delivery: please keep <%= inr(@order.amount_due_on_delivery) %> ready to pay the courier.
+<% end -%>
 
 <%= render "emails/items", lines: @order_lines, show_prices: false, heading: "In this shipment" %>
 <%= render "emails/address", order: @order %>

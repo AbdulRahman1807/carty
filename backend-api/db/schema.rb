@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_19_100000) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_19_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -250,8 +250,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_19_100000) do
   create_table "credit_notes", force: :cascade do |t|
     t.bigint "org_id", null: false
     t.bigint "order_id", null: false
-    t.bigint "payment_id", null: false
-    t.bigint "refund_operation_id", null: false
+    t.bigint "payment_id"
+    t.bigint "refund_operation_id"
     t.string "credit_note_number", null: false
     t.string "fiscal_year", null: false
     t.datetime "issued_at", null: false
@@ -273,6 +273,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_19_100000) do
     t.index ["org_id", "credit_note_number"], name: "index_credit_notes_on_org_id_and_credit_note_number", unique: true
     t.index ["payment_id"], name: "index_credit_notes_on_payment_id"
     t.index ["refund_operation_id"], name: "index_credit_notes_on_refund_operation_id", unique: true
+    t.check_constraint "(payment_id IS NULL) = (refund_operation_id IS NULL)", name: "check_credit_notes_refund_has_payment"
     t.check_constraint "amount > 0::numeric AND taxable_value >= 0::numeric AND tax_amount >= 0::numeric", name: "check_credit_notes_amounts"
   end
 
@@ -413,7 +414,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_19_100000) do
     t.decimal "shipping_fee", precision: 12, scale: 2, default: "0.0"
     t.decimal "total", precision: 12, scale: 2, default: "0.0"
     t.string "payment_status", default: "unpaid"
-    t.string "payment_method"
+    t.string "payment_method", default: "online", null: false
     t.text "shipping_address"
     t.text "billing_address"
     t.datetime "created_at", null: false
@@ -442,6 +443,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_19_100000) do
     t.index ["tracking_number"], name: "index_orders_on_tracking_number"
     t.index ["user_id", "status"], name: "index_orders_on_user_id_and_status"
     t.check_constraint "discount >= 0::numeric", name: "check_orders_discount_non_negative"
+    t.check_constraint "payment_method::text = ANY (ARRAY['online'::character varying, 'cash_on_delivery'::character varying]::text[])", name: "check_orders_payment_method"
     t.check_constraint "shipping_fee >= 0::numeric", name: "check_orders_shipping_fee_non_negative"
     t.check_constraint "subtotal >= 0::numeric", name: "check_orders_subtotal_non_negative"
     t.check_constraint "tax >= 0::numeric", name: "check_orders_tax_non_negative"
@@ -478,7 +480,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_19_100000) do
 
   create_table "payments", force: :cascade do |t|
     t.bigint "order_id", null: false
-    t.string "provider"
+    t.string "provider", default: "razorpay", null: false
     t.string "payment_reference"
     t.decimal "amount", precision: 12, scale: 2, null: false
     t.string "currency", default: "INR"
@@ -500,6 +502,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_19_100000) do
     t.index ["requires_manual_review"], name: "index_payments_on_requires_manual_review", where: "(requires_manual_review = true)"
     t.index ["status", "last_refund_audited_at"], name: "index_payments_on_refund_audit_rotation", where: "((status)::text = ANY ((ARRAY['completed'::character varying, 'partially_refunded'::character varying, 'refunded'::character varying])::text[]))"
     t.check_constraint "amount > 0::numeric", name: "check_payments_amount_positive"
+    t.check_constraint "provider::text = ANY (ARRAY['razorpay'::character varying, 'cash_on_delivery'::character varying]::text[])", name: "check_payments_provider"
   end
 
   create_table "product_attributes", force: :cascade do |t|
@@ -613,6 +616,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_19_100000) do
     t.decimal "discrepancy_amount", precision: 12, scale: 2
     t.boolean "requires_manual_review", default: false, null: false
     t.text "manual_review_reason"
+    t.string "refund_method", default: "razorpay", null: false
+    t.string "external_reference"
     t.index ["financial_discrepancy"], name: "index_refund_operations_on_discrepancy", where: "(financial_discrepancy = true)"
     t.index ["gateway_refund_id"], name: "index_refund_operations_on_gateway_refund_id"
     t.index ["gateway_refund_id"], name: "index_refund_operations_on_unique_gateway_refund_id", unique: true, where: "(gateway_refund_id IS NOT NULL)"
@@ -622,6 +627,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_19_100000) do
     t.index ["requires_manual_review"], name: "index_refund_operations_on_manual_review", where: "(requires_manual_review = true)"
     t.index ["status", "claim_expires_at", "next_reconciliation_at"], name: "index_refund_operations_on_claim_poll", where: "((status)::text = ANY ((ARRAY['submitted'::character varying, 'reconciliation_needed'::character varying, 'rate_limited'::character varying])::text[]))"
     t.index ["status"], name: "index_refund_operations_on_status"
+    t.check_constraint "refund_method::text = ANY (ARRAY['razorpay'::character varying, 'upi'::character varying, 'bank_transfer'::character varying, 'cash'::character varying]::text[])", name: "check_refund_operations_refund_method"
   end
 
   create_table "reviews", force: :cascade do |t|

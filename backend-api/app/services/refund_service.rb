@@ -22,6 +22,14 @@ class RefundService
       raise RefundError, "Idempotency key is required to initiate a refund"
     end
 
+    if payment.cash?
+      return {
+        success: false,
+        error: "This payment was collected in cash on delivery, so it can't be refunded through Razorpay. Refund the customer by UPI or bank transfer and record it.",
+        status_code: :unprocessable_entity,
+      }
+    end
+
     refund_op = nil
 
     # PHASE 1: Durable local intent & reservation under strict global lock order (Order first, then Payment)
@@ -294,6 +302,76 @@ class RefundService
         error: "Refund returned ambiguous status: #{gateway_status}. Marked for reconciliation.",
         status_code: :service_unavailable,
       }
+    end
+  end
+
+  # Records a refund the store paid the customer itself, for a payment collected in cash on
+  # delivery (Razorpay never had the money). The store sends it by UPI, bank transfer or cash
+  # and records how, with the transfer's reference. The refund is settled at once, with the same
+  # balance checks, credit note, order and payment status, timeline entry and customer email as
+  # a Razorpay refund, all in one transaction under the order and payment row locks.
+  def self.record_manual_refund(payment:, amount:, refund_method:, reference: nil, reason: nil, actor: nil, idempotency_key:, log_activity: false)
+    raise RefundError, "Payment is required" unless payment
+    raise RefundError, "Idempotency key is required to record a refund" if idempotency_key.blank?
+
+    unless payment.cash?
+      return { success: false, error: "Only a payment collected in cash on delivery is refunded by hand", status_code: :unprocessable_entity }
+    end
+    unless RefundOperation::MANUAL_REFUND_METHODS.include?(refund_method.to_s)
+      return { success: false, error: "Say how the customer was refunded: UPI, bank transfer or cash", status_code: :unprocessable_entity }
+    end
+
+    reference = reference.to_s.strip.presence
+    if reference && reference.length > 100
+      return { success: false, error: "Reference is too long (maximum 100 characters)", status_code: :unprocessable_entity }
+    end
+
+    order = payment.order
+    amount = BigDecimal(amount.to_s).round(2, BigDecimal::ROUND_HALF_UP)
+
+    ActiveRecord::Base.transaction do
+      order.with_lock do
+        payment.with_lock do
+          existing_op = payment.refund_operations.find_by(idempotency_key: idempotency_key)
+          if existing_op
+            return { success: true, refund_operation: existing_op, payment: payment, order: order, is_reused: true, status_code: :ok } if existing_op.processed?
+
+            return { success: false, error: "Refund #{idempotency_key} was already recorded and is #{existing_op.status.humanize(capitalize: false)}", status_code: :conflict }
+          end
+
+          if payment.financial_discrepancy? || payment.refund_operations.exists?(financial_discrepancy: true)
+            return { success: false, error: "This payment has a refund discrepancy the store owner must resolve first", status_code: :unprocessable_entity }
+          end
+          unless payment.status.in?(%w[completed partially_refunded])
+            return { success: false, error: "Only completed payments can be refunded (current status: #{payment.status})", status_code: :unprocessable_entity }
+          end
+          return { success: false, error: "Refund amount must be greater than zero", status_code: :unprocessable_entity } unless amount.positive?
+
+          available = payment.remaining_refundable_amount
+          if amount > available
+            return { success: false, error: "Refund amount (#{Inr.format(amount)}) exceeds what's left to refund (#{Inr.format(available)})", status_code: :unprocessable_entity }
+          end
+
+          refund_op = payment.refund_operations.create!(
+            amount: amount, currency: payment.currency, status: "requested", idempotency_key: idempotency_key,
+            requested_by: actor, reason: reason, refund_method: refund_method.to_s, external_reference: reference
+          )
+          if log_activity
+            ActivityEvent.record!(
+              action: "payment.refund_recorded", actor: actor, subject: payment, store: order.organization,
+              metadata: { amount: ActivityEvent.money(amount), refund_method: refund_method.to_s, reference: reference,
+                          reason: reason.presence, order_number: order.order_number, refund_operation_id: refund_op.id, }.compact
+            )
+          end
+
+          apply_refund_success!(
+            refund_op: refund_op, gateway_refund_id: nil,
+            gateway_response: { "refund_method" => refund_method.to_s, "reference" => reference }.compact,
+            actor: actor, reason: reason
+          )
+          { success: true, refund_operation: refund_op.reload, payment: payment.reload, order: order.reload, is_reused: false, status: "processed", status_code: :ok }
+        end
+      end
     end
   end
 

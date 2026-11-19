@@ -45,9 +45,10 @@ class OrderCancellationService
       end
 
       from_status = order.status
-      # Only orders the customer was told were confirmed (an invoice is issued on payment) get a
-      # cancellation email; an unpaid checkout that is abandoned or expires stays silent.
-      customer_was_told_confirmed = order.invoice_number.present?
+      # Only orders the customer was told were confirmed (paid online, or placed as cash on
+      # delivery) get a cancellation email; an unpaid checkout that is abandoned or expires stays
+      # silent.
+      customer_was_told_confirmed = from_status != "pending"
 
       # 3. Release inventory and reserved coupon capacity (strictly once via inventory_released lock)
       order.release_inventory!

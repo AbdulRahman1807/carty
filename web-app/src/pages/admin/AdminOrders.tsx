@@ -191,7 +191,11 @@ export default function AdminOrders() {
                 onSave={async (payload, customerName) => {
                     try {
                         const order = await createMutation.mutateAsync(payload);
-                        toast.success(`Order ${order?.order_number ?? ""} created. ${customerName} has been emailed a link to pay.`);
+                        toast.success(
+                            order?.payment_method === "cash_on_delivery"
+                                ? `Order ${order.order_number} created and confirmed: cash on delivery.`
+                                : `Order ${order?.order_number ?? ""} created. ${customerName} has been emailed a link to pay.`,
+                        );
                         setIsAddOpen(false);
                         setPage(1);
                     } catch (error: unknown) {

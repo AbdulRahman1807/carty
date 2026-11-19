@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Order, RefundOperation, type StatusChange } from "../../api/order";
+import { useEffect, useState } from "react";
+import OrderAPI, { MANUAL_REFUND_METHODS, Order, RefundOperation, type Courier, type StatusChange } from "../../api/order";
 import { AdminRefundAPI } from "../../api/adminRefund";
 import Button from "../ui/Button";
 import {
@@ -12,6 +12,8 @@ import {
     RefreshCw,
     ShieldAlert,
     ArrowDownCircle,
+    Banknote,
+    Undo2,
 } from "lucide-react";
 import { toast } from "react-toastify/unstyled";
 import { includedGstNote, isTaxInclusive } from "../../utils/tax";
@@ -20,6 +22,10 @@ import OrderReturnsPanel from "./OrderReturnsPanel";
 import { useAuth } from "../../contexts/AuthContext";
 import { formatMoney, toPaise } from "../../lib/money";
 import ConfirmDialog from "../ui/ConfirmDialog";
+import { apiErrorMessage } from "../../utils/apiError";
+
+/** The ship form's courier choice when the courier isn't in the store's list. */
+const OTHER_COURIER = "__other__";
 
 interface Props {
     order: Order;
@@ -48,16 +54,56 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
     const awaitingPaymentReview = order?.status === "payment_requires_review";
     const nextStatuses = (order?.next_statuses ?? []).filter((status) => ACTIONS[status]);
 
-    const [shipping, setShipping] = useState<{ carrier_name: string; tracking_number: string; tracking_url: string } | null>(null);
+    const [shipping, setShipping] = useState<{ courier: string; carrier_name: string; tracking_number: string; tracking_url: string } | null>(null);
+    const [couriers, setCouriers] = useState<Courier[]>([]);
     const [cancelling, setCancelling] = useState(false);
+    const [confirmingCashDelivery, setConfirmingCashDelivery] = useState(false);
+    const [returning, setReturning] = useState<{ reason: string; restock: boolean } | null>(null);
+    const [savingReturn, setSavingReturn] = useState(false);
+    const isCashOnDelivery = order?.payment_method === "cash_on_delivery";
+    const amountDueOnDelivery = toPaise(order?.amount_due_on_delivery) > 0 ? order?.amount_due_on_delivery : null;
+    // Collected in cash, so returns are refunded by the team itself (not through Razorpay).
+    const paidInCash = Boolean(order?.payments?.some((p) => p.provider === "cash_on_delivery" && p.status !== "pending"));
+
+    // The couriers offered by the ship form (loaded once, when it first opens).
+    useEffect(() => {
+        if (!shipping || couriers.length > 0) return;
+        OrderAPI.couriers()
+            .then((res) => setCouriers(res.data ?? []))
+            .catch(() => setCouriers([]));
+    }, [shipping, couriers.length]);
+
+    const selectedCourier = couriers.find((c) => c.name === shipping?.courier);
 
     const choose = (status: string) => {
         if (status === "shipped") {
-            setShipping({ carrier_name: order?.carrier_name ?? "", tracking_number: order?.tracking_number ?? "", tracking_url: order?.tracking_url ?? "" });
+            setShipping({
+                courier: order?.carrier_name ? order.carrier_name : "",
+                carrier_name: order?.carrier_name ?? "",
+                tracking_number: order?.tracking_number ?? "",
+                tracking_url: order?.tracking_url ?? "",
+            });
         } else if (status === "cancelled") {
             setCancelling(true);
+        } else if (status === "delivered" && amountDueOnDelivery) {
+            setConfirmingCashDelivery(true);
         } else {
             onUpdateStatus({ status });
+        }
+    };
+
+    const saveReturnToOrigin = async () => {
+        if (!order || !returning) return;
+        setSavingReturn(true);
+        try {
+            await OrderAPI.returnToOrigin(order.id, { reason: returning.reason.trim() || undefined, restock: returning.restock });
+            toast.success(`Order ${order.order_number} marked as returned by the courier`);
+            setReturning(null);
+            onChanged?.();
+        } catch (err) {
+            toast.error(apiErrorMessage(err, "Could not record the returned parcel"));
+        } finally {
+            setSavingReturn(false);
         }
     };
 
@@ -151,8 +197,14 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
                             : "N/A"}
                     </p>
                     <p className="text-xs text-neutral-500 capitalize mt-1">
-                        Status: <span className="font-semibold text-neutral-800">{order?.status?.replace(/_/g, " ")}</span> · Payment: <span className="font-semibold text-neutral-800">{order?.payment_status}</span>
+                        Status: <span className="font-semibold text-neutral-800">{order?.status?.replace(/_/g, " ")}</span> · Payment: <span className="font-semibold text-neutral-800">{order?.payment_status?.replace(/_/g, " ")}</span>
                     </p>
+                    {isCashOnDelivery && (
+                        <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-1 text-xs font-semibold text-emerald-800">
+                            <Banknote className="w-3.5 h-3.5" />
+                            Cash on delivery{amountDueOnDelivery ? `: collect ${formatMoney(amountDueOnDelivery, { showPaise: true })}` : ""}
+                        </p>
+                    )}
                 </div>
             </div>
 
@@ -166,7 +218,7 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
                         Only the store owner can resolve a payment review. You can still cancel the order, which refunds the customer.
                     </p>
                 )}
-                {nextStatuses.length === 0 ? (
+                {nextStatuses.length === 0 && !order?.can_return_to_origin ? (
                     <p className="text-sm text-neutral-500">
                         {order?.status === "pending"
                             ? "Waiting for the customer to pay. The order is confirmed when the payment arrives."
@@ -193,6 +245,50 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
                                 </button>
                             );
                         })}
+                        {order?.can_return_to_origin && (
+                            <button
+                                onClick={() => setReturning({ reason: "", restock: true })}
+                                disabled={isLoading}
+                                className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all border bg-white disabled:opacity-50 border-amber-200 text-amber-800 hover:bg-amber-50"
+                            >
+                                <Undo2 className="w-4 h-4" />
+                                Returned by courier
+                            </button>
+                        )}
+                    </div>
+                )}
+
+                {returning && (
+                    <div className="mt-4 rounded-xl border border-amber-200 bg-white p-4 space-y-3">
+                        <div>
+                            <p className="text-sm font-semibold text-neutral-900">The courier couldn't deliver this order (RTO)</p>
+                            <p className="text-xs text-neutral-500 mt-0.5">
+                                {isCashOnDelivery
+                                    ? "The order is cancelled. It was never paid, so there's nothing to refund; its tax invoice is reversed with a credit note."
+                                    : "The order is cancelled and the customer is refunded in full."}{" "}
+                                The customer is emailed.
+                            </p>
+                        </div>
+                        <input
+                            aria-label="Why it couldn't be delivered"
+                            placeholder="Why it couldn't be delivered (e.g. customer refused, not reachable)"
+                            maxLength={500}
+                            className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+                            value={returning.reason}
+                            onChange={(e) => setReturning({ ...returning, reason: e.target.value })}
+                        />
+                        <label className="flex items-center gap-2 text-sm text-neutral-700">
+                            <input
+                                type="checkbox"
+                                checked={returning.restock}
+                                onChange={(e) => setReturning({ ...returning, restock: e.target.checked })}
+                            />
+                            Put the items back in stock
+                        </label>
+                        <div className="flex justify-end gap-2">
+                            <Button size="sm" variant="outline" onClick={() => setReturning(null)} disabled={savingReturn}>Back</Button>
+                            <Button size="sm" isLoading={savingReturn} onClick={saveReturnToOrigin}>Mark returned</Button>
+                        </div>
                     </div>
                 )}
 
@@ -200,10 +296,44 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
                     <div className="mt-4 rounded-xl border border-neutral-200 bg-white p-4 space-y-3">
                         <p className="text-sm font-semibold text-neutral-900">Shipping details (emailed to the customer)</p>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <input aria-label="Carrier" placeholder="Carrier (e.g. Delhivery)" className="rounded-lg border border-neutral-300 px-3 py-2 text-sm" value={shipping.carrier_name} onChange={(e) => setShipping({ ...shipping, carrier_name: e.target.value })} />
-                            <input aria-label="Tracking number" placeholder="Tracking number" className="rounded-lg border border-neutral-300 px-3 py-2 text-sm" value={shipping.tracking_number} onChange={(e) => setShipping({ ...shipping, tracking_number: e.target.value })} />
-                            <input aria-label="Tracking link" placeholder="Tracking link (optional)" className="rounded-lg border border-neutral-300 px-3 py-2 text-sm" value={shipping.tracking_url} onChange={(e) => setShipping({ ...shipping, tracking_url: e.target.value })} />
+                            <select
+                                aria-label="Courier"
+                                className="rounded-lg border border-neutral-300 px-3 py-2 text-sm bg-white"
+                                value={
+                                    couriers.some((c) => c.name === shipping.courier) || shipping.courier === ""
+                                        ? shipping.courier
+                                        : OTHER_COURIER
+                                }
+                                onChange={(e) => {
+                                    const value = e.target.value;
+                                    setShipping({
+                                        ...shipping,
+                                        courier: value === OTHER_COURIER ? OTHER_COURIER : value,
+                                        carrier_name: value === OTHER_COURIER ? "" : value,
+                                        tracking_url: "",
+                                    });
+                                }}
+                            >
+                                <option value="" disabled>Choose the courier</option>
+                                {couriers.map((c) => (
+                                    <option key={c.code} value={c.name}>{c.name}</option>
+                                ))}
+                                <option value={OTHER_COURIER}>Other courier</option>
+                            </select>
+                            <input aria-label="Tracking number" placeholder="Tracking (AWB) number" className="rounded-lg border border-neutral-300 px-3 py-2 text-sm" value={shipping.tracking_number} onChange={(e) => setShipping({ ...shipping, tracking_number: e.target.value })} />
+                            {selectedCourier ? (
+                                <p className="text-xs text-neutral-500 self-center">
+                                    {selectedCourier.links_to_shipment
+                                        ? "The tracking link is made from the number."
+                                        : `The link opens ${selectedCourier.name}'s tracking page, where the customer enters the number.`}
+                                </p>
+                            ) : (
+                                <input aria-label="Tracking link" placeholder="Tracking link (optional)" className="rounded-lg border border-neutral-300 px-3 py-2 text-sm" value={shipping.tracking_url} onChange={(e) => setShipping({ ...shipping, tracking_url: e.target.value })} />
+                            )}
                         </div>
+                        {!selectedCourier && shipping.courier !== "" && (
+                            <input aria-label="Courier name" placeholder="Courier name" className="w-full sm:w-1/3 rounded-lg border border-neutral-300 px-3 py-2 text-sm" value={shipping.carrier_name} onChange={(e) => setShipping({ ...shipping, carrier_name: e.target.value })} />
+                        )}
                         <div className="flex justify-end gap-2">
                             <Button size="sm" variant="outline" onClick={() => setShipping(null)} disabled={isLoading}>Back</Button>
                             <Button
@@ -215,7 +345,8 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
                                         status: "shipped",
                                         carrier_name: shipping.carrier_name.trim(),
                                         tracking_number: shipping.tracking_number.trim(),
-                                        tracking_url: shipping.tracking_url.trim() || undefined,
+                                        // A listed courier's link is built by the server from the number.
+                                        tracking_url: selectedCourier ? undefined : shipping.tracking_url.trim() || undefined,
                                     });
                                     setShipping(null);
                                 }}
@@ -225,6 +356,21 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
                         </div>
                     </div>
                 )}
+
+                <ConfirmDialog
+                    isOpen={confirmingCashDelivery}
+                    onClose={() => setConfirmingCashDelivery(false)}
+                    onConfirm={() => {
+                        onUpdateStatus({ status: "delivered" });
+                        setConfirmingCashDelivery(false);
+                    }}
+                    title={`Mark ${order?.order_number ?? ""} delivered?`}
+                    message={`This records that the courier collected ${formatMoney(amountDueOnDelivery, { showPaise: true })} in cash, and marks the order paid.`}
+                    confirmText="Delivered, cash collected"
+                    cancelText="Back"
+                    variant="info"
+                    isLoading={isLoading}
+                />
 
                 <ConfirmDialog
                     isOpen={cancelling}
@@ -372,14 +518,16 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
                             Payment Status
                         </p>
                         <p className="font-bold text-neutral-900 capitalize">
-                            {order?.payment_status?.replace("_", " ") ?? "unpaid"}
+                            {amountDueOnDelivery
+                                ? `Cash on delivery: ${formatMoney(amountDueOnDelivery, { showPaise: true })} to collect`
+                                : `${order?.payment_status?.replace("_", " ") ?? "unpaid"}${isCashOnDelivery ? " (cash on delivery)" : ""}`}
                         </p>
                     </div>
                 </div>
 
             </div>
 
-            <OrderReturnsPanel returns={order?.order_returns ?? []} onChanged={() => onChanged?.()} />
+            <OrderReturnsPanel returns={order?.order_returns ?? []} onChanged={() => onChanged?.()} paidInCash={paidInCash} />
 
             {/* Refund Ledger & Reconciliation Section */}
             <div className="space-y-4">
@@ -434,6 +582,12 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
                                         {refund.gateway_refund_id && (
                                             <span className="font-mono">Gateway: {refund.gateway_refund_id}</span>
                                         )}
+                                        {refund.refund_method && refund.refund_method !== "razorpay" && (
+                                            <span>
+                                                Paid by the store: {MANUAL_REFUND_METHODS.find((m) => m.value === refund.refund_method)?.label ?? refund.refund_method}
+                                                {refund.external_reference ? <span className="font-mono"> · Ref {refund.external_reference}</span> : null}
+                                            </span>
+                                        )}
                                         {refund.created_at && (
                                             <span>{new Date(refund.created_at).toLocaleString()}</span>
                                         )}
@@ -445,7 +599,7 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
                                     )}
                                 </div>
 
-                                {isOwner && (
+                                {isOwner && refund.refund_method !== "upi" && refund.refund_method !== "bank_transfer" && refund.refund_method !== "cash" && (
                                 <div className="shrink-0 flex items-center gap-2">
                                     <Button
                                         size="sm"

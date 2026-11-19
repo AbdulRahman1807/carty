@@ -17,6 +17,7 @@ module Api
         # Filters
         scope = scope.where(status: params[:status]) if params[:status].present?
         scope = scope.where(payment_status: params[:payment_status]) if params[:payment_status].present?
+        scope = scope.where(payment_method: params[:payment_method]) if params[:payment_method].present?
 
         if params[:search].present?
           term = "%#{params[:search].to_s.strip}%"
@@ -138,6 +139,10 @@ module Api
             user: current_user,
             organization: org
           )
+          # Whether this order may be paid in cash on delivery (checkout offers it only then).
+          quote[:cash_on_delivery] = CashOnDelivery.availability(
+            organization: org, total: quote[:total], address: shipping_addr.presence
+          ).as_json
           render_success(quote)
         rescue PricingService::PricingError => e
           render_error("common.operation_failed", e.message, :unprocessable_entity)
@@ -172,12 +177,14 @@ module Api
           shipping_address: shipping_addr,
           coupon_code: params[:coupon_code].presence || order_params[:coupon_code].presence,
           expected_total: order_params[:expected_total].presence || params[:expected_total].presence,
-          require_contact_email: current_user.nil?
+          require_contact_email: current_user.nil?,
+          actor: current_user
         )
         return handle_response(@order, nil, nil, placement.status) unless placement.placed?
 
-        # The cart is NOT cleared here: payment may still fail or be abandoned. Purchased
-        # items leave the cart when the payment is confirmed (PaymentConfirmation).
+        # The cart is NOT cleared here for an online order: payment may still fail or be
+        # abandoned. Purchased items leave the cart when the payment is confirmed
+        # (PaymentConfirmation), or, for cash on delivery, once the order is placed.
         rendered_order = OrderBlueprint.render_as_json(@order)
         @order.raw_guest_token = nil
         render_success(rendered_order, "common.created", nil, :created)
@@ -292,6 +299,22 @@ module Api
         begin
           OrderFulfillmentService.deliver!(@order, actor: current_user, notes: params[:notes])
           render_success(OrderBlueprint.render_as_json(@order.reload, view: :admin), "order_delivered")
+        rescue OrderFulfillmentService::FulfillmentError => e
+          render_error("common.operation_failed", e.message, e.status_code)
+        end
+      end
+
+      # PATCH /api/v1/orders/:id/return_to_origin
+      # { reason, restock (default true) }: the courier couldn't deliver and brought it back.
+      def return_to_origin
+        unless current_user&.store_team? && @order.org_id == current_user.org_id
+          return render_error("common.forbidden", "Store team access required", :forbidden)
+        end
+
+        restock = params[:restock].nil? ? true : ActiveModel::Type::Boolean.new.cast(params[:restock])
+        begin
+          OrderFulfillmentService.return_to_origin!(@order, actor: current_user, reason: params[:reason], restock: restock)
+          render_success(OrderBlueprint.render_as_json(@order.reload, view: :admin), "common.updated")
         rescue OrderFulfillmentService::FulfillmentError => e
           render_error("common.operation_failed", e.message, e.status_code)
         end
@@ -451,6 +474,7 @@ module Api
             :coupon_code,
             :address_id,
             :expected_total,
+            :payment_method,
             shipping_address: %i[full_name email phone address address_line_1 address_line_2 landmark city state zip_code postal_code country]
           )
         else

@@ -51,6 +51,9 @@ export interface OrderDetail {
   order_number: string;
   status: string;
   payment_status: string;
+  payment_method?: 'online' | 'cash_on_delivery';
+  /** What the courier collects at the door (zero unless an unpaid cash-on-delivery order). */
+  amount_due_on_delivery?: Money;
   subtotal: number | string;
   discount: number | string;
   tax: number | string;
@@ -152,7 +155,11 @@ export default function OrderConfirmation() {
   // confirms), the items it bought leave the cart. Guarded per order number, so re-opening an
   // old receipt never removes items the customer has added again since.
   const { removePurchasedItems } = useCart();
-  const paidOrderNumber = order?.payment_status === 'paid' ? order.order_number : null;
+  // A cash-on-delivery order is confirmed (and its items taken from the cart) when it is placed.
+  const paidOrderNumber =
+    order && (order.payment_status === 'paid' || (order.payment_method === 'cash_on_delivery' && order.status !== 'cancelled'))
+      ? order.order_number
+      : null;
   useEffect(() => {
     if (!paidOrderNumber || !order) return;
     void removePurchasedItems(
@@ -374,8 +381,12 @@ export default function OrderConfirmation() {
   }
 
   const isPaid = order.payment_status === 'paid';
-  const isUnpaid = order.payment_status === 'unpaid';
   const isCancelled = order.status === 'cancelled';
+  const isCashOnDelivery = order.payment_method === 'cash_on_delivery';
+  // Confirmed and waiting for the courier to collect the total.
+  const awaitingCashOnDelivery = isCashOnDelivery && order.payment_status === 'unpaid' && !isCancelled;
+  // An online order still waiting for its payment.
+  const isUnpaid = order.payment_status === 'unpaid' && !isCashOnDelivery;
   const isRequiresReview = order.status === 'payment_requires_review';
 
   return (
@@ -390,7 +401,7 @@ export default function OrderConfirmation() {
 
           {/* Icon Badge */}
           <div className="inline-flex items-center justify-center mb-4">
-            {isPaid ? (
+            {isPaid || awaitingCashOnDelivery ? (
               <div className="w-16 h-16 sm:w-20 sm:h-20 bg-emerald-50 text-emerald-600 rounded-3xl flex items-center justify-center ring-8 ring-emerald-50/60 shadow-sm animate-in zoom-in-90 duration-300">
                 <CheckCircle2 className="w-9 h-9 sm:w-11 sm:h-11 stroke-[2]" />
               </div>
@@ -410,7 +421,7 @@ export default function OrderConfirmation() {
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 font-['Outfit'] tracking-tight mb-2">
-            {isPaid
+            {isPaid || awaitingCashOnDelivery
               ? 'Thank You! Order Confirmed'
               : isCancelled
               ? 'Order Cancelled'
@@ -420,7 +431,9 @@ export default function OrderConfirmation() {
           </h1>
 
           <p className="text-sm sm:text-base text-neutral-600 max-w-lg mx-auto mb-6">
-            {isPaid
+            {awaitingCashOnDelivery
+              ? `We are preparing your shipment. Please keep ${formatPrice(order.amount_due_on_delivery ?? order.total)} ready to pay the courier in cash when it arrives.`
+              : isPaid
               ? 'Your payment was successfully received and verified. We are preparing your shipment.'
               : isCancelled
               ? 'This order has been cancelled and inventory released.'
@@ -457,7 +470,7 @@ export default function OrderConfirmation() {
             <div className="w-1 h-1 rounded-full bg-neutral-300 hidden sm:block" />
             <div className="flex items-center gap-1.5 text-xs text-neutral-500">
               <span>Payment:</span>
-              {getPaymentStatusBadge(order.payment_status)}
+              {awaitingCashOnDelivery ? <Badge variant="secondary" withDot>Cash on delivery</Badge> : getPaymentStatusBadge(order.payment_status)}
             </div>
             <div className="w-1 h-1 rounded-full bg-neutral-300 hidden sm:block" />
             <div className="text-xs text-neutral-500">
@@ -608,7 +621,9 @@ export default function OrderConfirmation() {
                 </div>
 
                 <div className="pt-3 border-t border-neutral-200 flex justify-between items-baseline">
-                  <span className="text-base font-bold text-neutral-900 font-['Outfit']">Total Paid / Payable</span>
+                  <span className="text-base font-bold text-neutral-900 font-['Outfit']">
+                    {awaitingCashOnDelivery ? 'To pay on delivery' : isCashOnDelivery ? 'Total (cash on delivery)' : 'Total Paid / Payable'}
+                  </span>
                   <span className="text-xl sm:text-2xl font-extrabold text-neutral-900 font-['Outfit']">
                     {formatPrice(order.total)}
                   </span>

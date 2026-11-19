@@ -3,7 +3,9 @@
 
   <p style="font-size: 16px; line-height: 1.5;">Hello <strong><%= @customer_name %></strong>,</p>
   <p style="font-size: 15px; line-height: 1.5; color: #334155;">
-    <% if @cancelled_by_customer %>
+    <% if @undelivered %>
+      The courier couldn't deliver order <strong><%= @order.order_number %></strong> and returned it to us, so we've cancelled it.
+    <% elsif @cancelled_by_customer %>
       As you requested, order <strong><%= @order.order_number %></strong> has been cancelled.
     <% else %>
       We're sorry: we've had to cancel order <strong><%= @order.order_number %></strong>.

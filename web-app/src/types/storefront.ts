@@ -85,6 +85,10 @@ export interface StorefrontPolicies {
   /** GST rate as a fraction ("0.18"). */
   tax_rate?: string | number;
   prices_include_tax?: boolean;
+  /** The store offers cash on delivery (Settings › Payments). */
+  cash_on_delivery?: boolean;
+  /** The largest order total sent cash on delivery; absent for no limit. */
+  cod_max_order_value?: Money | null;
 }
 
 export interface StorefrontConfig {
@@ -153,6 +157,9 @@ export interface StorefrontAdminResponse {
     credit_note_prefix?: string;
     return_window_days: number;
     order_notification_emails?: string[];
+    cod_enabled?: boolean | string;
+    /** Largest order total sent cash on delivery; empty for no limit. */
+    cod_max_order_value?: Money | null;
   };
   tax_registration?: TaxRegistration;
 }

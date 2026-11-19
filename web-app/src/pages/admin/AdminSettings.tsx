@@ -47,7 +47,7 @@ const TABS: { id: SettingsTab; label: string; icon: typeof Store }[] = [
   { id: 'activity', label: 'Activity', icon: History },
   { id: 'status', label: 'Store status', icon: Radio },
 ];
-const EDITABLE_TABS: SettingsTab[] = ['store', 'legal', 'shipping'];
+const EDITABLE_TABS: SettingsTab[] = ['store', 'legal', 'shipping', 'payments'];
 
 
 // The official GST rates (the server accepts only these).
@@ -127,6 +127,9 @@ export default function AdminSettings() {
     invoice_prefix: 'INV',
     credit_note_prefix: 'CN',
     return_window_days: 14,
+    cod_enabled: false,
+    // Rupees as typed; empty means no limit.
+    cod_max_order_value: '',
   });
 
   // Staff who get new-order, payment-review and return emails, edited as one comma-separated field.
@@ -187,6 +190,10 @@ export default function AdminSettings() {
             invoice_prefix: adminConfig.business_settings.invoice_prefix || 'INV',
             credit_note_prefix: adminConfig.business_settings.credit_note_prefix || 'CN',
             return_window_days: Number(adminConfig.business_settings.return_window_days ?? 14),
+            cod_enabled: [true, 'true'].includes(adminConfig.business_settings.cod_enabled as boolean | string),
+            cod_max_order_value: adminConfig.business_settings.cod_max_order_value
+              ? String(adminConfig.business_settings.cod_max_order_value)
+              : '',
           });
           setNotificationEmails((adminConfig.business_settings.order_notification_emails || []).join(', '));
         }
@@ -256,7 +263,11 @@ export default function AdminSettings() {
             },
           },
         },
-        business_settings: { ...businessSettings, order_notification_emails: parseEmailList(notificationEmails) },
+        business_settings: {
+          ...businessSettings,
+          cod_max_order_value: businessSettings.cod_max_order_value.trim(),
+          order_notification_emails: parseEmailList(notificationEmails),
+        },
       };
 
       const updated = await storefrontApi.updateAdminConfig(payload);
@@ -914,8 +925,43 @@ export default function AdminSettings() {
         </div>
       )}
 
-      {/* ── Payments (read-only status; keys are deployment configuration) ── */}
-      {activeTab === 'payments' && <AdminPaymentSettings embedded />}
+      {/* ── Payments: cash on delivery, and the read-only Razorpay status (keys are deployment configuration) ── */}
+      {activeTab === 'payments' && (
+        <div className="space-y-8">
+          <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 space-y-5">
+            <div className="border-b pb-3">
+              <h2 className="text-lg font-bold text-neutral-900">Cash on delivery</h2>
+              <p className="text-xs text-neutral-500 mt-1">
+                Customers pay the courier in cash when the parcel arrives. Orders are confirmed when they're placed, and
+                marked paid when you mark them delivered. If the courier brings a parcel back, mark it "Returned by courier"
+                on the order.
+              </p>
+            </div>
+            <label className="flex items-center gap-3 text-sm font-medium text-neutral-800">
+              <input
+                type="checkbox"
+                checked={businessSettings.cod_enabled}
+                onChange={(e) => setBusinessSettings({ ...businessSettings, cod_enabled: e.target.checked })}
+                className="h-4 w-4 rounded border-neutral-300"
+              />
+              Offer cash on delivery at checkout (deliveries in India)
+            </label>
+            <div className="max-w-xs">
+              <Input
+                type="number"
+                label="Largest cash-on-delivery order (₹)"
+                value={businessSettings.cod_max_order_value}
+                onChange={(e) => setBusinessSettings({ ...businessSettings, cod_max_order_value: e.target.value })}
+                min={1}
+                step={1}
+                disabled={!businessSettings.cod_enabled}
+                helperText="Orders above this must be paid online. Leave empty for no limit."
+              />
+            </div>
+          </div>
+          <AdminPaymentSettings embedded />
+        </div>
+      )}
 
       {/* ── Team: invite owners and staff ── */}
       {activeTab === 'team' && <TeamSettings />}

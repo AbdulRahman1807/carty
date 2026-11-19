@@ -6,6 +6,10 @@ class RefundOperation < ApplicationRecord
   has_many :reconciliation_anomalies, foreign_key: :existing_refund_operation_id, dependent: :restrict_with_exception, inverse_of: :existing_refund_operation
 
   STATUSES = %w[requested submitted processed failed reconciliation_needed rate_limited].freeze
+  # How the money went back: through Razorpay, or, for an order paid in cash on delivery, paid
+  # by the store itself and recorded with its reference (RefundService.record_manual_refund).
+  REFUND_METHODS = %w[razorpay upi bank_transfer cash].freeze
+  MANUAL_REFUND_METHODS = (REFUND_METHODS - ["razorpay"]).freeze
   # Every status before the refund is settled: each records what Razorpay last reported, and a
   # later observation (a webhook, the reconciliation poller, the refund audit) may move it on.
   UNSETTLED = %i[requested submitted rate_limited reconciliation_needed failed].freeze
@@ -47,6 +51,8 @@ class RefundOperation < ApplicationRecord
   validates :idempotency_key, presence: true, uniqueness: true
   validates :gateway_refund_id, uniqueness: true, allow_nil: true
   validates :status, inclusion: { in: STATUSES }
+  validates :refund_method, inclusion: { in: REFUND_METHODS }
+  validates :external_reference, length: { maximum: 100 }
   validates :observation_generation, numericality: { greater_than_or_equal_to: 0 }
   validates :reconciliation_attempts_count, numericality: { greater_than_or_equal_to: 0 }
 
@@ -59,6 +65,10 @@ class RefundOperation < ApplicationRecord
   }
   scope :requiring_manual_review, -> { where(requires_manual_review: true) }
   scope :with_financial_discrepancy, -> { where(financial_discrepancy: true) }
+
+  def manual?
+    refund_method != "razorpay"
+  end
 
   def mark_submitted!
     return false unless may_submit?

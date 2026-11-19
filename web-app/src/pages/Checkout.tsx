@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useCart } from '../contexts/CartContext';
 import { Link, useNavigate } from 'react-router';
-import { orderService } from '../services/orderService';
+import { orderService, type CashOnDeliveryAvailability, type PaymentMethod } from '../services/orderService';
 import { useAuth } from '../contexts/AuthContext';
 import { useStorefront } from '../contexts/StorefrontContext';
 import { toast } from 'react-toastify/unstyled';
 import {
   Truck, User, Mail, Home,
   CheckCircle2, ArrowRight, ArrowLeft, Sparkles,
-  AlertTriangle, Plus
+  AlertTriangle, Plus, Banknote, CreditCard
 } from 'lucide-react';
 import { ROUTES, getOrderConfirmationRoute } from '../config/routes.constants';
 import Input from '../components/ui/Input';
@@ -56,7 +56,9 @@ export default function Checkout() {
     logistics_tier?: string;
     estimated_delivery_days?: string;
     estimated_delivery_label?: string;
+    cash_on_delivery?: CashOnDeliveryAvailability;
   } | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('online');
   const [priceChangeNotice, setPriceChangeNotice] = useState<{
     oldTotalPaise: number;
     newTotalPaise: number;
@@ -411,6 +413,8 @@ export default function Checkout() {
       }
 
       setAuthoritativeQuote(quote);
+      // A new address or total can take cash on delivery off the table.
+      if (!quote.cash_on_delivery?.available) setPaymentMethod('online');
 
       // The cart was priced at the store's prices when it loaded; if the items now cost
       // something else, the customer confirms the new total. (A different shipping charge for
@@ -496,6 +500,7 @@ export default function Checkout() {
         order: {
           // The server prices the order itself and refuses it if the total differs from this.
           expected_total: paiseToDecimal(totalPaise),
+          payment_method: paymentMethod,
           address_id: selectedAddressId && !useNewAddress ? selectedAddressId : undefined,
           shipping_address: {
             full_name: shippingInfo.fullName.trim(),
@@ -539,10 +544,11 @@ export default function Checkout() {
           quantity: item.quantity,
         }));
         const goToConfirmation = (stateExtras: Record<string, any> = {}) => {
-          const moneyReceived = Boolean(
-            stateExtras.paymentSuccess || stateExtras.paymentProcessing || stateExtras.paymentReview
+          // A cash-on-delivery order is confirmed when placed, like a paid one.
+          const orderConfirmed = Boolean(
+            stateExtras.paymentSuccess || stateExtras.paymentProcessing || stateExtras.paymentReview || stateExtras.cashOnDelivery
           );
-          if (moneyReceived) {
+          if (orderConfirmed) {
             void removePurchasedItems(targetOrderNumber, purchasedItems);
           }
           navigate(getOrderConfirmationRoute(targetOrderNumber), {
@@ -554,6 +560,12 @@ export default function Checkout() {
             },
           });
         };
+
+        if (createdOrder.payment_method === 'cash_on_delivery') {
+          toast.success('Order confirmed! Pay in cash when it arrives.');
+          goToConfirmation({ cashOnDelivery: true });
+          return;
+        }
 
         // Step 1: Initiate Razorpay payment order
         const paymentRes = await PaymentAPI.createOrder(createdOrder.id, guestToken);
@@ -1104,6 +1116,60 @@ export default function Checkout() {
                         )}
                       </div>
                     </div>
+
+                    {/* Payment */}
+                    <fieldset>
+                      <legend className="text-sm font-bold text-gray-900 mb-2">Payment</legend>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${paymentMethod === 'online' ? 'border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-500' : 'border-gray-200 hover:border-indigo-300'}`}>
+                          <input
+                            type="radio"
+                            name="payment_method"
+                            value="online"
+                            checked={paymentMethod === 'online'}
+                            onChange={() => setPaymentMethod('online')}
+                            className="mt-1 accent-indigo-600"
+                          />
+                          <span>
+                            <span className="flex items-center gap-1.5 text-sm font-semibold text-gray-900">
+                              <CreditCard className="w-4 h-4 text-indigo-600" /> Pay online
+                            </span>
+                            <span className="block text-xs text-gray-500 mt-0.5">UPI, cards, net banking or wallets, through Razorpay</span>
+                          </span>
+                        </label>
+                        {storefront?.policies?.cash_on_delivery && (
+                          <label
+                            className={`flex items-start gap-3 rounded-xl border p-4 transition-colors ${
+                              !authoritativeQuote?.cash_on_delivery?.available
+                                ? 'cursor-not-allowed border-gray-200 bg-gray-50 opacity-70'
+                                : paymentMethod === 'cash_on_delivery'
+                                  ? 'cursor-pointer border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-500'
+                                  : 'cursor-pointer border-gray-200 hover:border-indigo-300'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="payment_method"
+                              value="cash_on_delivery"
+                              checked={paymentMethod === 'cash_on_delivery'}
+                              disabled={!authoritativeQuote?.cash_on_delivery?.available}
+                              onChange={() => setPaymentMethod('cash_on_delivery')}
+                              className="mt-1 accent-indigo-600"
+                            />
+                            <span>
+                              <span className="flex items-center gap-1.5 text-sm font-semibold text-gray-900">
+                                <Banknote className="w-4 h-4 text-emerald-600" /> Cash on delivery
+                              </span>
+                              <span className="block text-xs text-gray-500 mt-0.5">
+                                {authoritativeQuote?.cash_on_delivery?.available
+                                  ? `Pay ${formatPaise(totalPaise, { showPaise: true })} in cash to the courier when it arrives`
+                                  : authoritativeQuote?.cash_on_delivery?.reason || 'Not available for this order'}
+                              </span>
+                            </span>
+                          </label>
+                        )}
+                      </div>
+                    </fieldset>
                   </div>
                 </div>
 
@@ -1180,7 +1246,11 @@ export default function Checkout() {
                   <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 flex-shrink-0" />
                   <div>
                     <p className="text-xs font-bold text-emerald-900">100% Secure Checkout</p>
-                    <p className="text-xs text-emerald-600">Encrypted payment via RBI-regulated Razorpay</p>
+                    <p className="text-xs text-emerald-600">
+                      {paymentMethod === 'cash_on_delivery'
+                        ? 'Nothing to pay now: the courier collects the total on delivery'
+                        : 'Encrypted payment via RBI-regulated Razorpay'}
+                    </p>
                   </div>
                 </div>
 
