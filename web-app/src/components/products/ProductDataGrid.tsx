@@ -3,6 +3,7 @@ import { Edit, Trash2, Package } from "lucide-react";
 import { firstImage, thumbnailUrl } from '../../utils/images';
 import { formatPaise, toPaise } from "../../lib/money";
 import type { Product } from "../../types/product";
+import { LOW_STOCK_THRESHOLD } from "../../constants";
 
 type Props = {
     rows: Product[];
@@ -172,7 +173,7 @@ export default function ProductDataGrid({
                 if (totalStock <= 0) {
                     badgeClass = "bg-red-100 text-red-700 border-red-200";
                     badgeText = "Out of Stock";
-                } else if (totalStock < 20) {
+                } else if (totalStock < LOW_STOCK_THRESHOLD) {
                     badgeClass = "bg-amber-100 text-amber-700 border-amber-200";
                     badgeText = `Low (${totalStock})`;
                 } else {

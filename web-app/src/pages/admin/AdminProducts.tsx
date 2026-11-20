@@ -22,6 +22,7 @@ import { productToFormValues, type ProductFormValues } from "../../components/pr
 import type { Product } from "../../types/product";
 import type { ProductPayload } from "../../services/productService";
 import { apiErrorMessage } from "../../utils/apiError";
+import { LOW_STOCK_THRESHOLD } from "../../constants";
 
 // The create form's starting values. A constant: the modal resets its draft whenever this
 // object changes, so a fresh literal on every render would wipe what's being typed.
@@ -126,7 +127,7 @@ export default function AdminProducts() {
   const activeProducts = products.filter((p) => p.status === "active").length;
   const lowStockProducts = products.filter((p) => {
     const stock = totalStock(p);
-    return stock > 0 && stock < 20;
+    return stock > 0 && stock < LOW_STOCK_THRESHOLD;
   }).length;
   const outOfStockProducts = products.filter((p) => totalStock(p) === 0).length;
 
