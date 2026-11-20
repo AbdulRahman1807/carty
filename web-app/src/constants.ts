@@ -16,6 +16,12 @@ export const BRAND_TAGLINE = 'Modern Fashion and Lifestyle';
 export const LOGO_PATH = '/logo.svg';
 export const LOGO_ALT = `${SHOP_NAME} Logo`;
 
+/**
+ * Admin Products: a product with fewer units than this in stock (across its variants), but
+ * some, counts as "low stock" on the summary card and its stock badge.
+ */
+export const LOW_STOCK_THRESHOLD = 20;
+
 // Storage keys
 export const STORAGE_KEYS = {
     AUTH_TOKEN: 'shophub_auth_token',
