@@ -1251,7 +1251,7 @@ export default function Checkout() {
                     <Link to={ROUTES.REFUND_POLICY} target="_blank" className="text-indigo-600 underline font-medium">Return Policy</Link>.
                   </p>
                   <p className="text-neutral-500">
-                    Pre-dispatch cancellation available without fees. Delivered orders include a 14-day return window.
+                    Pre-dispatch cancellation available without fees. Delivered orders include a {storefront?.policies?.return_window_days ?? 14}-day return window.
                   </p>
                 </div>
               </div>
