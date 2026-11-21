@@ -82,7 +82,7 @@ describe('LEGAL-01 — Legal & Consumer Policy Routes & Navigation', () => {
     assert.match(checkoutContent, /<Link\s+to=\{ROUTES\.SHIPPING_POLICY\}/);
     assert.match(checkoutContent, /<Link\s+to=\{ROUTES\.REFUND_POLICY\}/);
     assert.match(checkoutContent, /Pre-dispatch cancellation/);
-    assert.match(checkoutContent, /14-day return window/);
+    assert.match(checkoutContent, /\{storefront\?\.policies\?\.return_window_days \?\? 14\}-day return window/);
   });
 
   it('policy pages avoid fabricated fallback phone numbers or unconfigured personal credentials', () => {
