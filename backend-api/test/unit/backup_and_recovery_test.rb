@@ -446,8 +446,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
       check_b, _e, _s = Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", sentinel_db, "-t", "-A", "-c", "SELECT secret_token FROM sentinel_vault;")
       assert_equal "SENTINEL_IMMUTABLE_CANARY", check_b.strip, "Sentinel record must remain intact"
-    ensure
-      Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{sentinel_db};")
     end
   end
 
@@ -916,8 +914,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
       restored_file = File.join(dst_storage, "product_hero_blob.png")
       assert File.exist?(restored_file), "Restored storage file must exist"
       assert_equal expected_checksum, Digest::SHA256.file(restored_file).hexdigest, "Restored file checksum must match original"
-    ensure
-      Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{source_db}; DROP DATABASE IF EXISTS #{target_db};")
     end
   end
 
@@ -1325,8 +1321,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     puts "========================================================================\n"
 
     assert rto_seconds < 30.0, "RTO for isolated restoration drill must be under 30 seconds (actual: #{rto_seconds}s)"
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{drill_src_db}; DROP DATABASE IF EXISTS #{drill_target_db};")
   end
 
   test "s3_storage_provider check_connection role verification with stubbed client" do
@@ -1401,8 +1395,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     _out, err, status = Open3.capture3(env_restore, "bash", BACKUP_SCRIPT, "restore", empty_enc)
     assert_not status.success?, "Restore must fail closed when 0 tables are created"
     assert_match(/Database restore produced 0 tables in (staging|target) database/, err)
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{target_db};") if db
   end
 
   test "staged restore failure preserves pre-existing target database untouched" do
@@ -1463,8 +1455,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     chk, _, st = Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", target_db, "-t", "-A", "-c", "SELECT token FROM canary_vault;")
     assert st.success?, "Pre-existing target database must remain intact"
     assert_equal "CANARY_PRESERVED_ACROSS_FAILURE", chk.strip, "Canary data in target database must survive failed restore"
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{target_db}; DROP DATABASE IF EXISTS #{src_db};") if db
   end
 
   test "restore fails closed when active storage blobs in database are missing from disk" do
@@ -1524,8 +1514,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     _out, err, status = Open3.capture3(env_restore, "bash", BACKUP_SCRIPT, "restore", db_enc, storage_enc, manifest_enc)
     assert_not status.success?, "Restore must fail when blobs referenced in DB are missing on disk"
     assert_match(/Active Storage blob.*referenced in database are missing from restored storage directory/, err)
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{src_db}; DROP DATABASE IF EXISTS #{target_db};") if db
   end
 
   test "restore fails closed when schema migration version does not match manifest" do
@@ -1573,8 +1561,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     _out, err, status = Open3.capture3(env_restore, "bash", BACKUP_SCRIPT, "restore", db_enc, "", manifest_enc)
     assert_not status.success?, "Restore must fail when schema migration version differs from manifest"
     assert_match(/Schema migration mismatch/, err)
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{src_db}; DROP DATABASE IF EXISTS #{target_db};") if db
   end
 
   # --- Helper for Cutover and Promotion Failure Tests ---
@@ -1743,8 +1729,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     # Verify no dangling rollback databases remain
     out, _err, _status = Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-t", "-A", "-c", "SELECT datname FROM pg_database WHERE datname LIKE '#{target_db}_prerestore_%';")
     assert_empty out.strip, "Rollback quarantine database must be purged on successful commit"
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{backup[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && backup
   end
 
   test "quarantine database failure aborts without modifying target" do
@@ -1786,8 +1770,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     out, _err, _status = Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", target_db, "-t", "-A", "-c", "SELECT value FROM pre_sentinel;")
     assert_equal "intact_old_value", out.strip
     assert File.exist?(File.join(target_storage, "old_file.txt"))
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{backup[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && backup
   end
 
   test "staging db promotion failure rolls back quarantined database and storage" do
@@ -1829,8 +1811,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     out, _err, _status = Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", target_db, "-t", "-A", "-c", "SELECT value FROM pre_sentinel;")
     assert_equal "original_preserved_value", out.strip
     assert File.exist?(File.join(target_storage, "old_file.txt"))
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{backup[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && backup
   end
 
   test "storage promotion failure rolls back promoted database preventing split brain" do
@@ -1875,8 +1855,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     # Storage must have rolled back to original file
     assert File.exist?(File.join(target_storage, "original_file.txt"))
     assert_not File.exist?(File.join(target_storage, "new_blob.txt"))
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{backup[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && backup
   end
 
   test "process signal interruption between db and storage promotion triggers rollback" do
@@ -1918,8 +1896,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     out, _err, _status = Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", target_db, "-t", "-A", "-c", "SELECT value FROM pre_sentinel;")
     assert_equal "original_before_interrupt", out.strip
     assert File.exist?(File.join(target_storage, "original_file.txt"))
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{backup[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && backup
   end
 
   test "process crash and restart recovery via rollback_cutover" do
@@ -1990,8 +1966,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     out, _err, _status = Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", target_db, "-t", "-A", "-c", "SELECT value FROM pre_sentinel;")
     assert_equal "original_before_crash", out.strip
     assert File.exist?(File.join(target_storage, "original_file.txt"))
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{backup[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && backup
   end
 
   test "verify_blobs detects nonzero truncated files and oversized files" do
@@ -2113,8 +2087,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
     mode = sprintf("%o", File.stat(state_file).mode & 0777)
     assert_equal "600", mode, "Cutover state file must be restricted to 0600 permissions"
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{backup[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && backup
   end
 
   test "rollback_cutover rejects malformed or corrupted state files failing closed" do
@@ -2424,8 +2396,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     out_ov, err_ov, status_ov = Open3.capture3(env_override, "bash", BACKUP_SCRIPT, "restore", backup[:db_enc], backup[:storage_enc], modified_manifest_enc)
     assert status_ov.success?, "Restore with ALLOW_STALE_RESTORE=yes must bypass age gate: #{err_ov}"
     assert_match(/ALLOW_STALE_RESTORE=yes/, out_ov + err_ov)
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{backup[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && backup
   end
 
   test "database-only restore and cutover rollback works without storage archive" do
@@ -2479,8 +2449,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     out_q, _err_q, status_q = Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", target_db, "-t", "-A", "-c", "SELECT msg FROM pre_sentinel;")
     assert status_q.success?
     assert_equal "original_data", out_q.strip
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{backup[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && backup
   end
 
   test "backup acquires mutual exclusion concurrency lock on database" do
@@ -2522,7 +2490,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     assert status_ok.success?, "Backup must succeed when lock is available: #{err_ok}\n#{out_ok}"
   ensure
     lock_f&.close rescue nil
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{src_db};") if db
   end
 
   test "age gate fails closed on missing or future manifest timestamp when configured" do
@@ -2573,8 +2540,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     _out_fut, err_fut, status_fut = Open3.capture3(env_gate, "bash", BACKUP_SCRIPT, "restore", backup[:db_enc], backup[:storage_enc], future_manifest_enc)
     assert_not status_fut.success?, "Restore must fail closed on future timestamp when MAX_BACKUP_AGE_HOURS is set"
     assert_match(/in the future/, err_fut)
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{backup[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && backup
   end
 
   test "retention policy preserves latest backup set and prunes stale temporary files" do
@@ -2827,8 +2792,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     assert_not File.exist?(File.join(target_storage, "old_file.txt"))
     assert_empty Dir.glob(File.join(target_storage, ".prerestore_*")), "No prerestore quarantine remnants"
     assert_empty Dir.glob(File.join(target_storage, ".staging_*")), "No staging remnants"
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{pair[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && pair
   end
 
   test "FIND-ADV-01: database-only restore preserves storage directory and all backup archives" do
@@ -2874,8 +2837,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     # Verify backup vault archives are intact
     assert File.exist?(sentinel_archive)
     assert File.exist?(db_enc_dest)
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{pair[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && pair
   end
 
   test "FIND-ADV-01: rollback preserves backup archives and restores original storage after interrupted restore" do
@@ -2929,8 +2890,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     assert File.exist?(db_enc_dest), "Database archive must remain intact"
     assert File.exist?(storage_enc_dest), "Storage archive must remain intact"
     assert File.exist?(manifest_enc_dest), "Manifest archive must remain intact"
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{pair[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && pair
   end
 
   test "FIND-ADV-01: mountpoint cutover does not rename mountpoint directory and safely purges prerestore quarantine" do
@@ -2985,8 +2944,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
     # Backup vault remains intact
     assert File.exist?(db_enc_dest)
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{pair[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && pair
   end
 
   test "FIND-ADV-01: mountpoint rollback restores original contents without renaming mountpoint directory" do
@@ -3039,8 +2996,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     # Temporary staging and prerestore directories removed
     assert_empty Dir.glob(File.join(target_storage, ".prerestore_*"))
     assert_empty Dir.glob(File.join(target_storage, ".staging_*"))
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{pair[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && pair
   end
 
   test "FIND-ADV-01: real container storage mountpoint is recognized as a mountpoint and protected against rename" do
@@ -3302,8 +3257,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     assert File.exist?(db_enc_dest), "DB archive must remain intact"
     assert File.exist?(storage_enc_dest), "Storage archive must remain intact"
     assert File.exist?(manifest_enc_dest), "Manifest archive must remain intact"
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{pair[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && pair
   end
 
   # --- FIND-ADV-02: Crash Recovery During PROMOTING_DB Regression Tests ---
@@ -3314,7 +3267,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     backup_vault = File.join(@tmpdir, "vault_crash_before")
     FileUtils.mkdir_p(backup_vault)
 
-    pair = create_test_backup_pair(db, test_key, record_value: "restored_gen2")
+    create_test_backup_pair(db, test_key, record_value: "restored_gen2")
 
     target_db = unique_database_name("carty_cbf")
     rollback_db = "#{target_db}_prerestore_1001"
@@ -3376,8 +3329,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
     # State file must be cleaned up
     assert_not File.exist?(state_file)
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{pair[:src_db]}; DROP DATABASE IF EXISTS #{target_db}; DROP DATABASE IF EXISTS #{rollback_db}; DROP DATABASE IF EXISTS #{staging_db};") if db && pair
   end
 
   test "FIND-ADV-02: crash immediately after rename during PROMOTING_DB restores original database and storage" do
@@ -3456,8 +3407,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
     # State file must be cleaned up
     assert_not File.exist?(state_file)
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{pair[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && pair
   end
 
   test "FIND-ADV-02: crash after DB_PROMOTED does not perform incorrect second reversal" do
@@ -3521,8 +3470,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     val_after, _, _ = Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", target_db, "-t", "-A", "-c", "SELECT value FROM sentinel_records;")
     assert_equal "original_generation_v3", val_after.strip
     assert File.exist?(File.join(target_storage, "original_asset.txt"))
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{pair[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && pair
   end
 
   test "FIND-ADV-02: repeated recovery running rollback-cutover again is safe and idempotent" do
@@ -3573,8 +3520,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     val_after, _, _ = Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", target_db, "-t", "-A", "-c", "SELECT val FROM sentinel;")
     assert_equal "RECOVERED_STABLE", val_after.strip, "Already-recovered database must remain untouched"
     assert_not File.exist?(state_file)
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{target_db};") if db
   end
 
   test "FIND-ADV-02: unexpected target database OID halts safely without deleting or modifying databases" do
@@ -3634,8 +3579,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
     # State file must be preserved
     assert File.exist?(state_file)
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{target_db}; DROP DATABASE IF EXISTS #{rollback_db};") if db
   end
 
   test "FIND-ADV-02: database identity verification ensures recovered target contains expected original generation" do
@@ -3694,8 +3637,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
     gen_out, _, _ = Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", target_db, "-t", "-A", "-c", "SELECT gen FROM sentinel_audit;")
     assert_equal "original_v1_generation", gen_out.strip, "Recovered target DB must contain original generation record"
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{target_db}; DROP DATABASE IF EXISTS #{rollback_db}; DROP DATABASE IF EXISTS #{staging_db};") if db
   end
 
   test "FIND-ADV-02: recovered database and storage correspond to the exact same generation" do
@@ -3758,8 +3699,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     assert File.exist?(File.join(target_storage, "gen1_blob.bin")), "Target storage must contain matching gen1 file"
     assert_equal "GEN_1_BLOB", File.read(File.join(target_storage, "gen1_blob.bin"))
     assert_not File.exist?(File.join(target_storage, "gen2_blob.bin")), "Target storage must never contain mismatched gen2 file"
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{target_db}; DROP DATABASE IF EXISTS #{rollback_db}; DROP DATABASE IF EXISTS #{staging_db};") if db
   end
 
   test "FIND-ADV-02: state persistence failure after database rename reconciles from catalog without data loss" do
@@ -3806,8 +3745,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     val_out, _, _ = Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", target_db, "-t", "-A", "-c", "SELECT txt FROM pre_data;")
     assert_equal "PRE_DB_STF", val_out.strip, "Original pre-restore database record must be preserved"
     assert File.exist?(File.join(target_storage, "pre_storage.txt")), "Original storage must be preserved"
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{pair[:src_db]}; DROP DATABASE IF EXISTS #{target_db};") if db && pair
   end
 
   test "FIND-ADV-02: recovery failure preserves rollback database and quarantine storage without purging" do
@@ -3870,8 +3807,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
     # State file must be preserved
     assert File.exist?(state_file), "State file must be preserved for manual investigation"
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{target_db}; DROP DATABASE IF EXISTS #{rollback_db};") if db
   end
 
   test "FIND-ADV-02: backward compatibility with legacy VERSION 1.0 state files without OIDs" do
@@ -3932,8 +3867,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
     # State file must be cleaned up
     assert_not File.exist?(state_file)
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{target_db}; DROP DATABASE IF EXISTS #{rollback_db}; DROP DATABASE IF EXISTS #{staging_db};") if db
   end
 
   # --- FIND-ADV-03: Validate Manually Supplied Archive Paths ---
@@ -4234,8 +4167,6 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
     # Assert no lock or state files were created
     assert_empty Dir.glob(File.join(vault, ".restore_cutover_*")), "No lock or state files should be left in BACKUP_DIR"
-  ensure
-    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "DROP DATABASE IF EXISTS #{target_db};") if db
   end
 
   test "FIND-ADV-03: all restore entry points apply the same archive path validation" do
