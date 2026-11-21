@@ -20,11 +20,35 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
   end
 
   def teardown
+    drop_test_databases
     if @dr_lock_file
       @dr_lock_file.flock(File::LOCK_UN) rescue nil
       @dr_lock_file.close rescue nil
     end
     FileUtils.rm_rf(@tmpdir)
+  end
+
+  # A unique name for a database this test creates, directly or through the backup script.
+  # teardown drops it, along with the copies the script makes of it (<name>_prerestore_...).
+  def unique_database_name(prefix)
+    name = "#{prefix}_#{SecureRandom.hex(4)}"
+    (@test_databases ||= []) << name
+    name
+  end
+
+  def drop_test_databases
+    return if @test_databases.blank?
+
+    db = active_test_db_config
+    env = { "PGPASSWORD" => db[:password] }
+    psql = ["psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-Atc"]
+    @test_databases.each do |name|
+      copies, = Open3.capture3(env, *psql, "SELECT datname FROM pg_database WHERE datname LIKE '#{name}\\_%'")
+      # One statement per database: psql runs several in one transaction, where DROP DATABASE can't run.
+      [name, *copies.split("\n")].each do |database|
+        Open3.capture3(env, *psql, %(DROP DATABASE IF EXISTS "#{database}" WITH (FORCE)))
+      end
+    end
   end
 
   def active_test_db_config
@@ -371,7 +395,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "disposable database negative test: unconfirmed restore preserves sentinel records" do
     db = active_test_db_config
-    sentinel_db = "ecommerce_sentinel_negative_test_#{SecureRandom.hex(4)}"
+    sentinel_db = unique_database_name("ecommerce_sentinel_negative_test")
 
     # 1. Provision disposable database with a sentinel record
     Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "CREATE DATABASE #{sentinel_db};")
@@ -817,8 +841,8 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
   test "disposable end-to-end backup and restore verifies sentinel record and storage checksum" do
     db = active_test_db_config
 
-    source_db = "ecommerce_src_e2e_#{SecureRandom.hex(4)}"
-    target_db = "ecommerce_dst_e2e_#{SecureRandom.hex(4)}"
+    source_db = unique_database_name("ecommerce_src_e2e")
+    target_db = unique_database_name("ecommerce_dst_e2e")
     test_key = SecureRandom.hex(32)
 
     src_storage = File.join(@tmpdir, "src_storage")
@@ -1173,8 +1197,8 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
     db = active_test_db_config
 
-    drill_src_db = "carty_drill_src_#{SecureRandom.hex(4)}"
-    drill_target_db = "carty_drill_target_#{SecureRandom.hex(4)}"
+    drill_src_db = unique_database_name("carty_drill_src")
+    drill_target_db = unique_database_name("carty_drill_target")
     test_key = SecureRandom.hex(32)
 
     src_storage = File.join(@tmpdir, "drill_src_storage")
@@ -1348,7 +1372,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "restore command fails closed when pg_restore produces zero tables" do
     db = active_test_db_config
-    target_db = "carty_zero_tables_test_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_zero_tables_test")
     test_key = SecureRandom.hex(32)
 
     # Create a dummy dump file that is valid gzip but empty (no schema or tables)
@@ -1383,7 +1407,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "staged restore failure preserves pre-existing target database untouched" do
     db = active_test_db_config
-    target_db = "carty_staging_guard_test_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_staging_guard_test")
     test_key = SecureRandom.hex(32)
 
     # 1. Populate pre-existing target database with canary table
@@ -1395,7 +1419,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     )
 
     # 2. Create valid database dump
-    src_db = "carty_staging_src_#{SecureRandom.hex(4)}"
+    src_db = unique_database_name("carty_staging_src")
     Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "CREATE DATABASE #{src_db}; CREATE TABLE items (id serial);")
     valid_dump = File.join(@tmpdir, "valid_dump.dump")
     Open3.capture3({ "PGPASSWORD" => db[:password] }, "pg_dump", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", src_db, "-Fc", "-f", valid_dump)
@@ -1445,8 +1469,8 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "restore fails closed when active storage blobs in database are missing from disk" do
     db = active_test_db_config
-    src_db = "carty_blob_src_#{SecureRandom.hex(4)}"
-    target_db = "carty_blob_target_#{SecureRandom.hex(4)}"
+    src_db = unique_database_name("carty_blob_src")
+    target_db = unique_database_name("carty_blob_target")
     test_key = SecureRandom.hex(32)
 
     # 1. Create source database with active_storage_blobs record
@@ -1506,8 +1530,8 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "restore fails closed when schema migration version does not match manifest" do
     db = active_test_db_config
-    src_db = "carty_mig_src_#{SecureRandom.hex(4)}"
-    target_db = "carty_mig_target_#{SecureRandom.hex(4)}"
+    src_db = unique_database_name("carty_mig_src")
+    target_db = unique_database_name("carty_mig_target")
     test_key = SecureRandom.hex(32)
 
     Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "CREATE DATABASE #{src_db};")
@@ -1556,7 +1580,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
   # --- Helper for Cutover and Promotion Failure Tests ---
 
   def create_test_backup_pair(db, test_key, options = {})
-    src_db = options[:src_db] || "carty_src_#{SecureRandom.hex(4)}"
+    src_db = options[:src_db] || unique_database_name("carty_src")
     table_name = options[:table_name] || "items"
     record_value = options[:record_value] || "new_generation_item"
 
@@ -1676,7 +1700,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "restore cutover preserves and quarantines pre-existing target database and storage" do
     db = active_test_db_config
-    target_db = "carty_cutover_tgt_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_cutover_tgt")
     test_key = SecureRandom.hex(32)
 
     backup = create_test_backup_pair(db, test_key, record_value: "new_generation_item")
@@ -1725,7 +1749,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "quarantine database failure aborts without modifying target" do
     db = active_test_db_config
-    target_db = "carty_qfail_tgt_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_qfail_tgt")
     test_key = SecureRandom.hex(32)
 
     backup = create_test_backup_pair(db, test_key, record_value: "new_value")
@@ -1768,7 +1792,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "staging db promotion failure rolls back quarantined database and storage" do
     db = active_test_db_config
-    target_db = "carty_dbfail_tgt_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_dbfail_tgt")
     test_key = SecureRandom.hex(32)
 
     backup = create_test_backup_pair(db, test_key, record_value: "new_value")
@@ -1811,7 +1835,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "storage promotion failure rolls back promoted database preventing split brain" do
     db = active_test_db_config
-    target_db = "carty_split_tgt_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_split_tgt")
     test_key = SecureRandom.hex(32)
 
     backup = create_test_backup_pair(db, test_key, record_value: "new_split_brain_item")
@@ -1857,7 +1881,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "process signal interruption between db and storage promotion triggers rollback" do
     db = active_test_db_config
-    target_db = "carty_sig_tgt_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_sig_tgt")
     test_key = SecureRandom.hex(32)
 
     backup = create_test_backup_pair(db, test_key, record_value: "interrupted_item")
@@ -1900,7 +1924,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "process crash and restart recovery via rollback_cutover" do
     db = active_test_db_config
-    target_db = "carty_crash_tgt_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_crash_tgt")
     test_key = SecureRandom.hex(32)
 
     backup = create_test_backup_pair(db, test_key, record_value: "crashed_item")
@@ -2050,7 +2074,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "restore cutover state file records VERSION and uses 0600 permissions" do
     db = active_test_db_config
-    target_db = "carty_perm_tgt_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_perm_tgt")
     test_key = SecureRandom.hex(32)
 
     backup = create_test_backup_pair(db, test_key)
@@ -2358,7 +2382,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "restore enforces MAX_BACKUP_AGE_HOURS replay gate unless overridden" do
     db = active_test_db_config
-    target_db = "carty_age_tgt_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_age_tgt")
     test_key = SecureRandom.hex(32)
 
     backup = create_test_backup_pair(db, test_key)
@@ -2406,7 +2430,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "database-only restore and cutover rollback works without storage archive" do
     db = active_test_db_config
-    target_db = "carty_dbonly_tgt_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_dbonly_tgt")
     test_key = SecureRandom.hex(32)
 
     # 1. Create target DB with pre-restore sentinel
@@ -2461,7 +2485,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "backup acquires mutual exclusion concurrency lock on database" do
     db = active_test_db_config
-    src_db = "carty_bklock_#{SecureRandom.hex(4)}"
+    src_db = unique_database_name("carty_bklock")
     test_key = SecureRandom.hex(32)
 
     Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "CREATE DATABASE #{src_db};")
@@ -2503,7 +2527,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "age gate fails closed on missing or future manifest timestamp when configured" do
     db = active_test_db_config
-    target_db = "carty_age_gate_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_age_gate")
     test_key = SecureRandom.hex(32)
 
     backup = create_test_backup_pair(db, test_key)
@@ -2770,7 +2794,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     sentinel_archive = File.join(backup_vault, "carty_backup_sentinel_legacy.sql.gz.enc")
     File.write(sentinel_archive, "SENTINEL_ARCHIVE_DATA_IMMUTABLE")
 
-    target_db = "carty_tgt_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_tgt")
     target_storage = File.join(@tmpdir, "safe_target_storage")
     FileUtils.mkdir_p(target_storage)
     File.write(File.join(target_storage, "old_file.txt"), "OLD_DATA")
@@ -2820,7 +2844,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     sentinel_archive = File.join(backup_vault, "older_vault_backup.enc")
     File.write(sentinel_archive, "VAULT_PRESERVED")
 
-    target_db = "carty_tgt_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_tgt")
     existing_storage = File.join(@tmpdir, "existing_untouched_storage")
     FileUtils.mkdir_p(File.join(existing_storage, "blobs"))
     sentinel_blob = File.join(existing_storage, "blobs", "canary.png")
@@ -2871,7 +2895,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     sentinel_archive = File.join(backup_vault, "must_not_delete.enc")
     File.write(sentinel_archive, "VAULT_PRESERVED_ON_ROLLBACK")
 
-    target_db = "carty_tgt_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_tgt")
     target_storage = File.join(@tmpdir, "rb_target_storage")
     FileUtils.mkdir_p(target_storage)
     pre_restore_file = File.join(target_storage, "original_asset.txt")
@@ -2923,7 +2947,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     FileUtils.mv(pair[:storage_enc], storage_enc_dest)
     FileUtils.mv(pair[:manifest_enc], manifest_enc_dest)
 
-    target_db = "carty_tgt_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_tgt")
     target_storage = File.join(@tmpdir, "simulated_mountpoint_storage")
     FileUtils.mkdir_p(File.join(target_storage, "subfolder"))
     File.write(File.join(target_storage, "subfolder", "pre_file.txt"), "PRE_RESTORE_DATA")
@@ -2979,7 +3003,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     FileUtils.mv(pair[:storage_enc], storage_enc_dest)
     FileUtils.mv(pair[:manifest_enc], manifest_enc_dest)
 
-    target_db = "carty_tgt_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_tgt")
     target_storage = File.join(@tmpdir, "simulated_mountpoint_rb_storage")
     FileUtils.mkdir_p(File.join(target_storage, "keep_folder"))
     File.write(File.join(target_storage, "keep_folder", "stay.txt"), "ORIGINAL_PRE_ROLLBACK_DATA")
@@ -3233,7 +3257,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     FileUtils.mv(pair[:storage_enc], storage_enc_dest)
     FileUtils.mv(pair[:manifest_enc], manifest_enc_dest)
 
-    target_db = "carty_tgt_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_tgt")
     target_storage = File.join(@tmpdir, "caller_target_storage")
     FileUtils.mkdir_p(target_storage)
     original_asset = File.join(target_storage, "original_pre_restore.txt")
@@ -3292,7 +3316,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
     pair = create_test_backup_pair(db, test_key, record_value: "restored_gen2")
 
-    target_db = "carty_cbf_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_cbf")
     rollback_db = "#{target_db}_prerestore_1001"
     staging_db = "#{target_db}_staging_1001"
 
@@ -3370,7 +3394,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     FileUtils.mv(pair[:storage_enc], storage_enc_dest)
     FileUtils.mv(pair[:manifest_enc], manifest_enc_dest)
 
-    target_db = "carty_crsh_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_crsh")
     target_storage = File.join(@tmpdir, "storage_crash_after_rename")
     FileUtils.mkdir_p(target_storage)
     File.write(File.join(target_storage, "original_asset.txt"), "ORIGINAL_STORAGE_V1")
@@ -3450,7 +3474,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     FileUtils.mv(pair[:storage_enc], storage_enc_dest)
     FileUtils.mv(pair[:manifest_enc], manifest_enc_dest)
 
-    target_db = "carty_crsh3_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_crsh3")
     target_storage = File.join(@tmpdir, "storage_crash_after_db_promoted")
     FileUtils.mkdir_p(target_storage)
     File.write(File.join(target_storage, "original_asset.txt"), "ORIGINAL_STORAGE_V3")
@@ -3503,7 +3527,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "FIND-ADV-02: repeated recovery running rollback-cutover again is safe and idempotent" do
     db = active_test_db_config
-    target_db = "carty_idemp_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_idemp")
     rollback_db = "#{target_db}_prerestore_1004"
     staging_db = "#{target_db}_staging_1004"
     backup_vault = File.join(@tmpdir, "vault_idemp")
@@ -3555,7 +3579,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "FIND-ADV-02: unexpected target database OID halts safely without deleting or modifying databases" do
     db = active_test_db_config
-    target_db = "carty_alien_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_alien")
     rollback_db = "#{target_db}_prerestore_1005"
     staging_db = "#{target_db}_staging_1005"
     backup_vault = File.join(@tmpdir, "vault_alien")
@@ -3616,7 +3640,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "FIND-ADV-02: database identity verification ensures recovered target contains expected original generation" do
     db = active_test_db_config
-    target_db = "carty_ident_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_ident")
     rollback_db = "#{target_db}_prerestore_1006"
     staging_db = "#{target_db}_staging_1006"
     backup_vault = File.join(@tmpdir, "vault_ident")
@@ -3676,7 +3700,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "FIND-ADV-02: recovered database and storage correspond to the exact same generation" do
     db = active_test_db_config
-    target_db = "carty_stgcon_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_stgcon")
     rollback_db = "#{target_db}_prerestore_1007"
     staging_db = "#{target_db}_staging_1007"
     backup_vault = File.join(@tmpdir, "vault_stgcon")
@@ -3752,7 +3776,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     FileUtils.mv(pair[:storage_enc], storage_enc_dest)
     FileUtils.mv(pair[:manifest_enc], manifest_enc_dest)
 
-    target_db = "carty_stf_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_stf")
     target_storage = File.join(@tmpdir, "storage_stf")
     FileUtils.mkdir_p(target_storage)
     File.write(File.join(target_storage, "pre_storage.txt"), "PRE_STORAGE_STF")
@@ -3788,7 +3812,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "FIND-ADV-02: recovery failure preserves rollback database and quarantine storage without purging" do
     db = active_test_db_config
-    target_db = "carty_pres_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_pres")
     rollback_db = "#{target_db}_prerestore_1009"
     staging_db = "#{target_db}_staging_1009"
     backup_vault = File.join(@tmpdir, "vault_pres")
@@ -3852,7 +3876,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "FIND-ADV-02: backward compatibility with legacy VERSION 1.0 state files without OIDs" do
     db = active_test_db_config
-    target_db = "carty_leg_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_leg")
     rollback_db = "#{target_db}_prerestore_1010"
     staging_db = "#{target_db}_staging_1010"
     backup_vault = File.join(@tmpdir, "vault_leg")
@@ -4157,7 +4181,7 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   test "FIND-ADV-03: rejection occurs before any database rename, storage quarantine, or destructive cleanup" do
     db = active_test_db_config
-    target_db = "carty_preshield_#{SecureRandom.hex(4)}"
+    target_db = unique_database_name("carty_preshield")
     vault = File.join(@tmpdir, "vault")
     target_storage = File.join(@tmpdir, "target_storage")
     FileUtils.mkdir_p(vault)
