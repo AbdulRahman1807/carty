@@ -222,6 +222,8 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
                     <p className="text-sm text-neutral-500">
                         {order?.status === "pending"
                             ? "Waiting for the customer to pay. The order is confirmed when the payment arrives."
+                            : order?.status === "cancelled"
+                            ? "This order is cancelled."
                             : "Nothing to change here: this order's next steps come from its returns, payments or refunds."}
                     </p>
                 ) : (
