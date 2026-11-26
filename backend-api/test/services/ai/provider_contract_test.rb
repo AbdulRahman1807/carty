@@ -91,7 +91,21 @@ class AiProviderContractTest < ActiveSupport::TestCase
 
     messages = [
       { role: "system", content: "You are a shopping assistant" },
-      { role: "user", content: "<catalog_context>ID: 42 | Denim Jacket | $79.99</catalog_context>\nI need a jacket" },
+      { role: "user", content: <<~MSG },
+        <catalog_context>
+        Product ID: 42
+        Title: Denim Jacket
+        Category: Jackets
+        Description: Classic blue denim.
+        Variants: Medium (₹2,499.00, 4 in stock)
+        Attributes: None
+        ---
+        Product ID: 43
+        Title: Rain Jacket
+        Variants: Standard
+        </catalog_context>
+        I need a jacket
+      MSG
     ]
 
     res = provider.chat_completion(messages: messages)
@@ -101,7 +115,8 @@ class AiProviderContractTest < ActiveSupport::TestCase
     assert res.respond_to?(:usage)
 
     parsed = JSON.parse(res.content)
-    assert parsed["recommended_product_ids"].include?(42)
+    assert_equal [42, 43], parsed["recommended_product_ids"]
+    assert_includes parsed["message"], "Denim Jacket (₹2,499.00)"
 
     assert_raises(Ai::ValidationError) do
       provider.chat_completion(messages: [])

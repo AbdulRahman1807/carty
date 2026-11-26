@@ -28,24 +28,24 @@ module Ai
       last_user_message = messages.reverse.find { |m| (m[:role] || m["role"]).to_s == "user" }
       raw_content = (last_user_message&.dig(:content) || last_user_message&.dig("content")).to_s
 
-      # Parse product context from <catalog_context> block
-      product_lines = []
+      # Products in the <catalog_context> block, one per "---"-separated entry, as
+      # ChatOrchestrationService#format_catalog_context writes them.
+      product_blocks = []
       if raw_content =~ /<catalog_context>\s*(.*?)\s*<\/catalog_context>/m
-        context_body = $1
-        product_lines = context_body.strip.split("\n").compact_blank
+        product_blocks = $1.split(/^---$/)
       end
 
       recommended_ids = []
       descriptions = []
 
-      product_lines.each do |line|
-        if line =~ /ID:\s*(\d+)\s*\|\s*([^|]+)\s*\|\s*([^|]+)/
-          pid = $1.to_i
-          title = $2.strip
-          price_str = $3.strip
-          recommended_ids << pid
-          descriptions << "#{title} (#{price_str})"
-        end
+      product_blocks.each do |block|
+        pid = block[/^Product ID:\s*(\d+)/, 1]
+        title = block[/^Title:\s*(.+)$/, 1]
+        next unless pid && title
+
+        price = block[/^Variants:.*?\((₹[\d,]+(?:\.\d{2})?)/, 1]
+        recommended_ids << pid.to_i
+        descriptions << (price ? "#{title.strip} (#{price})" : title.strip)
       end
 
       if recommended_ids.any?
