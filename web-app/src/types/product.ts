@@ -40,10 +40,3 @@ export interface Product {
     images?: ImageLike[];
     image_url?: string;
 }
-
-export interface ProductFormData extends Omit<Product, 'id' | 'variants' | 'product_attributes' | 'category'> {
-    id?: number | string;
-    variants_attributes?: ProductVariant[];
-    product_attributes_attributes?: ProductAttribute[];
-    remove_image?: boolean;
-}
