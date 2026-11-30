@@ -1,0 +1,93 @@
+# Store owner guide
+
+How to run your store day to day. Your store's admin is at `/admin` on your store's address. Sign in with the owner account you were given.
+
+## Who can do what
+
+There are two kinds of admin account.
+
+| Task | Owner | Staff |
+|---|---|---|
+| Orders, shipping, returns | Yes | Yes |
+| Products, categories, collections, online store | Yes | Yes |
+| Customers | Yes | Yes |
+| Settings, team, activity log | Yes | No |
+| Publish or unpublish the store, launch checklist | Yes | No |
+| Refunds paid by hand, payment reviews | Yes | No |
+
+Add staff under **Settings → Team**. They get an email invitation, which expires if not accepted.
+
+## Before you go live
+
+Open **Settings → Store status**. The **Launch checklist** shows what is still missing:
+
+- Legal details: registered business name, address and grievance officer
+- GST registration: your GSTIN or GST state, or mark the store as GST-exempt
+- Customer support email
+- Order notification emails
+- Payments connected (Razorpay, live mode)
+- Payment webhooks set up, and at least one webhook received
+- At least one active product with stock
+- Your own email address verified
+
+The store cannot be published until the legal details are filled in. When the list is complete, publish the store from the same tab. **Return to draft** takes it offline again.
+
+## Daily orders
+
+Open **Orders**. Each order moves through these steps:
+
+1. **Mark processing**: you are packing it.
+2. **Mark shipped**: choose the courier (or **Other courier** and type its name) and enter the tracking number. The customer gets an email with the tracking details.
+3. **Mark delivered**: once the courier confirms delivery.
+
+If the courier could not deliver and is bringing the parcel back (RTO), use **Mark returned** on the shipped order. You can put the items back into stock.
+
+**Cancel** stops an order that has not shipped.
+
+To take an order over the phone or on WhatsApp, use **Create order**. You can send the customer a payment link, or take it as cash on delivery.
+
+## Cash on delivery
+
+Turn it on or off under **Settings → Payments**. **Largest cash-on-delivery order (₹)** sets the highest order total that can be paid in cash.
+
+- The GST invoice for a cash order is issued when you mark it shipped.
+- When you mark a cash order delivered, you confirm the cash was collected.
+
+## Returns and refunds
+
+Customers request a return from their order page. In the order you can **Approve** or **Decline** the request. When the items come back, record them as received and issue the refund.
+
+- Orders paid online are refunded through Razorpay.
+- Cash orders are refunded by you directly. Record how you paid (UPI, bank transfer or cash) and the reference, so the customer's email and the credit note are correct.
+
+Refunds paid by hand are owner-only.
+
+## Products
+
+Open **Products** → **Add New Product**. Each product can have variants (for example size or colour), each with its own price and stock, and several images. Products with no stock show as out of stock and cannot be bought. The Products page shows counts of low-stock and out-of-stock items.
+
+Group products into **Categories** for the shop menu, and into **Collections** for curated lists (for example "New arrivals" or "Under ₹999").
+
+## Your storefront
+
+**Online store** controls what customers see on the homepage:
+
+- Banners, with optional phone images and a button link
+- Announcements (the strip at the top of every page), with optional start and end dates
+- Homepage sections (for example a row of products from a collection). Click **Save homepage** after changes.
+
+## Settings
+
+| Tab | What it holds |
+|---|---|
+| Store details | Store name, logo, contact details, order notification emails |
+| Legal & tax | Business name, registered address, grievance officer, GST details |
+| Shipping & returns | Flat shipping rate, free shipping above an amount, return window in days |
+| Payments | Razorpay connection, webhook, cash on delivery |
+| Team | Invite and remove staff |
+| Activity | Who changed what, and when |
+| Store status | Launch checklist, publish and return to draft |
+
+## Getting help
+
+Contact the person who set up your store. Have the order number ready if the question is about an order.
