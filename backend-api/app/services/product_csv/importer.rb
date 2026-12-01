@@ -1,0 +1,336 @@
+# frozen_string_literal: true
+
+module ProductCsv
+  # Reads a product spreadsheet into the store's catalogue, all or nothing.
+  #
+  # - A handle the store has updates that product; a new handle creates one with that URL.
+  # - Variants are matched by SKU within the product; a new SKU adds a variant. Products and
+  #   variants that aren't in the file are left as they are.
+  # - A column left out of the file leaves that field unchanged. A blank cell clears Description,
+  #   GST rate and HSN code, and keeps the current Status, Variant name and Variant active (new
+  #   products start active, new variants are named "Default" and active).
+  # - A category path that doesn't exist yet ("Clothing > Shirts") is created.
+  #
+  # The whole file runs in one transaction, so #preview reports exactly what #import! would do
+  # (every error by spreadsheet row, and what would change) and then rolls back. #import! commits
+  # only when no row has an error.
+  class Importer
+    MAX_BYTES = 5.megabytes
+    MAX_ROWS = 5_000
+    # Errors returned to the admin; the count covers them all.
+    MAX_REPORTED_ERRORS = 100
+
+    REQUIRED_HEADERS = [HANDLE, VARIANT_SKU].freeze
+    HANDLE_FORMAT = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
+    PRICE_FORMAT = /\A\d+(?:\.\d{1,2})?\z/
+    STOCK_FORMAT = /\A\d+\z/
+    BOOLEANS = { "true" => true, "yes" => true, "y" => true, "1" => true, "false" => false, "no" => false, "n" => false, "0" => false }.freeze
+
+    RowError = Struct.new(:row, :message) do
+      def as_json(*) = { row: row, message: message }
+    end
+
+    class Result
+      attr_reader :errors, :summary
+
+      def initialize(errors:, summary:)
+        @errors = errors
+        @summary = summary
+      end
+
+      def ok? = errors.empty?
+
+      def as_json(*)
+        { ok: ok?, summary: summary, error_count: errors.size, errors: errors.first(MAX_REPORTED_ERRORS).map(&:as_json) }
+      end
+    end
+
+    # file: an uploaded file (ActionDispatch::Http::UploadedFile) or anything with #read and #size.
+    def initialize(store:, actor:, file:)
+      @store = store
+      @actor = actor
+      @file = file
+    end
+
+    def preview = run(commit: false)
+
+    def import! = run(commit: true)
+
+    private
+
+    def run(commit:)
+      @errors = []
+      @summary = Hash.new(0)
+      @sku_rows = {}
+      rows = parse
+      return result if rows.nil?
+
+      Product.transaction do
+        @categories = Category.where(org_id: @store.id).to_a
+        existing = Product.where(org_id: @store.id, slug: rows.filter_map(&:handle).uniq).includes(:variants).index_by(&:slug)
+        rows.reject(&:handle).each { |row| add_error(row.number, "Handle is empty. Every row needs the product's handle.") }
+        rows.select(&:handle).group_by(&:handle).each { |handle, product_rows| import_product(existing[handle], handle, product_rows) }
+
+        if @errors.empty? && commit
+          ActivityEvent.record!(action: "products.imported", actor: @actor, subject: @store, store: @store, metadata: summary)
+        else
+          raise ActiveRecord::Rollback
+        end
+      end
+      result
+    end
+
+    def result
+      Result.new(errors: @errors.sort_by { |e| e.row.to_i }, summary: summary)
+    end
+
+    # The counts without the counting hash's default of 0.
+    def summary
+      {}.merge(@summary)
+    end
+
+    def add_error(row, message)
+      @errors << RowError.new(row, message)
+    end
+
+    # ---- Reading the file --------------------------------------------------------------------
+
+    Row = Struct.new(:number, :cells) do
+      # nil: the column isn't in the file; "": the cell is blank.
+      def [](header) = cells.key?(header) ? cells[header] : nil
+      def column?(header) = cells.key?(header)
+
+      def handle
+        value = cells[HANDLE]
+        value.presence&.downcase
+      end
+    end
+
+    def parse
+      return file_error("The file is larger than #{MAX_BYTES / 1.megabyte} MB. Split it into smaller files.") if @file.size > MAX_BYTES
+
+      text = @file.read.to_s.dup.force_encoding(Encoding::UTF_8).delete_prefix(BOM)
+      return file_error("The file isn't UTF-8 text. In your spreadsheet, save it as \"CSV UTF-8\".") unless text.valid_encoding?
+
+      table = CSV.parse(text, headers: true, skip_blanks: true, header_converters: ->(h) { canonical_header(h) })
+      headers = table.headers.compact
+      missing = REQUIRED_HEADERS - headers
+      return file_error("The file has no #{missing.join(' or ')} column. Start from an exported file to get the right columns.") if missing.any?
+
+      duplicated = headers.tally.select { |header, count| count > 1 && HEADERS.include?(header) }.keys
+      return file_error("The #{duplicated.join(', ')} column appears more than once.") if duplicated.any?
+
+      rows = table.each.with_index.filter_map do |record, index|
+        cells = IMPORTED_HEADERS.each_with_object({}) { |header, hash| hash[header] = clean(record[header]) if headers.include?(header) }
+        Row.new(index + 2, cells) unless cells.values.all?(&:blank?)
+      end
+      return file_error("The file has no products.") if rows.empty?
+      return file_error("The file has #{rows.size} rows; the limit is #{MAX_ROWS}. Split it into smaller files.") if rows.size > MAX_ROWS
+
+      rows
+    rescue CSV::MalformedCSVError => e
+      file_error("The file couldn't be read as CSV: #{e.message}")
+    end
+
+    def file_error(message)
+      add_error(nil, message)
+      nil
+    end
+
+    def canonical_header(header)
+      name = header.to_s.strip
+      HEADERS.find { |known| known.casecmp?(name) } || name
+    end
+
+    def clean(value)
+      ProductCsv.unescape_formula(value.to_s.strip)
+    end
+
+    # ---- Products ----------------------------------------------------------------------------
+
+    def import_product(product, handle, rows)
+      first = rows.first
+      unless handle.match?(HANDLE_FORMAT)
+        return add_error(first.number, "Handle \"#{handle}\" can only have lowercase letters, numbers and single hyphens, like linen-shirt.")
+      end
+
+      creating = product.nil?
+      product ||= Product.new(org_id: @store.id, slug: handle, status: "active")
+      errors_before = @errors.size
+      assign_product(product, first, creating)
+      variant_rows = assign_variants(product, rows, creating)
+      return if @errors.size > errors_before
+
+      changed = product.changed? || product.variants.any?(&:changed?)
+      save_product(product, first, variant_rows)
+      return if @errors.size > errors_before
+
+      count_product(creating, changed, variant_rows)
+    end
+
+    def assign_product(product, row, creating)
+      if row.column?(TITLE)
+        row[TITLE].blank? ? add_error(row.number, "Title is empty.") : product.name = row[TITLE]
+      elsif creating
+        add_error(row.number, "Title is needed for a new product.")
+      end
+
+      product.description = row[DESCRIPTION].presence if row.column?(DESCRIPTION)
+      assign_category(product, row, creating)
+      assign_status(product, row)
+      assign_gst_rate(product, row) if row.column?(GST_RATE)
+      product.hsn_code = row[HSN_CODE].presence if row.column?(HSN_CODE)
+    end
+
+    def assign_category(product, row, creating)
+      if row.column?(CATEGORY)
+        return add_error(row.number, "Category is empty.") if row[CATEGORY].blank?
+
+        category = find_or_create_category(row[CATEGORY], row.number)
+        product.category = category if category
+      elsif creating
+        add_error(row.number, "Category is needed for a new product.")
+      end
+    end
+
+    def assign_status(product, row)
+      return if row[STATUS].blank?
+
+      status = row[STATUS].downcase
+      return add_error(row.number, "Status \"#{row[STATUS]}\" isn't one of #{Product::STATUSES.join(', ')}.") unless Product::STATUSES.include?(status)
+
+      product.status = status
+    end
+
+    # "18" or "18%" -> 0.18; blank uses the store's default rate. The model checks it's an official rate.
+    def assign_gst_rate(product, row)
+      value = row[GST_RATE].delete_suffix("%").strip
+      return product.gst_rate = nil if value.empty?
+      return add_error(row.number, "GST rate \"#{row[GST_RATE]}\" isn't a number. Write it as a percentage, like 18.") unless value.match?(/\A\d+(?:\.\d+)?\z/)
+
+      product.gst_rate = BigDecimal(value) / 100
+    end
+
+    # "Clothing > Shirts": each level is matched by name (ignoring case) under the one before it,
+    # and created when the store doesn't have it.
+    def find_or_create_category(path, row_number)
+      names = path.split(">").map(&:strip)
+      if names.any?(&:empty?)
+        add_error(row_number, "Category \"#{path}\" has an empty level. Write it like Clothing > Shirts.")
+        return nil
+      end
+
+      names.reduce(nil) do |parent, name|
+        @categories.find { |c| c.parent_id == parent&.id && c.name.casecmp?(name) } || create_category(name, parent, row_number) || break
+      end
+    end
+
+    def create_category(name, parent, row_number)
+      category = Category.new(org_id: @store.id, name: name, parent: parent)
+      unless category.save
+        add_error(row_number, "Category \"#{name}\" couldn't be created: #{category.errors.full_messages.to_sentence}.")
+        return nil
+      end
+
+      @categories << category
+      @summary[:categories_created] += 1
+      category
+    end
+
+    # ---- Variants ----------------------------------------------------------------------------
+
+    # Returns [[variant, row, new?], ...] for the rows that make a variant.
+    def assign_variants(product, rows, creating)
+      rows.filter_map do |row|
+        sku = row[VARIANT_SKU]
+        if sku.blank?
+          add_error(row.number, "Variant SKU is empty.")
+          next
+        end
+        if @sku_rows[sku]
+          add_error(row.number, "SKU \"#{sku}\" is already on row #{@sku_rows[sku]}.")
+          next
+        end
+
+        @sku_rows[sku] = row.number
+        variant = creating ? nil : product.variants.find { |v| v.sku == sku }
+        new_variant = variant.nil?
+        variant ||= product.variants.build(sku: sku, name: "Default", is_active: true)
+        assign_variant(variant, row, new_variant)
+        [variant, row, new_variant]
+      end
+    end
+
+    def assign_variant(variant, row, new_variant)
+      variant.name = row[VARIANT_NAME] if row[VARIANT_NAME].present?
+      assign_price(variant, row, new_variant)
+      assign_stock(variant, row, new_variant)
+      assign_active(variant, row)
+    end
+
+    # "1299", "1,299.50" or "₹1,299" -> 1299.50.
+    def assign_price(variant, row, new_variant)
+      return add_error(row.number, "Variant price is needed for a new variant.") if new_variant && row[VARIANT_PRICE].blank?
+      return unless row.column?(VARIANT_PRICE)
+      return add_error(row.number, "Variant price is empty.") if row[VARIANT_PRICE].blank?
+
+      value = row[VARIANT_PRICE].delete("₹, ")
+      return add_error(row.number, "Variant price \"#{row[VARIANT_PRICE]}\" isn't a price. Write it like 1299 or 1299.50.") unless value.match?(PRICE_FORMAT)
+
+      variant.price = BigDecimal(value)
+    end
+
+    def assign_stock(variant, row, new_variant)
+      return add_error(row.number, "Variant stock is needed for a new variant.") if new_variant && row[VARIANT_STOCK].blank?
+      return unless row.column?(VARIANT_STOCK)
+      return add_error(row.number, "Variant stock is empty.") if row[VARIANT_STOCK].blank?
+      return add_error(row.number, "Variant stock \"#{row[VARIANT_STOCK]}\" must be a whole number, 0 or more.") unless row[VARIANT_STOCK].match?(STOCK_FORMAT)
+
+      variant.stock = row[VARIANT_STOCK].to_i
+    end
+
+    def assign_active(variant, row)
+      return if row[VARIANT_ACTIVE].blank?
+
+      value = BOOLEANS[row[VARIANT_ACTIVE].downcase]
+      return add_error(row.number, "Variant active \"#{row[VARIANT_ACTIVE]}\" should be TRUE or FALSE.") if value.nil?
+
+      variant.is_active = value
+    end
+
+    # ---- Saving ------------------------------------------------------------------------------
+
+    # In a savepoint, so a database error on one product can be reported without aborting the rest.
+    def save_product(product, first, variant_rows)
+      saved = Product.transaction(requires_new: true) { product.save || raise(ActiveRecord::Rollback) }
+      report_invalid(product, first, variant_rows) unless saved
+    rescue ActiveRecord::RecordNotUnique, ActiveRecord::StatementInvalid => e
+      add_error(first.number, "Couldn't be saved: #{e.cause&.message&.lines&.first&.strip || e.message}")
+    end
+
+    def report_invalid(product, first, variant_rows)
+      product.errors.each do |error|
+        next if error.attribute.to_s.start_with?("variants")
+
+        add_error(first.number, error.full_message)
+      end
+      variant_rows.each do |variant, row, _new|
+        variant.errors.each do |error|
+          message = error.attribute == :sku && error.type == :taken ? "SKU \"#{variant.sku}\" is already used by another product." : "Variant #{error.full_message.downcase_first}"
+          add_error(row.number, message)
+        end
+      end
+    end
+
+    def count_product(creating, changed, variant_rows)
+      @summary[creating ? :products_created : (changed ? :products_updated : :products_unchanged)] += 1
+      variant_rows.each do |variant, _row, new_variant|
+        if new_variant
+          @summary[:variants_created] += 1
+        elsif variant.saved_changes?
+          @summary[:variants_updated] += 1
+        end
+      end
+    end
+  end
+end

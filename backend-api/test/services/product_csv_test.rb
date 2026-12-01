@@ -1,0 +1,205 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class ProductCsvTest < ActiveSupport::TestCase
+  setup do
+    @store = organizations(:default)
+    @owner = users(:admin)
+    @tee = products(:tshirt)
+  end
+
+  def csv_file(rows, headers: ProductCsv::IMPORTED_HEADERS)
+    text = CSV.generate do |csv|
+      csv << headers
+      rows.each { |row| csv << headers.map { |header| row[header] } }
+    end
+    upload(text)
+  end
+
+  def upload(text)
+    Rack::Test::UploadedFile.new(StringIO.new(text), "text/csv", original_filename: "products.csv")
+  end
+
+  def importer(file)
+    ProductCsv::Importer.new(store: @store, actor: @owner, file: file)
+  end
+
+  def new_product_row(overrides = {})
+    { "Handle" => "linen-shirt", "Title" => "Linen Shirt", "Category" => "Clothing > Shirts", "Status" => "active",
+      "GST rate (%)" => "5", "HSN code" => "6205", "Variant name" => "Small", "Variant SKU" => "LIN-S",
+      "Variant price" => "1,299.50", "Variant stock" => "10", "Variant active" => "TRUE", }.merge(overrides)
+  end
+
+  def messages(result)
+    result.errors.map { |e| [e.row, e.message] }
+  end
+
+  test "an exported file imports back without changing anything" do
+    @tee.update!(gst_rate: BigDecimal("0.05"), hsn_code: "6109")
+    csv = ProductCsv::Exporter.new(@store).to_csv
+    assert csv.start_with?(ProductCsv::BOM)
+
+    result = importer(upload(csv)).import!
+
+    assert result.ok?, messages(result).inspect
+    assert_equal Product.where(org_id: @store.id).count, result.summary[:products_unchanged]
+    assert_nil result.summary[:products_updated]
+    assert_nil result.summary[:variants_updated]
+  end
+
+  test "the export has one row per variant and product columns on the first row only" do
+    @tee.variants.create!(name: "Large", sku: "TEE-L", price: 31, stock: 0, is_active: false)
+    rows = CSV.parse(ProductCsv::Exporter.new(@store).to_csv.delete_prefix(ProductCsv::BOM), headers: true)
+    tee_rows = rows.select { |row| row["Variant SKU"].start_with?("TEE-") }
+
+    assert_equal ProductCsv::HEADERS, rows.headers
+    assert_equal ["classic-tee", nil], tee_rows.pluck("Handle")
+    assert_equal %w[TEE-M TEE-L], tee_rows.pluck("Variant SKU")
+    assert_equal %w[29.99 31.00], tee_rows.pluck("Variant price")
+    assert_equal %w[TRUE FALSE], tee_rows.pluck("Variant active")
+    assert_equal "Clothing", tee_rows.first["Category"]
+  end
+
+  test "cells a spreadsheet would run as a formula are exported with an apostrophe and imported without it" do
+    @tee.update!(name: "=HYPERLINK(\"http://evil.example\")")
+    csv = ProductCsv::Exporter.new(@store).to_csv
+    assert_includes csv, "'=HYPERLINK"
+
+    @tee.update!(name: "Classic Tee")
+    assert importer(upload(csv)).import!.ok?
+    assert_equal "=HYPERLINK(\"http://evil.example\")", @tee.reload.name
+  end
+
+  test "a new handle creates the product, its variants and any missing categories" do
+    file = csv_file([new_product_row, new_product_row("Title" => "", "Category" => "", "Variant name" => "Medium", "Variant SKU" => "LIN-M", "Variant price" => "₹1,349", "Variant stock" => "4")])
+
+    result = importer(file).import!
+
+    assert result.ok?, messages(result).inspect
+    product = Product.find_by!(org_id: @store.id, slug: "linen-shirt")
+    assert_equal ["Linen Shirt", "active", BigDecimal("0.05"), "6205"], [product.name, product.status, product.gst_rate, product.hsn_code]
+    assert_equal ["Shirts", "Clothing"], [product.category.name, product.category.parent&.name]
+    assert_equal categories(:clothing), product.category.parent
+    assert_equal [["Small", "LIN-S", BigDecimal("1299.5"), 10], ["Medium", "LIN-M", BigDecimal("1349"), 4]],
+                 product.variants.order(:id).pluck(:name, :sku, :price, :stock)
+    assert_equal({ products_created: 1, variants_created: 2, categories_created: 1 }, result.summary)
+
+    event = ActivityEvent.order(:id).last
+    assert_equal ["products.imported", @owner.id], [event.action, event.actor_id]
+  end
+
+  test "a known handle updates that product: listed SKUs change, new SKUs are added, the rest stay" do
+    @tee.variants.create!(name: "Large", sku: "TEE-L", price: 31, stock: 5)
+    file = csv_file([
+      { "Handle" => "Classic-Tee", "Variant SKU" => "TEE-M", "Variant price" => "35", "Variant stock" => "7" },
+      { "Handle" => "classic-tee", "Variant SKU" => "TEE-XL", "Variant name" => "XL", "Variant price" => "39", "Variant stock" => "2" },
+    ], headers: ["Handle", "Variant name", "Variant SKU", "Variant price", "Variant stock"])
+
+    result = importer(file).import!
+
+    assert result.ok?, messages(result).inspect
+    assert_equal({ products_updated: 1, variants_updated: 1, variants_created: 1 }, result.summary)
+    variants = @tee.reload.variants.index_by(&:sku)
+    assert_equal [BigDecimal("35"), 7, "Medium"], [variants["TEE-M"].price, variants["TEE-M"].stock, variants["TEE-M"].name]
+    assert_equal [BigDecimal("31"), 5], [variants["TEE-L"].price, variants["TEE-L"].stock]
+    assert_equal "XL", variants["TEE-XL"].name
+    assert_equal ["Classic Tee", "A comfortable classic cotton t-shirt", "active"], [@tee.name, @tee.description, @tee.status]
+  end
+
+  test "blank cells clear description, GST rate and HSN code but keep status" do
+    @tee.update!(gst_rate: BigDecimal("0.18"), hsn_code: "6109", status: "draft")
+    file = csv_file([{ "Handle" => "classic-tee", "Title" => "Classic Tee", "Category" => "Clothing", "Variant SKU" => "TEE-M",
+                       "Variant price" => "29.99", "Variant stock" => "50", }])
+
+    assert importer(file).import!.ok?
+    @tee.reload
+    assert_equal [nil, nil, nil, "draft"], [@tee.description, @tee.gst_rate, @tee.hsn_code, @tee.status]
+  end
+
+  test "a preview reports what would change and saves nothing" do
+    result = importer(csv_file([new_product_row])).preview
+
+    assert result.ok?
+    assert_equal({ products_created: 1, variants_created: 1, categories_created: 1 }, result.summary)
+    assert_not Product.exists?(slug: "linen-shirt")
+    assert_not Category.exists?(name: "Shirts")
+    assert_not ActivityEvent.exists?(action: "products.imported")
+  end
+
+  test "one bad row means nothing is imported, and every error names its spreadsheet row" do
+    file = csv_file([
+      new_product_row,
+      new_product_row("Handle" => "wool-scarf", "Title" => "Wool Scarf", "Variant SKU" => "SCARF", "Variant price" => "abc"),
+      new_product_row("Handle" => "silk-tie", "Title" => "Silk Tie", "Variant SKU" => "TIE", "Variant stock" => "-2", "Status" => "live", "GST rate (%)" => "7"),
+      new_product_row("Handle" => "Bad Handle!", "Variant SKU" => "X1"),
+      new_product_row("Handle" => "cap", "Title" => "", "Variant SKU" => "LIN-S"),
+      new_product_row("Handle" => "mug", "Title" => "Mug", "Variant SKU" => "TEE-M"),
+    ])
+
+    result = importer(file).import!
+
+    assert_not result.ok?
+    assert_equal [
+      [3, "Variant price \"abc\" isn't a price. Write it like 1299 or 1299.50."],
+      [4, "Status \"live\" isn't one of active, inactive, archived, draft."],
+      [4, "Variant stock \"-2\" must be a whole number, 0 or more."],
+      [5, "Handle \"bad handle!\" can only have lowercase letters, numbers and single hyphens, like linen-shirt."],
+      [6, "Title is empty."],
+      [6, "SKU \"LIN-S\" is already on row 2."],
+      [7, "SKU \"TEE-M\" is already used by another product."],
+    ], messages(result)
+    assert_not Product.exists?(slug: "linen-shirt")
+    assert_not Category.exists?(name: "Shirts")
+  end
+
+  test "the model's own rules are reported on the product's row" do
+    result = importer(csv_file([new_product_row("GST rate (%)" => "7", "HSN code" => "12")])).preview
+
+    assert_equal [2, 2], result.errors.map(&:row)
+    assert_match(/Gst rate must be an official GST rate/, result.errors.map(&:message).join)
+    assert_match(/Hsn code must be 4 to 8 digits/, result.errors.map(&:message).join)
+  end
+
+  test "a blank price or stock on a known variant is an error, not a zero" do
+    file = csv_file([{ "Handle" => "classic-tee", "Variant SKU" => "TEE-M", "Variant price" => "", "Variant stock" => " " }],
+                    headers: ["Handle", "Variant SKU", "Variant price", "Variant stock"])
+
+    assert_equal [[2, "Variant price is empty."], [2, "Variant stock is empty."]], messages(importer(file).preview)
+  end
+
+  test "a new product needs a title, a category, a price and stock" do
+    file = csv_file([{ "Handle" => "bare", "Variant SKU" => "BARE-1" }], headers: ["Handle", "Variant SKU"])
+
+    assert_equal [
+      [2, "Title is needed for a new product."],
+      [2, "Category is needed for a new product."],
+      [2, "Variant price is needed for a new variant."],
+      [2, "Variant stock is needed for a new variant."],
+    ], messages(importer(file).preview)
+  end
+
+  test "headers are matched ignoring case and spaces, and Excel's byte-order mark is skipped" do
+    text = "#{ProductCsv::BOM} handle ,VARIANT SKU,variant price\nclassic-tee,TEE-M,40\n"
+
+    assert importer(upload(text)).import!.ok?
+    assert_equal BigDecimal("40"), product_variants(:tshirt_medium).reload.price
+  end
+
+  test "files that can't be read are rejected before anything runs" do
+    assert_equal [[nil, "The file has no Handle or Variant SKU column. Start from an exported file to get the right columns."]],
+                 messages(importer(upload("Name,Price\nShirt,10\n")).preview)
+    assert_equal [[nil, "The file isn't UTF-8 text. In your spreadsheet, save it as \"CSV UTF-8\"."]],
+                 messages(importer(upload("Handle,Variant SKU\ncaf\xE9,X\n".b)).preview)
+    assert_equal [[nil, "The file has no products."]], messages(importer(upload("Handle,Variant SKU\n")).preview)
+    assert_match(/couldn't be read as CSV/, messages(importer(upload("Handle,Variant SKU\n\"open,X\n")).preview).first.last)
+  end
+
+  test "files over the row limit are rejected" do
+    limit = ProductCsv::Importer::MAX_ROWS
+    rows = Array.new(limit + 1) { |i| { "Handle" => "p#{i}", "Variant SKU" => "S#{i}" } }
+
+    assert_equal [[nil, "The file has #{limit + 1} rows; the limit is #{limit}. Split it into smaller files."]],
+                 messages(importer(csv_file(rows, headers: ["Handle", "Variant SKU"])).preview)
+  end
+end

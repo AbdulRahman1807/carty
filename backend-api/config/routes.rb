@@ -162,6 +162,8 @@ Rails.application.routes.draw do
         resources :payment_reviews, only: [:index]
         resources :orders, only: [:create]
         resources :couriers, only: [:index]
+        resource :product_export, only: [:show]
+        resource :product_import, only: [:create]
         resources :customers, only: [] do
           resources :addresses, only: [:index], controller: "customer_addresses"
         end

@@ -448,6 +448,7 @@ DEPENDENCIES
   bootsnap
   brakeman
   cancancan
+  csv (~> 3.3)
   debug
   friendly_id (~> 5.7)
   httparty (~> 0.24)

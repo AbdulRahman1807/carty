@@ -1,0 +1,70 @@
+# frozen_string_literal: true
+
+module ProductCsv
+  # The store's whole catalogue as a product spreadsheet: every product in any status, one row
+  # per variant, products by name and variants by id.
+  class Exporter
+    def initialize(store)
+      @store = store
+    end
+
+    def to_csv
+      BOM + CSV.generate do |csv|
+        csv << HEADERS
+        products.each do |product|
+          product.variants.sort_by(&:id).each_with_index do |variant, index|
+            csv << row(product, variant, first: index.zero?).map { |value| ProductCsv.escape_formula(value) }
+          end
+        end
+      end
+    end
+
+    private
+
+    def products
+      Product.where(org_id: @store.id).includes(:variants).with_attached_images.order(:name, :id)
+    end
+
+    def row(product, variant, first:)
+      product_columns = first ? product_values(product) : Array.new(7)
+      product_columns + [variant.name, variant.sku, Inr.decimal(variant.price), variant.stock, variant.is_active != false ? "TRUE" : "FALSE",
+                         first ? image_links(product) : nil,]
+    end
+
+    def product_values(product)
+      [product.slug, product.name, product.description, category_paths[product.category_id], product.status,
+       gst_percent(product.gst_rate), product.hsn_code,]
+    end
+
+    # 0.05 -> "5", 0.0025 -> "0.25"; blank means the store's default rate.
+    def gst_percent(rate)
+      return nil if rate.nil?
+
+      (rate * 100).to_s("F").sub(/\.0\z/, "")
+    end
+
+    def image_links(product)
+      if product.images.attached?
+        product.images.attachments.map { |attachment| ResponsiveImage.new(attachment, :product).as_json[:url] }.join("\n")
+      else
+        product.image_url
+      end
+    end
+
+    # Category id -> "Parent > Child", from one query.
+    def category_paths
+      @category_paths ||= begin
+        categories = Category.where(org_id: @store.id).index_by(&:id)
+        categories.transform_values do |category|
+          names = []
+          seen = Set.new
+          while category && seen.add?(category.id)
+            names.unshift(category.name)
+            category = categories[category.parent_id]
+          end
+          names.join(CATEGORY_SEPARATOR)
+        end
+      end
+    end
+  end
+end

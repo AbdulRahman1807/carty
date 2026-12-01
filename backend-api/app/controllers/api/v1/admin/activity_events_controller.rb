@@ -15,7 +15,8 @@ module Api
           "team" => %w[team.invited team.invitation_resent team.invitation_accepted team.role_changed team.removed],
           "money" => %w[payment.refunded payment_review.resolved order.cancelled return.completed],
           "content" => %w[collection.created collection.updated collection.deleted banner.created banner.updated banner.deleted
-                          announcement.created announcement.updated announcement.deleted homepage.updated],
+                          announcement.created announcement.updated announcement.deleted homepage.updated
+                          products.imported],
         }.freeze
 
         before_action :require_owner!

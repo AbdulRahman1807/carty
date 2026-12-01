@@ -1,0 +1,32 @@
+# frozen_string_literal: true
+
+module Api
+  module V1
+    module Admin
+      # Imports a product spreadsheet (ProductCsv::Importer). The admin sends the file twice: first
+      # with preview=true to see the errors and what would change, then to import it.
+      class ProductImportsController < ApplicationController
+        include ResponseRenderingConcern
+
+        before_action :require_store_team!
+
+        # POST /api/v1/admin/product_import (multipart: file, preview)
+        def create
+          file = params.expect(:file)
+          return render_error("common.validation_error", "Choose a CSV file to import.", :unprocessable_content) unless file.respond_to?(:read)
+
+          importer = ProductCsv::Importer.new(store: current_store, actor: current_user, file: file)
+          result = preview? ? importer.preview : importer.import!
+          # A preview that finds errors still succeeded; an import that finds them saved nothing.
+          render json: { success: result.ok? || preview?, data: result.as_json }, status: result.ok? || preview? ? :ok : :unprocessable_content
+        end
+
+        private
+
+        def preview?
+          ActiveModel::Type::Boolean.new.cast(params[:preview]) == true
+        end
+      end
+    end
+  end
+end
