@@ -13,7 +13,7 @@ module Api
           "settings" => %w[settings.updated],
           "store" => %w[store.published store.unpublished],
           "team" => %w[team.invited team.invitation_resent team.invitation_accepted team.role_changed team.removed],
-          "money" => %w[payment.refunded payment_review.resolved order.cancelled return.completed],
+          "money" => %w[payment.refunded payment_review.resolved order.cancelled return.completed coupon.created coupon.updated coupon.deleted],
           "content" => %w[collection.created collection.updated collection.deleted banner.created banner.updated banner.deleted
                           announcement.created announcement.updated announcement.deleted homepage.updated
                           products.imported],

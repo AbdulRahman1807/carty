@@ -48,6 +48,7 @@ export default [
         route('admin/category', 'pages/admin/AdminCategories.tsx', { id: 'admin-categories' }),
         route('admin/products', 'pages/admin/AdminProducts.tsx', { id: 'admin-products' }),
         route('admin/collections', 'pages/admin/AdminCollections.tsx', { id: 'admin-collections' }),
+        route('admin/coupons', 'pages/admin/AdminCoupons.tsx', { id: 'admin-coupons' }),
         route('admin/online-store', 'pages/admin/AdminOnlineStore.tsx', { id: 'admin-online-store' }),
         route('admin/orders', 'pages/admin/AdminOrders.tsx', { id: 'admin-orders' }),
         route('admin/customers', 'pages/admin/AdminCustomers.tsx', { id: 'admin-customers' }),

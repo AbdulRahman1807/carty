@@ -26,12 +26,13 @@ const TITLES: Record<string, string> = {
     '/admin/category': 'Categories',
     '/admin/products': 'Products',
     '/admin/collections': 'Collections',
+    '/admin/coupons': 'Coupons',
     '/admin/online-store': 'Online store',
     '/admin/orders': 'Orders',
     '/admin/customers': 'Customers',
 };
 
-const OWNER_ONLY = new Set(['admin-settings']);
+const OWNER_ONLY = new Set(['admin-settings', 'admin-coupons']);
 
 export const meta: Route.MetaFunction = ({ matches, location }) =>
     privatePageMeta(siteFromMatches(matches).storeName, `${TITLES[location.pathname.replace(/\/$/, '')] || 'Admin'} · Admin`);

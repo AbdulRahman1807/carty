@@ -9,6 +9,19 @@ class CouponValidatorTest < ActiveSupport::TestCase
     @variant = product_variants(:tshirt_medium)
   end
 
+  test "a category coupon covers products in categories nested any depth under it" do
+    shirts = Category.create!(org_id: @org.id, name: "Shirts", parent: @clothing_cat)
+    linen = Category.create!(org_id: @org.id, name: "Linen", parent: shirts)
+    @product.update!(category: linen)
+    coupon = Coupon.create!(org_id: @org.id, code: "CLOTHES10", discount_type: "percentage", discount_value: 10, category: @clothing_cat)
+    items = [{ product_id: @product.id, product_variant_id: @variant.id, price: 100.0, quantity: 1, total: 100.0 }]
+
+    result = CouponValidator.validate(coupon: coupon, items_breakdown: items, user: @user, organization: @org)
+
+    assert result.valid?, result.error_message
+    assert_equal BigDecimal("10"), result.discount_amount
+  end
+
   test "calculates percentage discount correctly" do
     coupon = Coupon.create!(
       org_id: @org.id,

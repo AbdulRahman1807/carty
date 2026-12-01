@@ -48,6 +48,11 @@ export default function Checkout() {
   // The server's price for this cart and address. Amounts are exact decimal strings.
   const [authoritativeQuote, setAuthoritativeQuote] = useState<OrderQuote | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('online');
+  // A discount code the server accepted for this order: sent with every quote and with the order.
+  const [couponCode, setCouponCode] = useState<string | null>(null);
+  const [couponInput, setCouponInput] = useState('');
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [priceChangeNotice, setPriceChangeNotice] = useState<{
     oldTotalPaise: number;
     newTotalPaise: number;
@@ -328,6 +333,51 @@ export default function Checkout() {
     );
   };
 
+  // The quote request for this cart and the delivery address on the form, with or without a coupon.
+  const quoteRequest = (zipCode: string, phone: string, coupon: string | null) => ({
+    address_id: selectedAddressId && !useNewAddress ? selectedAddressId : undefined,
+    items: items.map(item => ({
+      product_id: item.product_id,
+      product_variant_id: item.product_variant_id ?? 0,
+      quantity: item.quantity,
+    })),
+    shipping_address: {
+      full_name: shippingInfo.fullName.trim(),
+      email: shippingInfo.email.trim(),
+      phone,
+      address: shippingInfo.address.trim(),
+      city: shippingInfo.city.trim(),
+      state: shippingInfo.state.trim(),
+      zip_code: zipCode,
+      country: shippingInfo.country.trim(),
+    },
+    coupon_code: coupon ?? undefined,
+  });
+
+  // Applies a code (or removes it, with null) by pricing the order again: the server checks the
+  // code and every amount shown comes from it.
+  const applyCoupon = async (code: string | null) => {
+    setApplyingCoupon(true);
+    setCouponError(null);
+    try {
+      const res = await orderService.previewOrder(quoteRequest(shippingInfo.zipCode, shippingInfo.phone, code));
+      const quote = res.data;
+      if (!res.success || !quote) {
+        setCouponError(res.message || "This code couldn't be applied.");
+        return;
+      }
+      setAuthoritativeQuote(quote);
+      if (!quote.cash_on_delivery?.available) setPaymentMethod('online');
+      setPriceChangeNotice((notice) => (notice ? { ...notice, newTotalPaise: toPaise(quote.total) } : notice));
+      setCouponCode(code);
+      setCouponInput('');
+    } catch (err: unknown) {
+      setCouponError(apiErrorMessage(err, "This code couldn't be applied."));
+    } finally {
+      setApplyingCoupon(false);
+    }
+  };
+
   const handleShippingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -352,24 +402,7 @@ export default function Checkout() {
 
     setValidatingQuote(true);
     try {
-      const quoteRes = await orderService.previewOrder({
-        address_id: selectedAddressId && !useNewAddress ? selectedAddressId : undefined,
-        items: items.map(item => ({
-          product_id: item.product_id,
-          product_variant_id: item.product_variant_id ?? 0,
-          quantity: item.quantity,
-        })),
-        shipping_address: {
-          full_name: shippingInfo.fullName.trim(),
-          email: shippingInfo.email.trim(),
-          phone: normalizedPhone,
-          address: shippingInfo.address.trim(),
-          city: shippingInfo.city.trim(),
-          state: shippingInfo.state.trim(),
-          zip_code: normalizedZipCode,
-          country: shippingInfo.country.trim(),
-        },
-      });
+      const quoteRes = await orderService.previewOrder(quoteRequest(normalizedZipCode, normalizedPhone, couponCode));
 
       if (!quoteRes.success || !quoteRes.data) {
         const errorMsg = quoteRes.message || 'Unable to quote pricing for current items.';
@@ -420,7 +453,16 @@ export default function Checkout() {
 
       setCurrentStep('review');
     } catch (err: unknown) {
-      toast.error(apiErrorMessage(err, 'Failed to verify current store pricing. Please check your cart.'));
+      const message = apiErrorMessage(err, 'Failed to verify current store pricing. Please check your cart.');
+      if (couponCode) {
+        // The code may have stopped working (expired, used up); it's removed so the customer can go on.
+        setCouponCode(null);
+        const reason = message.replace(/\.?$/, '.');
+        setCouponError(`${couponCode} was removed: ${reason}`);
+        toast.error(`Coupon ${couponCode} was removed: ${reason} Continue again to see the new total.`);
+      } else {
+        toast.error(message);
+      }
     } finally {
       setValidatingQuote(false);
     }
@@ -489,6 +531,7 @@ export default function Checkout() {
           // The server prices the order itself and refuses it if the total differs from this.
           expected_total: paiseToDecimal(totalPaise),
           payment_method: paymentMethod,
+          coupon_code: couponCode ?? undefined,
           address_id: selectedAddressId && !useNewAddress ? selectedAddressId : undefined,
           shipping_address: {
             full_name: shippingInfo.fullName.trim(),
@@ -1190,11 +1233,72 @@ export default function Checkout() {
                 ))}
               </div>
 
+              {currentStep === 'review' && authoritativeQuote && (
+                <div className="px-6 py-4 border-b border-gray-100">
+                  {!user ? (
+                    <p className="text-sm text-gray-600">
+                      Have a coupon?{' '}
+                      <Link to={ROUTES.LOGIN} state={{ from: { pathname: ROUTES.CHECKOUT } }} className="font-semibold text-indigo-600 hover:underline">
+                        Sign in
+                      </Link>{' '}
+                      to use it.
+                    </p>
+                  ) : couponCode ? (
+                    <div className="flex items-center justify-between gap-2 text-sm">
+                      <span className="text-emerald-700">
+                        Coupon <span className="font-mono font-semibold">{couponCode}</span> applied
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => applyCoupon(null)}
+                        disabled={applyingCoupon || placingOrder}
+                        className="text-xs font-semibold text-gray-500 hover:text-red-600 disabled:opacity-50"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const code = couponInput.trim().toUpperCase();
+                        if (code) applyCoupon(code);
+                      }}
+                      className="flex gap-2"
+                    >
+                      <label htmlFor="checkout-coupon" className="sr-only">Coupon code</label>
+                      <input
+                        id="checkout-coupon"
+                        value={couponInput}
+                        onChange={(e) => setCouponInput(e.target.value)}
+                        placeholder="Coupon code"
+                        autoComplete="off"
+                        className="flex-1 min-w-0 rounded-lg border border-gray-300 px-3 py-2 text-sm uppercase placeholder:normal-case"
+                      />
+                      <button
+                        type="submit"
+                        disabled={applyingCoupon || placingOrder || !couponInput.trim()}
+                        className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                      >
+                        {applyingCoupon ? 'Applying…' : 'Apply'}
+                      </button>
+                    </form>
+                  )}
+                  {couponError && <p className="mt-2 text-xs text-red-600" role="alert">{couponError}</p>}
+                </div>
+              )}
+
               <div className="px-6 py-4 space-y-3 border-b border-gray-100">
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Subtotal</span>
                   <span className="font-semibold text-gray-900">{formatPaise(subtotalShownPaise)}</span>
                 </div>
+                {discountPaise > 0 && (
+                  <div className="flex justify-between text-sm text-emerald-700">
+                    <span>Discount{couponCode ? ` (${couponCode})` : ''}</span>
+                    <span className="font-semibold">−{formatPaise(discountPaise, { showPaise: true })}</span>
+                  </div>
+                )}
                 <div className="flex justify-between items-start text-sm text-gray-600">
                   <div className="flex flex-col">
                     <span>{authoritativeQuote ? 'Shipping' : 'Shipping (estimate)'}</span>

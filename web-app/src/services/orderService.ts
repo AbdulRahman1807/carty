@@ -16,6 +16,8 @@ export interface PlaceOrderPayload {
     /** The total the customer saw, as a decimal string; the server refuses the order if its own total differs. */
     expected_total?: string;
     payment_method?: PaymentMethod;
+    /** A discount code the customer applied at checkout. */
+    coupon_code?: string;
     address_id?: number;
     shipping_address?: {
       full_name: string;

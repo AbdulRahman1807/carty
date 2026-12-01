@@ -14,6 +14,7 @@ There are two kinds of admin account.
 | Settings, team, activity log | Yes | No |
 | Publish or unpublish the store, launch checklist | Yes | No |
 | Payment reviews, refunds that need checking | Yes | No |
+| Coupons | Yes | No |
 
 Invite people under **Settings → Team** as Staff or Owner. They get an email invitation, which expires if not accepted.
 
@@ -77,6 +78,17 @@ On **Products**, **Export** downloads every product as a CSV file, one row per v
 - **Check file** lists every problem by row and saves nothing. **Import** saves the whole file, or nothing if any row has a problem.
 - Images aren't imported. Add them in the product form.
 - Up to 5,000 rows and 5 MB per file.
+
+## Coupons
+
+Open **Coupons** → **New coupon** (owners only). A code gives a percentage off (optionally capped at an amount) or a fixed amount off. You can also set:
+
+- a minimum order value
+- one category it applies to (including its subcategories); the minimum then counts only that category's items
+- start and end times
+- a limit on total uses, and uses per customer
+
+Shoppers enter the code at checkout once their delivery address is filled in, and must be signed in to use it. A cancelled order gives its use back. A code that has been used can't be deleted; untick **Switched on** to stop it.
 
 ## Your storefront
 

@@ -24,6 +24,22 @@ class Category < ApplicationRecord
     slug.blank?
   end
 
+  # This category and every category under it, at any depth.
+  def self_and_descendant_ids
+    visited = Set.new([id])
+    queue = [self]
+
+    while (cat = queue.shift)
+      cat.children.find_each do |child|
+        if visited.add?(child.id)
+          queue << child
+        end
+      end
+    end
+
+    visited.to_a
+  end
+
   private
 
   # Products list their category and its parent among their search terms.
@@ -39,21 +55,6 @@ class Category < ApplicationRecord
     Product.where(category_id: category_ids, status: "active").find_each do |prod|
       GenerateProductEmbeddingJob.perform_later(prod.id)
     end
-  end
-
-  def self_and_descendant_ids
-    visited = Set.new([id])
-    queue = [self]
-
-    while (cat = queue.shift)
-      cat.children.find_each do |child|
-        if visited.add?(child.id)
-          queue << child
-        end
-      end
-    end
-
-    visited.to_a
   end
 
   def parent_belongs_to_same_organization
