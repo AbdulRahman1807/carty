@@ -4,6 +4,9 @@ class RackAttackTest < ActionDispatch::IntegrationTest
   include ActiveSupport::Testing::TimeHelpers
 
   setup do
+    # Throttles count in fixed windows (Rack::Attack keys on now / period), so requests that
+    # straddle a window boundary would reset the count. A frozen clock keeps each test in one window.
+    freeze_time
     Rack::Attack.enabled = true
     Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
     Rack::Attack.reset!
@@ -15,6 +18,7 @@ class RackAttackTest < ActionDispatch::IntegrationTest
   teardown do
     Rack::Attack.reset!
     Rack::Attack.enabled = false
+    travel_back
   end
 
   test "Requirement 1 & C: requests below limit succeed and exceeding limit returns structured 429" do
@@ -140,41 +144,39 @@ class RackAttackTest < ActionDispatch::IntegrationTest
   end
 
   test "Payment endpoints: create_order throttles abuse while preserving legitimate checkout" do
-    freeze_time do
-      order = Order.create!(
-        user: @user,
-        organization: @org,
-        status: "pending",
-        payment_status: "unpaid",
-        shipping_address: "{}",
-        total: 100.00
-      )
-      headers = auth_headers_for(@user).merge("REMOTE_ADDR" => "198.51.100.90")
+    order = Order.create!(
+      user: @user,
+      organization: @org,
+      status: "pending",
+      payment_status: "unpaid",
+      shipping_address: "{}",
+      total: 100.00
+    )
+    headers = auth_headers_for(@user).merge("REMOTE_ADDR" => "198.51.100.90")
 
-      # 15 requests allowed under payment/create_order throttle
-      15.times do |i|
-        post api_v1_payments_create_order_url, params: {
-          order_id: order.id,
-        }, headers: headers, as: :json
-
-        if i == 0
-          assert_response :created
-        else
-          assert_response :ok
-        end
-        assert_not_equal 429, response.status
-      end
-
-      # 16th request is throttled
+    # 15 requests allowed under payment/create_order throttle
+    15.times do |i|
       post api_v1_payments_create_order_url, params: {
         order_id: order.id,
       }, headers: headers, as: :json
-      assert_response :too_many_requests
 
-      # Verify order state remains intact and pending for retry
-      assert_equal "pending", order.reload.status
-      assert_equal "unpaid", order.payment_status
+      if i == 0
+        assert_response :created
+      else
+        assert_response :ok
+      end
+      assert_not_equal 429, response.status
     end
+
+    # 16th request is throttled
+    post api_v1_payments_create_order_url, params: {
+      order_id: order.id,
+    }, headers: headers, as: :json
+    assert_response :too_many_requests
+
+    # Verify order state remains intact and pending for retry
+    assert_equal "pending", order.reload.status
+    assert_equal "unpaid", order.payment_status
   end
 
   test "Requirement 8 & FIX 4: DISTRIBUTED_RATE_LIMITING_REQUIRED raises KeyError in production without REDIS_URL" do
