@@ -37,6 +37,7 @@ export const ROUTES = {
     ADMIN_PAYMENTS: '/admin/payments',
     ADMIN_CATEGORY: '/admin/category',
     ADMIN_COLLECTIONS: '/admin/collections',
+    ADMIN_COUPONS: '/admin/coupons',
     ADMIN_ONLINE_STORE: '/admin/online-store',
     ADMIN_PRODUCTS: '/admin/products',
     ADMIN_ORDERS: '/admin/orders',
@@ -86,6 +87,12 @@ export const ADMIN_NAV_ITEMS = [
         path: ROUTES.ADMIN_COLLECTIONS,
         icon: 'Layers',
         ownerOnly: false,
+    },
+    {
+        label: 'Coupons',
+        path: ROUTES.ADMIN_COUPONS,
+        icon: 'TicketPercent',
+        ownerOnly: true,
     },
     {
         label: 'Online store',

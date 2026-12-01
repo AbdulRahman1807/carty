@@ -7,6 +7,30 @@ class CouponTest < ActiveSupport::TestCase
     @category = categories(:clothing)
   end
 
+  test "codes are letters, numbers, hyphens and underscores" do
+    assert Coupon.new(org_id: @org.id, code: "diwali-24_off", discount_type: "fixed_amount", discount_value: 50).valid?
+
+    coupon = Coupon.new(org_id: @org.id, code: "SAVE 10%", discount_type: "fixed_amount", discount_value: 50)
+    assert_not coupon.valid?
+    assert_includes coupon.errors[:code], "can only have letters, numbers, hyphens and underscores (up to 40)"
+  end
+
+  test "every code has a per-customer limit" do
+    coupon = Coupon.new(org_id: @org.id, code: "NOLIMIT", discount_type: "fixed_amount", discount_value: 50, max_redemptions_per_user: nil)
+
+    assert_not coupon.valid?
+    assert_includes coupon.errors[:max_redemptions_per_user], "can't be blank"
+  end
+
+  test "a coupon's category must belong to the same store" do
+    other_store = Organization.create!(name: "Other Store", slug: "other-store-coupons")
+    foreign = Category.create!(org_id: other_store.id, name: "Foreign")
+    coupon = Coupon.new(org_id: @org.id, code: "FOREIGNCAT", discount_type: "fixed_amount", discount_value: 50, category: foreign)
+
+    assert_not coupon.valid?
+    assert_includes coupon.errors[:category], "must belong to this store"
+  end
+
   test "normalizes coupon code to uppercase and strips whitespace" do
     coupon = Coupon.create!(
       org_id: @org.id,

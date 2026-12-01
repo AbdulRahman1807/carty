@@ -14,14 +14,19 @@ class Coupon < ApplicationRecord
   before_validation :normalize_attributes
 
   validates :code, presence: true, uniqueness: { scope: :org_id, case_sensitive: false }
+  # Shoppers type it at checkout: letters, numbers, hyphens and underscores.
+  validates :code, format: { with: /\A[A-Z0-9_-]{1,40}\z/, message: "can only have letters, numbers, hyphens and underscores (up to 40)" },
+                   allow_blank: true
   validates :discount_type, presence: true, inclusion: { in: DISCOUNT_TYPES }
   validates :discount_value, presence: true, numericality: { greater_than: 0 }
   validates :min_subtotal, numericality: { greater_than_or_equal_to: 0 }
   validates :max_discount, numericality: { greater_than: 0 }, allow_nil: true
   validates :max_redemptions, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
-  validates :max_redemptions_per_user, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
+  # Required: every code is limited per customer, so using one needs a signed-in customer.
+  validates :max_redemptions_per_user, presence: true, numericality: { only_integer: true, greater_than: 0 }
   validate :validate_percentage_range
   validate :validate_time_window
+  validate :category_belongs_to_same_organization
 
   scope :active, -> { where(is_active: true) }
 
@@ -76,6 +81,12 @@ class Coupon < ApplicationRecord
     if percentage? && discount_value.present? && discount_value > 100
       errors.add(:discount_value, "percentage discount cannot exceed 100%")
     end
+  end
+
+  def category_belongs_to_same_organization
+    return unless category && org_id
+
+    errors.add(:category, "must belong to this store") unless category.org_id == org_id
   end
 
   def validate_time_window

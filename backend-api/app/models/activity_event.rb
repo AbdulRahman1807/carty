@@ -23,6 +23,9 @@ class ActivityEvent < ApplicationRecord
     "order.created_for_customer" => "Created an order for a customer",
     "order.returned_to_origin" => "Marked an order returned by the courier",
     "return.completed" => "Received a return",
+    "coupon.created" => "Created a coupon",
+    "coupon.updated" => "Changed a coupon",
+    "coupon.deleted" => "Deleted a coupon",
     "collection.created" => "Created a collection",
     "collection.updated" => "Changed a collection",
     "collection.deleted" => "Deleted a collection",
@@ -95,6 +98,7 @@ class ActivityEvent < ApplicationRecord
     when OrderReturn then "Return ##{subject.id} on order #{subject.order&.order_number}"
     when Organization then subject.name
     when Collection then "Collection “#{subject.name}”"
+    when Coupon then "Coupon #{subject.code}"
     when Banner then "Banner “#{subject.title}”"
     when Announcement then "Announcement “#{subject.message.to_s.truncate(60)}”"
     else "#{subject.class.name} ##{subject.id}"

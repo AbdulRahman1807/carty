@@ -74,11 +74,8 @@ class CouponValidator
       eligible_subtotal_bd = BigDecimal("0.00")
       has_category_restriction = coupon.category_id.present?
 
-      allowed_category_ids = if has_category_restriction
-        [coupon.category_id] + Category.where(parent_id: coupon.category_id).pluck(:id)
-      else
-        []
-      end
+      # The category and every category under it.
+      allowed_category_ids = has_category_restriction ? coupon.category.self_and_descendant_ids : []
 
       eligible_item_indexes = []
       items.each_with_index do |item, index|

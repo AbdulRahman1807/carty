@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router';
-import { LayoutDashboard, Package, ShoppingBag, Users, ChevronLeft, ChevronRight, Tags, Settings, Layers, Store } from 'lucide-react';
+import { LayoutDashboard, Package, ShoppingBag, Users, ChevronLeft, ChevronRight, Tags, Settings, Layers, Store, TicketPercent } from 'lucide-react';
 import { ROUTES, ADMIN_NAV_ITEMS } from '../../config/routes.constants';
 import { useAuth } from '../../contexts/useAuth';
 
@@ -16,6 +16,7 @@ const iconMap = {
     Users,
     Settings,
     Layers,
+    TicketPercent,
     Store,
 };
 
