@@ -49,6 +49,7 @@ Designed as an agency-grade foundation, Carty allows you to build, customize, an
 ├── docker-compose.prod.yml      # Production compose stack
 ├── nginx.server.conf           # Reverse proxy & SSL termination config
 ├── CLIENT_PROVISIONING_GUIDE.md# End-to-end client onboarding guide
+├── docs/                       # Store owner guide and client handover checklist
 └── Makefile                    # Convenient developer shortcuts
 ```
 
@@ -179,6 +180,8 @@ Every status with a lifecycle is a state machine ([AASM](https://github.com/aasm
 ## 🚀 Client Provisioning Workflow
 
 For the complete 12-step guide to deploying an independent, branded instance for a new client, see [CLIENT_PROVISIONING_GUIDE.md](CLIENT_PROVISIONING_GUIDE.md).
+
+When the store is ready, hand it over with [docs/HANDOVER_CHECKLIST.md](docs/HANDOVER_CHECKLIST.md) and give the client [docs/STORE_OWNER_GUIDE.md](docs/STORE_OWNER_GUIDE.md).
 
 Quick summary:
 1. Clone the approved release tag on the client host.

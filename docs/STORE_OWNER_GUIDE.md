@@ -13,9 +13,9 @@ There are two kinds of admin account.
 | Customers | Yes | Yes |
 | Settings, team, activity log | Yes | No |
 | Publish or unpublish the store, launch checklist | Yes | No |
-| Refunds paid by hand, payment reviews | Yes | No |
+| Payment reviews, refunds that need checking | Yes | No |
 
-Add staff under **Settings → Team**. They get an email invitation, which expires if not accepted.
+Invite people under **Settings → Team** as Staff or Owner. They get an email invitation, which expires if not accepted.
 
 ## Before you go live
 
@@ -30,7 +30,7 @@ Open **Settings → Store status**. The **Launch checklist** shows what is still
 - At least one active product with stock
 - Your own email address verified
 
-The store cannot be published until the legal details are filled in. When the list is complete, publish the store from the same tab. **Return to draft** takes it offline again.
+The store cannot be published until the legal details are filled in and your email is verified. When the list is complete, click **Publish store** on the same tab. **Return to draft** takes it offline again.
 
 ## Daily orders
 
@@ -44,23 +44,21 @@ If the courier could not deliver and is bringing the parcel back (RTO), use **Ma
 
 **Cancel** stops an order that has not shipped.
 
-To take an order over the phone or on WhatsApp, use **Create order**. You can send the customer a payment link, or take it as cash on delivery.
+To take an order over the phone or on WhatsApp, use **Create order**. You can email the customer a link to pay online, or take it as cash on delivery.
 
 ## Cash on delivery
 
 Turn it on or off under **Settings → Payments**. **Largest cash-on-delivery order (₹)** sets the highest order total that can be paid in cash.
 
 - The GST invoice for a cash order is issued when you mark it shipped.
-- When you mark a cash order delivered, you confirm the cash was collected.
+- When a cash order arrives, click **Delivered, cash collected** to confirm you have the money.
 
 ## Returns and refunds
 
-Customers request a return from their order page. In the order you can **Approve** or **Decline** the request. When the items come back, record them as received and issue the refund.
+Customers request a return from their account's order history. In the order you can **Approve** or **Decline** the request. When the items come back, click **Items received**, check the refund amount and confirm.
 
 - Orders paid online are refunded through Razorpay.
 - Cash orders are refunded by you directly. Record how you paid (UPI, bank transfer or cash) and the reference, so the customer's email and the credit note are correct.
-
-Refunds paid by hand are owner-only.
 
 ## Products
 
@@ -80,11 +78,11 @@ Group products into **Categories** for the shop menu, and into **Collections** f
 
 | Tab | What it holds |
 |---|---|
-| Store details | Store name, logo, contact details, order notification emails |
+| Store details | Store name, tagline, description, logo, contact details, order notification emails |
 | Legal & tax | Business name, registered address, grievance officer, GST details |
 | Shipping & returns | Flat shipping rate, free shipping above an amount, return window in days |
 | Payments | Razorpay connection, webhook, cash on delivery |
-| Team | Invite and remove staff |
+| Team | Invite, change and remove owners and staff |
 | Activity | Who changed what, and when |
 | Store status | Launch checklist, publish and return to draft |
 
