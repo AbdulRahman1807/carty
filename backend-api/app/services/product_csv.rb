@@ -1,0 +1,48 @@
+# frozen_string_literal: true
+
+require "csv"
+
+# The product spreadsheet (Admin › Products › Export / Import). One row per variant, grouped by
+# the product's handle (its URL slug), as in Shopify's product CSV: the product's own columns are
+# read from the first row of each handle, later rows of that handle only add variants.
+# ProductCsv::Exporter writes it; ProductCsv::Importer reads it back.
+module ProductCsv
+  HANDLE = "Handle"
+  TITLE = "Title"
+  DESCRIPTION = "Description"
+  CATEGORY = "Category"
+  STATUS = "Status"
+  GST_RATE = "GST rate (%)"
+  HSN_CODE = "HSN code"
+  VARIANT_NAME = "Variant name"
+  VARIANT_SKU = "Variant SKU"
+  VARIANT_PRICE = "Variant price"
+  VARIANT_STOCK = "Variant stock"
+  VARIANT_ACTIVE = "Variant active"
+  IMAGE_LINKS = "Image links"
+
+  HEADERS = [HANDLE, TITLE, DESCRIPTION, CATEGORY, STATUS, GST_RATE, HSN_CODE, VARIANT_NAME, VARIANT_SKU,
+             VARIANT_PRICE, VARIANT_STOCK, VARIANT_ACTIVE, IMAGE_LINKS,].freeze
+  # Image links are exported for reference; images are added in the admin, not imported.
+  IMPORTED_HEADERS = (HEADERS - [IMAGE_LINKS]).freeze
+
+  # "Clothing > Shirts": a category under its parent.
+  CATEGORY_SEPARATOR = " > "
+  # A spreadsheet's byte-order mark, so Excel reads the file as UTF-8 (₹, non-English names).
+  BOM = "\uFEFF"
+
+  # Cells starting with these are run as formulas by spreadsheet programs (CSV injection, OWASP):
+  # exported with a leading apostrophe, which the importer removes again.
+  FORMULA_TRIGGERS = ["=", "+", "-", "@", "\t", "\r"].freeze
+
+  def self.escape_formula(value)
+    return nil if value.nil?
+
+    text = value.to_s
+    text.start_with?(*FORMULA_TRIGGERS) ? "'#{text}" : text
+  end
+
+  def self.unescape_formula(text)
+    text.start_with?("'") && text[1..].start_with?(*FORMULA_TRIGGERS) ? text[1..] : text
+  end
+end

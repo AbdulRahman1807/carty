@@ -33,6 +33,7 @@ class ActivityEvent < ApplicationRecord
     "announcement.updated" => "Changed an announcement",
     "announcement.deleted" => "Removed an announcement",
     "homepage.updated" => "Rearranged the homepage",
+    "products.imported" => "Imported products from a spreadsheet",
   }.freeze
 
   belongs_to :organization, foreign_key: :org_id, inverse_of: false

@@ -34,6 +34,8 @@ gem "rack-cors"
 # Razorpay REST API client transport (RazorpayGateway calls the API directly)
 gem "aws-sdk-s3", require: false
 gem "httparty", "~> 0.24"
+# Product CSV import and export (Admin › Products). Leaves Ruby's default gems in Ruby 3.4.
+gem "csv", "~> 3.3"
 
 
 # Active Storage variants: resized AVIF/WebP/JPEG product images (libvips, see ResponsiveImage)

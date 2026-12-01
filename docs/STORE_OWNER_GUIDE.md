@@ -62,9 +62,21 @@ Customers request a return from their account's order history. In the order you 
 
 ## Products
 
-Open **Products** → **Add New Product**. Each product can have variants (for example size or colour), each with its own price and stock, and several images. Products with no stock show as out of stock and cannot be bought. The Products page shows counts of low-stock and out-of-stock items.
+Open **Products** → **Add Product**. Each product can have variants (for example size or colour), each with its own price and stock, and several images. Products with no stock show as out of stock and cannot be bought. The Products page shows counts of low-stock and out-of-stock items.
 
 Group products into **Categories** for the shop menu, and into **Collections** for curated lists (for example "New arrivals" or "Under ₹999").
+
+### Many products at once (spreadsheet)
+
+On **Products**, **Export** downloads every product as a CSV file, one row per variant. Edit it in Excel or Google Sheets, save it as **CSV UTF-8**, then use **Import** → **Check file** → **Import**.
+
+- **Handle** is the product's web address (for example `linen-shirt`). A handle your store already has updates that product; a new one adds a product.
+- Variants are matched by **Variant SKU**. A new SKU adds a variant. Products and variants not in the file are left as they are.
+- **Variant stock** replaces the current stock. Export just before you edit, so stock sold in the meantime isn't put back.
+- A category written as `Clothing > Shirts` is created if you don't have it yet.
+- **Check file** lists every problem by row and saves nothing. **Import** saves the whole file, or nothing if any row has a problem.
+- Images aren't imported. Add them in the product form.
+- Up to 5,000 rows and 5 MB per file.
 
 ## Your storefront
 

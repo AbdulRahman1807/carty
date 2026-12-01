@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Package, CheckCircle, AlertTriangle, XCircle } from "lucide-react";
+import { Package, CheckCircle, AlertTriangle, XCircle, Download, Upload } from "lucide-react";
 import { toast } from "react-toastify/unstyled";
 
 import Card from "../../components/ui/Card";
@@ -18,9 +18,11 @@ import { useCategories } from "../../hooks/useCategory";
 
 import ProductDataGrid from "../../components/products/ProductDataGrid";
 import ProductViewModal from "../../components/products/ProductViewModal";
+import ProductImportModal from "../../components/products/ProductImportModal";
 import { productToFormValues, type ProductFormValues } from "../../components/products/productForm";
 import type { Product } from "../../types/product";
 import type { ProductPayload } from "../../services/productService";
+import { ProductCsvAPI } from "../../api/productCsv";
 import { apiErrorMessage } from "../../utils/apiError";
 import { LOW_STOCK_THRESHOLD } from "../../constants";
 
@@ -60,6 +62,8 @@ export default function AdminProducts() {
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [viewProduct, setViewProduct] = useState<Product | null>(null);
   const [modalMode, setModalMode] = useState<"view" | "edit">("view");
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const viewProductValues = useMemo(() => (viewProduct ? productToFormValues(viewProduct) : null), [viewProduct]);
 
   // The API reports every validation problem in one comma-separated message: one toast each.
@@ -117,6 +121,25 @@ export default function AdminProducts() {
     }
   };
 
+  // Downloads every product as a CSV file, the same columns Import reads.
+  const handleExport = async () => {
+    setIsExporting(true);
+    try {
+      const { blob, filename } = await ProductCsvAPI.export();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+      // Freed a little later: some browsers start the download after click() returns.
+      setTimeout(() => URL.revokeObjectURL(url), 40_000);
+    } catch (err: unknown) {
+      toast.error(apiErrorMessage(err, "The export failed"));
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const handlePageSizeChange = (newPageSize: number) => {
     setPageSize(newPageSize);
     setPage(1);
@@ -141,10 +164,20 @@ export default function AdminProducts() {
           </p>
         </div>
 
-        <Button onClick={() => setIsCreateOpen(true)}>
-          <Package className="w-5 h-5" />
-          Add Product
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={handleExport} isLoading={isExporting}>
+            <Download className="w-5 h-5" />
+            Export
+          </Button>
+          <Button variant="outline" onClick={() => setIsImportOpen(true)}>
+            <Upload className="w-5 h-5" />
+            Import
+          </Button>
+          <Button onClick={() => setIsCreateOpen(true)}>
+            <Package className="w-5 h-5" />
+            Add Product
+          </Button>
+        </div>
       </div>
 
       {meta && (
@@ -275,6 +308,7 @@ export default function AdminProducts() {
         onSave={handleUpdate}
       />
 
+      <ProductImportModal isOpen={isImportOpen} onClose={() => setIsImportOpen(false)} onExport={handleExport} />
     </div>
   );
 }
