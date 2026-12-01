@@ -120,6 +120,33 @@ export default function Checkout() {
     };
   }, [shippingInfo.country, shippingInfo.zipCode, shippingInfo.state]);
 
+  // Fills an empty state and city from the PIN (India Post's directory). A state the customer
+  // chose is never changed, and the city is filled only when it belongs to that state.
+  useEffect(() => {
+    const country = (shippingInfo.country || 'IN').toUpperCase();
+    const pin = shippingInfo.zipCode.replace(/\s+/g, '');
+    if (country !== 'IN' || !/^[1-9]\d{5}$/.test(pin)) return;
+
+    let active = true;
+    const timer = setTimeout(() => {
+      addressMetadataService.lookupPin(country, pin).then((place) => {
+        if (!active || !place || place.status !== 'found') return;
+        setShippingInfo((current) => {
+          if (current.zipCode.replace(/\s+/g, '') !== pin) return current;
+          const state = current.state || place.state || '';
+          const cityFits = place.city && (!current.state || current.state === place.state);
+          const city = current.city || (cityFits ? place.city : '') || '';
+          return state === current.state && city === current.city ? current : { ...current, state, city };
+        });
+        setFieldErrors((errors) => ({ ...errors, ...(place.state ? { state: '' } : {}), ...(place.city ? { city: '' } : {}) }));
+      });
+    }, 300);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [shippingInfo.country, shippingInfo.zipCode]);
+
   const pinStateNotice = pinStateCheck?.status === 'mismatch' ? (
     <div
       role="status"
@@ -941,6 +968,38 @@ export default function Checkout() {
                       />
 
                       <div className="grid sm:grid-cols-3 gap-5">
+                        <div className="w-full">
+                          <label className="block text-sm font-medium text-neutral-700 mb-1.5">
+                            {countryDetails?.postal_label || 'ZIP Code'}{' '}
+                            {countryDetails?.postal_required ? (
+                              <span className="text-red-500">*</span>
+                            ) : (
+                              <span className="text-gray-400 font-normal lowercase">(optional)</span>
+                            )}
+                          </label>
+                          <input
+                            type="text"
+                            value={shippingInfo.zipCode}
+                            placeholder={countryDetails?.postal_placeholder || 'Postal code'}
+                            onChange={(e) => {
+                              setShippingInfo({
+                                ...shippingInfo,
+                                zipCode: e.target.value,
+                              });
+                              if (fieldErrors.zipCode) setFieldErrors(prev => ({ ...prev, zipCode: '' }));
+                            }}
+                            className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-neutral-900 transition-all focus:outline-none focus:ring-2 ${
+                              fieldErrors.zipCode ? 'border-red-500 border-2' : 'border-neutral-300'
+                            }`}
+                            required={countryDetails?.postal_required ?? true}
+                          />
+                          {fieldErrors.zipCode && (
+                            <p role="alert" className="text-xs text-red-600 mt-1.5">
+                              {fieldErrors.zipCode}
+                            </p>
+                          )}
+                        </div>
+
                         {countryDetails?.subdivision_type !== 'none' && (
                           <div className="w-full">
                             <label className="block text-sm font-medium text-neutral-700 mb-1.5" htmlFor="shipping-state">
@@ -1011,37 +1070,6 @@ export default function Checkout() {
                           />
                         </div>
 
-                        <div className="w-full">
-                          <label className="block text-sm font-medium text-neutral-700 mb-1.5">
-                            {countryDetails?.postal_label || 'ZIP Code'}{' '}
-                            {countryDetails?.postal_required ? (
-                              <span className="text-red-500">*</span>
-                            ) : (
-                              <span className="text-gray-400 font-normal lowercase">(optional)</span>
-                            )}
-                          </label>
-                          <input
-                            type="text"
-                            value={shippingInfo.zipCode}
-                            placeholder={countryDetails?.postal_placeholder || 'Postal code'}
-                            onChange={(e) => {
-                              setShippingInfo({
-                                ...shippingInfo,
-                                zipCode: e.target.value,
-                              });
-                              if (fieldErrors.zipCode) setFieldErrors(prev => ({ ...prev, zipCode: '' }));
-                            }}
-                            className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-neutral-900 transition-all focus:outline-none focus:ring-2 ${
-                              fieldErrors.zipCode ? 'border-red-500 border-2' : 'border-neutral-300'
-                            }`}
-                            required={countryDetails?.postal_required ?? true}
-                          />
-                          {fieldErrors.zipCode && (
-                            <p role="alert" className="text-xs text-red-600 mt-1.5">
-                              {fieldErrors.zipCode}
-                            </p>
-                          )}
-                        </div>
                       </div>
                       {pinStateNotice}
 

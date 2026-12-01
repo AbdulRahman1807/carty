@@ -65,6 +65,15 @@ export interface PinStateCheck {
   expected_states: string[];
 }
 
+/** Where India Post delivers a PIN: state and city are null unless the directory is unambiguous. */
+export interface PinPlace {
+  status: 'found' | 'unknown';
+  pin: string;
+  state: string | null;
+  city: string | null;
+  states: string[];
+}
+
 // Built-in offline fallback data conforming to Google libaddressinput / ISO 3166
 const DEFAULT_COUNTRIES: CountrySummary[] = [
   {
@@ -295,6 +304,17 @@ class AddressMetadataService {
    * Advisory PIN-to-state check (India Post directory). Never blocks checkout and never changes
    * the selected state; resolves to null on any error so the form keeps working offline.
    */
+  /** The state and city to fill into an empty address form for a PIN; null when unavailable. */
+  async lookupPin(countryCode: string, pin: string): Promise<PinPlace | null> {
+    try {
+      const res = await apiClient.get('/address_metadata/pin_lookup', { params: { country: countryCode || 'IN', pin } });
+      if (res.data?.success && res.data.data) return res.data.data as PinPlace;
+    } catch {
+      // Only a convenience: the customer types the address themselves
+    }
+    return null;
+  }
+
   async checkPinState(countryCode: string, pin: string, state: string): Promise<PinStateCheck | null> {
     try {
       const res = await apiClient.get('/address_metadata/pin_check', {

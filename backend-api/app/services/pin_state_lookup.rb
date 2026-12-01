@@ -2,11 +2,12 @@
 
 require "csv"
 
-# ADVISORY check of an Indian PIN code against the state the customer selected.
-#
-# The state the customer selects is the place of supply for GST and is never changed or
-# overridden here. This only tells the customer (and the order record) when India Post lists
-# their PIN under a different state, so they can correct a mis-selected state themselves.
+# What India Post's directory says about an Indian PIN code:
+# - check: an ADVISORY comparison with the state the customer selected. The selected state is
+#   the place of supply for GST and is never changed or overridden here; this only tells the
+#   customer (and the order record) when India Post lists their PIN under a different state.
+# - place_for: the state and city (the PIN's district) to fill into an empty address form, when
+#   the directory lists the PIN under exactly one of each. The customer can still change them.
 #
 # Data: config/india_pin_states.json, generated from India Post's All India Pincode Directory
 # (data.gov.in, Government Open Data License) by `bin/rails address_metadata:build_in_pin_states`.
@@ -34,9 +35,18 @@ class PinStateLookup
   # the surrounding state (Yanam: Andhra Pradesh, Mahe: Kerala, Karaikal/Pondicherry: Tamil
   # Nadu). Their PINs accept Puducherry as well as the listed state, so neither is flagged.
   PUDUCHERRY_DISTRICTS = %w[PONDICHERRY PUDUCHERRY KARAIKAL MAHE YANAM].freeze
+  # The city to fill in where the directory's district isn't what people write: Mumbai's two
+  # districts (one misspelt upstream) are Mumbai, and Delhi's districts are all Delhi.
+  CITY_FOR_DISTRICT = { "Mumbai Subueban" => "Mumbai", "Mumbai Suburban" => "Mumbai" }.freeze
+  CITY_FOR_STATE = { "Delhi" => "Delhi" }.freeze
 
   Result = Struct.new(:status, :pin, :selected_state, :expected_states, keyword_init: true) do
     def mismatch? = status == "mismatch"
+    def as_json(*) = to_h.transform_keys(&:to_s)
+  end
+
+  # status "found" or "unknown"; state and city are nil unless the directory is unambiguous.
+  Place = Struct.new(:status, :pin, :state, :city, :states, keyword_init: true) do
     def as_json(*) = to_h.transform_keys(&:to_s)
   end
 
@@ -59,12 +69,23 @@ class PinStateLookup
       index.fetch(pin.to_s, [])
     end
 
+    def place_for(pin:, country: "IN")
+      pin = pin.to_s.gsub(/\s+/, "")
+      states = country.to_s.strip.upcase.presence.in?([nil, "IN"]) && pin.match?(/\A[1-9]\d{5}\z/) ? states_for(pin) : []
+      return Place.new(status: "unknown", pin: pin, states: []) if states.empty?
+
+      state = states.first if states.one?
+      districts = district_index.fetch(pin, [])
+      city = CITY_FOR_STATE[state] || (CITY_FOR_DISTRICT.fetch(districts.first, districts.first) if districts.one?)
+      Place.new(status: "found", pin: pin, states: states, state: state, city: city)
+    end
+
     def metadata
       data["_metadata"] || {}
     end
 
     def reload!
-      @data = @index = nil
+      @data = @index = @district_index = nil
     end
 
     # Builds the committed data file's content from the directory CSV (an IO or path).
@@ -72,6 +93,7 @@ class PinStateLookup
     def build_from_csv(source, source_url: nil, source_last_modified: nil)
       known = GstCalculator::STATE_CODES.values
       by_state = Hash.new { |h, k| h[k] = Set.new }
+      by_district = Hash.new { |h, state| h[state] = Hash.new { |d, name| d[name] = Set.new } }
       rows = 0
       # The upstream file has a few invalid UTF-8 bytes in office names; only PIN, state and
       # district are used, so bad bytes are replaced rather than failing the whole build.
@@ -86,7 +108,11 @@ class PinStateLookup
         unmapped = states - known
         raise ArgumentError, "Unmapped state #{unmapped.first.inspect} for PIN #{pin}" if unmapped.any?
 
-        states.each { |state| by_state[state] << pin.to_i }
+        district = district_name(row["District"])
+        states.each do |state|
+          by_state[state] << pin.to_i
+          by_district[state][district] << pin.to_i if district
+        end
       end
       raise ArgumentError, "No PIN rows found; is this the All India Pincode Directory CSV?" if rows.zero?
 
@@ -103,10 +129,16 @@ class PinStateLookup
           "post_office_rows" => rows,
           "pins" => pins.size,
           "multi_state_pins" => per_pin.count { |_, n| n > 1 },
-          "usage" => "Advisory only: never overrides the customer's selected state.",
+          "usage" => "Advisory, and for filling in empty address fields: never overrides what the customer chose.",
         }.compact,
         "states" => by_state.keys.sort.index_with { |s| by_state[s].to_a.sort },
+        "districts" => by_district.keys.sort.index_with { |s| by_district[s].keys.sort.index_with { |d| by_district[s][d].to_a.sort } },
       }
+    end
+
+    # "BANGALORE URBAN" -> "Bangalore Urban"; nil for a blank district.
+    def district_name(raw)
+      raw.to_s.strip.squeeze(" ").downcase.gsub(/\b\p{L}/, &:upcase).presence
     end
 
     def canonical_states(state_name, district)
@@ -127,6 +159,13 @@ class PinStateLookup
     def index
       @index ||= (data["states"] || {}).each_with_object(Hash.new { |h, k| h[k] = [] }) do |(state, pins), idx|
         pins.each { |p| idx[p.to_s] << state }
+      end.then { |h| h.default_proc = nil; h.transform_values(&:freeze).freeze }
+    end
+
+    # PIN -> the districts its post offices are in (one name once, whichever state lists it).
+    def district_index
+      @district_index ||= (data["districts"] || {}).each_with_object(Hash.new { |h, k| h[k] = [] }) do |(_state, districts), idx|
+        districts.each { |name, pins| pins.each { |p| idx[p.to_s] |= [name] } }
       end.then { |h| h.default_proc = nil; h.transform_values(&:freeze).freeze }
     end
   end

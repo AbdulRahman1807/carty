@@ -77,7 +77,7 @@ namespace :address_metadata do
     puts "✅ Address metadata reloaded. Total countries: #{AddressMetadata.dataset.count}"
   end
 
-  # Regenerates config/india_pin_states.json (advisory PIN-to-state check) from India Post's
+  # Regenerates config/india_pin_states.json (PIN to state and district) from India Post's
   # All India Pincode Directory CSV. Download the CSV yourself (no account needed):
   #   https://www.data.gov.in/catalog/all-india-pincode-directory
   # then: bin/rails "address_metadata:build_in_pin_states[/path/to/Pincode.csv]"
@@ -90,8 +90,10 @@ namespace :address_metadata do
     built = PinStateLookup.build_from_csv(path, source_url: ENV["SOURCE_URL"].presence, source_last_modified: ENV["SOURCE_LAST_MODIFIED"].presence)
     # One state per line keeps diffs readable when the directory is refreshed.
     lines = built["states"].map { |state, pins| "    #{state.to_json}: #{pins.to_json}" }
+    district_lines = built["districts"].map { |state, districts| "    #{state.to_json}: #{districts.to_json}" }
     body = +"{\n  \"_metadata\": #{JSON.pretty_generate(built['_metadata']).gsub("\n", "\n  ")},\n  \"states\": {\n"
-    body << lines.join(",\n") << "\n  }\n}\n"
+    body << lines.join(",\n") << "\n  },\n  \"districts\": {\n"
+    body << district_lines.join(",\n") << "\n  }\n}\n"
     JSON.parse(body) # sanity check
     File.write(PinStateLookup::DATA_PATH, body)
     PinStateLookup.reload!

@@ -81,6 +81,14 @@ module Api
         render_success(result.as_json, nil, "PIN check completed")
       end
 
+      # GET /api/v1/address_metadata/pin_lookup?country=IN&pin=560001
+      # The state and city India Post lists for a PIN, for filling in an empty address form (each
+      # is null when the directory lists the PIN under more than one, or doesn't list it).
+      def pin_lookup
+        place = PinStateLookup.place_for(pin: params[:pin], country: params[:country].presence || "IN")
+        render_success(place.as_json, nil, "PIN lookup completed")
+      end
+
       # GET /api/v1/address_metadata/autocomplete?q=Koramangala&country=IN
       def autocomplete
         query = params[:q].presence || params[:query].presence
