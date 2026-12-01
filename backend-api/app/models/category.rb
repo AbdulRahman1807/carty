@@ -24,20 +24,25 @@ class Category < ApplicationRecord
     slug.blank?
   end
 
+  # These categories and every category under them, at any depth, in one query. UNION (not UNION
+  # ALL) drops repeats, so a parent loop can't make it run forever.
+  def self.with_descendant_ids(ids)
+    ids = Array(ids).map(&:to_i).select(&:positive?).uniq
+    return [] if ids.empty?
+
+    connection.select_values(sanitize_sql_array([<<~SQL.squish, ids])).map(&:to_i)
+      WITH RECURSIVE tree(id) AS (
+        SELECT id FROM categories WHERE id IN (?)
+        UNION
+        SELECT c.id FROM categories c JOIN tree ON c.parent_id = tree.id
+      )
+      SELECT id FROM tree
+    SQL
+  end
+
   # This category and every category under it, at any depth.
   def self_and_descendant_ids
-    visited = Set.new([id])
-    queue = [self]
-
-    while (cat = queue.shift)
-      cat.children.find_each do |child|
-        if visited.add?(child.id)
-          queue << child
-        end
-      end
-    end
-
-    visited.to_a
+    self.class.with_descendant_ids(id)
   end
 
   private

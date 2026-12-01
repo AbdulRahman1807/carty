@@ -125,7 +125,7 @@ export default function ProductDetail({ product }: ProductDetailProps) {
               )}
             </ol>
           </nav>
-          <h1 className="text-xl sm:text-2xl font-bold mt-2 tracking-tight line-clamp-1">{product.name}</h1>
+          <h1 className="text-xl sm:text-2xl font-bold mt-2 tracking-tight line-clamp-1 text-white">{product.name}</h1>
         </div>
       </div>
 

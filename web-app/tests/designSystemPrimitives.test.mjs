@@ -16,6 +16,23 @@ describe('Design System UI Primitives', () => {
     }
   });
 
+  it('a heading on a dark banner says text-white (index.css makes every heading dark grey)', () => {
+    const tsxFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = path.join(dir, entry.name);
+      return entry.isDirectory() ? tsxFiles(full) : entry.name.endsWith('.tsx') ? [full] : [];
+    });
+    let checked = 0;
+    for (const file of tsxFiles('src')) {
+      const source = read(file);
+      if (!source.includes('from-neutral-900 via-primary-950')) continue;
+      for (const [heading] of source.matchAll(/<h1\b[^>]*>/g)) {
+        checked += 1;
+        assert.match(heading, /text-white/, `${file}: ${heading}`);
+      }
+    }
+    assert.ok(checked >= 6, 'the dark banners were found');
+  });
+
   it('Card subcomponents are valid functions', async () => {
     const { Card, CardHeader, CardTitle, CardContent, CardFooter } = await import('../src/components/ui/Card.tsx');
 

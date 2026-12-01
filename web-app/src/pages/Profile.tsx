@@ -837,17 +837,7 @@ export default function Profile() {
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                       {wishlistProducts.map((product) => (
-                        <ProductCard
-                          key={String(product.id)}
-                          id={String(product.id)}
-                          slug={product.slug}
-                          variantId={product.variants?.[0]?.id}
-                          name={product.name}
-                          price={product.variants?.[0]?.price ?? product.price ?? 0}
-                          stock={product.variants?.[0]?.stock ?? 0}
-                          images={product.images}
-                          category={product.category?.name ?? 'Uncategorized'}
-                        />
+                        <ProductCard key={String(product.id)} product={product} />
                       ))}
                     </div>
                   )}

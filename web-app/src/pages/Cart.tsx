@@ -128,7 +128,7 @@ export default function Cart() {
               <ShoppingBag className="w-4 h-4 text-primary-300" />
               <span className="text-xs font-bold tracking-widest uppercase text-primary-100">Your Cart</span>
             </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-display font-bold tracking-tight leading-tight mb-4 drop-shadow-sm">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-display font-bold tracking-tight leading-tight mb-4 drop-shadow-sm text-white">
               Shopping Cart
             </h1>
           </div>
@@ -252,7 +252,7 @@ export default function Cart() {
             <ShoppingBag className="w-4 h-4 text-primary-300" />
             <span className="text-xs font-bold tracking-widest uppercase text-primary-100">Your Cart</span>
           </div>
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-display font-bold tracking-tight leading-tight mb-4 drop-shadow-sm">
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-display font-bold tracking-tight leading-tight mb-4 drop-shadow-sm text-white">
             Shopping Cart
           </h1>
           <p className="text-primary-100/80 mt-2 text-lg font-medium max-w-xl">
