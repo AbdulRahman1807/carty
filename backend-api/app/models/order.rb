@@ -221,6 +221,12 @@ class Order < ApplicationRecord
     may_cancel?
   end
 
+  # The seller on this order's tax invoice: as saved when it was issued, or the store's current
+  # details for an invoice issued before they were saved.
+  def invoice_seller_details
+    invoice_seller.presence || organization.invoice_seller_details
+  end
+
   def cash_on_delivery?
     payment_method == "cash_on_delivery"
   end
@@ -532,7 +538,9 @@ class Order < ApplicationRecord
 
     self.invoiced_at = Time.current
     self.invoice_number = InvoiceSequence.next_number!(organization, at: invoiced_at)
+    self.invoice_seller = organization.invoice_seller_details
   end
+
 
   def prevent_financial_mutation_when_locked
     return unless financial_locked_was? || transitioning_to_locked_state?

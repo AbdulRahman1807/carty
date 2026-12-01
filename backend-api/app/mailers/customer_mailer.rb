@@ -21,6 +21,7 @@ class CustomerMailer < ApplicationMailer
     @items = order.order_items.includes(:product, :product_variant)
     @payment = order.payments.where(status: "completed").last
     assign_store(order.organization)
+    attach_invoice(order) unless order.cash_on_delivery?
 
     mail(
       reply_to: @support_email,
@@ -87,6 +88,7 @@ class CustomerMailer < ApplicationMailer
   # Sent once when the order is marked shipped (OrderFulfillmentService.ship!).
   def order_shipped(order)
     prepare_order(order)
+    attach_invoice(order) if order.cash_on_delivery?
     mail(reply_to: @support_email, to: order.customer_email,
          subject: "Order Shipped: ##{order.order_number} - #{@store_name}")
   end
@@ -165,6 +167,15 @@ class CustomerMailer < ApplicationMailer
   end
 
   private
+
+  # The GST tax invoice goes with the email sent when it is issued: the order confirmation for an
+  # order paid online, the shipping email for cash on delivery.
+  def attach_invoice(order)
+    return if order.invoice_number.blank?
+
+    attachments[TaxInvoicePdf.filename(order)] = { mime_type: "application/pdf", content: TaxInvoicePdf.render(order) }
+    @invoice_attached = true
+  end
 
   def prepare_order(order)
     @order = order

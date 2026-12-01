@@ -36,6 +36,9 @@ gem "aws-sdk-s3", require: false
 gem "httparty", "~> 0.24"
 # Product CSV import and export (Admin › Products). Leaves Ruby's default gems in Ruby 3.4.
 gem "csv", "~> 3.3"
+# GST tax invoices as PDF (TaxInvoicePdf). Fonts come from the OS (fonts-dejavu-core).
+gem "prawn", "~> 2.5"
+gem "prawn-table", "~> 0.2.2"
 
 
 # Active Storage variants: resized AVIF/WebP/JPEG product images (libvips, see ResponsiveImage)
@@ -66,4 +69,9 @@ group :development, :test do
 
   # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
   gem "rubocop-rails-omakase", require: false
+end
+
+group :test do
+  # Reads generated PDFs back as text in tests (TaxInvoicePdf).
+  gem "pdf-reader", "~> 2.12"
 end

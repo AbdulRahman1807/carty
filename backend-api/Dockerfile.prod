@@ -41,9 +41,10 @@ FROM base
 # Install packages needed for deployment. libvips42 resizes and converts uploaded images
 # (AVIF through libheif, which it pulls in); see ResponsiveImage. On Debian 12 (this base image)
 # libheif includes the AV1 encoder; on newer Debian/Ubuntu also install libheif-plugin-aomenc,
-# or the store quietly serves WebP only.
+# or the store quietly serves WebP only. fonts-dejavu-core: the font tax invoice PDFs are set in
+# (it has the rupee sign); see TaxInvoicePdf.
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y curl libpq-dev postgresql-client libvips42 && \
+    apt-get install --no-install-recommends -y curl libpq-dev postgresql-client libvips42 fonts-dejavu-core && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 # Copy built artifacts: gems, application

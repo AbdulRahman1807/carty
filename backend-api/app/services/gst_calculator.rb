@@ -128,6 +128,12 @@ class GstCalculator
       gstin_state(organization)
     end
 
+    # "Karnataka" -> "29": the GST state code printed beside a state on tax invoices.
+    def state_code(state)
+      name = normalize_state(state)
+      name && STATE_CODES.key(name)
+    end
+
     # Accepts a state name, ISO subdivision code (e.g. "KA") or GST code (e.g. "29").
     # Returns the canonical state name, or nil if the value is not a recognised Indian state/UT.
     def normalize_state(value)

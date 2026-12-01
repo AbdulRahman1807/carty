@@ -33,6 +33,31 @@ module Inr
     "#{sign}₹#{grouped}.#{paise}"
   end
 
+  ONES = %w[Zero One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen Fourteen
+            Fifteen Sixteen Seventeen Eighteen Nineteen].freeze
+  TENS = %w[_ _ Twenty Thirty Forty Fifty Sixty Seventy Eighty Ninety].freeze
+  # Indian numbering, largest first: 1,23,45,678 is one crore twenty-three lakh forty-five
+  # thousand six hundred seventy-eight.
+  INDIAN_UNITS = [[10_000_000, "Crore"], [100_000, "Lakh"], [1_000, "Thousand"], [100, "Hundred"]].freeze
+
+  # "Rupees Nine Hundred Fifty and Twenty-Five Paise Only": an amount written out the way Indian
+  # invoices print it.
+  def in_words(amount)
+    rupees, paise = decimal(amount).delete_prefix("-").split(".").map(&:to_i)
+    words = "Rupees #{integer_in_words(rupees)}"
+    words += " and #{integer_in_words(paise)} Paise" if paise.positive?
+    "#{words} Only"
+  end
+
+  def integer_in_words(number)
+    return ONES[number] if number < 20
+    return [TENS[number / 10], (ONES[number % 10] if (number % 10).positive?)].compact.join("-") if number < 100
+
+    value, unit = INDIAN_UNITS.find { |size, _| number >= size }
+    rest = number % value
+    ["#{integer_in_words(number / value)} #{unit}", (integer_in_words(rest) if rest.positive?)].compact.join(" ")
+  end
+
   # True for a non-negative amount given in whole paise (at most two decimals), as a store
   # setting such as the shipping rate must be. Accepts numbers or numeric strings.
   def valid_amount?(value)

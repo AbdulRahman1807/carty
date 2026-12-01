@@ -19,4 +19,7 @@ Cash on delivery: please keep <%= inr(@order.amount_due_on_delivery) %> ready to
 <% if @order_url -%>
 View your order: <%= @order_url %>
 <% end -%>
+<% if @invoice_attached -%>
+Your tax invoice <%= @order.invoice_number %> is attached as a PDF.
+<% end -%>
 <%= render "emails/footer" %>

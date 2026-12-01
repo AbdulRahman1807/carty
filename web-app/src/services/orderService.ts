@@ -1,6 +1,7 @@
 import api from '../api/apiService';
 import type { Order } from '../api/order';
 import type { Money } from '../lib/money';
+import { filenameFrom } from '../utils/download';
 
 /** How the customer pays: online through Razorpay, or in cash to the courier. */
 export type PaymentMethod = 'online' | 'cash_on_delivery';
@@ -128,6 +129,17 @@ export const orderService = {
       method: 'get',
       headers,
     });
+  },
+
+  /** The order's GST tax invoice as a PDF (once it is issued: when paid, or shipped for cash on delivery). */
+  async downloadInvoice(orderId: number | string, guestToken?: string): Promise<{ blob: Blob; filename: string }> {
+    const headers: Record<string, string> = {};
+    if (guestToken) {
+      headers['X-Guest-Order-Token'] = guestToken;
+    }
+    const res = await api<Blob>({ url: `/orders/${orderId}/invoice`, method: 'get', headers, responseType: 'blob' });
+    if (!res.data) throw new Error('The invoice came back empty');
+    return { blob: res.data, filename: filenameFrom(res.headers?.['content-disposition'], 'invoice.pdf') };
   },
 
   cancelOrder(orderId: number, guestToken?: string) {

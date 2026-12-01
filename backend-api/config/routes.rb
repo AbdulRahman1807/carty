@@ -73,6 +73,7 @@ Rails.application.routes.draw do
           patch :deliver
           patch :return_to_origin
           get   :timeline
+          get   :invoice
           get   :fulfillment_events
           post  :return_request
         end

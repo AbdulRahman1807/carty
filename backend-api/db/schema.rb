@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_19_120000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_01_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -435,6 +435,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_19_120000) do
     t.string "guest_token_digest"
     t.string "invoice_number"
     t.datetime "invoiced_at"
+    t.jsonb "invoice_seller"
     t.index ["coupon_id"], name: "index_orders_on_coupon_id"
     t.index ["guest_token_digest"], name: "index_orders_on_guest_token_digest"
     t.index ["order_number"], name: "index_orders_on_order_number", unique: true

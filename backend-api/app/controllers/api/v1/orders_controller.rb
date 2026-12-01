@@ -6,10 +6,10 @@ module Api
       include Authorization
       include ResponseRenderingConcern
 
-      allow_unauthenticated_access only: [:create, :preview, :show, :timeline, :cancel]
+      allow_unauthenticated_access only: [:create, :preview, :show, :timeline, :cancel, :invoice]
       load_and_authorize_resource
-      skip_load_and_authorize_resource only: [:create, :preview, :show, :timeline, :cancel]
-      before_action :set_order, only: [:show, :timeline, :cancel]
+      skip_load_and_authorize_resource only: [:create, :preview, :show, :timeline, :cancel, :invoice]
+      before_action :set_order, only: [:show, :timeline, :cancel, :invoice]
 
       def index
         scope = Order.accessible_by(current_ability).includes(:user, order_items: :product)
@@ -318,6 +318,18 @@ module Api
         rescue OrderFulfillmentService::FulfillmentError => e
           render_error("common.operation_failed", e.message, e.status_code)
         end
+      end
+
+      # GET /api/v1/orders/:id/invoice
+      # The GST tax invoice as a PDF (TaxInvoicePdf), for whoever may see the order: its customer,
+      # a guest with the order's token, or the store team.
+      def invoice
+        return unless authorize_order_access!
+        if @order.invoice_number.blank?
+          return render_error("common.not_found", "The tax invoice is issued once the order is paid, or shipped for cash on delivery.", :not_found)
+        end
+
+        send_data TaxInvoicePdf.render(@order), filename: TaxInvoicePdf.filename(@order), type: "application/pdf", disposition: "attachment"
       end
 
       # GET /api/v1/orders/:id/timeline
