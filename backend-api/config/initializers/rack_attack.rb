@@ -31,6 +31,20 @@ class Rack::Attack
     nil
   end
 
+  # The order number a guest order lookup asks about, normalized as OrdersController#lookup does.
+  def self.extract_order_number(req)
+    number = if req.content_type&.include?("application/json")
+      body = req.body.read
+      req.body.rewind
+      (JSON.parse(body) rescue {})["order_number"]
+    else
+      req.POST["order_number"]
+    end
+    number.to_s.strip.delete_prefix("#").upcase.presence
+  rescue StandardError
+    nil
+  end
+
   ### 1. Authentication Throttles ###
 
   # Throttle POST /api/v1/login by IP
@@ -74,6 +88,20 @@ class Rack::Attack
   throttle("team_invitations/ip", limit: ENV.fetch("RATE_LIMIT_TEAM_INVITATION_IP", 10).to_i, period: 60.seconds) do |req|
     if req.path.start_with?("/api/v1/team_invitations/")
       req.ip
+    end
+  end
+
+  # Guest order lookup (order number + the email or phone used): limit guessing, from one IP and
+  # against one order number from anywhere.
+  throttle("orders/lookup/ip", limit: ENV.fetch("RATE_LIMIT_ORDER_LOOKUP_IP", 10).to_i, period: 60.seconds) do |req|
+    if req.path == "/api/v1/orders/lookup" && req.post?
+      req.ip
+    end
+  end
+
+  throttle("orders/lookup/order", limit: ENV.fetch("RATE_LIMIT_ORDER_LOOKUP_ORDER", 5).to_i, period: 600.seconds) do |req|
+    if req.path == "/api/v1/orders/lookup" && req.post?
+      extract_order_number(req)
     end
   end
 

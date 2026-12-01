@@ -80,6 +80,7 @@ Rails.application.routes.draw do
         end
         collection do
           post :preview
+          post :lookup
         end
       end
 

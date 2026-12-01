@@ -90,6 +90,11 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to={ROUTES.TRACK_ORDER} className="hover:text-primary-400 transition-colors">
+                  Track your order
+                </Link>
+              </li>
+              <li>
                 <Link to={ROUTES.SHIPPING_POLICY} className="hover:text-primary-400 transition-colors">
                   {FOOTER.sections.customerService.shipping}
                 </Link>

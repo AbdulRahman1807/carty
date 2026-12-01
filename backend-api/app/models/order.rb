@@ -20,6 +20,14 @@ class Order < ApplicationRecord
 
   attr_accessor :raw_guest_token, :expected_total
 
+  # A guest's way back to their order from another browser or device (OrdersController#lookup):
+  # a signed token for this one order that expires, and stops working once the order's guest
+  # access is removed (anonymize_personal_data! clears the digest it's tied to).
+  GUEST_LOOKUP_TTL = 1.day
+  generates_token_for :guest_lookup, expires_in: GUEST_LOOKUP_TTL do
+    guest_token_digest
+  end
+
   EXPIRES_AFTER = 30.minutes
   EXPIRY_NOTE = "Not paid in time; the reserved items were released"
   # An order the store team creates for a customer waits this long for the customer to pay
@@ -501,11 +509,28 @@ class Order < ApplicationRecord
     token
   end
 
+  # The token handed out when the guest order was placed, or one from an order lookup.
   def valid_guest_token?(token)
     return false if guest_token_digest.blank? || token.blank?
 
-    computed = Digest::SHA256.hexdigest(token.to_s.strip)
-    ActiveSupport::SecurityUtils.secure_compare(guest_token_digest, computed)
+    token = token.to_s.strip
+    ActiveSupport::SecurityUtils.secure_compare(guest_token_digest, Digest::SHA256.hexdigest(token)) ||
+      self.class.find_by_token_for(:guest_lookup, token)&.id == id
+  end
+
+  # Whether contact is the email or phone number this order was placed with: email ignoring
+  # case, phone by its last 10 digits (so +91 and spaces don't matter).
+  def placed_with_contact?(contact)
+    value = contact.to_s.strip
+    return false if value.blank?
+
+    address = (JSON.parse(shipping_address.to_s) rescue {}).to_h
+    if value.include?("@")
+      address["email"].to_s.strip.casecmp?(value)
+    else
+      digits = value.gsub(/\D/, "").last(10)
+      digits.length == 10 && address["phone"].to_s.gsub(/\D/, "").last(10) == digits
+    end
   end
 
   private

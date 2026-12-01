@@ -19,6 +19,7 @@ export const ROUTES = {
     RESET_PASSWORD: '/reset-password/:token',
     VERIFY_EMAIL: '/verify-email/:token',
     ORDER_CONFIRMATION: '/order-confirmation/:orderNumber',
+    TRACK_ORDER: '/track-order',
     PROFILE: '/profile',
 
     // Legal & Consumer Policy Routes

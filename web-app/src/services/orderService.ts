@@ -131,6 +131,21 @@ export const orderService = {
     });
   },
 
+  /**
+   * Finds a guest order by its number and the email or phone used at checkout, and returns a
+   * token that opens it (getOrder's guestToken). A mismatch is a 404 with the same message
+   * whatever was wrong; an order placed with an account is a 403 (sign in instead).
+   */
+  async lookupOrder(orderNumber: string, contact: string): Promise<{ order_number: string; guest_token: string }> {
+    const res = await api<{ order_number: string; guest_token: string }>({
+      url: '/orders/lookup',
+      method: 'post',
+      data: { order_number: orderNumber, contact },
+    });
+    if (!res.data) throw new Error('The order lookup came back empty');
+    return res.data;
+  },
+
   /** The order's GST tax invoice as a PDF (once it is issued: when paid, or shipped for cash on delivery). */
   async downloadInvoice(orderId: number | string, guestToken?: string): Promise<{ blob: Blob; filename: string }> {
     const headers: Record<string, string> = {};
