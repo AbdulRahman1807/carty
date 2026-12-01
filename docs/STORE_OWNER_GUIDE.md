@@ -47,6 +47,10 @@ If the courier could not deliver and is bringing the parcel back (RTO), use **Ma
 
 To take an order over the phone or on WhatsApp, use **Create order**. You can email the customer a link to pay online, or take it as cash on delivery.
 
+### Tax invoices
+
+Each order gets a GST tax invoice when it is paid online, or when you mark a cash order shipped. The invoice PDF is attached to that email to the customer. Customers can also download it from their order page, and you can download it from the order's **GST & Invoice** section. It shows your legal name, registered address and GSTIN as they were when the invoice was issued, so fill those in under **Settings → Legal & tax** before you go live.
+
 ## Cash on delivery
 
 Turn it on or off under **Settings → Payments**. **Largest cash-on-delivery order (₹)** sets the highest order total that can be paid in cash.

@@ -24,6 +24,7 @@ import type { Product } from "../../types/product";
 import type { ProductPayload } from "../../services/productService";
 import { ProductCsvAPI } from "../../api/productCsv";
 import { apiErrorMessage } from "../../utils/apiError";
+import { saveBlob } from "../../utils/download";
 import { LOW_STOCK_THRESHOLD } from "../../constants";
 
 // The create form's starting values. A constant: the modal resets its draft whenever this
@@ -126,13 +127,7 @@ export default function AdminProducts() {
     setIsExporting(true);
     try {
       const { blob, filename } = await ProductCsvAPI.export();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      link.click();
-      // Freed a little later: some browsers start the download after click() returns.
-      setTimeout(() => URL.revokeObjectURL(url), 40_000);
+      saveBlob(blob, filename);
     } catch (err: unknown) {
       toast.error(apiErrorMessage(err, "The export failed"));
     } finally {

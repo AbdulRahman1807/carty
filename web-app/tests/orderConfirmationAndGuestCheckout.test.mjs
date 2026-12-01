@@ -122,6 +122,9 @@ describe('UX-01 — Order Confirmation & Guest Checkout Receipt Architecture', (
 
     // Clear next actions
     assert.match(confirmationContent, /Continue Shopping/);
-    assert.match(confirmationContent, /Print Receipt/);
+    // The GST tax invoice is the server's PDF, not a print of this page.
+    assert.match(confirmationContent, /Download tax invoice/);
+    assert.match(confirmationContent, /orderService\.downloadInvoice/);
+    assert.doesNotMatch(confirmationContent, /window\.print/);
   });
 });

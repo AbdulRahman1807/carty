@@ -1,5 +1,10 @@
-import { AlertTriangle, Info, Receipt } from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, Download, Info, Receipt } from "lucide-react";
+import { toast } from "react-toastify/unstyled";
 import type { Order } from "../../api/order";
+import { orderService } from "../../services/orderService";
+import { apiErrorMessage } from "../../utils/apiError";
+import { saveBlob } from "../../utils/download";
 import { gstSummary } from "../../utils/tax";
 import { formatMoney, type Money } from "../../lib/money";
 
@@ -18,11 +23,24 @@ const formatDate = (value?: string | null) => {
  * Read-only: nothing here changes how the order was taxed.
  */
 export default function OrderGstDetails({ order }: { order: Order }) {
+    const [downloading, setDownloading] = useState(false);
     const gst = gstSummary(order);
     const creditNotes = order?.credit_notes ?? [];
     if (!gst && !order?.invoice_number && creditNotes.length === 0) return null;
 
     const invoicedOn = formatDate(order?.invoiced_at);
+
+    const downloadInvoice = async () => {
+        setDownloading(true);
+        try {
+            const { blob, filename } = await orderService.downloadInvoice(order.id);
+            saveBlob(blob, filename);
+        } catch (err: unknown) {
+            toast.error(apiErrorMessage(err, "Couldn't download the invoice"));
+        } finally {
+            setDownloading(false);
+        }
+    };
 
     return (
         <div data-testid="order-gst-details">
@@ -59,9 +77,18 @@ export default function OrderGstDetails({ order }: { order: Order }) {
                                 <>
                                     <span className="font-mono">{order.invoice_number}</span>
                                     {invoicedOn && <span className="text-neutral-500 font-normal"> · {invoicedOn}</span>}
+                                    <button
+                                        type="button"
+                                        onClick={downloadInvoice}
+                                        disabled={downloading}
+                                        className="ml-2 inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:underline disabled:opacity-50"
+                                    >
+                                        <Download className="h-3.5 w-3.5" />
+                                        {downloading ? "Downloading…" : "Download PDF"}
+                                    </button>
                                 </>
                             ) : (
-                                <span className="text-neutral-500 font-normal">Not issued (issued when payment is received)</span>
+                                <span className="text-neutral-500 font-normal">Not issued yet (issued when paid, or when shipped for cash on delivery)</span>
                             )}
                         </dd>
                     </div>

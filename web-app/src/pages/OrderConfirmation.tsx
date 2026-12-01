@@ -3,7 +3,7 @@ import { useParams, useLocation, Link } from 'react-router';
 import {
   CheckCircle2, Clock, AlertTriangle, AlertCircle, Package, Truck,
   MapPin, Phone, Mail, ArrowRight, RefreshCw, Copy, Check, ShoppingBag,
-  CreditCard, Printer, Lock, ChevronRight
+  CreditCard, FileText, Lock, ChevronRight
 } from 'lucide-react';
 import { ROUTES } from '../config/routes.constants';
 import { useAuth } from '../contexts/useAuth';
@@ -22,6 +22,7 @@ import { formatMoney, toPaise, type Money } from '../lib/money';
 import type { RazorpaySuccessResponse } from '../types/razorpay';
 import type { ApiError } from '../api/apiService';
 import { apiErrorMessage } from '../utils/apiError';
+import { saveBlob } from '../utils/download';
 
 export interface OrderItem {
   id: number;
@@ -90,6 +91,7 @@ export default function OrderConfirmation() {
   const [loading, setLoading] = useState(true);
   const [retryingPayment, setRetryingPayment] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
   const [errorCode, setErrorCode] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -110,6 +112,20 @@ export default function OrderConfirmation() {
     }
     return undefined;
   }, [location.state, orderNumber]);
+
+  // The GST tax invoice PDF, made by the server once the order is invoiced.
+  const downloadInvoice = async () => {
+    if (!orderNumber) return;
+    setDownloadingInvoice(true);
+    try {
+      const { blob, filename } = await orderService.downloadInvoice(orderNumber, getGuestToken());
+      saveBlob(blob, filename);
+    } catch (err: unknown) {
+      toast.error(apiErrorMessage(err, "Couldn't download the invoice"));
+    } finally {
+      setDownloadingInvoice(false);
+    }
+  };
 
   const fetchOrder = useCallback(async (isPolling = false) => {
     if (!orderNumber) {
@@ -727,15 +743,18 @@ export default function OrderConfirmation() {
                   </Link>
                 )}
 
-                <Button
-                  variant="outline"
-                  size="md"
-                  onClick={() => window.print()}
-                  className="w-full"
-                  leftIcon={<Printer className="w-4 h-4" />}
-                >
-                  Print Receipt
-                </Button>
+                {order.invoice_number && (
+                  <Button
+                    variant="outline"
+                    size="md"
+                    onClick={downloadInvoice}
+                    isLoading={downloadingInvoice}
+                    className="w-full"
+                    leftIcon={<FileText className="w-4 h-4" />}
+                  >
+                    Download tax invoice
+                  </Button>
+                )}
               </div>
             </div>
 

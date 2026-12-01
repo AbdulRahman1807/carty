@@ -247,6 +247,27 @@ class Organization < ApplicationRecord
     (legal["customer_support_email"].presence || contact["email"].presence)&.strip
   end
 
+  # The seller as printed on a GST tax invoice (TaxInvoicePdf). Order saves this when it issues the
+  # invoice, so an issued invoice keeps the details it was issued with.
+  def invoice_seller_details
+    config = effective_storefront_config
+    legal = config["legal"].is_a?(Hash) ? config["legal"] : {}
+    gstin = GstCalculator.gstin(self).presence
+    gstin = nil if gstin && GstCalculator.demo_gstin?(gstin) && !GstCalculator.demo_gstin_allowed?
+    state = GstCalculator.seller_state(self)
+    {
+      "legal_name" => legal["legal_entity_name"].presence || name,
+      "store_name" => config["store_name"].presence || name,
+      "address" => legal["registered_address"].presence,
+      "gstin" => gstin,
+      "state" => state,
+      "state_code" => GstCalculator.state_code(state),
+      "gst_exempt" => GstCalculator.gst_exempt?(self),
+      "email" => support_email,
+      "phone" => legal["customer_support_phone"].presence,
+    }
+  end
+
   def legal_disclosures_configured?
     missing_legal_disclosures.empty?
   end

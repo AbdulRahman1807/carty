@@ -35,6 +35,9 @@
   <% if @order_url %>
     <p style="font-size: 14px; color: #475569; margin-top: 20px;"><a href="<%= @order_url %>" style="color: #2563eb;">View your order</a></p>
   <% end %>
+  <% if @invoice_attached %>
+    <p style="font-size: 14px; color: #475569; margin-top: 16px;">Your tax invoice <strong><%= @order.invoice_number %></strong> is attached as a PDF.</p>
+  <% end %>
 
   <%= render "emails/footer" %>
 </div>

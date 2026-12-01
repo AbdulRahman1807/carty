@@ -40,6 +40,9 @@ Shipping:         <%= inr(@order.shipping_fee) %>
                   <%= gst_line %>
 <% end -%>
 
+<% if @invoice_attached -%>
+Your tax invoice <%= @order.invoice_number %> is attached as a PDF.
+<% end -%>
 <% if @support_email.present? -%>
 Need help? Contact us at <%= @support_email %>.
 <% end -%>

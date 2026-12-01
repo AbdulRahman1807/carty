@@ -1,4 +1,5 @@
 import { apiService, type ApiError } from "./apiService";
+import { filenameFrom } from "../utils/download";
 
 /** What an import did, or would do in a preview. Missing counts are zero. */
 export interface ProductImportSummary {
@@ -34,10 +35,8 @@ const IMPORT_TIMEOUT_MS = 120_000;
 export const ProductCsvAPI = {
     async export(): Promise<{ blob: Blob; filename: string }> {
         const res = await apiService.get<Blob>("/admin/product_export", undefined, { responseType: "blob" });
-        const disposition = String(res.headers?.["content-disposition"] ?? "");
-        const filename = disposition.match(/filename="([^"]+)"/)?.[1] ?? "products.csv";
         if (!res.data) throw new Error("The export came back empty");
-        return { blob: res.data, filename };
+        return { blob: res.data, filename: filenameFrom(res.headers?.["content-disposition"], "products.csv") };
     },
 
     async import(file: File, preview: boolean): Promise<ProductImportResult> {
