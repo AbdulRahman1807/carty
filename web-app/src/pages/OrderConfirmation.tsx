@@ -65,6 +65,8 @@ export interface OrderDetail {
   total: number | string;
   pricing_details?: unknown;
   invoice_number?: string | null;
+  /** GST credit notes against the invoice (refunds, or an order returned undelivered). */
+  credit_notes?: { id: number; credit_note_number: string; issued_at: string; amount: Money }[];
   coupon_code?: string;
   carrier_name?: string;
   tracking_number?: string;
@@ -91,7 +93,8 @@ export default function OrderConfirmation() {
   const [loading, setLoading] = useState(true);
   const [retryingPayment, setRetryingPayment] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
+  // Which document is downloading: "invoice", or a credit note's id.
+  const [downloading, setDownloading] = useState<'invoice' | number | null>(null);
   const [errorCode, setErrorCode] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -113,17 +116,20 @@ export default function OrderConfirmation() {
     return undefined;
   }, [location.state, orderNumber]);
 
-  // The GST tax invoice PDF, made by the server once the order is invoiced.
-  const downloadInvoice = async () => {
+  // The GST tax invoice, or one of its credit notes, as the server's PDF.
+  const downloadDocument = async (target: 'invoice' | number) => {
     if (!orderNumber) return;
-    setDownloadingInvoice(true);
+    setDownloading(target);
     try {
-      const { blob, filename } = await orderService.downloadInvoice(orderNumber, getGuestToken());
+      const token = getGuestToken();
+      const { blob, filename } = target === 'invoice'
+        ? await orderService.downloadInvoice(orderNumber, token)
+        : await orderService.downloadCreditNote(orderNumber, target, token);
       saveBlob(blob, filename);
     } catch (err: unknown) {
-      toast.error(apiErrorMessage(err, "Couldn't download the invoice"));
+      toast.error(apiErrorMessage(err, "Couldn't download the document"));
     } finally {
-      setDownloadingInvoice(false);
+      setDownloading(null);
     }
   };
 
@@ -747,14 +753,29 @@ export default function OrderConfirmation() {
                   <Button
                     variant="outline"
                     size="md"
-                    onClick={downloadInvoice}
-                    isLoading={downloadingInvoice}
+                    onClick={() => downloadDocument('invoice')}
+                    isLoading={downloading === 'invoice'}
+                    disabled={downloading !== null}
                     className="w-full"
                     leftIcon={<FileText className="w-4 h-4" />}
                   >
                     Download tax invoice
                   </Button>
                 )}
+                {(order.credit_notes ?? []).map((note) => (
+                  <Button
+                    key={note.id}
+                    variant="outline"
+                    size="md"
+                    onClick={() => downloadDocument(note.id)}
+                    isLoading={downloading === note.id}
+                    disabled={downloading !== null}
+                    className="w-full"
+                    leftIcon={<FileText className="w-4 h-4" />}
+                  >
+                    Credit note {note.credit_note_number} ({formatMoney(note.amount, { showPaise: true })})
+                  </Button>
+                ))}
               </div>
             </div>
 

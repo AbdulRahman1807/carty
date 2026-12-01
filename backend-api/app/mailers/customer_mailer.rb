@@ -75,6 +75,7 @@ class CustomerMailer < ApplicationMailer
     @refund_operation = refund_operation
     @customer_name = order.customer_name
     assign_store(order.organization)
+    attach_credit_note(refund_operation.credit_note)
 
     mail(
       reply_to: @support_email,
@@ -175,6 +176,14 @@ class CustomerMailer < ApplicationMailer
 
     attachments[TaxInvoicePdf.filename(order)] = { mime_type: "application/pdf", content: TaxInvoicePdf.render(order) }
     @invoice_attached = true
+  end
+
+  # The GST credit note issued for a refund goes with the refund email.
+  def attach_credit_note(credit_note)
+    return unless credit_note
+
+    attachments[CreditNotePdf.filename(credit_note)] = { mime_type: "application/pdf", content: CreditNotePdf.render(credit_note) }
+    @credit_note = credit_note
   end
 
   def prepare_order(order)

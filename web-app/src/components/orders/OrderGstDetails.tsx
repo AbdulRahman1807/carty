@@ -23,22 +23,25 @@ const formatDate = (value?: string | null) => {
  * Read-only: nothing here changes how the order was taxed.
  */
 export default function OrderGstDetails({ order }: { order: Order }) {
-    const [downloading, setDownloading] = useState(false);
+    // Which document is downloading: "invoice", or a credit note's id.
+    const [downloading, setDownloading] = useState<"invoice" | number | null>(null);
     const gst = gstSummary(order);
     const creditNotes = order?.credit_notes ?? [];
     if (!gst && !order?.invoice_number && creditNotes.length === 0) return null;
 
     const invoicedOn = formatDate(order?.invoiced_at);
 
-    const downloadInvoice = async () => {
-        setDownloading(true);
+    const download = async (target: "invoice" | number) => {
+        setDownloading(target);
         try {
-            const { blob, filename } = await orderService.downloadInvoice(order.id);
+            const { blob, filename } = target === "invoice"
+                ? await orderService.downloadInvoice(order.id)
+                : await orderService.downloadCreditNote(order.id, target);
             saveBlob(blob, filename);
         } catch (err: unknown) {
-            toast.error(apiErrorMessage(err, "Couldn't download the invoice"));
+            toast.error(apiErrorMessage(err, "Couldn't download the document"));
         } finally {
-            setDownloading(false);
+            setDownloading(null);
         }
     };
 
@@ -79,12 +82,12 @@ export default function OrderGstDetails({ order }: { order: Order }) {
                                     {invoicedOn && <span className="text-neutral-500 font-normal"> · {invoicedOn}</span>}
                                     <button
                                         type="button"
-                                        onClick={downloadInvoice}
-                                        disabled={downloading}
+                                        onClick={() => download("invoice")}
+                                        disabled={downloading !== null}
                                         className="ml-2 inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:underline disabled:opacity-50"
                                     >
                                         <Download className="h-3.5 w-3.5" />
-                                        {downloading ? "Downloading…" : "Download PDF"}
+                                        {downloading === "invoice" ? "Downloading…" : "Download PDF"}
                                     </button>
                                 </>
                             ) : (
@@ -146,8 +149,17 @@ export default function OrderGstDetails({ order }: { order: Order }) {
                                             {formatDate(cn.issued_at) && <span className="text-neutral-500"> · {formatDate(cn.issued_at)}</span>}
                                         </span>
                                         <span className="text-neutral-600">
-                                            {inr(cn.amount)} refunded · GST reversed {inr(cn.tax_amount)}
+                                            {inr(cn.amount)} credited · GST reversed {inr(cn.tax_amount)}
                                             {split && <span className="text-neutral-500"> ({split})</span>}
+                                            <button
+                                                type="button"
+                                                onClick={() => download(cn.id)}
+                                                disabled={downloading !== null}
+                                                className="ml-2 inline-flex items-center gap-1 font-semibold text-primary-600 hover:underline disabled:opacity-50"
+                                            >
+                                                <Download className="h-3.5 w-3.5" />
+                                                {downloading === cn.id ? "Downloading…" : "PDF"}
+                                            </button>
                                         </span>
                                     </li>
                                 );

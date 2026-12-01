@@ -142,6 +142,17 @@ export const orderService = {
     return { blob: res.data, filename: filenameFrom(res.headers?.['content-disposition'], 'invoice.pdf') };
   },
 
+  /** One of the order's GST credit notes as a PDF. */
+  async downloadCreditNote(orderId: number | string, creditNoteId: number, guestToken?: string): Promise<{ blob: Blob; filename: string }> {
+    const headers: Record<string, string> = {};
+    if (guestToken) {
+      headers['X-Guest-Order-Token'] = guestToken;
+    }
+    const res = await api<Blob>({ url: `/orders/${orderId}/credit_notes/${creditNoteId}`, method: 'get', headers, responseType: 'blob' });
+    if (!res.data) throw new Error('The credit note came back empty');
+    return { blob: res.data, filename: filenameFrom(res.headers?.['content-disposition'], 'credit-note.pdf') };
+  },
+
   cancelOrder(orderId: number, guestToken?: string) {
     const headers: Record<string, string> = {};
     if (guestToken) {

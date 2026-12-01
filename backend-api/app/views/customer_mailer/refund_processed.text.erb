@@ -24,6 +24,9 @@ TIMELINE
 Funds will be returned to your original payment method within 5-7 business days depending on your bank.
 <% end -%>
 
+<% if @credit_note -%>
+Credit note <%= @credit_note.credit_note_number %>, against tax invoice <%= @credit_note.original_invoice_number %>, is attached as a PDF.
+<% end -%>
 <% if @support_email.present? -%>
 Questions? Reach us at <%= @support_email %>.
 <% end -%>
