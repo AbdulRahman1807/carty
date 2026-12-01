@@ -25,6 +25,7 @@ export default [
             route('cart', 'pages/Cart.tsx', { id: 'cart' }),
             route('checkout', 'pages/Checkout.tsx', { id: 'checkout' }),
             route('order-confirmation/:orderNumber', 'pages/OrderConfirmation.tsx', { id: 'order-confirmation' }),
+            route('track-order', 'pages/TrackOrder.tsx', { id: 'track-order' }),
             route('profile', 'pages/Profile.tsx', { id: 'profile' }),
             route('login', 'pages/Auth/Login.tsx', { id: 'login' }),
             route('register', 'pages/Auth/Register.tsx', { id: 'register' }),

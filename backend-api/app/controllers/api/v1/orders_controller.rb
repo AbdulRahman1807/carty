@@ -6,9 +6,9 @@ module Api
       include Authorization
       include ResponseRenderingConcern
 
-      allow_unauthenticated_access only: [:create, :preview, :show, :timeline, :cancel, :invoice, :credit_note]
+      allow_unauthenticated_access only: [:create, :preview, :show, :timeline, :cancel, :invoice, :credit_note, :lookup]
       load_and_authorize_resource
-      skip_load_and_authorize_resource only: [:create, :preview, :show, :timeline, :cancel, :invoice, :credit_note]
+      skip_load_and_authorize_resource only: [:create, :preview, :show, :timeline, :cancel, :invoice, :credit_note, :lookup]
       before_action :set_order, only: [:show, :timeline, :cancel, :invoice, :credit_note]
 
       def index
@@ -318,6 +318,22 @@ module Api
         rescue OrderFulfillmentService::FulfillmentError => e
           render_error("common.operation_failed", e.message, e.status_code)
         end
+      end
+
+      LOOKUP_NOT_FOUND = "We couldn't find an order with those details. Check the order number and the email or phone you used."
+
+      # POST /api/v1/orders/lookup  { order_number:, contact: (the email or phone used at checkout) }
+      # Lets a guest open their order from another browser or device: the right order number and
+      # contact give a token for that order (Order::GUEST_LOOKUP_TTL). Any mismatch gets the same
+      # answer, so the lookup doesn't reveal which orders exist; Rack::Attack limits the tries.
+      def lookup
+        org = Current.store || Organization.current_store
+        number = params[:order_number].to_s.strip.delete_prefix("#").upcase
+        order = org && number.present? ? Order.where(org_id: org.id).find_by(order_number: number) : nil
+        return render_error("common.not_found", LOOKUP_NOT_FOUND, :not_found) unless order&.placed_with_contact?(params[:contact])
+        return render_error("common.forbidden", "This order was placed with an account. Sign in to see it.", :forbidden) unless order.guest?
+
+        render_success({ order_number: order.order_number, guest_token: order.generate_token_for(:guest_lookup) })
       end
 
       # GET /api/v1/orders/:id/invoice

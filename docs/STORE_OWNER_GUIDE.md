@@ -45,6 +45,8 @@ If the courier could not deliver and is bringing the parcel back (RTO), use **Ma
 
 **Cancel** stops an order that has not shipped.
 
+Customers who checked out without an account can find their order under **Track your order** (in the store's footer) with the order number and the email or phone they used. Their order emails link there.
+
 To take an order over the phone or on WhatsApp, use **Create order**. You can email the customer a link to pay online, or take it as cash on delivery.
 
 ### Tax invoices

@@ -24,6 +24,7 @@ const TITLES: Record<string, string> = {
     cart: 'Cart',
     checkout: 'Checkout',
     'order-confirmation': 'Order confirmation',
+    'track-order': 'Track your order',
     profile: 'My account',
     login: 'Sign in',
     register: 'Create an account',

@@ -40,12 +40,14 @@ module EmailHelper
      address["phone"].presence && "Phone: #{address['phone']}",].compact_blank
   end
 
-  # Link to the order in the customer's account. Guest orders have no account page (their
-  # receipt link only works in the browser that placed the order), so they get none.
+  # Link to the order: in the customer's account, or for a guest the order lookup page with the
+  # order number filled in (they confirm it with the email or phone they used).
   def customer_order_url(order)
-    return nil if order.guest? || order.user.nil?
+    number = ERB::Util.url_encode(order.order_number)
+    return "#{Rails.configuration.client_url}/track-order?order=#{number}" if order.guest?
+    return nil if order.user.nil?
 
-    "#{Rails.configuration.client_url}/order-confirmation/#{ERB::Util.url_encode(order.order_number)}"
+    "#{Rails.configuration.client_url}/order-confirmation/#{number}"
   end
 
   def admin_orders_url
