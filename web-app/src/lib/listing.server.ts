@@ -2,7 +2,7 @@ import type { Category } from '../api/category';
 import type { Page } from '../api/content';
 import type { Product } from '../types/product';
 import { apiGet, apiGetOr } from './api.server';
-import { LISTING_PAGE_SIZE, pageNumber } from './listing';
+import { LISTING_PAGE_SIZE, listingFilters, pageNumber } from './listing';
 
 const EMPTY_PAGE: Page<Product> = { data: [], meta: { current_page: 1, per_page: LISTING_PAGE_SIZE, total_pages: 0, total_count: 0 } };
 
@@ -12,9 +12,10 @@ export async function activeCategories(request: Request): Promise<Category[]> {
     return result.data.filter((category) => category.is_active);
 }
 
-/** One page of products for a listing URL: its search, sort and category filters. */
+/** One page of products for a listing URL: its search, sort, category, price and availability filters. */
 export async function listingProducts(request: Request, categorySlugs: string[]): Promise<Page<Product>> {
     const url = new URL(request.url);
+    const filters = listingFilters(url.searchParams);
     try {
         return await apiGet<Page<Product>>(request, '/products', {
             page: pageNumber(url),
@@ -22,6 +23,9 @@ export async function listingProducts(request: Request, categorySlugs: string[])
             search: url.searchParams.get('search') ?? undefined,
             sort: url.searchParams.get('sort') ?? undefined,
             category_slugs: categorySlugs.length ? categorySlugs.join(',') : undefined,
+            min_price: filters.minPrice ?? undefined,
+            max_price: filters.maxPrice ?? undefined,
+            in_stock: filters.inStock ? '1' : undefined,
         });
     } catch {
         return EMPTY_PAGE;

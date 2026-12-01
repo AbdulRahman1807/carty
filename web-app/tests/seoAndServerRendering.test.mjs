@@ -4,7 +4,7 @@ import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 const seo = await import('../src/lib/seo.ts');
-const { canonicalListingPath, pageNumber } = await import('../src/lib/listing.ts');
+const { canonicalListingPath, pageNumber, listingFilters, hasListingFilters } = await import('../src/lib/listing.ts');
 const { themeVariables } = await import('../src/lib/theme.ts');
 const { siteInfo } = await import('../src/lib/site.ts');
 
@@ -174,6 +174,14 @@ describe('SEO-03 — listing canonicals and pagination', () => {
     assert.equal(pageNumber(new URL('https://x/products?page=0')), 1);
     assert.equal(pageNumber(new URL('https://x/products?page=abc')), 1);
     assert.equal(pageNumber(new URL('https://x/products')), 1);
+  });
+
+  it('listingFilters reads the price range and availability, ignoring anything that is not an amount', () => {
+    assert.deepEqual(listingFilters(new URLSearchParams('min_price=500&max_price=1999.50&in_stock=1')), { minPrice: '500', maxPrice: '1999.50', inStock: true });
+    const junk = listingFilters(new URLSearchParams('min_price=-5&max_price=abc&in_stock=yes'));
+    assert.deepEqual(junk, { minPrice: null, maxPrice: null, inStock: false });
+    assert.equal(hasListingFilters(junk), false);
+    assert.equal(hasListingFilters(listingFilters(new URLSearchParams('max_price=0'))), true);
   });
 
   it('canonicalListingPath drops sort and search but keeps the page number', () => {

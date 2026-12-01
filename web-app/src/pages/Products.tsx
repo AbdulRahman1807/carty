@@ -5,6 +5,8 @@ import {
 } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
 import ProductPager from '../components/ProductPager';
+import ListingFilterControls from '../components/products/ListingFilterControls';
+import { hasListingFilters, listingFilters, type ListingFilters } from '../lib/listing';
 import type { Product } from '../types/product';
 import type { Category } from '../api/category';
 import type { Page } from '../api/content';
@@ -28,6 +30,8 @@ type FilterSidebarProps = {
   toggleCategory: (slug: string) => void;
   searchQuery: string;
   setSearchQuery: (v: string) => void;
+  filters: ListingFilters;
+  changeFilters: (changes: Record<string, string | null>) => void;
   hasActiveFilters: boolean;
   clearAll: () => void;
   className?: string; // Add className to allow overriding styles (e.g., borders on mobile)
@@ -39,6 +43,8 @@ function FilterSidebar({
   toggleCategory,
   searchQuery,
   setSearchQuery,
+  filters,
+  changeFilters,
   hasActiveFilters,
   clearAll,
   className = "bg-white rounded-2xl border border-neutral-200/60 shadow-lg shadow-neutral-200/30 overflow-hidden flex flex-col sticky top-24"
@@ -121,6 +127,8 @@ function FilterSidebar({
         </div>
       </div>
 
+      <ListingFilterControls filters={filters} onChange={changeFilters} />
+
       <div className="p-5 flex-1">
         <p className="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-4 flex items-center gap-2">
           <Tag className="w-3.5 h-3.5" /> Categories
@@ -163,7 +171,7 @@ interface ProductListingProps {
 }
 
 /**
- * The product listing: /products (search, sort, several categories) and /categories/:slug.
+ * The product listing: /products (search, sort, price and stock filters, several categories) and /categories/:slug.
  * Filters live in the URL, so every filtered page is a real address the server renders, and
  * the API does the filtering and paging (not the browser).
  */
@@ -187,7 +195,10 @@ export default function Products({ products: page, categories, category = null }
 
   const products = page.data;
   const totalCount = page.meta.total_count;
-  const hasActiveFilters = selectedCategories.length > 0 || searchParam !== '';
+  const filters = useMemo(() => listingFilters(query), [query]);
+  const hasActiveFilters = selectedCategories.length > 0 || searchParam !== '' || hasListingFilters(filters);
+  // What the mobile "Show Filters" button counts: each category, the price range and availability.
+  const filterCount = selectedCategories.length + Number(filters.minPrice !== null || filters.maxPrice !== null) + Number(filters.inStock);
   const selectedNames = selectedCategories.map((slug) => categories.find((c) => c.slug === slug)?.name ?? slug);
 
   /** Same page (or /products), with these query parameters changed; always back to page 1. */
@@ -242,6 +253,8 @@ export default function Products({ products: page, categories, category = null }
     toggleCategory,
     searchQuery: searchText,
     setSearchQuery: setSearchText,
+    filters,
+    changeFilters: go,
     hasActiveFilters,
     clearAll
   };
@@ -287,9 +300,9 @@ export default function Products({ products: page, categories, category = null }
           >
             <SlidersHorizontal className="w-4 h-4" />
             Show Filters
-            {selectedCategories.length > 0 && (
+            {filterCount > 0 && (
               <span className="w-5 h-5 flex items-center justify-center bg-primary-600 text-white rounded-full text-[11px] font-bold ml-1">
-                {selectedCategories.length}
+                {filterCount}
               </span>
             )}
           </button>
@@ -300,7 +313,8 @@ export default function Products({ products: page, categories, category = null }
 
         <div className="flex flex-col lg:flex-row gap-8">
           {/* Desktop Sidebar */}
-          <aside className="hidden lg:block w-72 flex-shrink-0 sticky top-24 self-start">
+          {/* Scrolls by itself when the filters are taller than the screen, as it stays in view. */}
+          <aside className="hidden lg:block w-72 flex-shrink-0 sticky top-24 self-start max-h-[calc(100vh-7rem)] overflow-y-auto">
             <FilterSidebar {...SidebarProps} />
           </aside>
 

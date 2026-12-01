@@ -13,3 +13,26 @@ export function canonicalListingPath(pathname: string, search: string): string {
     const page = pageNumber(new URL(`http://x${pathname}${search}`));
     return page > 1 ? `${pathname}?page=${page}` : pathname;
 }
+
+/** The price and availability filters in a listing address (?min_price=500&max_price=2000&in_stock=1). */
+export interface ListingFilters {
+    /** Rupees as typed, or null when not filtering. */
+    minPrice: string | null;
+    maxPrice: string | null;
+    inStock: boolean;
+}
+
+/** A price as the filters accept it: rupees, with at most two decimals. */
+export const PRICE_FILTER_FORMAT = /^\d+(\.\d{1,2})?$/;
+
+export function listingFilters(params: URLSearchParams): ListingFilters {
+    const price = (key: string) => {
+        const value = params.get(key)?.trim() ?? '';
+        return PRICE_FILTER_FORMAT.test(value) ? value : null;
+    };
+    return { minPrice: price('min_price'), maxPrice: price('max_price'), inStock: params.get('in_stock') === '1' };
+}
+
+export function hasListingFilters({ minPrice, maxPrice, inStock }: ListingFilters): boolean {
+    return minPrice !== null || maxPrice !== null || inStock;
+}
