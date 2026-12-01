@@ -6,10 +6,10 @@ module Api
       include Authorization
       include ResponseRenderingConcern
 
-      allow_unauthenticated_access only: [:create, :preview, :show, :timeline, :cancel, :invoice]
+      allow_unauthenticated_access only: [:create, :preview, :show, :timeline, :cancel, :invoice, :credit_note]
       load_and_authorize_resource
-      skip_load_and_authorize_resource only: [:create, :preview, :show, :timeline, :cancel, :invoice]
-      before_action :set_order, only: [:show, :timeline, :cancel, :invoice]
+      skip_load_and_authorize_resource only: [:create, :preview, :show, :timeline, :cancel, :invoice, :credit_note]
+      before_action :set_order, only: [:show, :timeline, :cancel, :invoice, :credit_note]
 
       def index
         scope = Order.accessible_by(current_ability).includes(:user, order_items: :product)
@@ -330,6 +330,17 @@ module Api
         end
 
         send_data TaxInvoicePdf.render(@order), filename: TaxInvoicePdf.filename(@order), type: "application/pdf", disposition: "attachment"
+      end
+
+      # GET /api/v1/orders/:id/credit_notes/:credit_note_id
+      # One of the order's GST credit notes as a PDF (CreditNotePdf), for whoever may see the order.
+      def credit_note
+        return unless authorize_order_access!
+
+        note = @order.credit_notes.find_by(id: params[:credit_note_id])
+        return render_error("common.not_found", "Credit note not found", :not_found) unless note
+
+        send_data CreditNotePdf.render(note), filename: CreditNotePdf.filename(note), type: "application/pdf", disposition: "attachment"
       end
 
       # GET /api/v1/orders/:id/timeline

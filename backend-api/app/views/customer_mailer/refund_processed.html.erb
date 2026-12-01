@@ -44,6 +44,10 @@
   </p>
   <% end %>
 
+  <% if @credit_note %>
+    <p style="font-size: 14px; color: #475569;">Credit note <strong><%= @credit_note.credit_note_number %></strong>, against tax invoice <%= @credit_note.original_invoice_number %>, is attached as a PDF.</p>
+  <% end %>
+
   <div style="margin-top: 28px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 13px; color: #94a3b8; text-align: center;">
     <% if @support_email.present? %>
     <p style="margin: 0;">Have questions about this refund? Contact us at <a href="mailto:<%= @support_email %>" style="color: #3b82f6;"><%= @support_email %></a>.</p>

@@ -74,6 +74,7 @@ Rails.application.routes.draw do
           patch :return_to_origin
           get   :timeline
           get   :invoice
+          get   "credit_notes/:credit_note_id", action: :credit_note, as: :credit_note
           get   :fulfillment_events
           post  :return_request
         end
