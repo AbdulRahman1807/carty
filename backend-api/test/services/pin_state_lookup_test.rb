@@ -62,6 +62,45 @@ class PinStateLookupTest < ActiveSupport::TestCase
     assert_equal 1, built["_metadata"]["multi_state_pins"]
   end
 
+  def state_and_city(pin)
+    place = PinStateLookup.place_for(pin: pin)
+    [place.state, place.city]
+  end
+
+  test "committed data: a PIN fills in its state and city when India Post is unambiguous" do
+    assert_equal ["Karnataka", "Bengaluru"], state_and_city("560001")
+    assert_equal ["Tamil Nadu", "Coimbatore"], state_and_city(" 641 023 ")
+    assert_equal ["Ladakh", "Leh"], state_and_city("194101")
+  end
+
+  test "committed data: Mumbai's and Delhi's districts fill in as the city people write" do
+    assert_equal "Mumbai", PinStateLookup.place_for(pin: "400050").city, "Mumbai Subueban, misspelt upstream"
+    assert_equal "Mumbai", PinStateLookup.place_for(pin: "400001").city
+    assert_equal "Delhi", PinStateLookup.place_for(pin: "110017").city, "South Delhi district"
+  end
+
+  test "committed data: a PIN under several states fills in neither, and an unknown PIN nothing" do
+    place = PinStateLookup.place_for(pin: "503145")
+    assert_equal ["found", nil, nil], [place.status, place.state, place.city]
+    assert_equal ["Andhra Pradesh", "Telangana"], place.states.sort
+
+    assert_equal "unknown", PinStateLookup.place_for(pin: "999999").status
+    assert_equal "unknown", PinStateLookup.place_for(pin: "56000").status
+    assert_equal "unknown", PinStateLookup.place_for(pin: "560001", country: "US").status
+  end
+
+  test "builder records each PIN's districts, named as people write them" do
+    built = build([
+      "A,B,C,Bangalore GPO,560001,HO,Delivery,BENGALURU,Karnataka",
+      "A,B,C,Hosur SO,635109,SO,Delivery,KRISHNAGIRI,Tamil Nadu",
+      "A,B,C,Border SO,635109,SO,Delivery,DHARMAPURI,Tamil Nadu",
+      "A,B,C,Basirhat SO,743411,SO,Delivery,NORTH 24  PARGANAS,West Bengal",
+    ])
+    assert_equal({ "Bengaluru" => [560001] }, built["districts"]["Karnataka"])
+    assert_equal({ "Dharmapuri" => [635109], "Krishnagiri" => [635109] }, built["districts"]["Tamil Nadu"])
+    assert_equal({ "North 24 Parganas" => [743411] }, built["districts"]["West Bengal"])
+  end
+
   test "builder tolerates invalid bytes in office names" do
     csv = HEADER.b + "A,B,C,Bad \xFF Name SO,560001,SO,Delivery,BANGALORE,Karnataka\n".b
     assert_equal [560001], PinStateLookup.build_from_csv(StringIO.new(csv))["states"]["Karnataka"]
@@ -84,6 +123,14 @@ class PinCheckEndpointTest < ActionDispatch::IntegrationTest
     data = response.parsed_body["data"]
     assert_equal "mismatch", data["status"]
     assert_equal ["Tamil Nadu"], data["expected_states"]
+  end
+
+  test "a PIN lookup fills in state and city without requiring sign-in" do
+    get "/api/v1/address_metadata/pin_lookup", params: { country: "IN", pin: "560001" }
+
+    assert_response :success
+    assert_equal({ "status" => "found", "pin" => "560001", "state" => "Karnataka", "city" => "Bengaluru", "states" => ["Karnataka"] },
+                 response.parsed_body["data"])
   end
 
   test "returns unknown rather than an error for incomplete input" do

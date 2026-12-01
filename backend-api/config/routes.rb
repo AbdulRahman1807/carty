@@ -33,6 +33,7 @@ Rails.application.routes.draw do
         collection do
           get :cities
           get :pin_check
+          get :pin_lookup
           get :autocomplete
           post :validate
         end
