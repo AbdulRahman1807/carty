@@ -23,10 +23,9 @@ class ProductSearchQuery
     scope = apply_status_filter(scope)
     scope = apply_search_filter(scope)
     scope = apply_category_filter(scope)
-    scope = apply_price_filter(scope)
+    scope = apply_price_and_stock_filter(scope)
     scope = apply_attribute_filter(scope, "size")
     scope = apply_attribute_filter(scope, "color")
-    scope = apply_stock_filter(scope)
     scope = apply_sorting(scope)
     scope = apply_eager_loading(scope)
 
@@ -160,18 +159,26 @@ class ProductSearchQuery
     scope.where(category_id: all_category_ids)
   end
 
-  def apply_price_filter(scope)
+  # Price (min_price, max_price) and availability (in_stock), which both live on ProductVariant.
+  # A price range with in_stock=true must be met by one active variant, so a product isn't listed
+  # for a sold-out variant in the range plus an in-stock one outside it. in_stock=false lists the
+  # products with no variant in stock.
+  def apply_price_and_stock_filter(scope)
     min_price = parse_decimal(params[:min_price])
     max_price = parse_decimal(params[:max_price])
+    in_stock = parse_boolean(params[:in_stock])
+    active = ProductVariant.where(is_active: true)
+    stocked = active.where("product_variants.stock > 0")
 
-    return scope if min_price.nil? && max_price.nil?
+    if min_price || max_price || in_stock
+      variants = in_stock ? stocked : active
+      variants = variants.where(product_variants: { price: min_price.. }) if min_price
+      variants = variants.where(product_variants: { price: ..max_price }) if max_price
+      scope = scope.where(id: variants.select(:product_id))
+    end
+    scope = scope.where.not(id: stocked.select(:product_id)) if in_stock == false
 
-    # Prices reside on ProductVariant in the Carty schema
-    variant_scope = ProductVariant.where(is_active: true)
-    variant_scope = variant_scope.where(product_variants: { price: min_price.. }) if min_price.present?
-    variant_scope = variant_scope.where(product_variants: { price: ..max_price }) if max_price.present?
-
-    scope.where(id: variant_scope.select(:product_id))
+    scope
   end
 
   def apply_attribute_filter(scope, attribute_key)
@@ -197,22 +204,6 @@ class ProductSearchQuery
                                      .select(:product_id)
 
     scope.where("products.id IN (#{attr_subquery.to_sql}) OR products.id IN (#{variant_subquery.to_sql})")
-  end
-
-  def apply_stock_filter(scope)
-    raw_stock = params[:in_stock]
-    return scope if raw_stock.nil? || raw_stock.to_s.strip.empty?
-
-    normalized = raw_stock.to_s.strip.downcase
-    in_stock_variant_ids = ProductVariant.where(is_active: true).where("product_variants.stock > 0").select(:product_id)
-
-    if %w[true 1 yes].include?(normalized)
-      scope.where(id: in_stock_variant_ids)
-    elsif %w[false 0 no].include?(normalized)
-      scope.where.not(id: in_stock_variant_ids)
-    else
-      scope
-    end
   end
 
   def apply_sorting(scope)
@@ -267,6 +258,14 @@ class ProductSearchQuery
   def parse_ids(value)
     items = value.is_a?(Array) ? value : value.to_s.split(",")
     items.map { |item| item.to_s.strip.to_i }.reject { |id| id <= 0 }
+  end
+
+  # true, false, or nil when absent or not recognised.
+  def parse_boolean(value)
+    case value.to_s.strip.downcase
+    when "true", "1", "yes" then true
+    when "false", "0", "no" then false
+    end
   end
 
   def parse_decimal(value)

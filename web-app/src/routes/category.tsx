@@ -2,12 +2,12 @@ import { data, useLoaderData } from 'react-router';
 import type { Route } from './+types/category';
 import Products from '../pages/Products';
 import { activeCategories, listingProducts } from '../lib/listing.server';
-import { canonicalListingPath } from '../lib/listing';
+import { canonicalListingPath, hasListingFilters, listingFilters } from '../lib/listing';
 import { privatePageMeta, breadcrumbJsonLd, itemListJsonLd, pageMeta } from '../lib/seo';
 import { siteFromMatches } from '../lib/site';
 import { getCategoryRoute } from '../config/routes.constants';
 
-/** /categories/:slug: one category's products (and its subcategories'), with search and sort. */
+/** /categories/:slug: one category's products (and its subcategories'), with search, sort and filters. */
 export async function loader({ request, params }: Route.LoaderArgs) {
     const categories = await activeCategories(request);
     const category = categories.find((c) => c.slug === params.slug);
@@ -26,7 +26,7 @@ export const meta: Route.MetaFunction = ({ data: loaderData, matches, location }
         description: `Shop ${category.name} at ${site.storeName}.`,
         path: canonicalListingPath(path, location.search),
         image: category.image?.url,
-        noindex: Boolean(new URLSearchParams(location.search).get('search')),
+        noindex: Boolean(new URLSearchParams(location.search).get('search')) || hasListingFilters(listingFilters(new URLSearchParams(location.search))),
         jsonLd: [
             itemListJsonLd(site, category.name, path, products.data),
             breadcrumbJsonLd(site, [{ name: 'Home', path: '/' }, { name: category.name, path }]),
