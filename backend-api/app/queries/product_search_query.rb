@@ -152,11 +152,8 @@ class ProductSearchQuery
     end
     return scope if category_ids.empty?
 
-    # Include descendants/subcategories for predictable browsing
-    child_ids = Category.where(parent_id: category_ids).pluck(:id)
-    all_category_ids = (category_ids + child_ids).uniq
-
-    scope.where(category_id: all_category_ids)
+    # A category's page lists its subcategories' products too, at any depth.
+    scope.where(category_id: Category.with_descendant_ids(category_ids))
   end
 
   # Price (min_price, max_price) and availability (in_stock), which both live on ProductVariant.

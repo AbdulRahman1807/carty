@@ -730,7 +730,7 @@ export default function Checkout() {
             <Sparkles className="w-3.5 h-3.5 text-primary-300" />
             <span className="text-xs font-bold tracking-wider uppercase text-primary-200">Secure Checkout</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-display font-bold tracking-tight">Checkout</h1>
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-display font-bold tracking-tight text-white">Checkout</h1>
           <p className="text-primary-100/80 mt-2 font-medium">Complete your purchase securely</p>
         </div>
       </div>

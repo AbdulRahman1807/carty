@@ -37,6 +37,19 @@ class ProductListingFiltersTest < ActionDispatch::IntegrationTest
     assert_not listed(in_stock: 1)
   end
 
+  test "a category's page lists products from subcategories at any depth" do
+    clothing = categories(:clothing)
+    shirts = Category.create!(org_id: @tee.org_id, name: "Shirts", parent: clothing)
+    linen = Category.create!(org_id: @tee.org_id, name: "Linen", parent: shirts)
+    @tee.update!(category: linen)
+    other = Category.create!(org_id: @tee.org_id, name: "Kitchen")
+
+    assert listed(category_slugs: clothing.slug), "two levels down"
+    assert listed(category_slugs: shirts.slug)
+    assert listed(category_slugs: "#{other.slug},#{shirts.slug}"), "several categories"
+    assert_not listed(category_slugs: other.slug)
+  end
+
   test "an amount that isn't a number is ignored" do
     assert listed(min_price: "abc", max_price: "-5")
   end

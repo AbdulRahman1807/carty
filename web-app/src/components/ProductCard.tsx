@@ -7,36 +7,27 @@ import { toast } from 'react-toastify/unstyled';
 import { addWishlistListener, getWishlist, toggleWishlistItem } from '../utils/wishlist';
 import { getProductRoute, ROUTES } from '../config/routes.constants';
 import ResponsiveImage from './ui/ResponsiveImage';
-import { firstImage, ImageLike, thumbnailUrl } from '../utils/images';
-import { formatMoney, type Money } from '../lib/money';
+import { firstImage, thumbnailUrl } from '../utils/images';
+import { formatMoney } from '../lib/money';
+import { cardOffer } from '../lib/productVariants';
+import type { Product } from '../types/product';
 import { apiErrorMessage } from '../utils/apiError';
 
 interface ProductCardProps {
-  id?: string;
-  /** The product's URL slug (/products/<slug>). */
-  slug: string;
-  variantId?: string | number;
-  name?: string;
-  price: Money;
-  stock?: number;
-  image?: string;
-  images?: ImageLike[];
-  category?: string;
-  rating?: number;
-  viewMode?: 'grid' | 'list';
+  product: Pick<Product, 'id' | 'slug' | 'name' | 'price' | 'variants' | 'category' | 'images' | 'image_url'>;
 }
 
-export default function ProductCard({
-  id = '1',
-  slug,
-  variantId,
-  name = "Product Name",
-  price,
-  stock = 0,
-  image,
-  images,
-  category = "Electronics",
-}: ProductCardProps) {
+/**
+ * A product in a grid. The price is the lowest a shopper can pay ("From" when sizes differ), it's
+ * out of stock only when every size is, and a product with a single size can be added straight
+ * from the card; one with several sends the shopper to its page to choose.
+ */
+export default function ProductCard({ product }: ProductCardProps) {
+  const id = String(product.id);
+  const { slug, name } = product;
+  const category = product.category?.name;
+  const { price, hasRange, inStock, quickAddVariant } = cardOffer(product);
+  const variantId = quickAddVariant?.id;
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
 
@@ -44,7 +35,7 @@ export default function ProductCard({
   const { addToCart, items, updateQuantity, removeFromCart } = useCart();
   const [isAdding, setIsAdding] = useState(false);
   const [isUpdatingQty, setIsUpdatingQty] = useState(false);
-  const isOutOfStock = stock <= 0;
+  const isOutOfStock = !inStock;
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -151,7 +142,7 @@ export default function ProductCard({
     }
   };
 
-  const cardImage = firstImage(images) ?? firstImage([image]);
+  const cardImage = firstImage(product.images) ?? firstImage([product.image_url]);
 
   return (
     <div className="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden
@@ -180,9 +171,11 @@ export default function ProductCard({
 
           {/* Category badge */}
           <div className="absolute top-3 left-3 flex flex-col items-start gap-2">
-            <span className="px-2.5 py-1 bg-white/90 backdrop-blur-sm text-[11px] font-bold text-indigo-700 rounded-full border border-indigo-100">
-              {category}
-            </span>
+            {category && (
+              <span className="px-2.5 py-1 bg-white/90 backdrop-blur-sm text-[11px] font-bold text-indigo-700 rounded-full border border-indigo-100">
+                {category}
+              </span>
+            )}
             {isOutOfStock && (
               <span className="px-2.5 py-1 bg-red-50/95 backdrop-blur-sm text-[11px] font-bold text-red-600 rounded-full border border-red-200">
                 Out of Stock
@@ -233,10 +226,11 @@ export default function ProductCard({
           </h3>
         </Link>
 
-        <div className="mt-auto flex items-center justify-between gap-3">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
 
           {/* Price */}
           <span className="text-xl font-bold text-indigo-600 whitespace-nowrap">
+            {hasRange && <span className="mr-1 text-xs font-semibold text-gray-500">From</span>}
             {formatMoney(price)}
           </span>
 
@@ -265,6 +259,14 @@ export default function ProductCard({
                 <Plus className="w-3.5 h-3.5" />
               </button>
             </div>
+          ) : !quickAddVariant ? (
+            <Link
+              to={getProductRoute(slug)}
+              className="px-3.5 py-2 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100
+                         border border-indigo-200 rounded-xl whitespace-nowrap transition-colors"
+            >
+              Choose options
+            </Link>
           ) : (
             <button
               onClick={handleAddToCart}

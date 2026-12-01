@@ -15,6 +15,8 @@ export interface ProductVariant {
     /** Rupees as an exact decimal string from the API (a number while being edited). */
     price: Money;
     stock: number;
+    /** False for a size the store has switched off; absent in older data. */
+    is_active?: boolean;
     _destroy?: boolean;
 }
 

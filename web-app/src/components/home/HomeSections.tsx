@@ -43,18 +43,7 @@ function ProductRow({ section, products, viewAll }: { section: HomeSection; prod
                 <SectionHeading title={section.title} subtitle={section.subtitle} viewAll={viewAll} />
                 <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
                     {products.map((product) => (
-                        <ProductCard
-                            key={product.id}
-                            id={String(product.id)}
-                            slug={product.slug}
-                            variantId={product.variants?.[0]?.id}
-                            name={product.name}
-                            price={product.variants?.[0]?.price ?? 0}
-                            stock={product.variants?.[0]?.stock ?? 0}
-                            category={product.category?.name ?? ''}
-                            images={product.images}
-                            image={product.image_url}
-                        />
+                        <ProductCard key={product.id} product={product} />
                     ))}
                 </div>
             </div>

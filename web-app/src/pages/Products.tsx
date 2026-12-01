@@ -272,7 +272,7 @@ export default function Products({ products: page, categories, category = null }
             <Sparkles className="w-4 h-4 text-primary-300" />
             <span className="text-xs font-bold tracking-widest uppercase text-primary-100">{category ? 'Category' : 'Shop'}</span>
           </div>
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-display font-bold tracking-tight leading-tight mb-4 drop-shadow-sm">
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-display font-bold tracking-tight leading-tight mb-4 drop-shadow-sm text-white">
             {heading}
           </h1>
           <p className="text-primary-100/80 mt-2 text-lg font-medium max-w-xl">
@@ -361,19 +361,7 @@ export default function Products({ products: page, categories, category = null }
             ) : (
               <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 sm:gap-6 transition-opacity ${loading ? 'opacity-60' : ''}`} aria-busy={loading}>
                 {products.map(product => (
-                  <ProductCard
-                    key={product.id}
-                    id={product.id.toString()}
-                    slug={product.slug}
-                    variantId={product.variants?.[0]?.id}
-                    name={product.name}
-                    price={product.variants?.[0]?.price ?? 0}
-                    stock={product.variants?.[0]?.stock ?? 0}
-                    images={product.images}
-                    image={product.image_url}
-                    category={product.category?.name ?? 'Uncategorized'}
-                    viewMode="grid"
-                  />
+                  <ProductCard key={product.id} product={product} />
                 ))}
               </div>
             )}
