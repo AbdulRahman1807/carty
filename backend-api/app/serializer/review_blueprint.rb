@@ -4,14 +4,21 @@
 class ReviewBlueprint < Blueprinter::Base
   identifier :id
 
-  fields :product_id, :rating, :title, :body, :status, :is_verified_purchase, :created_at, :updated_at
+  fields :product_id, :rating, :title, :body, :status, :is_verified_purchase, :rejection_reason,
+         :edited_at, :created_at, :updated_at
 
+  # "Riya S.": first name and last initial, so a review doesn't publish who someone is.
   field :customer_name do |review|
-    review.user&.name.presence || "Customer"
+    parts = review.user&.name.to_s.split
+    next "Customer" if parts.empty?
+
+    parts.size > 1 ? "#{parts.first} #{parts.last[0].upcase}." : parts.first
   end
 
   view :admin do
     fields :org_id, :user_id, :moderated_at, :moderated_by_id, :moderation_note
+    field(:product_name) { |review| review.product&.name }
+    field(:product_slug) { |review| review.product&.slug }
     association :user, blueprint: UserBlueprint
   end
 end

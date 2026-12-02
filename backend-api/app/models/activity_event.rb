@@ -29,6 +29,9 @@ class ActivityEvent < ApplicationRecord
     "collection.created" => "Created a collection",
     "collection.updated" => "Changed a collection",
     "collection.deleted" => "Deleted a collection",
+    "review.approved" => "Approved a review",
+    "review.rejected" => "Rejected a review",
+    "review.reopened" => "Sent a review back to the queue",
     "banner.created" => "Added a homepage banner",
     "banner.updated" => "Changed a homepage banner",
     "banner.deleted" => "Removed a homepage banner",
@@ -99,6 +102,7 @@ class ActivityEvent < ApplicationRecord
     when Organization then subject.name
     when Collection then "Collection “#{subject.name}”"
     when Coupon then "Coupon #{subject.code}"
+    when Review then "Review on “#{subject.product&.name}”"
     when Banner then "Banner “#{subject.title}”"
     when Announcement then "Announcement “#{subject.message.to_s.truncate(60)}”"
     else "#{subject.class.name} ##{subject.id}"

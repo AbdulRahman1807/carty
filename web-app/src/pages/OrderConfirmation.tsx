@@ -5,7 +5,7 @@ import {
   MapPin, Phone, Mail, ArrowRight, RefreshCw, Copy, Check, ShoppingBag,
   CreditCard, FileText, Lock, ChevronRight
 } from 'lucide-react';
-import { ROUTES } from '../config/routes.constants';
+import { ROUTES, getProductRoute } from '../config/routes.constants';
 import { useAuth } from '../contexts/useAuth';
 import { useStorefront } from '../contexts/useStorefront';
 import { useCart } from '../contexts/useCart';
@@ -34,6 +34,8 @@ export interface OrderItem {
   total: string | number;
   product?: {
     id: number;
+    /** The product's page address (/products/<slug>). */
+    slug?: string;
     title: string;
     images?: ImageLike[];
     price?: number;
@@ -601,6 +603,11 @@ export default function OrderConfirmation() {
                           <p className="text-xs text-neutral-500 mt-0.5">
                             Qty: <span className="font-semibold text-neutral-700">{item.quantity}</span> × {formatPrice(item.price)}
                           </p>
+                          {order.delivered_at && item.product?.slug && isAuthenticated && (
+                            <Link to={`${getProductRoute(item.product.slug)}#reviews`} className="mt-1 inline-block text-xs font-semibold text-indigo-600 hover:underline">
+                              Write a review
+                            </Link>
+                          )}
                         </div>
                       </div>
                       <div className="text-right shrink-0">

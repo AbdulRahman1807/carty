@@ -39,6 +39,7 @@ export const ROUTES = {
     ADMIN_CATEGORY: '/admin/category',
     ADMIN_COLLECTIONS: '/admin/collections',
     ADMIN_COUPONS: '/admin/coupons',
+    ADMIN_REVIEWS: '/admin/reviews',
     ADMIN_ONLINE_STORE: '/admin/online-store',
     ADMIN_PRODUCTS: '/admin/products',
     ADMIN_ORDERS: '/admin/orders',
@@ -105,6 +106,12 @@ export const ADMIN_NAV_ITEMS = [
         label: 'Orders',
         path: ROUTES.ADMIN_ORDERS,
         icon: 'ShoppingBag',
+        ownerOnly: false,
+    },
+    {
+        label: 'Reviews',
+        path: ROUTES.ADMIN_REVIEWS,
+        icon: 'Star',
         ownerOnly: false,
     },
     {

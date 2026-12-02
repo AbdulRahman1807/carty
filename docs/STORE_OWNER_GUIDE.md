@@ -87,6 +87,20 @@ On **Products**, **Export** downloads every product as a CSV file, one row per v
 - Images aren't imported. Add them in the product form.
 - Up to 5,000 rows and 5 MB per file.
 
+## Reviews
+
+Only customers who have **received** a product (the order shows as delivered) can review it, once each. Customers write a review from the product page, or from the **Write a review** link on a delivered order. Store team accounts can't review.
+
+A new review waits for you. A count appears next to **Reviews** in the sidebar. Open it, read each review, and choose **Publish** or **Reject**. Aim to decide within a few days. India's voluntary standard for online reviews (IS 19000:2022) says reviews that follow the rules should be published promptly, in any case within a month.
+
+- **Reject only for breaking the rules:** spam or fake, abusive or offensive, not about the product, or personal information (phone numbers, addresses). You pick the reason, and the customer sees it. **Never reject a review for being negative.** Treat every review by the same rules, whatever it says about your product.
+- **You can't edit a review.** If it shows a phone number, reject it with that reason; the customer can edit it and send it back.
+- **Customers can edit or delete their own review.** An edit is checked again, and the published review says "Edited". Deleting is the customer's choice, and removes it for good.
+- **The star rating is worked out from published reviews only.** You can't change it.
+- Each decision is in the **Activity log** under Store content, with who made it.
+
+The product page has a "How reviews work" note that tells customers these rules.
+
 ## Coupons
 
 Open **Coupons** → **New coupon** (owners only). A code gives a percentage off (optionally capped at an amount) or a fixed amount off. You can also set:

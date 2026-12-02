@@ -3,6 +3,8 @@
 
 class Review < ApplicationRecord
   STATUSES = %w[pending approved rejected].freeze
+  # Why a review can be rejected: only for breaking the review rules, never for being negative.
+  REJECTION_REASONS = %w[spam_or_fake abusive off_topic personal_information other].freeze
 
   include AASM
   include StatusLifecycle
@@ -36,6 +38,8 @@ class Review < ApplicationRecord
 
   before_validation :assign_org_id, on: :create
   before_validation :sanitize_content
+  # A reason belongs to a rejection: approving, reopening or the customer's edit clears it.
+  before_validation { self.rejection_reason = nil unless rejected? }
 
   validates :rating, presence: true,
                      numericality: { only_integer: true, greater_than_or_equal_to: 1, less_than_or_equal_to: 5 }
@@ -43,6 +47,7 @@ class Review < ApplicationRecord
   validates :body, presence: true, length: { maximum: 5000 }
   validates :title, length: { maximum: 255 }, allow_blank: true
   validates :user_id, uniqueness: { scope: :product_id, message: "has already reviewed this product" }
+  validates :rejection_reason, inclusion: { in: REJECTION_REASONS }, if: :rejected?
 
   scope :approved, -> { where(status: "approved") }
   scope :pending, -> { where(status: "pending") }
@@ -51,13 +56,16 @@ class Review < ApplicationRecord
 
   after_commit :recalculate_product_rating, on: [:create, :update, :destroy]
 
-  def moderate!(new_status, admin, note = nil)
+  # The team's decision. A rejection needs one of REJECTION_REASONS; approving or reopening
+  # clears it. The review's text is never changed by the team.
+  def moderate!(new_status, admin, note = nil, reason: nil)
     unless STATUSES.include?(new_status.to_s)
       errors.add(:status, "is not a valid moderation status")
       return false
     end
 
-    assign_attributes(moderated_at: Time.current, moderated_by: admin, moderation_note: note)
+    assign_attributes(moderated_at: Time.current, moderated_by: admin, moderation_note: note.presence,
+                      rejection_reason: (reason.presence if new_status.to_s == "rejected"))
     aasm.fire(MODERATION_EVENTS.fetch(new_status.to_s)) # sets the status; saved below
     save
   end

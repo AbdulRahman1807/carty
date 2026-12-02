@@ -52,6 +52,7 @@ export default [
         route('admin/coupons', 'pages/admin/AdminCoupons.tsx', { id: 'admin-coupons' }),
         route('admin/online-store', 'pages/admin/AdminOnlineStore.tsx', { id: 'admin-online-store' }),
         route('admin/orders', 'pages/admin/AdminOrders.tsx', { id: 'admin-orders' }),
+        route('admin/reviews', 'pages/admin/AdminReviews.tsx', { id: 'admin-reviews' }),
         route('admin/customers', 'pages/admin/AdminCustomers.tsx', { id: 'admin-customers' }),
     ]),
 

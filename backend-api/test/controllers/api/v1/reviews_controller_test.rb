@@ -15,6 +15,15 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     @variant = product_variants(:tshirt_medium)
   end
 
+  # The customer has received the product: the only way to be allowed to review it.
+  def receive_product!(user, product: @product, variant: @variant)
+    order = Order.new(org_id: @org.id, user: user, shipping_address: "{}", status: "delivered", payment_status: "paid")
+    order.order_items.build(product: product, product_variant: variant, price: 29.99, quantity: 1, total: 29.99)
+    order.save!
+    order.update_columns(delivered_at: 1.day.ago)
+    order
+  end
+
   # =========================================================================
   # 1. PUBLIC LISTING & AGGREGATES
   # =========================================================================
@@ -57,66 +66,33 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
-  test "POST creates review with pending status and derives is_verified_purchase: false when not purchased" do
+  test "POST is refused for a customer who hasn't received the product" do
     post "/api/v1/products/#{@product.id}/reviews",
-         params: {
-           review: {
-             rating: 4,
-             title: "Looks cool",
-             body: "Haven't bought it yet, but design is nice",
-           },
-         },
+         params: { review: { rating: 4, title: "Looks cool", body: "Haven't bought it yet, but design is nice" } },
+         headers: auth_headers_for(@user),
+         as: :json
+
+    assert_response :forbidden
+    assert_equal "Only customers who have received this product can review it.", response.parsed_body["error"]
+    assert_equal 0, @product.reviews.count
+  end
+
+  test "POST from a customer who received the product creates a pending, verified review" do
+    receive_product!(@user)
+
+    post "/api/v1/products/#{@product.id}/reviews",
+         params: { review: { rating: 5, title: "Verified Buyer Review", body: "Fits perfectly, high quality cotton." } },
          headers: auth_headers_for(@user),
          as: :json
 
     assert_response :created
-    body = response.parsed_body
-    review_data = body["data"]
-
-    assert_equal 4, review_data["rating"]
-    assert_equal "pending", review_data["status"]
-    assert_equal false, review_data["is_verified_purchase"]
+    data = response.parsed_body["data"]
+    assert_equal [5, "pending", true], data.values_at("rating", "status", "is_verified_purchase")
+    assert_equal 0, @product.reload.reviews_count, "it waits for approval before counting"
   end
 
-  test "POST derives is_verified_purchase: true when customer has a completed paid order" do
-    # Create paid and confirmed order for this product
-    order = Order.new(
-      org_id: @org.id,
-      user: @user,
-      shipping_address: "{}",
-      status: "confirmed",
-      payment_status: "paid"
-    )
-    order.order_items.build(
-      product: @product,
-      product_variant: @variant,
-      price: 29.99,
-      quantity: 1,
-      total: 29.99
-    )
-    order.save!
-
-    post "/api/v1/products/#{@product.id}/reviews",
-         params: {
-           review: {
-             rating: 5,
-             title: "Verified Buyer Review",
-             body: "Fits perfectly, high quality cotton.",
-           },
-         },
-         headers: auth_headers_for(@user),
-         as: :json
-
-    assert_response :created
-    body = response.parsed_body
-    review_data = body["data"]
-
-    assert_equal 5, review_data["rating"]
-    assert_equal "pending", review_data["status"]
-    assert_equal true, review_data["is_verified_purchase"]
-  end
-
-  test "POST ignores client-submitted status and is_verified_purchase tampering" do
+  test "POST ignores client-submitted status and moderation fields" do
+    receive_product!(@user)
     post "/api/v1/products/#{@product.id}/reviews",
          params: {
            review: {
@@ -124,7 +100,8 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
              title: "Hack attempt",
              body: "Trying to bypass moderation and verified status",
              status: "approved",             # Spoofed status
-             is_verified_purchase: true,      # Spoofed verified purchase
+             rejection_reason: "abusive",     # Spoofed moderation field
+             edited_at: 1.year.ago,           # Spoofed edit marker
            },
          },
          headers: auth_headers_for(@user),
@@ -134,12 +111,13 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     body = response.parsed_body
     review_data = body["data"]
 
-    # Server enforced status to pending and is_verified_purchase to false
     assert_equal "pending", review_data["status"]
-    assert_equal false, review_data["is_verified_purchase"]
+    assert_nil review_data["rejection_reason"]
+    assert_nil review_data["edited_at"]
   end
 
   test "POST prevents duplicate reviews for the same product by the same customer" do
+    receive_product!(@user)
     Review.create!(product: @product, user: @user, rating: 5, body: "First review")
 
     post "/api/v1/products/#{@product.id}/reviews",
@@ -280,14 +258,14 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_equal @admin.id, review.moderated_by_id
     assert_equal 1, @product.reload.reviews_count
 
-    # Reject
+    # Reject, with the rule it breaks
     patch "/api/v1/reviews/#{review.id}/moderate",
-          params: { status: "rejected", moderation_note: "Violates policy" },
+          params: { status: "rejected", rejection_reason: "off_topic", moderation_note: "About delivery, not the product" },
           headers: auth_headers_for(@admin),
           as: :json
 
     assert_response :success
-    assert_equal "rejected", review.reload.status
+    assert_equal ["rejected", "off_topic"], review.reload.values_at(:status, :rejection_reason)
     assert_equal 0, @product.reload.reviews_count
   end
 
@@ -362,6 +340,7 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "review creation and update responses NEVER expose author email address" do
+    receive_product!(@user)
     # Create
     post "/api/v1/products/#{@product.id}/reviews",
          params: { review: { rating: 5, body: "New review body here" } },
@@ -407,5 +386,136 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
           as: :json
     assert_response :forbidden
     assert_not_includes response.body, @user.email_address
+  end
+
+  # =========================================================================
+  # 7. BUYERS ONLY, MODERATION RULES, TRANSPARENCY
+  # =========================================================================
+
+  test "the store's own team and guest checkout accounts can't review" do
+    receive_product!(users(:staff))
+    guest = User.create!(email_address: "guest-orders+default@example.local", password: "password123", role: "customer", organization: @org)
+    receive_product!(guest)
+
+    [[users(:staff), "Store team accounts can't review the store's own products."],
+     [@admin, "Store team accounts can't review the store's own products."],
+     [guest, "Sign in with your account to review this product."],].each do |user, message|
+      post "/api/v1/products/#{@product.id}/reviews", params: { review: { rating: 5, body: "Great" } }, headers: auth_headers_for(user), as: :json
+      assert_response :forbidden
+      assert_equal message, response.parsed_body["error"]
+    end
+  end
+
+  test "eligibility tells the review form who can review, and shows their own review" do
+    get "/api/v1/products/#{@product.id}/reviews/eligibility"
+    assert_response :success
+    assert_equal [false, "not_signed_in", nil], response.parsed_body["data"].values_at("can_review", "reason", "review")
+
+    get "/api/v1/products/#{@product.id}/reviews/eligibility", headers: auth_headers_for(@user)
+    assert_equal [false, "not_purchased"], response.parsed_body["data"].values_at("can_review", "reason")
+    assert_equal "Only customers who have received this product can review it.", response.parsed_body.dig("data", "message")
+
+    receive_product!(@user)
+    get "/api/v1/products/#{@product.id}/reviews/eligibility", headers: auth_headers_for(@user)
+    assert_equal [true, nil], response.parsed_body["data"].values_at("can_review", "reason")
+
+    Review.create!(product: @product, user: @user, rating: 4, body: "Good", status: "rejected", rejection_reason: "off_topic")
+    get "/api/v1/products/#{@product.id}/reviews/eligibility", headers: auth_headers_for(@user)
+    data = response.parsed_body["data"]
+    assert_equal [false, "already_reviewed"], data.values_at("can_review", "reason")
+    assert_equal ["rejected", "off_topic"], data["review"].values_at("status", "rejection_reason")
+    assert_not_includes response.body, @user.email_address
+  end
+
+  test "a review shows its author as first name and last initial, with its date" do
+    @user.update!(name: "Riya Kumari Sen")
+    @other_user.update!(name: "Asha")
+    Review.create!(product: @product, user: @user, rating: 5, body: "Great", status: "approved")
+    Review.create!(product: @product, user: @other_user, rating: 4, body: "Good", status: "approved")
+
+    get "/api/v1/products/#{@product.id}/reviews"
+
+    reviews = response.parsed_body.dig("data", "data")
+    assert_equal ["Asha", "Riya S."], reviews.pluck("customer_name").sort
+    assert(reviews.all? { |review| review["created_at"].present? })
+  end
+
+  test "editing a review marks it edited and sends it back for approval; an unchanged save doesn't" do
+    review = Review.create!(product: @product, user: @user, rating: 4, body: "Initial body", status: "approved")
+
+    patch "/api/v1/products/#{@product.id}/reviews/#{review.id}", params: { review: { rating: 4, body: "Initial body" } }, headers: auth_headers_for(@user), as: :json
+    assert_nil review.reload.edited_at
+
+    patch "/api/v1/products/#{@product.id}/reviews/#{review.id}", params: { review: { rating: 4, body: "Fixed a typo" } }, headers: auth_headers_for(@user), as: :json
+    assert_response :success
+    assert_not_nil review.reload.edited_at
+    assert_equal "pending", review.status
+  end
+
+  test "a customer can fix a rejected review and send it back" do
+    review = Review.create!(product: @product, user: @user, rating: 2, body: "Call me on 98765 43210", status: "rejected", rejection_reason: "personal_information")
+
+    patch "/api/v1/products/#{@product.id}/reviews/#{review.id}", params: { review: { body: "Slow delivery but fine" } }, headers: auth_headers_for(@user), as: :json
+
+    assert_response :success
+    assert_equal ["pending", nil], review.reload.values_at(:status, :rejection_reason)
+  end
+
+  test "the team can't edit or delete a customer's review, only approve or reject it" do
+    review = Review.create!(product: @product, user: @user, rating: 4, body: "Original body", status: "approved")
+
+    patch "/api/v1/products/#{@product.id}/reviews/#{review.id}", params: { review: { body: "Rewritten by staff" } }, headers: auth_headers_for(users(:staff)), as: :json
+    assert_response :forbidden
+    delete "/api/v1/products/#{@product.id}/reviews/#{review.id}", headers: auth_headers_for(@admin), as: :json
+    assert_response :forbidden
+    assert_equal "Original body", review.reload.body
+  end
+
+  test "a rejection needs one of the listed reasons; approving clears it; staff can moderate" do
+    review = Review.create!(product: @product, user: @user, rating: 2, body: "Disappointing", status: "pending")
+
+    patch "/api/v1/reviews/#{review.id}/moderate", params: { status: "rejected" }, headers: auth_headers_for(users(:staff)), as: :json
+    assert_response :unprocessable_entity
+    patch "/api/v1/reviews/#{review.id}/moderate", params: { status: "rejected", rejection_reason: "too negative" }, headers: auth_headers_for(users(:staff)), as: :json
+    assert_response :unprocessable_entity
+    assert_equal "pending", review.reload.status
+
+    patch "/api/v1/reviews/#{review.id}/moderate", params: { status: "rejected", rejection_reason: "personal_information" }, headers: auth_headers_for(users(:staff)), as: :json
+    assert_response :success
+    patch "/api/v1/reviews/#{review.id}/moderate", params: { status: "approved" }, headers: auth_headers_for(users(:staff)), as: :json
+    assert_response :success
+    assert_equal ["approved", nil], review.reload.values_at(:status, :rejection_reason)
+  end
+
+  test "every approval and rejection is in the activity log" do
+    review = Review.create!(product: @product, user: @user, rating: 3, body: "Okay", status: "pending")
+    patch "/api/v1/reviews/#{review.id}/moderate", params: { status: "rejected", rejection_reason: "spam_or_fake" }, headers: auth_headers_for(users(:staff)), as: :json
+    patch "/api/v1/reviews/#{review.id}/moderate", params: { status: "approved" }, headers: auth_headers_for(users(:staff)), as: :json
+
+    events = ActivityEvent.where(action: %w[review.approved review.rejected]).order(:id)
+    assert_equal %w[review.rejected review.approved], events.map(&:action)
+    assert_equal [users(:staff).id, "Review on “#{@product.name}”"], [events.first.actor_id, events.first.subject_label]
+    assert_equal "spam_or_fake", events.first.metadata["reason"]
+  end
+
+  test "the team's list says what waits, with the product and counts for each tab" do
+    Review.create!(product: @product, user: @user, rating: 5, body: "Rev 1", status: "pending")
+    Review.create!(product: @product, user: @other_user, rating: 4, body: "Rev 2", status: "approved")
+
+    get "/api/v1/reviews", headers: auth_headers_for(users(:staff))
+
+    assert_response :success
+    assert_equal({ "pending" => 1, "approved" => 1, "rejected" => 0 }, response.parsed_body.dig("data", "meta", "status_counts"))
+    assert_equal [@product.name, @product.slug], response.parsed_body.dig("data", "data", 0).values_at("product_name", "product_slug")
+  end
+
+  test "shoppers can't read or write reviews of a product that isn't on sale" do
+    @product.update!(status: "inactive")
+
+    get "/api/v1/products/#{@product.id}/reviews"
+    assert_response :not_found
+
+    get "/api/v1/products/#{@product.id}/reviews", headers: auth_headers_for(@admin)
+    assert_response :success, "the team can still see them"
   end
 end
