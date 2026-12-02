@@ -441,7 +441,7 @@ export default function Checkout() {
 
       // Strictly verify delivery serviceability
       if (quote.serviceable === false) {
-        const errorMsg = quote.error_message || `Delivery is currently unserviceable for ${normalizedZipCode}. Please enter a different delivery address.`;
+        const errorMsg = quote.error_message || `Sorry, we don't deliver to PIN code ${normalizedZipCode} yet. Please enter a different delivery address.`;
         toast.error(errorMsg);
         setFieldErrors(prev => ({ ...prev, zipCode: errorMsg }));
         setAuthoritativeQuote(null);

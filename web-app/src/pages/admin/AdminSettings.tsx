@@ -37,6 +37,7 @@ import {
 } from '../../types/storefront';
 import { toast } from 'react-toastify/unstyled';
 import { MAX_NOTIFICATION_EMAILS, notificationEmailsError, parseEmailList } from '../../utils/emailList';
+import { MAX_UNSERVICEABLE_PINCODES, parsePinList, pinListError } from '../../utils/pinList';
 import { apiErrorMessage } from '../../utils/apiError';
 
 type SettingsTab = 'store' | 'legal' | 'shipping' | 'payments' | 'team' | 'activity' | 'status';
@@ -129,6 +130,8 @@ export default function AdminSettings() {
     invoice_prefix: 'INV',
     credit_note_prefix: 'CN',
     return_window_days: 14,
+    standard_delivery_days: '',
+    remote_delivery_days: '',
     cod_enabled: false,
     // Rupees as typed; empty means no limit.
     cod_max_order_value: '',
@@ -138,6 +141,7 @@ export default function AdminSettings() {
 
   // Staff who get new-order, payment-review and return emails, edited as one comma-separated field.
   const [notificationEmails, setNotificationEmails] = useState('');
+  const [blockedPins, setBlockedPins] = useState('');
 
   const [showUnpublishModal, setShowUnpublishModal] = useState(false);
 
@@ -194,6 +198,8 @@ export default function AdminSettings() {
             invoice_prefix: adminConfig.business_settings.invoice_prefix || 'INV',
             credit_note_prefix: adminConfig.business_settings.credit_note_prefix || 'CN',
             return_window_days: Number(adminConfig.business_settings.return_window_days ?? 14),
+            standard_delivery_days: adminConfig.business_settings.standard_delivery_days || '',
+            remote_delivery_days: adminConfig.business_settings.remote_delivery_days || '',
             cod_enabled: [true, 'true'].includes(adminConfig.business_settings.cod_enabled as boolean | string),
             cod_max_order_value: adminConfig.business_settings.cod_max_order_value
               ? String(adminConfig.business_settings.cod_max_order_value)
@@ -201,6 +207,7 @@ export default function AdminSettings() {
             review_requests_enabled: ![false, 'false'].includes(adminConfig.business_settings.review_requests_enabled as boolean | string),
           });
           setNotificationEmails((adminConfig.business_settings.order_notification_emails || []).join(', '));
+          setBlockedPins((adminConfig.business_settings.unserviceable_pincodes || []).join(', '));
         }
       }
     } catch (err: unknown) {
@@ -235,6 +242,12 @@ export default function AdminSettings() {
     if (emailsError) {
       toast.error(`Order notification emails: ${emailsError}`, { toastId: 'settings-notification-emails' });
       setActiveTab('store');
+      return;
+    }
+    const pinsError = pinListError(blockedPins);
+    if (pinsError) {
+      toast.error(`PIN codes we can't deliver to: ${pinsError}`, { toastId: 'settings-blocked-pins' });
+      setActiveTab('shipping');
       return;
     }
     setSaving(true);
@@ -272,6 +285,9 @@ export default function AdminSettings() {
           ...businessSettings,
           cod_max_order_value: businessSettings.cod_max_order_value.trim(),
           order_notification_emails: parseEmailList(notificationEmails),
+          unserviceable_pincodes: parsePinList(blockedPins),
+          standard_delivery_days: businessSettings.standard_delivery_days.trim(),
+          remote_delivery_days: businessSettings.remote_delivery_days.trim(),
         },
       };
 
@@ -564,6 +580,46 @@ export default function AdminSettings() {
                 step={1}
               />
             </div>
+            <div>
+              <Input
+                label="Standard delivery time"
+                value={businessSettings.standard_delivery_days}
+                onChange={(e) => setBusinessSettings({ ...businessSettings, standard_delivery_days: e.target.value })}
+                placeholder="3-5 business days"
+                maxLength={40}
+                helperText="Shown on product pages and at checkout. Leave empty to use 3-5 business days."
+              />
+            </div>
+            <div>
+              <Input
+                label="Remote-area delivery time"
+                value={businessSettings.remote_delivery_days}
+                onChange={(e) => setBusinessSettings({ ...businessSettings, remote_delivery_days: e.target.value })}
+                placeholder="5-8 business days"
+                maxLength={40}
+                helperText="For Andaman and Nicobar Islands, Ladakh and Lakshadweep. Leave empty to use 5-8 business days."
+              />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="blocked-pins" className="block text-xs font-semibold text-neutral-700 mb-1.5">
+              PIN codes we can't deliver to
+            </label>
+            <textarea
+              id="blocked-pins"
+              rows={3}
+              value={blockedPins}
+              onChange={(e) => setBlockedPins(e.target.value)}
+              placeholder="560001, 7440"
+              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-300 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
+            />
+            {pinListError(blockedPins) ? (
+              <p className="text-xs text-red-600 mt-1">{pinListError(blockedPins)}</p>
+            ) : (
+              <p className="text-xs text-neutral-400 mt-1">
+                You deliver everywhere in India except these. Enter a full 6-digit PIN, or the first 3 to 5 digits to rule out a whole area (7440 covers 744000 to 744099). Separate with commas or new lines. Up to {MAX_UNSERVICEABLE_PINCODES}. Customers see "we can't deliver here" on the product page and can't check out to these PINs.
+              </p>
+            )}
           </div>
         </div>
       )}

@@ -131,6 +131,9 @@ class Organization < ApplicationRecord
     },
   }.freeze
 
+  # PIN codes the store can't deliver to: each entry is a whole PIN or the start of one (3 to 6 digits).
+  MAX_UNSERVICEABLE_PINCODES = 500
+
   DEFAULT_BUSINESS_SETTINGS = {
     "shipping_flat_rate" => 50.00,
     "free_shipping_threshold" => 999.00,
@@ -683,6 +686,24 @@ class Organization < ApplicationRecord
       days = Integer(business_settings["return_window_days"].to_s, 10, exception: false)
       if days.nil? || days.negative? || days > 90
         errors.add(:business_settings, "return_window_days must be a whole number between 0 and 90")
+      end
+    end
+
+    %w[standard_delivery_days remote_delivery_days].each do |key|
+      value = business_settings[key]
+      if value.present? && (!value.is_a?(String) || value.strip.length > 40)
+        errors.add(:business_settings, "#{key} must be short text such as \"3-5 business days\" (at most 40 characters)")
+      end
+    end
+
+    if business_settings.key?("unserviceable_pincodes")
+      pins = business_settings["unserviceable_pincodes"]
+      if !pins.is_a?(Array)
+        errors.add(:business_settings, "unserviceable_pincodes must be a list of PIN codes")
+      elsif pins.size > MAX_UNSERVICEABLE_PINCODES
+        errors.add(:business_settings, "unserviceable_pincodes can have at most #{MAX_UNSERVICEABLE_PINCODES} entries")
+      elsif (invalid = pins.reject { |pin| pin.is_a?(String) && pin.strip.match?(/\A[1-9]\d{2,5}\z/) }).any?
+        errors.add(:business_settings, "unserviceable_pincodes has invalid entries (use 3 to 6 digits, not starting with 0): #{invalid.first(5).map(&:to_s).join(', ')}")
       end
     end
 

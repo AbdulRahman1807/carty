@@ -130,11 +130,17 @@ Shoppers enter the code at checkout once their delivery address is filled in, an
 |---|---|
 | Store details | Store name, tagline, description, logo, contact details, order notification emails |
 | Legal & tax | Business name, registered address, grievance officer, GST details |
-| Shipping & returns | Flat shipping rate, free shipping above an amount, return window in days |
+| Shipping & returns | Flat shipping rate, free shipping above an amount, return window in days, delivery times, PIN codes you can't deliver to |
 | Payments | Razorpay connection, webhook, cash on delivery |
 | Team | Invite, change and remove owners and staff |
 | Activity | Who changed what, and when |
 | Store status | Launch checklist, publish and return to draft |
+
+### PIN codes you can't deliver to
+
+Under **Settings → Shipping & returns**, **PIN codes we can't deliver to** lists the places you don't serve. You deliver everywhere in India except these. Enter a full 6-digit PIN, or the first 3 to 5 digits to rule out an area (`7440` covers 744000 to 744099). Shoppers who check one of these PINs on a product page are told you can't deliver there, and can't check out to it.
+
+The **Standard** and **Remote-area delivery time** boxes set the "usually delivered in…" text on product pages. Write what your courier really does, for example `2-4 business days`.
 
 ## Getting help
 

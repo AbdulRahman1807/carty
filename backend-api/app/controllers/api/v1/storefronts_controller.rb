@@ -346,7 +346,10 @@ module Api
           :cod_enabled,
           :cod_max_order_value,
           :review_requests_enabled,
+          :standard_delivery_days,
+          :remote_delivery_days,
           order_notification_emails: [],
+          unserviceable_pincodes: [],
         ])
       end
     end

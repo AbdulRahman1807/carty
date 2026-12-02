@@ -18,6 +18,7 @@ import { formatMoney } from '../lib/money';
 import { activeVariants, defaultVariant } from '../lib/productVariants';
 import { apiErrorMessage } from '../utils/apiError';
 import ProductReviews from '../components/reviews/ProductReviews';
+import DeliveryEstimate from '../components/products/DeliveryEstimate';
 import StarRating from '../components/reviews/StarRating';
 import type { ReviewsPage } from '../api/reviews';
 
@@ -343,6 +344,8 @@ export default function ProductDetail({ product, reviews }: ProductDetailProps) 
                 </div>
               </div>
             </div>
+
+            <DeliveryEstimate />
 
             {/* Trust badges */}
             <div className="grid grid-cols-3 gap-3 border-t border-gray-100 pt-6">

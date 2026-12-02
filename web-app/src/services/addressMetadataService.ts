@@ -74,6 +74,17 @@ export interface PinPlace {
   states: string[];
 }
 
+/** Whether the store delivers to a PIN and how long it takes, for the product page. */
+export interface DeliveryEstimate {
+  pin: string;
+  serviceable: boolean;
+  message: string | null;
+  delivery_days: string | null;
+  delivery_label: string | null;
+  state: string | null;
+  city: string | null;
+}
+
 // Built-in offline fallback data conforming to Google libaddressinput / ISO 3166
 const DEFAULT_COUNTRIES: CountrySummary[] = [
   {
@@ -311,6 +322,17 @@ class AddressMetadataService {
       if (res.data?.success && res.data.data) return res.data.data as PinPlace;
     } catch {
       // Only a convenience: the customer types the address themselves
+    }
+    return null;
+  }
+
+  /** The delivery estimate for a PIN; null when it couldn't be fetched. */
+  async deliveryEstimate(pin: string): Promise<DeliveryEstimate | null> {
+    try {
+      const res = await apiClient.get('/address_metadata/delivery_estimate', { params: { pin } });
+      if (res.data?.success && res.data.data) return res.data.data as DeliveryEstimate;
+    } catch {
+      // The product page works without it
     }
     return null;
   }

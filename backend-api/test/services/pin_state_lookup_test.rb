@@ -133,6 +133,36 @@ class PinCheckEndpointTest < ActionDispatch::IntegrationTest
                  response.parsed_body["data"])
   end
 
+  test "a delivery estimate gives the standard timing for a mainland PIN" do
+    get "/api/v1/address_metadata/delivery_estimate", params: { pin: "560001" }
+
+    assert_response :success
+    data = response.parsed_body["data"]
+    assert data["serviceable"]
+    assert_equal "3-5 business days", data["delivery_days"]
+    assert_equal "Karnataka", data["state"]
+  end
+
+  test "a delivery estimate gives the remote timing for a remote-zone PIN" do
+    get "/api/v1/address_metadata/delivery_estimate", params: { pin: "194101" }
+
+    assert_response :success
+    data = response.parsed_body["data"]
+    assert data["serviceable"]
+    assert_equal "5-8 business days", data["delivery_days"]
+  end
+
+  test "a delivery estimate says no for a PIN the store can't deliver to or one that isn't valid" do
+    get "/api/v1/address_metadata/delivery_estimate", params: { pin: "999999" }
+    assert_response :success
+    assert_not response.parsed_body["data"]["serviceable"]
+
+    get "/api/v1/address_metadata/delivery_estimate", params: { pin: "64" }
+    assert_response :success
+    assert_not response.parsed_body["data"]["serviceable"]
+    assert_match(/6-digit/, response.parsed_body["data"]["message"])
+  end
+
   test "returns unknown rather than an error for incomplete input" do
     get "/api/v1/address_metadata/pin_check", params: { pin: "64" }
     assert_response :success

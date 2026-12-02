@@ -157,6 +157,10 @@ export interface StorefrontAdminResponse {
     credit_note_prefix?: string;
     return_window_days: number;
     order_notification_emails?: string[];
+    /** PIN codes (or the first 3 to 5 digits of an area) the store doesn't deliver to. */
+    unserviceable_pincodes?: string[];
+    standard_delivery_days?: string;
+    remote_delivery_days?: string;
     cod_enabled?: boolean | string;
     /** Email each customer a week after delivery asking for a review; on unless false. */
     review_requests_enabled?: boolean | string;

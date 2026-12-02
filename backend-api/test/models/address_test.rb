@@ -67,7 +67,7 @@ class AddressTest < ActiveSupport::TestCase
       postal_code: "999999"
     )
     assert_not addr.valid?
-    assert_includes addr.errors[:postal_code], "Delivery is currently unserviceable for pincode 999999"
+    assert_includes addr.errors[:postal_code], "Sorry, we don't deliver to PIN code 999999 yet"
   end
 
   test "ensures single default address per user and address type" do

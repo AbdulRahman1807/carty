@@ -75,7 +75,7 @@ class ShippingCalculatorTest < ActiveSupport::TestCase
   test "identifies blacklisted/unserviceable pincodes" do
     res = ShippingCalculator.serviceability({ "zip_code" => "999999" })
     assert_not res[:serviceable]
-    assert_includes res[:error_message], "Delivery is currently unserviceable"
+    assert_includes res[:error_message], "we don't deliver to PIN code"
 
     calc = ShippingCalculator.calculate(
       subtotal: 500.0,
@@ -83,6 +83,22 @@ class ShippingCalculatorTest < ActiveSupport::TestCase
     )
     assert_not calc.serviceable
     assert_equal "unserviceable_location", calc.rule_applied
+  end
+
+  test "a PIN or area the store listed is unserviceable, other PINs are not" do
+    store = Organization.new(business_settings: { "unserviceable_pincodes" => ["560001", "7440"] })
+
+    assert_not ShippingCalculator.serviceability({ "zip_code" => "560001" }, store)[:serviceable], "a whole PIN"
+    assert_not ShippingCalculator.serviceability({ "zip_code" => "744012" }, store)[:serviceable], "an area prefix"
+    assert ShippingCalculator.serviceability({ "zip_code" => "560002" }, store)[:serviceable]
+    assert ShippingCalculator.serviceability({ "zip_code" => "560001" }, Organization.new(business_settings: {}))[:serviceable]
+  end
+
+  test "a store's own delivery days are used for its estimate" do
+    store = Organization.new(business_settings: { "standard_delivery_days" => "2-4 business days" })
+    result = ShippingCalculator.calculate(subtotal: 0, address: { "state" => "Karnataka", "zip_code" => "560001" }, organization: store)
+
+    assert_equal "2-4 business days", result.estimated_delivery_days
   end
 
   test "returns no address provided rule when address is empty or nil" do
