@@ -46,3 +46,34 @@ export const pictureSources = (image: ResponsiveImageData): { type: string; srcS
     if (image.srcset?.webp) sources.push({ type: 'image/webp', srcSet: image.srcset.webp });
     return sources;
 };
+
+/** One image for the full-screen viewer: every size of one format, largest last. */
+export interface ZoomSlide {
+    src: string;
+    alt: string;
+    width?: number;
+    height?: number;
+    srcSet?: { src: string; width: number; height: number }[];
+}
+
+/**
+ * The full-screen viewer (ImageZoom) draws a plain <img>, so it gets one format: WebP when the
+ * image has it (every current browser), otherwise the JPEG/PNG fallback. Heights follow from the
+ * picture's proportions; without them the viewer just uses `src`.
+ */
+export const zoomSlide = (image: ResponsiveImageData, alt: string): ZoomSlide => {
+    const list = image.srcset?.webp || image.srcset?.fallback || '';
+    const ratio = image.width && image.height ? image.height / image.width : null;
+    const sizes = list
+        .split(',')
+        .map((entry) => entry.trim().split(/\s+/))
+        .filter(([url, width]) => url && /^\d+w$/.test(width ?? ''))
+        .map(([url, width]) => ({ src: url, width: parseInt(width, 10) }))
+        .sort((a, b) => a.width - b.width);
+
+    if (!ratio || sizes.length === 0) return { src: image.url, alt };
+
+    const srcSet = sizes.map((size) => ({ ...size, height: Math.round(size.width * ratio) }));
+    const largest = srcSet[srcSet.length - 1];
+    return { src: largest.src, alt, width: largest.width, height: largest.height, srcSet };
+};

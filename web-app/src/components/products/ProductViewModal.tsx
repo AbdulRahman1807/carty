@@ -15,11 +15,13 @@ import {
   Hash,
   Image,
   Loader2,
+  ListChecks,
 } from "lucide-react";
 import { z } from "zod";
 import { SafeHtml } from "../common/SafeHtml";
 import type { ImageItem, ProductFormValues, Variant } from "./productForm";
 import type { ProductPayload } from "../../services/productService";
+import type { ProductAttribute } from "../../types/product";
 
 /* ─── Types ─────────────────────────────────────── */
 type DraftProduct = Omit<ProductFormValues, "images"> & {
@@ -36,7 +38,7 @@ interface Props {
   initialMode?: "view" | "edit";
 }
 
-type Tab = "details" | "variants";
+type Tab = "details" | "variants" | "specs";
 type ValidationErrors = Record<string, string>;
 
 /* ─── Zod Schemas ───────────────────────────────── */
@@ -109,7 +111,29 @@ const productSchema = z.object({
 const isBlankVariant = (v: Variant) =>
   !v.id && !v.name?.trim() && !v.sku.trim() && !v.price.trim() && !v.mrp.trim() && (v.stock === 0 || v.stock === "");
 
+// Specifications ("Material: Cotton"). The same limits as the server (Product, ProductAttribute).
+const MAX_SPECIFICATIONS = 30;
+const specificationSchema = z.object({
+  key: z.string().trim().min(1, "Name is required").max(60, "At most 60 characters"),
+  value: z.string().trim().min(1, "Value is required").max(250, "At most 250 characters"),
+});
+const specificationsSchema = z
+  .array(specificationSchema)
+  .max(MAX_SPECIFICATIONS, `At most ${MAX_SPECIFICATIONS} specifications`)
+  .superRefine((specs, ctx) => {
+    const seen = new Set<string>();
+    specs.forEach((spec, index) => {
+      const name = spec.key.trim().replace(/\s+/g, " ").toLowerCase();
+      if (name && seen.has(name)) ctx.addIssue({ code: "custom", path: [index, "key"], message: "This name is already listed" });
+      seen.add(name);
+    });
+  });
+
 /* ─── Helpers ───────────────────────────────────── */
+/** The specifications shown in the form: removed ones are kept (to send _destroy) but hidden. */
+const visibleSpecs = (draft: { product_attributes?: ProductAttribute[] }) =>
+  (draft.product_attributes ?? []).map((a, i) => ({ ...a, _realIdx: i })).filter((a) => !a._destroy);
+
 const toImageItem = (img: string | ImageItem): ImageItem =>
   typeof img === "string" ? { url: img } : img;
 
@@ -244,12 +268,20 @@ export default function ProductModal({
       category_id: catId ? Number(catId) : undefined,
       variants: target.variants?.filter((v) => !v._destroy),
     });
-    if (result.success) { setErrors({}); return true; }
+    const specs = specificationsSchema.safeParse(visibleSpecs(target).map(({ key, value }) => ({ key, value })));
+    if (result.success && specs.success) { setErrors({}); return true; }
     const errs: ValidationErrors = {};
-    result.error.issues.forEach((i) => {
+    const issues = [
+      ...(result.success ? [] : result.error.issues),
+      ...(specs.success ? [] : specs.error.issues.map((i) => ({ ...i, path: ["specs", ...i.path] }))),
+    ];
+    issues.forEach((i) => {
       const k = i.path.join(".");
       if (!errs[k]) errs[k] = i.message;
     });
+    // Show the tab the first problem is on.
+    const first = issues[0]?.path[0];
+    setTab(first === "specs" ? "specs" : first === "variants" ? "variants" : "details");
     setErrors(errs);
     setTimeout(() => {
       contentRef.current?.querySelector("[data-err]")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -313,6 +345,11 @@ export default function ProductModal({
         _destroy: v._destroy ?? false,
       }));
     }
+    // Rows never saved and then removed, or left completely empty, aren't sent.
+    payload.product_attributes_attributes = (toSave.product_attributes ?? [])
+      .filter((a) => a.id || (!a._destroy && (a.key.trim() || a.value.trim())))
+      .map((a) => ({ id: a.id, key: a.key.trim(), value: a.value.trim(), _destroy: a._destroy ?? false }));
+    delete payload.product_attributes;
     if (!onSave) return;
     // Stay in the form until the server has accepted the product: if it refuses (the reason
     // is shown as a toast), everything typed is still here to fix.
@@ -367,6 +404,25 @@ export default function ProductModal({
       const v = p.variants[idx];
       if (v.id) return { ...p, variants: p.variants.map((x, i) => i === idx ? { ...x, _destroy: true } : x) };
       return { ...p, variants: p.variants.filter((_, i) => i !== idx) };
+    });
+
+  /* ── Specifications ── */
+  const addSpec = () =>
+    setDraft((p) => p ? { ...p, product_attributes: [...(p.product_attributes ?? []), { key: "", value: "" }] } : p);
+
+  const updateSpec = (idx: number, field: "key" | "value", val: string, visIdx: number) => {
+    setDraft((p) =>
+      p ? { ...p, product_attributes: p.product_attributes?.map((a, i) => i === idx ? { ...a, [field]: val } : a) } : p
+    );
+    clearErr(`specs.${visIdx}.${field}`);
+  };
+
+  const deleteSpec = (idx: number) =>
+    setDraft((p) => {
+      if (!p?.product_attributes) return p;
+      const spec = p.product_attributes[idx];
+      if (spec.id) return { ...p, product_attributes: p.product_attributes.map((a, i) => i === idx ? { ...a, _destroy: true } : a) };
+      return { ...p, product_attributes: p.product_attributes.filter((_, i) => i !== idx) };
     });
 
   /* ── Images ── */
@@ -482,6 +538,7 @@ export default function ProductModal({
             {[
               { id: "details", label: "Details" },
               { id: "variants", label: "Variants", count: draft.variants?.filter((v) => !v._destroy).length || 0 },
+              { id: "specs", label: "Specifications", count: visibleSpecs(draft).length },
             ].map((t) => (
               <button
                 key={t.id}
@@ -802,6 +859,72 @@ export default function ProductModal({
                     className="mt-4 flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
                   >
                     <Plus className="h-4 w-4" /> Add variant
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* ── SPECIFICATIONS TAB ── */}
+            {tab === "specs" && (
+              <div>
+                <SectionHeading icon={<ListChecks className="h-4 w-4" />}>Specifications</SectionHeading>
+                <p className="-mt-3 mb-5 text-xs text-slate-500">
+                  Shown on the product page as a table, e.g. Material: Cotton. Search and collection rules use them too.
+                </p>
+
+                {visibleSpecs(draft).length === 0 ? (
+                  <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 py-12 text-center">
+                    <ListChecks className="mb-2 h-8 w-8 text-slate-200" />
+                    <p className="text-sm font-medium text-slate-400">No specifications yet</p>
+                    {isEdit && <p className="mt-1 text-xs text-slate-300">Click below to add one</p>}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {visibleSpecs(draft).map((spec, visIdx) => (
+                      <div key={spec.id ?? `new-${spec._realIdx}`} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-start gap-3">
+                        {(["key", "value"] as const).map((field) => {
+                          const errKey = `specs.${visIdx}.${field}`;
+                          return (
+                            <div key={field} data-err={errors[errKey] ? true : undefined}>
+                              {visIdx === 0 && <Label>{field === "key" ? "Name" : "Value"}</Label>}
+                              <input
+                                type="text"
+                                aria-label={`Specification ${visIdx + 1} ${field === "key" ? "name" : "value"}`}
+                                placeholder={field === "key" ? "e.g. Material" : "e.g. 100% cotton"}
+                                maxLength={field === "key" ? 60 : 250}
+                                value={spec[field]}
+                                disabled={!isEdit}
+                                onChange={(e) => updateSpec(spec._realIdx, field, e.target.value, visIdx)}
+                                className={inputCls(!!errors[errKey])}
+                              />
+                              <FieldError error={errors[errKey]} />
+                            </div>
+                          );
+                        })}
+                        {isEdit ? (
+                          <button
+                            type="button"
+                            onClick={() => deleteSpec(spec._realIdx)}
+                            className={`p-3 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors ${visIdx === 0 ? "mt-5" : ""}`}
+                            title="Remove specification"
+                            aria-label={`Remove specification ${visIdx + 1}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        ) : <span />}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {errors.specs && <FieldError error={errors.specs} />}
+
+                {isEdit && visibleSpecs(draft).length < MAX_SPECIFICATIONS && (
+                  <button
+                    onClick={addSpec}
+                    className="mt-4 flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+                  >
+                    <Plus className="h-4 w-4" /> Add specification
                   </button>
                 )}
               </div>

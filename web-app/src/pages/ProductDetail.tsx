@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
   ShoppingCart, Heart, ChevronLeft, ChevronRight,
-  Minus, Plus, Shield, Truck, RotateCcw
+  Minus, Plus, Shield, Truck, RotateCcw, ZoomIn
 } from 'lucide-react';
 import { Product, ProductVariant } from '../types/product';
 import { useCart } from '../contexts/useCart';
@@ -13,7 +13,7 @@ import { getWishlist, toggleWishlistItem } from '../utils/wishlist';
 import { getCategoryRoute, ROUTES } from '../config/routes.constants';
 import { SafeHtml } from '../components/common/SafeHtml';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
-import { ResponsiveImageData, thumbnailUrl, toImageData } from '../utils/images';
+import { ResponsiveImageData, thumbnailUrl, toImageData, zoomSlide } from '../utils/images';
 import { formatMoney } from '../lib/money';
 import { activeVariants, defaultVariant } from '../lib/productVariants';
 import { apiErrorMessage } from '../utils/apiError';
@@ -24,6 +24,9 @@ import StarRating from '../components/reviews/StarRating';
 import type { ReviewsPage } from '../api/reviews';
 
 const NO_IMAGE = 'https://placehold.co/600x600?text=No+Image';
+
+// The full-screen photo viewer downloads only when a shopper opens it.
+const ImageZoom = lazy(() => import('../components/products/ImageZoom'));
 
 interface ProductDetailProps {
   /** Loaded on the server by the product route (routes/product.tsx). */
@@ -43,6 +46,7 @@ export default function ProductDetail({ product, reviews }: ProductDetailProps) 
 
   const [quantity, setQuantity] = useState(1);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [zoomOpen, setZoomOpen] = useState(false);
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(() => defaultVariant(product.variants));
   const [isWishlisted, setIsWishlisted] = useState(false);
   const sizes = activeVariants(product.variants);
@@ -110,6 +114,8 @@ export default function ProductDetail({ product, reviews }: ProductDetailProps) 
   const listed = (product.images ?? []).map(toImageData).filter((img): img is ResponsiveImageData => img !== null);
   const images: (ResponsiveImageData | null)[] = listed.length > 0 ? listed : [null];
 
+  const specifications = (product.product_attributes ?? []).filter((spec) => spec.key && spec.value);
+
   const goNext = () => setCurrentImageIndex(prev => prev === images.length - 1 ? 0 : prev + 1);
   const goPrev = () => setCurrentImageIndex(prev => prev === 0 ? images.length - 1 : prev - 1);
 
@@ -156,15 +162,35 @@ export default function ProductDetail({ product, reviews }: ProductDetailProps) 
                 />
               </button>
 
-              <ResponsiveImage
-                key={currentImageIndex}
-                image={images[currentImageIndex]}
-                alt={product.name}
-                sizes="(min-width: 1024px) 58vw, 100vw"
-                priority={currentImageIndex === 0}
-                placeholder={NO_IMAGE}
-                className="w-full h-full object-cover transition-all duration-300"
-              />
+              {images[currentImageIndex] ? (
+                <button
+                  type="button"
+                  onClick={() => setZoomOpen(true)}
+                  className="block w-full h-full cursor-zoom-in focus:outline-none focus-visible:ring-4 focus-visible:ring-indigo-300"
+                  aria-label={`Zoom in on ${product.name}${images.length > 1 ? `, image ${currentImageIndex + 1} of ${images.length}` : ''}`}
+                >
+                  <ResponsiveImage
+                    key={currentImageIndex}
+                    image={images[currentImageIndex]}
+                    alt={product.name}
+                    sizes="(min-width: 1024px) 58vw, 100vw"
+                    priority={currentImageIndex === 0}
+                    placeholder={NO_IMAGE}
+                    className="w-full h-full object-cover transition-all duration-300"
+                  />
+                  <span aria-hidden="true" className="absolute bottom-3 left-3 flex items-center gap-1.5 px-2.5 py-1 bg-black/50 backdrop-blur-sm rounded-full text-white text-xs font-medium">
+                    <ZoomIn className="w-3.5 h-3.5" /> Zoom
+                  </span>
+                </button>
+              ) : (
+                <ResponsiveImage
+                  image={null}
+                  alt={product.name}
+                  sizes="(min-width: 1024px) 58vw, 100vw"
+                  placeholder={NO_IMAGE}
+                  className="w-full h-full object-cover"
+                />
+              )}
 
               {images.length > 1 && (
                 <>
@@ -368,7 +394,32 @@ export default function ProductDetail({ product, reviews }: ProductDetailProps) 
           </div>
         </div>
 
+        {specifications.length > 0 && (
+          <section aria-labelledby="specifications-heading" className="mt-14 max-w-3xl">
+            <h2 id="specifications-heading" className="text-xl font-bold text-gray-900 mb-4">Specifications</h2>
+            <dl className="divide-y divide-gray-100 rounded-2xl border border-gray-100 bg-white shadow-sm">
+              {specifications.map((spec) => (
+                <div key={spec.id ?? spec.key} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 px-5 py-3 text-sm">
+                  <dt className="font-semibold text-gray-600">{spec.key}</dt>
+                  <dd className="text-gray-900 break-words">{spec.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+
         <ProductReviews productId={product.id} initial={reviews} />
+
+        {zoomOpen && listed.length > 0 && (
+          <Suspense fallback={null}>
+            <ImageZoom
+              slides={listed.map((image, index) => zoomSlide(image, `${product.name}, image ${index + 1}`))}
+              index={currentImageIndex}
+              onClose={() => setZoomOpen(false)}
+              onIndexChange={setCurrentImageIndex}
+            />
+          </Suspense>
+        )}
       </div>
     </div>
   );
