@@ -67,4 +67,17 @@ class RazorpayGatewayConfigTest < ActiveSupport::TestCase
     assert_not Organization.reflect_on_association(:merchant_payment_configs)
     assert_not Organization.reflect_on_association(:active_payment_config)
   end
+
+  test "RAZORPAY_API_BASE points the gateway at a stand-in, except in production" do
+    gateway = RazorpayGateway.new(key_id: "rzp_test_x", key_secret: "s", webhook_secret: nil)
+    previous = ENV["RAZORPAY_API_BASE"]
+    ENV["RAZORPAY_API_BASE"] = "http://localhost:4010/v1"
+
+    assert_equal "http://localhost:4010/v1", gateway.api_base
+    Rails.stub(:env, ActiveSupport::EnvironmentInquirer.new("production")) do
+      assert_equal "https://api.razorpay.com/v1", gateway.api_base
+    end
+  ensure
+    previous.nil? ? ENV.delete("RAZORPAY_API_BASE") : ENV["RAZORPAY_API_BASE"] = previous
+  end
 end

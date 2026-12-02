@@ -111,6 +111,12 @@ Run all storefront and theme token unit tests:
 docker compose exec frontend npm test
 ```
 
+### Checkout in a Browser (Playwright)
+Real storefront and API on a separate, freshly seeded database (`ecommerce_e2e`), with Razorpay replaced by a local fake. Run from the host with the `db` container up; the API starts in a temporary `backend` container. One-time: `npx playwright install chromium`.
+```bash
+cd web-app && npm run test:e2e
+```
+
 ### Frontend Production Build & Typecheck
 Verify compilation and TypeScript correctness (`build` runs the typecheck first):
 ```bash

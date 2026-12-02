@@ -1,0 +1,41 @@
+# frozen_string_literal: true
+
+# Data for the browser tests in web-app/e2e (Playwright). They load the schema into their own
+# database, run this, and start the API against it. Test environment only: it creates an account
+# with a published password.
+namespace :e2e do
+  desc "Seed the published store, a product, a customer and a coupon for the browser tests"
+  task seed: :environment do
+    abort "e2e:seed runs only with RAILS_ENV=test" unless Rails.env.test?
+
+    store = Organization.provision!
+    store.update!(
+      status: "published",
+      business_settings: store.business_settings.merge("gst_state" => "Maharashtra", "cod_enabled" => true)
+    )
+
+    category = Category.find_or_create_by!(organization: store, slug: "e2e-clothing") do |c|
+      c.name = "E2E Clothing"
+      c.is_active = true
+    end
+    product = Product.find_by(organization: store, slug: "e2e-tee") ||
+              Product.create!(organization: store, slug: "e2e-tee", name: "E2E Tee", description: "A plain cotton tee.",
+                              status: "active", category: category,
+                              variants_attributes: [{ name: "Medium", sku: "E2E-TEE-M", price: 500, stock: 10_000, is_active: true }])
+
+    User.find_or_create_by!(organization: store, email_address: "e2e.customer@example.com") do |u|
+      u.name = "E2E Customer"
+      u.role = :customer
+      u.password = "e2e-password-123"
+      u.email_verified_at = Time.current
+    end
+
+    Coupon.find_or_create_by!(organization: store, code: "E2E100") do |c|
+      c.discount_type = "fixed_amount"
+      c.discount_value = 100
+      c.max_redemptions_per_user = 1_000
+    end
+
+    puts "E2E data ready: #{store.slug} (#{store.status}), #{product.name}, coupon E2E100"
+  end
+end
