@@ -9,6 +9,7 @@ class Order < ApplicationRecord
   has_many :order_fulfillment_events, dependent: :destroy
   has_many :order_returns, dependent: :destroy
   has_many :credit_notes, dependent: :restrict_with_exception
+  has_many :reviews, dependent: :nullify
 
   before_validation :set_defaults, on: :create
   before_validation :generate_order_number, on: :create
@@ -22,10 +23,19 @@ class Order < ApplicationRecord
 
   # A guest's way back to their order from another browser or device (OrdersController#lookup):
   # a signed token for this one order that expires, and stops working once the order's guest
-  # access is removed (anonymize_personal_data! clears the digest it's tied to).
+  # access is removed (anonymize_customer_pii! clears the digest it's tied to).
   GUEST_LOOKUP_TTL = 1.day
   generates_token_for :guest_lookup, expires_in: GUEST_LOOKUP_TTL do
     guest_token_digest
+  end
+
+  # The emailed link to review what was delivered (ReviewRequestJob, OrderReviewsController): signed,
+  # for this one order, and expiring. It only lets someone review the order's products; it doesn't
+  # open the order (valid_guest_token? doesn't accept it). It stops working once the order's
+  # personal data is erased, which changes what it is tied to.
+  REVIEW_REQUEST_TTL = 30.days
+  generates_token_for :review_request, expires_in: REVIEW_REQUEST_TTL do
+    Digest::SHA256.hexdigest(shipping_address.to_s)
   end
 
   EXPIRES_AFTER = 30.minutes
@@ -417,6 +427,10 @@ class Order < ApplicationRecord
     payments.find_each do |payment|
       payment.anonymize_customer_pii! if payment.respond_to?(:anonymize_customer_pii!)
     end
+
+    # A guest's review has no account to remove it with, so it goes with the order's personal data
+    # (an account's reviews are destroyed with the account).
+    reviews.where(user_id: nil).find_each(&:destroy)
 
     NotificationDelivery.where(record_type: "Order", record_id: id).find_each do |nd|
       nd.update_columns(recipient: "anonymized@deleted.local") # rubocop:disable Rails/SkipsModelValidations -- anonymising delivery records

@@ -9,14 +9,16 @@ class ReviewBlueprint < Blueprinter::Base
 
   # "Riya S.": first name and last initial, so a review doesn't publish who someone is.
   field :customer_name do |review|
-    parts = review.user&.name.to_s.split
+    parts = review.author_name.to_s.split
     next "Customer" if parts.empty?
 
     parts.size > 1 ? "#{parts.first} #{parts.last[0].upcase}." : parts.first
   end
 
   view :admin do
-    fields :org_id, :user_id, :moderated_at, :moderated_by_id, :moderation_note
+    fields :org_id, :user_id, :order_id, :moderated_at, :moderated_by_id, :moderation_note
+    # The account's, or for a guest the order's: the team sees who it was.
+    fields :author_name, :author_email
     field(:product_name) { |review| review.product&.name }
     field(:product_slug) { |review| review.product&.slug }
     association :user, blueprint: UserBlueprint

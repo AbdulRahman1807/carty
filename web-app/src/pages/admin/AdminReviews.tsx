@@ -140,7 +140,7 @@ export default function AdminReviews() {
                                 <p className="mt-3 whitespace-pre-line text-sm text-neutral-700">{review.body}</p>
 
                                 <p className="mt-3 text-xs text-neutral-500">
-                                    {review.user?.name || 'Customer'}{review.user?.email_address ? ` (${review.user.email_address})` : ''} · {formatDate(review.created_at)}
+                                    {review.author_name || 'Customer'}{review.author_email ? ` (${review.author_email})` : ''}{review.user_id ? '' : ' · Guest'} · {formatDate(review.created_at)}
                                     {review.edited_at && <span> · Edited {formatDate(review.edited_at)}</span>}
                                     {review.is_verified_purchase && (
                                         <span className="ml-2 inline-flex items-center gap-1 font-semibold text-emerald-700"><BadgeCheck className="w-3.5 h-3.5" /> Verified purchase</span>

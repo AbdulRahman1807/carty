@@ -1,6 +1,8 @@
 require "test_helper"
 
 class ReviewTest < ActiveSupport::TestCase
+  include DeliveredOrders
+
   setup do
     @org = organizations(:default)
     @user = users(:customer)
@@ -46,6 +48,31 @@ class ReviewTest < ActiveSupport::TestCase
     r_inv = Review.new(product: @product, user: @user, rating: 4, body: "Good", status: "published")
     assert_not r_inv.valid?
     assert_includes r_inv.errors[:status], "is not included in the list"
+  end
+
+  test "a guest's review belongs to its order, not an account, and takes the order's name" do
+    @store = @org
+    @variant = product_variants(:tshirt_medium)
+    first = delivered_order
+    second = delivered_order(email: "asha@example.com")
+
+    review = Review.create!(product: @product, order: first, rating: 5, body: "Great")
+    Review.create!(product: @product, order: second, rating: 4, body: "Good")
+
+    assert_nil review.user_id
+    assert_equal ["Riya Kumari Sen", "riya@example.com"], [review.author_name, review.author_email]
+    assert_equal 2, Review.where(user_id: nil, product_id: @product.id).count, "guests don't collide with each other"
+    duplicate = Review.new(product: @product, order: first, rating: 1, body: "Again")
+    assert_not duplicate.valid?
+    assert_includes duplicate.errors[:order_id], "has already been used to review this product"
+  end
+
+  test "a review needs an author: an account or an order" do
+    review = Review.new(product: @product, rating: 5, body: "Nobody wrote this")
+
+    assert_not review.valid?
+    assert_includes review.errors[:base], "A review needs an author: a customer account or an order"
+    assert_equal @user.name, Review.new(product: @product, user: @user, rating: 5, body: "Mine").author_name
   end
 
   test "a rejection has one of the listed reasons, and other states have none" do

@@ -109,6 +109,12 @@ Rails.application.routes.draw do
       # AI Shopping Assistant
       post "chat", to: "chat#create"
 
+      # Reviewing what an order delivered, from the review request email's link (no sign-in).
+      get    "order_reviews/:token", to: "order_reviews#show"
+      post   "order_reviews/:token/reviews", to: "order_reviews#create"
+      patch  "order_reviews/:token/reviews/:id", to: "order_reviews#update"
+      delete "order_reviews/:token/reviews/:id", to: "order_reviews#destroy"
+
       resources :products do
         collection do
           get :autocomplete

@@ -12,6 +12,9 @@ default: &default
   audit_payment_refunds:
     class: PaymentRefundAuditJob
     schedule: "every 1 hour"
+  request_reviews:
+    class: ReviewRequestJob
+    schedule: "every 1 hour"
 
 production:
   <<: *default

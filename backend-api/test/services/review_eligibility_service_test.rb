@@ -2,8 +2,11 @@ require "test_helper"
 
 # Only a customer who has received the product can review it.
 class ReviewEligibilityServiceTest < ActiveSupport::TestCase
+  include DeliveredOrders
+
   setup do
     @org = organizations(:default)
+    @store = @org
     @user = users(:customer)
     @product = products(:tshirt)
     @variant = product_variants(:tshirt_medium)
@@ -63,8 +66,54 @@ class ReviewEligibilityServiceTest < ActiveSupport::TestCase
     assert_equal :already_reviewed, ReviewEligibilityService.check(user: @user, product: @product).reason
   end
 
+  test "check_order says why an order's product can't be reviewed" do
+    order = delivered_order
+    assert ReviewEligibilityService.check_order(order: order, product: @product).allowed?
+
+    closed = User.create!(email_address: "gone@example.com", password: "password123", role: "customer", organization: @org)
+    closed.update_columns(deleted_at: Time.current)
+    undelivered = delivered_order(email: "n@example.com")
+    undelivered.update_columns(delivered_at: nil)
+    {
+      account_closed: delivered_order(user: closed, email: "gone@example.com"),
+      store_team: delivered_order(user: users(:staff), email: "staff@example.com"),
+      not_delivered: undelivered,
+    }.each do |reason, candidate|
+      assert_equal reason, ReviewEligibilityService.check_order(order: candidate, product: @product).reason, reason.to_s
+    end
+
+    other = Product.create!(org_id: @org.id, name: "Other", category: categories(:clothing), status: "active", variants_attributes: [{ name: "One", sku: "OTH-1", price: 5, stock: 1 }])
+    assert_equal :not_in_order, ReviewEligibilityService.check_order(order: delivered_order(email: "o@example.com"), product: other).reason
+
+    @product.update!(status: "inactive")
+    assert_equal :product_unavailable, ReviewEligibilityService.check_order(order: delivered_order(email: "p@example.com"), product: @product).reason
+  end
+
+  test "check_order lets a guest review once per product, and an account once per product across orders" do
+    guest_order = delivered_order
+    Review.create!(product: @product, order: guest_order, rating: 5, body: "Great")
+    assert_equal :already_reviewed, ReviewEligibilityService.check_order(order: guest_order, product: @product).reason
+    assert_equal :already_reviewed, ReviewEligibilityService.check_order(order: delivered_order(email: "RIYA@example.com"), product: @product).reason
+
+    customer = users(:customer)
+    first = delivered_order(user: customer, email: customer.email_address)
+    Review.create!(product: @product, order: first, user: customer, rating: 4, body: "Good")
+    later = delivered_order(user: customer, email: customer.email_address)
+    assert_equal :already_reviewed, ReviewEligibilityService.check_order(order: later, product: @product).reason
+  end
+
+  test "delivered_order_for finds the delivered order that lets an account review" do
+    customer = users(:customer)
+    assert_nil ReviewEligibilityService.delivered_order_for(user: customer, product: @product)
+
+    delivered_order(user: customer, email: customer.email_address, delivered: 20.days.ago)
+    latest = delivered_order(user: customer, email: customer.email_address, delivered: 2.days.ago)
+
+    assert_equal latest, ReviewEligibilityService.delivered_order_for(user: customer, product: @product)
+  end
+
   test "every reason has a message for the shopper" do
-    %i[not_signed_in guest store_team wrong_store not_purchased already_reviewed].each do |reason|
+    %i[not_signed_in guest store_team wrong_store not_purchased already_reviewed not_delivered not_in_order product_unavailable account_closed].each do |reason|
       assert ReviewEligibilityService::MESSAGES[reason].present?, reason.to_s
     end
   end

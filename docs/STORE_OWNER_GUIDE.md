@@ -91,6 +91,10 @@ On **Products**, **Export** downloads every product as a CSV file, one row per v
 
 Only customers who have **received** a product (the order shows as delivered) can review it, once each. Customers write a review from the product page, or from the **Write a review** link on a delivered order. Store team accounts can't review.
 
+**Review requests.** A week after an order is delivered, the customer gets one email asking them to review what they bought. The link opens a page that needs no sign-in, so customers who checked out as guests can review too. Every customer is asked, whatever the order was worth, and the email offers nothing in return. Orders being returned, and customers whose accounts were closed, are skipped. There are no reminders.
+
+Switch this off under **Settings → Store details → Ask customers to review their order**. When it's first on, or switched back on, every order delivered in the last 30 days that is at least a week old gets its email within a few hours, so a store with many recent orders sends a batch at once.
+
 A new review waits for you. A count appears next to **Reviews** in the sidebar. Open it, read each review, and choose **Publish** or **Reject**. Aim to decide within a few days. India's voluntary standard for online reviews (IS 19000:2022) says reviews that follow the rules should be published promptly, in any case within a month.
 
 - **Reject only for breaking the rules:** spam or fake, abusive or offensive, not about the product, or personal information (phone numbers, addresses). You pick the reason, and the customer sees it. **Never reject a review for being negative.** Treat every review by the same rules, whatever it says about your product.

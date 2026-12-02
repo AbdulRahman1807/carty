@@ -94,6 +94,19 @@ class CustomerMailer < ApplicationMailer
          subject: "Order Shipped: ##{order.order_number} - #{@store_name}")
   end
 
+  # A week after delivery (ReviewRequestJob): an invitation to review the order's products, with a
+  # signed link that needs no sign-in. Sent once per order, to everyone alike, and it offers no reward.
+  def review_request(order)
+    @order = order
+    @customer_name = order.customer_name
+    assign_store(order.organization)
+    @products = order.order_items.includes(:product).filter_map(&:product).uniq.select do |product|
+      ReviewEligibilityService.check_order(order: order, product: product).allowed?
+    end
+    @review_url = "#{Rails.configuration.client_url}/review-order/#{ERB::Util.url_encode(order.generate_token_for(:review_request))}"
+    mail(reply_to: @support_email, to: order.customer_email, subject: "How was your order from #{@store_name}?")
+  end
+
   # Sent once when the order is marked delivered (OrderFulfillmentService.deliver!).
   def order_delivered(order)
     prepare_order(order)

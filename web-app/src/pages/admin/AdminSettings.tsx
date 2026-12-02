@@ -132,6 +132,8 @@ export default function AdminSettings() {
     cod_enabled: false,
     // Rupees as typed; empty means no limit.
     cod_max_order_value: '',
+    // Email each customer once, a week after delivery, asking them to review their order.
+    review_requests_enabled: true,
   });
 
   // Staff who get new-order, payment-review and return emails, edited as one comma-separated field.
@@ -196,6 +198,7 @@ export default function AdminSettings() {
             cod_max_order_value: adminConfig.business_settings.cod_max_order_value
               ? String(adminConfig.business_settings.cod_max_order_value)
               : '',
+            review_requests_enabled: ![false, 'false'].includes(adminConfig.business_settings.review_requests_enabled as boolean | string),
           });
           setNotificationEmails((adminConfig.business_settings.order_notification_emails || []).join(', '));
         }
@@ -502,6 +505,20 @@ export default function AdminSettings() {
             error={notificationEmailsError(notificationEmails) || undefined}
             helperText={`Who gets an email for every new order, payment that needs review, and return request. Up to ${MAX_NOTIFICATION_EMAILS} addresses, separated by commas. If left empty, they go to the Customer Support Email.`}
           />
+          <label className="flex items-start gap-3 text-sm font-medium text-neutral-800">
+            <input
+              type="checkbox"
+              checked={businessSettings.review_requests_enabled}
+              onChange={(e) => setBusinessSettings({ ...businessSettings, review_requests_enabled: e.target.checked })}
+              className="mt-0.5 h-4 w-4 rounded border-neutral-300"
+            />
+            <span>
+              Ask customers to review their order
+              <span className="block text-xs font-normal text-neutral-500 mt-0.5">
+                One email a week after delivery, to every customer, with a link that needs no sign-in. Nothing is offered in return, and orders being returned are skipped.
+              </span>
+            </span>
+          </label>
         </div>
       )}
 
