@@ -13,7 +13,8 @@ class Product < ApplicationRecord
   friendly_id :name, use: [:sequentially_slugged, :scoped, :history], scope: :organization, routes: :default
 
   has_many :variants, class_name: "ProductVariant", dependent: :destroy
-  has_many :product_attributes, class_name: "ProductAttribute", dependent: :destroy
+  # Specifications, in the order they were added.
+  has_many :product_attributes, -> { order(:id) }, class_name: "ProductAttribute", dependent: :destroy, inverse_of: :product
   has_many :cart_items, dependent: :destroy
   has_many :order_items, dependent: :restrict_with_error
   has_many :collection_products, dependent: :delete_all
@@ -62,6 +63,7 @@ class Product < ApplicationRecord
   accepts_nested_attributes_for :product_attributes, allow_destroy: true, reject_if: :all_blank
 
   STATUSES = %w[active inactive archived draft].freeze
+  MAX_SPECIFICATIONS = 30
 
   validates :name, presence: true
   validates :status, inclusion: { in: STATUSES, message: "%{value} is not a valid status" }
@@ -84,6 +86,7 @@ class Product < ApplicationRecord
   validate :variant_skus_are_distinct
   validate :category_belongs_to_same_organization
   validate :validate_image_attachments
+  validate :specifications_are_distinct
 
   # Only new records (or ones without a slug) get one; renaming keeps the URL.
   def draft?
@@ -131,6 +134,18 @@ class Product < ApplicationRecord
   end
 
   private
+
+  # At most MAX_SPECIFICATIONS, and each name once (ignoring case): "Material" twice would show
+  # two rows and make collection rules ambiguous.
+  def specifications_are_distinct
+    kept = product_attributes.reject(&:marked_for_destruction?)
+    errors.add(:base, "A product can have at most #{MAX_SPECIFICATIONS} specifications.") if kept.size > MAX_SPECIFICATIONS
+    repeated = kept.map { |a| a.key.to_s.squish.downcase }.reject(&:empty?).tally.select { |_, count| count > 1 }.keys
+    return if repeated.empty?
+
+    names = kept.map { |a| a.key.to_s.squish }.uniq { |key| key.downcase }.select { |key| repeated.include?(key.downcase) }
+    errors.add(:base, "Specification #{names.to_sentence} is listed more than once.")
+  end
 
   def gst_rate_is_official
     return if GstCalculator.allowed_rate?(gst_rate)

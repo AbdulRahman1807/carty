@@ -9,12 +9,14 @@ export interface ProductPage {
 
 /**
  * What the product form sends: the product's own fields (name, status, category_id...), its
- * variants, and images to add (File), remove or reorder.
+ * variants and specifications, and images to add (File), remove or reorder.
  */
 export interface ProductPayload {
   [field: string]: unknown;
   id?: number | string;
   variants_attributes?: object[];
+  /** Specifications: { id?, key, value, _destroy? } each. */
+  product_attributes_attributes?: object[];
   variants?: object[];
   images?: unknown[];
   delete_image_ids?: number[];
@@ -29,6 +31,13 @@ function buildProductFormData(data: ProductPayload) {
     Object.entries(variant).forEach(([field, value]) => {
       if (value !== undefined && value !== null) {
         fd.append(`product[variants_attributes][${index}][${field}]`, String(value));
+      }
+    });
+  });
+  (data.product_attributes_attributes ?? []).forEach((attribute, index) => {
+    Object.entries(attribute).forEach(([field, value]) => {
+      if (value !== undefined && value !== null) {
+        fd.append(`product[product_attributes_attributes][${index}][${field}]`, String(value));
       }
     });
   });

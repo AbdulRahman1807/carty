@@ -22,13 +22,13 @@ module ProductCsv
     private
 
     def products
-      Product.where(org_id: @store.id).includes(:variants).with_attached_images.order(:name, :id)
+      Product.where(org_id: @store.id).includes(:variants, :product_attributes).with_attached_images.order(:name, :id)
     end
 
     def row(product, variant, first:)
       product_columns = first ? product_values(product) : Array.new(7)
       product_columns + [variant.name, variant.sku, Inr.decimal(variant.price), variant.mrp && Inr.decimal(variant.mrp), variant.stock, variant.is_active != false ? "TRUE" : "FALSE",
-                         first ? image_links(product) : nil,]
+                         first ? specifications(product) : nil, first ? image_links(product) : nil,]
     end
 
     def product_values(product)
@@ -41,6 +41,10 @@ module ProductCsv
       return nil if rate.nil?
 
       (rate * 100).to_s("F").sub(/\.0\z/, "")
+    end
+
+    def specifications(product)
+      product.product_attributes.map { |attribute| "#{attribute.key}#{SPECIFICATION_SEPARATOR} #{attribute.value}" }.join("\n").presence
     end
 
     def image_links(product)

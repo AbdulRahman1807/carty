@@ -1,4 +1,10 @@
 en:
+  # Error messages name a product's specifications the way the admin form does.
+  activerecord:
+    attributes:
+      product/product_attributes:
+        key: "Specification name"
+        value: "Specification value"
   responses:
     order_cancelled:
       message: "Order cancelled successfully"

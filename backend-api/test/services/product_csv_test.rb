@@ -180,6 +180,38 @@ class ProductCsvTest < ActiveSupport::TestCase
     assert_nil variant.reload.mrp
   end
 
+  test "specifications: exported one per line, and the imported list replaces the product's" do
+    @tee.product_attributes.create!(key: "Material", value: "Cotton")
+    @tee.product_attributes.create!(key: "Fit", value: "Regular")
+    rows = CSV.parse(ProductCsv::Exporter.new(@store).to_csv.delete_prefix(ProductCsv::BOM), headers: true)
+    assert_equal "Material: Cotton\nFit: Regular", rows.find { |row| row["Handle"] == "classic-tee" }["Specifications"]
+
+    sku = @tee.variants.first.sku
+    with_specs = ->(value) { csv_file([{ "Handle" => "classic-tee", "Variant SKU" => sku, "Specifications" => value }], headers: ["Handle", "Variant SKU", "Specifications"]) }
+    material_id = @tee.product_attributes.find_by(key: "Material").id
+
+    result = importer(with_specs.call("material: Organic cotton\nNeck: Round\n")).import!
+    assert result.ok?, messages(result).inspect
+    assert_equal 1, result.summary[:products_updated]
+    assert_equal([["material", "Organic cotton"], %w[Neck Round]], @tee.reload.product_attributes.map { |a| [a.key, a.value] })
+    assert_equal material_id, @tee.product_attributes.first.id, "a name already there keeps its row"
+
+    assert importer(csv_file([{ "Handle" => "classic-tee", "Variant SKU" => sku, "Variant stock" => "4" }], headers: ["Handle", "Variant SKU", "Variant stock"])).import!.ok?
+    assert_equal 2, @tee.reload.product_attributes.size, "a file without the column leaves them"
+
+    assert importer(with_specs.call("")).import!.ok?
+    assert_empty @tee.reload.product_attributes
+  end
+
+  test "specifications: a line without a name and value, or a repeated name, is an error on its row" do
+    sku = @tee.variants.first.sku
+    file = ->(value) { csv_file([{ "Handle" => "classic-tee", "Variant SKU" => sku, "Specifications" => value }], headers: ["Handle", "Variant SKU", "Specifications"]) }
+
+    assert_equal [[2, "Specification \"Cotton\" should be a name and a value, like Material: Cotton."]], messages(importer(file.call("Cotton")).import!)
+    assert_equal [[2, "Specification Material is listed more than once."]], messages(importer(file.call("Material: Cotton\nMATERIAL: Linen")).import!)
+    assert_empty @tee.reload.product_attributes
+  end
+
   test "MRP: a bad value, or a price above the MRP, is an error on its row" do
     sku = @tee.variants.first.sku
     file = csv_file([{ "Handle" => "classic-tee", "Variant SKU" => sku, "Variant MRP" => "abc" }], headers: ["Handle", "Variant SKU", "Variant MRP"])

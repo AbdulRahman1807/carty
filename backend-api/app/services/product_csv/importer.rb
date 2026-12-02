@@ -10,6 +10,7 @@ module ProductCsv
   #   GST rate and HSN code, and keeps the current Status, Variant name and Variant active (new
   #   products start active, new variants are named "Default" and active).
   # - A category path that doesn't exist yet ("Clothing > Shirts") is created.
+  # - Specifications ("Name: Value" per line) replace the product's list; a blank cell clears it.
   #
   # The whole file runs in one transaction, so #preview reports exactly what #import! would do
   # (every error by spreadsheet row, and what would change) and then rolls back. #import! commits
@@ -67,7 +68,7 @@ module ProductCsv
 
       Product.transaction do
         @categories = Category.where(org_id: @store.id).to_a
-        existing = Product.where(org_id: @store.id, slug: rows.filter_map(&:handle).uniq).includes(:variants).index_by(&:slug)
+        existing = Product.where(org_id: @store.id, slug: rows.filter_map(&:handle).uniq).includes(:variants, :product_attributes).index_by(&:slug)
         rows.reject(&:handle).each { |row| add_error(row.number, "Handle is empty. Every row needs the product's handle.") }
         rows.select(&:handle).group_by(&:handle).each { |handle, product_rows| import_product(existing[handle], handle, product_rows) }
 
@@ -161,7 +162,8 @@ module ProductCsv
       variant_rows = assign_variants(product, rows, creating)
       return if @errors.size > errors_before
 
-      changed = product.changed? || product.variants.any?(&:changed?)
+      changed = product.changed? || product.variants.any?(&:changed?) ||
+                product.product_attributes.any? { |a| a.new_record? || a.changed? || a.marked_for_destruction? }
       save_product(product, first, variant_rows)
       return if @errors.size > errors_before
 
@@ -180,6 +182,27 @@ module ProductCsv
       assign_status(product, row)
       assign_gst_rate(product, row) if row.column?(GST_RATE)
       product.hsn_code = row[HSN_CODE].presence if row.column?(HSN_CODE)
+      assign_specifications(product, row) if row.column?(SPECIFICATIONS)
+    end
+
+    # The cell's list replaces the product's: names already there keep their row (and get the new
+    # value), the rest are removed, new names are added. The model checks the count and repeats.
+    def assign_specifications(product, row)
+      wanted = row[SPECIFICATIONS].to_s.lines.map(&:strip).reject(&:empty?).filter_map do |line|
+        name, separator, value = line.partition(SPECIFICATION_SEPARATOR)
+        if separator.empty? || name.strip.empty? || value.strip.empty?
+          add_error(row.number, "Specification \"#{line}\" should be a name and a value, like Material: Cotton.")
+          next
+        end
+        [name.squish, value.squish]
+      end
+
+      existing = product.product_attributes.index_by { |a| a.key.downcase }
+      wanted.each do |name, value|
+        attribute = existing.delete(name.downcase) || product.product_attributes.build
+        attribute.assign_attributes(key: name, value: value)
+      end
+      existing.each_value(&:mark_for_destruction)
     end
 
     def assign_category(product, row, creating)
