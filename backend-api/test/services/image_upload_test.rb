@@ -24,6 +24,35 @@ class ImageUploadTest < ActiveSupport::TestCase
     assert_equal "image/png", result[:content_type]
   end
 
+  test "an AVIF photo is accepted, stripped of EXIF, capped at 2400 pixels and kept as AVIF" do
+    skip "libheif has no AV1 encoder here" unless ResponsiveImage.avif_supported?
+
+    upload = generated_image_upload(3000, 1500, format: :avif, camera: "ProbeCam")
+    assert ImageSafetyValidator.validate(File.binread(upload.path), filename: "photo.avif", declared_type: "image/avif")[:valid]
+
+    result = ImageUpload.normalize(upload)
+    image = vips_image(result[:io].read)
+
+    assert_equal [2400, 1200], [image.width, image.height]
+    assert_empty image.get_fields.grep(/exif|xmp|iptc/), "no metadata may survive"
+    assert_equal ["image/avif", "photo.avif"], result.values_at(:content_type, :filename)
+    assert_equal [2400, 1200], result[:metadata].values_at("width", "height")
+  end
+
+  test "an AVIF larger than the pixel limit is rejected from its header" do
+    skip "libheif has no AV1 encoder here" unless ResponsiveImage.avif_supported?
+
+    bytes = generated_image_bytes(64, 64, format: :avif)
+    assert_equal [64, 64], ImageSafetyValidator.validate(bytes, filename: "a.avif").values_at(:width, :height)
+
+    # Claim 9000x9000 in the size property: the file must be refused without being decoded.
+    at = bytes.index("ispe".b)
+    bytes[(at + 8)..(at + 15)] = [9000, 9000].pack("NN")
+    result = ImageSafetyValidator.validate(bytes, filename: "a.avif", declared_type: "image/avif")
+    assert_not result[:valid]
+    assert_match(/exceed maximum allowed dimension/, result[:error])
+  end
+
   test "a GIF is stored as it is, with its size recorded" do
     upload = generated_image_upload(120, 80, format: :gif)
     result = ImageUpload.normalize(upload)

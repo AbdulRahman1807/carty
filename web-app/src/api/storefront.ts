@@ -74,7 +74,7 @@ export const storefrontApi = {
   },
 
   /**
-   * Uploads the store's logo or favicon (replacing the current one). JPEG, PNG, WebP or GIF.
+   * Uploads the store's logo or favicon (replacing the current one). JPEG, PNG, WebP, GIF or AVIF.
    */
   async uploadBranding(asset: BrandingAsset, file: File): Promise<{ message: string; branding: StoreBranding }> {
     const form = new FormData();

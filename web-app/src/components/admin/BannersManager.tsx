@@ -10,7 +10,7 @@ import { apiErrorMessage } from '../../utils/apiError';
 import { thumbnailUrl } from '../../utils/images';
 import { describeSchedule, fromLocalInput, STATUS_LABELS, toLocalInput } from '../../utils/schedule';
 
-const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';
+const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,image/avif';
 
 function BannerForm({ banner, onSaved, onCancel }: { banner: AdminBanner | null; onSaved: () => void; onCancel: () => void }) {
     const [title, setTitle] = useState(banner?.title ?? '');
