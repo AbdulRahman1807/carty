@@ -177,7 +177,7 @@ module Api
           raise ActiveRecord::Rollback unless review.moderate!(new_status, current_user, params[:moderation_note], reason: params[:rejection_reason].to_s.strip)
 
           ActivityEvent.record!(action: MODERATION_ACTIONS.fetch(new_status), actor: current_user, subject: review, store: current_user.organization,
-                                metadata: { rating: review.rating, reason: review.rejection_reason }.compact)
+                                metadata: { rating: review.rating, rejection_reason: review.rejection_reason }.compact)
           true
         end
 

@@ -6,6 +6,7 @@ import { formatMoney, type Money } from '../../lib/money';
 import { activityApi, ActivityCategory, ActivityEvent, ActivityPage } from '../../api/activity';
 import { apiErrorMessage } from '../../utils/apiError';
 import { ROLE_LABELS } from '../../utils/roles';
+import { REJECTION_REASONS, type RejectionReason } from '../../lib/reviewRules';
 import type { UserRole } from '../../types';
 
 const FILTERS: { id: ActivityCategory | 'all'; label: string }[] = [
@@ -60,6 +61,8 @@ const details = (event: ActivityEvent): string[] => {
   if (list('products_removed').length) lines.push(`Removed: ${list('products_removed').join(', ')}`);
   if (list('order').length) lines.push(`New order: ${list('order').join(' → ')}`);
   if (event.metadata.image === 'replaced') lines.push('New image');
+  if (typeof event.metadata.rating === 'number') lines.push(`${event.metadata.rating} ${event.metadata.rating === 1 ? 'star' : 'stars'}`);
+  if (typeof event.metadata.rejection_reason === 'string') lines.push(`Reason: ${REJECTION_REASONS[event.metadata.rejection_reason as RejectionReason] ?? event.metadata.rejection_reason}`);
   ['reason', 'notes'].forEach((key) => {
     const value = event.metadata[key];
     if (typeof value === 'string' && value) lines.push(`${key === 'reason' ? 'Reason' : 'Note'}: ${value}`);
