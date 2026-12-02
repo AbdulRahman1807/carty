@@ -28,7 +28,7 @@ export interface Product {
     price: Money;
     slug: string;
     description?: string;
-    status: 'active' | 'inactive' | 'archived';
+    status: 'active' | 'inactive' | 'archived' | 'draft';
     org_id?: number | string;
     category_id: number | string;
     category?: {

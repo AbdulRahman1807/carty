@@ -196,15 +196,18 @@ export default function ProductDataGrid({
             width: 120,
             renderCell: (params) => {
                 const isActive = params.value === "active";
+                const isDraft = params.value === "draft";
 
                 return (
                     <span
                         className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold border ${isActive
                             ? "bg-blue-100 text-blue-700 border-blue-200"
-                            : "bg-neutral-100 text-neutral-600 border-neutral-200"
+                            : isDraft
+                                ? "bg-amber-50 text-amber-700 border-amber-200"
+                                : "bg-neutral-100 text-neutral-600 border-neutral-200"
                             }`}
                     >
-                        {isActive ? "Active" : "Inactive"}
+                        {isActive ? "Active" : isDraft ? "Draft" : "Inactive"}
                     </span>
                 );
             },
