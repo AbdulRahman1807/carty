@@ -75,6 +75,15 @@ class ReviewRequestJobTest < ActiveJob::TestCase
     assert_equal [order.id], asked_orders
   end
 
+  test "a store saved with an off value other than false isn't asked either" do
+    delivered_order
+    @store.update_columns(business_settings: @store.business_settings.merge("review_requests_enabled" => "0"))
+
+    run_job
+
+    assert_empty asked_orders
+  end
+
   test "an order whose products are all reviewed already, or no longer on sale, isn't asked" do
     reviewed = delivered_order(email: "a@example.com")
     Review.create!(product: @product, order: reviewed, org_id: @store.id, rating: 5, body: "Great")

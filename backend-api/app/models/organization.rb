@@ -189,6 +189,7 @@ class Organization < ApplicationRecord
 
   before_validation :normalize_slug
   before_validation :sanitize_configurations
+  before_validation :normalize_review_requests_setting
   validate :slug_not_reserved
   validate :validate_storefront_config
   validate :validate_business_settings
@@ -237,6 +238,14 @@ class Organization < ApplicationRecord
   # Whether delivered orders are emailed a request to review them. On unless the store turned it off.
   def review_requests_enabled?
     ActiveModel::Type::Boolean.new.cast(effective_business_settings.fetch("review_requests_enabled", true)) != false
+  end
+
+  # The setting is saved as a real boolean, whatever a client sent ("0", "no", "off" and "f" are off),
+  # so the job's database query and review_requests_enabled? can't disagree.
+  def normalize_review_requests_setting
+    return unless business_settings.is_a?(Hash) && business_settings.key?("review_requests_enabled")
+
+    self.business_settings = business_settings.merge("review_requests_enabled" => ActiveModel::Type::Boolean.new.cast(business_settings["review_requests_enabled"]) != false)
   end
 
   # Who gets the store's staff emails (new orders, payments needing review, return requests):
