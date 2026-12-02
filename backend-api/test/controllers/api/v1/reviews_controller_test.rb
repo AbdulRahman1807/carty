@@ -495,7 +495,7 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     events = ActivityEvent.where(action: %w[review.approved review.rejected]).order(:id)
     assert_equal %w[review.rejected review.approved], events.map(&:action)
     assert_equal [users(:staff).id, "Review on “#{@product.name}”"], [events.first.actor_id, events.first.subject_label]
-    assert_equal "spam_or_fake", events.first.metadata["reason"]
+    assert_equal ["spam_or_fake", 3], events.first.metadata.values_at("rejection_reason", "rating")
   end
 
   test "the team's list says what waits, with the product and counts for each tab" do
