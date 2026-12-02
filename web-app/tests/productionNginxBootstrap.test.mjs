@@ -182,4 +182,20 @@ fi
       'Guide must document certbot renewal deploy hook'
     );
   });
+
+  it('both nginx configs cache Active Storage images, and only those', () => {
+    for (const file of ['nginx.server.conf', 'web-app/nginx.conf']) {
+      const content = fs.readFileSync(path.join(rootDir, file), 'utf8');
+      assert.match(content, /^proxy_cache_path \/var\/cache\/nginx\/images .*keys_zone=images:/m, `${file} defines the image cache`);
+      const block = content.match(/location ~ \^\/rails\/active_storage\/\(representations\|blobs\)\/proxy\/ \{([^}]*)\}/);
+      assert.ok(block, `${file} has a location for the storage proxy`);
+      assert.match(block[1], /proxy_cache images;/);
+      assert.match(block[1], /proxy_cache_valid any 0;/, 'errors are never kept');
+      assert.match(block[1], /proxy_no_cache \$not_an_image;/, 'only images are stored');
+      assert.match(content, /map \$upstream_http_content_type \$not_an_image \{\s*~\*\^image\/ 0;\s*default\s+1;\s*\}/);
+      // An add_header here would stop the server's security headers applying to images.
+      assert.doesNotMatch(block[1], /add_header/);
+      assert.equal(content.match(/proxy_cache images;/g).length, 1, `${file} caches nothing else`);
+    }
+  });
 });
