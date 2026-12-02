@@ -9,12 +9,16 @@ class StoreLaunchStateTest < ActionDispatch::IntegrationTest
 
   test "a store created for a new deployment starts as a draft" do
     with_env("STORE_SLUG" => "fresh-store") do
-      Organization.stub(:find_by, nil) do
-        Organization.stub(:first, nil) do
-          store = Organization.current_store
-          assert_equal "fresh-store", store.slug
-          assert store.draft?, "a new store must not be open to the public before it is published"
-        end
+      store = Organization.provision!
+      assert_equal "fresh-store", store.slug
+      assert store.draft?, "a new store must not be open to the public before it is published"
+    end
+  end
+
+  test "reading the store never creates one" do
+    with_env("STORE_SLUG" => "missing-store") do
+      assert_no_difference("Organization.count") do
+        assert_raises(Organization::StoreNotProvisioned) { Organization.current_store }
       end
     end
   end
@@ -27,7 +31,7 @@ class StoreLaunchStateTest < ActionDispatch::IntegrationTest
   test "a draft store shows the public only its branding" do
     @store.update!(status: "draft")
 
-    without_tenant { get api_v1_storefront_config_url, as: :json }
+    get api_v1_storefront_config_url, as: :json
     assert_response :forbidden
     body = response.parsed_body
     assert_match(/draft mode/i, body["error"])
@@ -42,7 +46,7 @@ class StoreLaunchStateTest < ActionDispatch::IntegrationTest
     @store.update!(status: "draft")
 
     signed_in = { "Authorization" => auth_headers_for(users(:staff))["Authorization"] }
-    without_tenant { get api_v1_storefront_config_url, headers: signed_in, as: :json }
+    get api_v1_storefront_config_url, headers: signed_in, as: :json
     assert_response :success
     assert_equal "draft", response.parsed_body.dig("data", "organization", "status")
     assert response.parsed_body.dig("data", "storefront_config").key?("policies")

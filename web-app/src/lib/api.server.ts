@@ -26,9 +26,6 @@ export async function apiGet<T>(request: Request, path: string, params?: Record<
     Object.entries(params ?? {}).forEach(([key, value]) => {
         if (value !== undefined && value !== '') url.searchParams.set(key, String(value));
     });
-    // A team member previewing a draft store opens it with ?preview_store_slug=…
-    const preview = new URL(request.url).searchParams.get('preview_store_slug');
-    if (preview) url.searchParams.set('preview_store_slug', preview);
 
     const headers: Record<string, string> = { Accept: 'application/json' };
     const cookie = request.headers.get('Cookie');

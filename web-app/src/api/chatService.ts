@@ -8,10 +8,6 @@ import {
   ChatErrorType,
   ChatMessage
 } from '../types/chat';
-import {
-  getStoreSlugFromLocation,
-  getPreviewStoreSlugFromLocation
-} from '../utils/storeResolution';
 import axios from 'axios';
 
 export const CHAT_MAX_MESSAGE_LENGTH = 500;
@@ -95,23 +91,10 @@ export async function sendChatMessage({
     ...(sanitizedTurns.length > 0 ? { messages: sanitizedTurns } : {})
   };
 
-  // Build explicit store headers
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'Accept': 'application/json'
   };
-
-  const storeSlug = getStoreSlugFromLocation();
-  if (storeSlug) {
-    headers['X-Store-Slug'] = storeSlug;
-    headers['X-Tenant-Slug'] = storeSlug;
-  }
-
-  const previewSlug = getPreviewStoreSlugFromLocation();
-  if (previewSlug) {
-    headers['X-Preview-Store-Slug'] = previewSlug;
-    headers['X-Preview-Tenant-Slug'] = previewSlug;
-  }
 
   try {
     const response = await apiClient.post<ChatApiResponse>('/chat', payload, {

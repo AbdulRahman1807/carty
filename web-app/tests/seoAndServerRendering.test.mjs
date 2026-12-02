@@ -283,11 +283,11 @@ describe('SEO-05 — one address per page (permanent redirects and real 404s)', 
     let seen;
     globalThis.fetch = async (url, init) => { seen = { url: String(url), headers: init.headers }; return jsonResponse(200, { data: [] }); };
 
-    await apiGet(new Request('https://shop.example.com/products?preview_store_slug=acme', {
+    await apiGet(new Request('https://shop.example.com/products', {
       headers: { Cookie: 'session=abc', 'X-Forwarded-For': '203.0.113.9' },
     }), '/products', { page: 2, search: '' });
 
-    assert.match(seen.url, /\/api\/v1\/products\?page=2&preview_store_slug=acme$/);
+    assert.match(seen.url, /\/api\/v1\/products\?page=2$/);
     assert.equal(seen.headers.Cookie, 'session=abc');
     assert.equal(seen.headers['X-Forwarded-For'], '203.0.113.9');
   });

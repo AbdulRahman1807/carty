@@ -3,10 +3,8 @@
 # /sitemap.xml and /robots.txt for search engines (nginx sends both paths here).
 class SeoController < ApplicationController
   allow_unauthenticated_access
-  # Crawlers must always get an answer: a 4xx robots.txt reads as "crawl everything". These two
-  # files describe this deployment's store whatever headers the request carries, so the API's
-  # store resolution (which refuses draft stores) is skipped; a draft store gets "Disallow: /".
-  skip_before_action :resolve_store!
+  # Crawlers must always get an answer: a 4xx robots.txt reads as "crawl everything". A draft
+  # store gets "Disallow: /" rather than an error.
 
   # Pages crawlers have no reason to visit, as on most stores: the admin, the shopper's own
   # pages, checkout, and search/filter variations of the listing.

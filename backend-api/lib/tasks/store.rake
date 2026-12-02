@@ -44,9 +44,9 @@ namespace :store do
     end
   end
 
-  desc "Ensure the store record exists with configured name and slug"
+  desc "Create this deployment's store (STORE_SLUG, STORE_NAME) if it doesn't exist yet"
   task setup: :environment do
-    store = Organization.current_store
+    store = Organization.provision!
     puts "Store configured successfully:"
     puts "  ID:     #{store.id}"
     puts "  Name:   #{store.name}"

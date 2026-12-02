@@ -58,7 +58,7 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
   # =========================================================================
 
   test "public show returns default storefront configuration for organization" do
-    get "/api/v1/storefront/config", headers: { "X-Tenant-Slug" => @org_a.slug }
+    get "/api/v1/storefront/config"
 
     assert_response :ok
     json = response.parsed_body
@@ -76,27 +76,8 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 14, config["policies"]["return_window_days"]
   end
 
-  test "two organizations have different storefront configurations" do
-    get "/api/v1/storefront/config", headers: { "X-Tenant-Slug" => @org_a.slug }
-    assert_response :ok
-    json_a = response.parsed_body["data"]["storefront_config"]
-
-    get "/api/v1/storefront/config", headers: { "X-Tenant-Slug" => @org_b.slug }
-    assert_response :ok
-    json_b = response.parsed_body["data"]["storefront_config"]
-
-    assert_equal "Carty", json_a["store_name"]
-    assert_equal "Boutique B Store", json_b["store_name"]
-    assert_equal "modern", json_a["theme"]
-    assert_equal "vibrant", json_b["theme"]
-    assert_equal "#7c3aed", json_a["colors"]["primary"]
-    assert_equal "#ff0055", json_b["colors"]["primary"]
-    assert_equal 14, json_a["policies"]["return_window_days"]
-    assert_equal 30, json_b["policies"]["return_window_days"]
-  end
-
   test "public configuration never exposes private credentials or internal keys" do
-    get "/api/v1/storefront/config", headers: { "X-Tenant-Slug" => @org_a.slug }
+    get "/api/v1/storefront/config"
     assert_response :ok
 
     body_str = response.body.downcase
@@ -116,19 +97,6 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
     assert_equal @org_a.name, json["data"]["organization"]["name"]
   end
 
-  test "nonexistent tenant slug fails safely with 404" do
-    get "/api/v1/storefront/config", headers: { "X-Tenant-Slug" => "nonexistent-store-slug" }
-    assert_response :not_found
-    json = response.parsed_body
-    assert_equal false, json["success"]
-  end
-
-  test "inactive tenant fails safely" do
-    inactive_org = Organization.create!(name: "Inactive Shop", slug: "inactive-shop", is_active: false)
-    get "/api/v1/storefront/config", headers: { "X-Tenant-Slug" => inactive_org.slug }
-    assert_includes [403, 404], response.status
-  end
-
   # =========================================================================
   # 2. Merchant Admin Show & Authorization
   # =========================================================================
@@ -145,8 +113,8 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "cross-tenant admin is forbidden from viewing other store admin configuration" do
-    # Admin B attempts to access Store A's admin config using Store A header
-    headers = auth_headers_for(@admin_b).merge("X-Tenant-Slug" => @org_a.slug)
+    # Admin B belongs to another store, not this deployment's
+    headers = auth_headers_for(@admin_b)
     get "/api/v1/admin/storefront/config", headers: headers
 
     assert_response :forbidden
@@ -160,7 +128,7 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "unauthenticated user cannot access admin storefront configuration" do
-    get "/api/v1/admin/storefront/config", headers: { "X-Tenant-Slug" => @org_a.slug }
+    get "/api/v1/admin/storefront/config"
     assert_response :unauthorized
   end
 
@@ -204,7 +172,7 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
     }
 
     # Admin B tries to update Store A
-    headers = auth_headers_for(@admin_b).merge("X-Tenant-Slug" => @org_a.slug)
+    headers = auth_headers_for(@admin_b)
     patch "/api/v1/admin/storefront/config",
           params: patch_payload,
           as: :json,

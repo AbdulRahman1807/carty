@@ -273,14 +273,12 @@ export const authService = {
         });
     },
 
-    verifyEmailToken: async (token: string, tenantSlug?: string): Promise<{ success: boolean; message?: string }> => {
+    verifyEmailToken: async (token: string): Promise<{ success: boolean; message?: string }> => {
         try {
-            const headers = tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : undefined;
             const response = await service<{ message?: string }>({
                 url: '/email_verification/verify',
                 method: 'post',
                 data: { token },
-                headers
             });
             if (response.success) {
                 return { success: true, message: response.message || 'Email verified successfully' };
@@ -297,14 +295,12 @@ export const authService = {
         }
     },
 
-    resendVerificationEmail: async (email?: string, tenantSlug?: string): Promise<{ success: boolean; message?: string }> => {
+    resendVerificationEmail: async (email?: string): Promise<{ success: boolean; message?: string }> => {
         try {
-            const headers = tenantSlug ? { 'X-Tenant-Slug': tenantSlug } : undefined;
             const response = await service<{ message?: string }>({
                 url: '/email_verification/resend',
                 method: 'post',
                 data: { email },
-                headers
             });
             return {
                 success: response.success,

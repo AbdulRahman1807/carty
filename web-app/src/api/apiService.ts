@@ -5,7 +5,6 @@ import axios, {
     InternalAxiosRequestConfig,
 } from 'axios';
 import { TokenManager } from '../services/TokenManager';
-import { getPreviewStoreSlugFromLocation } from '../utils/storeResolution';
 import { toast } from 'react-toastify/unstyled';
 
 // --------------------
@@ -75,12 +74,6 @@ export const apiClient = axios.create({
 // --------------------
 apiClient.interceptors.request.use(
     async (config: InternalAxiosRequestConfig) => {
-        const previewSlug = getPreviewStoreSlugFromLocation();
-        if (previewSlug) {
-            config.headers['X-Preview-Store-Slug'] = previewSlug;
-            config.headers['X-Preview-Tenant-Slug'] = previewSlug;
-        }
-
         // Always attach X-Requested-With for CSRF defense on cookie-based requests
         config.headers['X-Requested-With'] = 'XMLHttpRequest';
 

@@ -91,9 +91,7 @@ class CartSummaryTest < ActionDispatch::IntegrationTest
 
   test "a draft store's cart is not priced for the public" do
     @store.update_columns(status: "draft")
-    without_tenant do
-      post "/api/v1/cart/summary", params: { items: [{ product_variant_id: @variant.id, quantity: 1 }] }, as: :json
-    end
+    post "/api/v1/cart/summary", params: { items: [{ product_variant_id: @variant.id, quantity: 1 }] }, as: :json
     assert_response :forbidden
   end
 end

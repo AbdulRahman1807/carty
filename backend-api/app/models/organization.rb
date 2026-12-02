@@ -19,23 +19,28 @@ class Organization < ApplicationRecord
   has_one_attached :logo
   has_one_attached :favicon
 
+  # The one store this deployment serves: STORE_SLUG (default "carty"). Never created on read: a
+  # missing store is a provisioning mistake, so it raises. `bin/rails store:setup` creates it.
   def self.current_store
-    slug = ENV["STORE_SLUG"].presence
-    org = (slug ? find_by(slug: slug) : nil) || find_by(slug: "carty") || first
-    # A new store starts as a draft: it opens to the public only when the owner publishes it
-    # (Admin › Settings), which requires the legal details.
-    org ||= create!(
-      name: ENV.fetch("STORE_NAME", "Carty"),
-      slug: slug.presence || "carty",
-      is_active: true,
-      status: "draft"
-    )
-    org
+    find_by(slug: deployment_slug) ||
+      raise(StoreNotProvisioned, "No store with slug \"#{deployment_slug}\". Run `bin/rails store:setup` (STORE_SLUG=#{deployment_slug}).")
   end
 
-  def self.current_store=(store)
-    @current_store = store
+  # Creates this deployment's store if it doesn't exist (store:setup, db:seed). A new store starts
+  # as a draft and opens when the owner publishes it.
+  def self.provision!
+    find_or_create_by!(slug: deployment_slug) do |store|
+      store.name = ENV.fetch("STORE_NAME", "Carty").presence || "Carty"
+      store.is_active = true
+      store.status = "draft"
+    end
   end
+
+  def self.deployment_slug
+    ENV.fetch("STORE_SLUG", "carty").presence || "carty"
+  end
+
+  class StoreNotProvisioned < StandardError; end
 
   HEX_COLOR_REGEX = /\A#(?:[0-9a-fA-F]{3}){1,2}\z/
   SAFE_URL_REGEX = /\A(?:https?:\/\/|\/)[^\s"'>]+\z/i

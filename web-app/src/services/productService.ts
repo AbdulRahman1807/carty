@@ -49,7 +49,7 @@ function buildProductFormData(data: ProductPayload) {
 }
 
 export const productService = {
-  getProducts: (params?: { page?: number; per_page?: number; search?: string; sort?: string; preview_store_slug?: string; preview_tenant_slug?: string }) =>
+  getProducts: (params?: { page?: number; per_page?: number; search?: string; sort?: string }) =>
     apiService.get<ProductPage>('/products', params),
 
   getProduct: (id: string | number) =>

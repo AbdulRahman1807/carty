@@ -96,11 +96,9 @@ class StaffCreatedOrdersTest < ActionDispatch::IntegrationTest
 
   test "a draft store takes no orders" do
     @store.update_columns(status: "draft")
-    without_tenant do
-      post api_v1_admin_orders_url, params: { customer_id: @customer.id, shipping_address: ADDRESS,
-                                              items: [{ product_id: @variant.product_id, product_variant_id: @variant.id, quantity: 1 }], },
-                                    headers: { "Authorization" => auth_headers_for(@staff)["Authorization"] }, as: :json
-    end
+    post api_v1_admin_orders_url, params: { customer_id: @customer.id, shipping_address: ADDRESS,
+                                            items: [{ product_id: @variant.product_id, product_variant_id: @variant.id, quantity: 1 }], },
+                                  headers: { "Authorization" => auth_headers_for(@staff)["Authorization"] }, as: :json
     assert_response :unprocessable_entity
     assert_match "Publish the store", response.parsed_body["error"]
   end

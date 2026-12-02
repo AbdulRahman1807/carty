@@ -62,7 +62,7 @@ class CreditNoteIdempotencyTest < ActionDispatch::IntegrationTest
     raw = { "event" => "refund.processed", "event_id" => event_id,
             "payload" => { "refund" => { "entity" => @entity }, "payment" => { "entity" => { "id" => @payment.gateway_payment_id } } }, }.to_json
     sig = OpenSSL::HMAC.hexdigest("SHA256", FakeRazorpayGateway::WEBHOOK_SECRET, raw)
-    post "/api/v1/payments/webhook", params: raw, headers: { "X-Razorpay-Signature" => sig, "Content-Type" => "application/json", "X-Store-Slug" => @org.slug }
+    post "/api/v1/payments/webhook", params: raw, headers: { "X-Razorpay-Signature" => sig, "Content-Type" => "application/json" }
   end
 
   def committed_credit_notes

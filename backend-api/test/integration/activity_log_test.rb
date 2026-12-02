@@ -77,7 +77,7 @@ class ActivityLogTest < ActionDispatch::IntegrationTest
                    "customer_support_email" => "help@carty.test", "grievance_officer" => { "name" => "Meera" }, },
     })
 
-    headers = @owner_headers.merge("X-Preview-Store-Slug" => @org.slug) # the store is a draft until published
+    headers = @owner_headers
     post api_v1_admin_storefront_publish_url, headers: headers, as: :json
     assert_response :success
     post api_v1_admin_storefront_publish_url, headers: headers, as: :json

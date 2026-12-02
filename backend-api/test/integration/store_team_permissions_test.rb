@@ -131,13 +131,12 @@ class StoreTeamPermissionsTest < ActionDispatch::IntegrationTest
     assert_equal value + 1, order_return.reload.refund_amount
   end
 
-  test "staff can preview the store while it is a draft" do
+  test "staff can preview the store while it is a draft, customers can't" do
     @org.update!(status: "draft")
-    preview = { "X-Preview-Store-Slug" => @org.slug }
-    get api_v1_products_url, headers: auth_headers_for(@staff).merge(preview), as: :json
+    get api_v1_products_url, headers: auth_headers_for(@staff), as: :json
     assert_response :success
 
-    get api_v1_products_url, headers: auth_headers_for(@customer).merge(preview), as: :json
-    assert_response :not_found
+    get api_v1_products_url, headers: auth_headers_for(@customer), as: :json
+    assert_response :forbidden
   end
 end

@@ -120,69 +120,6 @@ describe('Publication Prerequisites Logic', () => {
   });
 });
 
-describe('Draft Storefront Preview Parameter Resolution', () => {
-  test('extracts preview_store_slug from location URL parameters', async () => {
-    const { getPreviewStoreSlugFromLocation, getStoreSlugFromLocation } = await import('../src/utils/storeResolution.ts');
-
-    const originalWindow = global.window;
-    global.window = {
-      location: {
-        hostname: 'localhost',
-        search: '?preview_store_slug=artisan-draft'
-      }
-    };
-
-    assert.equal(getPreviewStoreSlugFromLocation(), 'artisan-draft');
-    assert.equal(getStoreSlugFromLocation(), 'artisan-draft');
-
-    if (originalWindow) {
-      global.window = originalWindow;
-    } else {
-      delete global.window;
-    }
-  });
-
-  test('still reads the older preview_tenant_slug URL parameter (links shared before the rename)', async () => {
-    const { getPreviewStoreSlugFromLocation, getStoreSlugFromLocation } = await import('../src/utils/storeResolution.ts');
-
-    const originalWindow = global.window;
-    global.window = {
-      location: {
-        hostname: 'localhost',
-        search: '?preview_tenant_slug=artisan-draft'
-      }
-    };
-
-    assert.equal(getPreviewStoreSlugFromLocation(), 'artisan-draft');
-    assert.equal(getStoreSlugFromLocation(), 'artisan-draft');
-
-    if (originalWindow) {
-      global.window = originalWindow;
-    } else {
-      delete global.window;
-    }
-  });
-
-  test('returns null when no preview parameter is present on location URL', async () => {
-    const { getPreviewStoreSlugFromLocation } = await import('../src/utils/storeResolution.ts');
-
-    const originalWindow = global.window;
-    global.window = {
-      location: {
-        hostname: 'cartyshop.store',
-        search: ''
-      }
-    };
-
-    assert.equal(getPreviewStoreSlugFromLocation(), null);
-
-    if (originalWindow) {
-      global.window = originalWindow;
-    } else {
-      delete global.window;
-    }
-  });
-});
 
 describe('Admin Orders Metrics & Accounting Semantics', () => {
   test('totalRevenue sums exclusively paid orders and excludes unpaid or cancelled orders', () => {
