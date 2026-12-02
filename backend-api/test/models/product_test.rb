@@ -58,4 +58,22 @@ class ProductTest < ActiveSupport::TestCase
     assert_not product.valid?
     assert_includes product.errors[:status], "discarded is not a valid status"
   end
+
+  test "two variants of one product can't share a SKU, so the save fails cleanly instead of at the database" do
+    product = Product.new(name: "Twin SKU Tee", status: "active", organization: @org, category: @category)
+    product.variants.build(name: "S", sku: "TWIN-1", price: 10, stock: 1)
+    product.variants.build(name: "M", sku: "TWIN-1", price: 10, stock: 1)
+
+    assert_not product.save
+    assert_includes product.errors.full_messages, "SKU TWIN-1 is used by more than one variant."
+  end
+
+  test "a variant being removed doesn't count towards duplicate SKUs" do
+    product = Product.create!(name: "Swap SKU Tee", status: "active", organization: @org, category: @category,
+                              variants_attributes: [{ name: "S", sku: "SWAP-1", price: 10, stock: 1 }])
+    old = product.variants.first
+
+    product.update!(variants_attributes: [{ id: old.id, _destroy: "1" }, { name: "S2", sku: "SWAP-2", price: 10, stock: 1 }])
+    assert_equal ["SWAP-2"], product.reload.variants.map(&:sku)
+  end
 end

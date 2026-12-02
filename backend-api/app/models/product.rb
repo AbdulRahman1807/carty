@@ -1,7 +1,8 @@
 class Product < ApplicationRecord
   include Rails.application.routes.url_helpers
   belongs_to :organization, class_name: "Organization", foreign_key: :org_id, inverse_of: :products
-  belongs_to :category
+  # Optional only while the product is a draft (see draft?).
+  belongs_to :category, optional: true
 
   # The product's URL (/products/linen-shirt), unique within the store. Made from the name when
   # the product is created and then kept, like Shopify's handles, so links and search rankings
@@ -75,11 +76,20 @@ class Product < ApplicationRecord
   after_commit :refresh_search_terms!, on: [:create, :update], if: -> { previously_new_record? || saved_change_to_category_id? }
   after_commit :enqueue_embedding_sync, on: [:create, :update]
 
-  validate :must_have_at_least_one_variant
+  # A draft is work in progress: it needs a name, and anything else filled in must be valid,
+  # but the category and variants can come later. Drafts are never shown to shoppers; setting
+  # a product to any other status checks everything.
+  validates :category, presence: true, unless: :draft?
+  validate :must_have_at_least_one_variant, unless: :draft?
+  validate :variant_skus_are_distinct
   validate :category_belongs_to_same_organization
   validate :validate_image_attachments
 
   # Only new records (or ones without a slug) get one; renaming keeps the URL.
+  def draft?
+    status == "draft"
+  end
+
   def should_generate_new_friendly_id?
     slug.blank?
   end
@@ -139,11 +149,7 @@ class Product < ApplicationRecord
       return unless embedding_relevant_change?
     end
 
-    if Rails.env.development? && ENV["ASYNC_EMBEDDING"] != "true"
-      GenerateProductEmbeddingJob.perform_now(id) rescue GenerateProductEmbeddingJob.perform_later(id)
-    else
-      GenerateProductEmbeddingJob.perform_later(id)
-    end
+    GenerateProductEmbeddingJob.perform_later(id)
   end
 
   def embedding_relevant_change?
@@ -170,6 +176,15 @@ class Product < ApplicationRecord
     remaining = variants.reject(&:marked_for_destruction?)
     if remaining.empty?
       errors.add(:base, "Product must have at least one variant")
+    end
+  end
+
+  # The SKU uniqueness check on each variant only looks at saved rows, so two new variants of
+  # this product with the same SKU would both pass it and then hit the database's unique index.
+  def variant_skus_are_distinct
+    skus = variants.reject(&:marked_for_destruction?).map(&:sku).compact_blank
+    skus.tally.each do |sku, count|
+      errors.add(:base, "SKU #{sku} is used by more than one variant.") if count > 1
     end
   end
 
