@@ -17,6 +17,14 @@ export interface CardOffer {
 export const activeVariants = (variants: ProductVariant[] | undefined): ProductVariant[] =>
     (variants ?? []).filter((variant) => variant.is_active !== false);
 
+/** The size a product page starts on: the cheapest one in stock, or the cheapest of all if none is. */
+export function defaultVariant(variants: ProductVariant[] | undefined): ProductVariant | null {
+    const active = activeVariants(variants);
+    const inStock = active.filter((variant) => variant.stock > 0);
+    const pool = inStock.length > 0 ? inStock : active;
+    return [...pool].sort((a, b) => toPaise(a.price) - toPaise(b.price))[0] ?? null;
+}
+
 export function cardOffer(product: Pick<Product, 'variants' | 'price'>): CardOffer {
     const active = activeVariants(product.variants);
     if (active.length === 0) {

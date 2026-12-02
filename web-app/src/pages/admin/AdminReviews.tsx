@@ -74,7 +74,7 @@ export default function AdminReviews() {
                 <h1 className="text-3xl font-display font-bold text-neutral-900 tracking-tight">Reviews</h1>
                 <p className="text-sm text-neutral-500 mt-1 max-w-2xl">
                     Only customers who received a product can review it. Publish reviews within a few days. Reject one only if it
-                    is spam or fake, abusive, not about the product, or shows personal information. Never reject a review for being negative.
+                    is spam or fake, abusive, not about the product, shows personal information, or its author asked for it to be removed. Never reject a review for being negative.
                 </p>
             </div>
 
@@ -176,7 +176,7 @@ export default function AdminReviews() {
                         className="space-y-4"
                     >
                         <p className="text-sm text-neutral-600">
-                            The customer sees the reason. Reject only for breaking the review rules, never for being negative.
+                            The customer sees the reason. Reject only for breaking the review rules or when the author asked for the review to be removed, never for being negative.
                         </p>
                         <fieldset className="space-y-2">
                             <legend className="text-sm font-semibold text-neutral-800 mb-1">Why?</legend>

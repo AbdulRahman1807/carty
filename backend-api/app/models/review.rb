@@ -4,7 +4,7 @@
 class Review < ApplicationRecord
   STATUSES = %w[pending approved rejected].freeze
   # Why a review can be rejected: only for breaking the review rules, never for being negative.
-  REJECTION_REASONS = %w[spam_or_fake abusive off_topic personal_information other].freeze
+  REJECTION_REASONS = %w[spam_or_fake abusive off_topic personal_information author_requested_removal other].freeze
 
   include AASM
   include StatusLifecycle

@@ -80,7 +80,7 @@ class ReviewTest < ActiveSupport::TestCase
     assert_not review.valid?
     review.rejection_reason = "too negative"
     assert_not review.valid?
-    assert_equal %w[spam_or_fake abusive off_topic personal_information other], Review::REJECTION_REASONS
+    assert_equal %w[spam_or_fake abusive off_topic personal_information author_requested_removal other], Review::REJECTION_REASONS
     Review::REJECTION_REASONS.each { |reason| assert Review.new(product: @product, user: @user, rating: 3, body: "Okay", status: "rejected", rejection_reason: reason).valid? }
 
     approved = Review.new(product: @product, user: @user, rating: 3, body: "Okay", status: "approved", rejection_reason: "abusive")

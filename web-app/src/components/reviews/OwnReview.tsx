@@ -34,7 +34,9 @@ export default function OwnReview({ review, onEdit, onDelete }: OwnReviewProps) 
                 {review.status === 'approved' && <span className="text-emerald-700">Published.</span>}
                 {review.status === 'rejected' && (
                     <span className="text-red-700">
-                        Not published: {review.rejection_reason ? REJECTION_REASONS[review.rejection_reason] : 'it breaks the review rules'}. You can edit it and send it back to be checked.
+                        {review.rejection_reason === 'author_requested_removal'
+                            ? 'Not published, as you asked.'
+                            : <>Not published: {review.rejection_reason ? REJECTION_REASONS[review.rejection_reason] : 'it breaks the review rules'}. You can edit it and send it back to be checked.</>}
                     </span>
                 )}
             </p>

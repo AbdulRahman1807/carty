@@ -10,6 +10,7 @@ export const REJECTION_REASONS = {
     abusive: 'Abusive or offensive language',
     off_topic: 'Not about this product',
     personal_information: 'Contains personal information, like a phone number or address',
+    author_requested_removal: 'The author asked for it to be removed',
     other: 'Breaks the review rules in another way',
 } as const;
 

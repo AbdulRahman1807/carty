@@ -8,6 +8,7 @@ import { privatePageMeta, breadcrumbJsonLd, pageMeta, plainText, pricesInPaise, 
 import { siteFromMatches } from '../lib/site';
 import { getCategoryRoute, getProductRoute } from '../config/routes.constants';
 import { paiseToDecimal } from '../lib/money';
+import { activeVariants } from '../lib/productVariants';
 
 /**
  * /products/:slug. The API also accepts an old slug or an id; those answer with a permanent
@@ -35,7 +36,7 @@ export const meta: Route.MetaFunction = ({ data, matches }) => {
     if (product.category?.slug) crumbs.push({ name: product.category.name, path: getCategoryRoute(product.category.slug) });
     crumbs.push({ name: product.name, path });
 
-    const prices = pricesInPaise(product.variants ?? []);
+    const prices = pricesInPaise(activeVariants(product.variants));
     const tags = pageMeta(site, {
         title: product.name,
         description: plainText(product.description) || `Buy ${product.name} at ${site.storeName}.`,
