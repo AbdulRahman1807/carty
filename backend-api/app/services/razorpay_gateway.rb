@@ -57,6 +57,8 @@ class RazorpayGateway
     end
   end
 
+  API_BASE = "https://api.razorpay.com/v1"
+
   ENV_KEYS = %w[RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET].freeze
 
   attr_reader :key_id, :key_secret, :webhook_secret
@@ -104,6 +106,13 @@ class RazorpayGateway
     mode == "test"
   end
 
+  # Browser tests point this at a local stand-in (RAZORPAY_API_BASE). Production always talks to Razorpay.
+  def api_base
+    return API_BASE if Rails.env.production?
+
+    ENV["RAZORPAY_API_BASE"].presence || API_BASE
+  end
+
   # Last 4 characters of the key ID, for display. Never expose the secret or webhook secret.
   def key_id_hint
     key_id.to_s[-4..]
@@ -116,7 +125,7 @@ class RazorpayGateway
 
 
     response = HTTParty.post(
-      "https://api.razorpay.com/v1/orders",
+      "#{api_base}/orders",
       basic_auth: { username: key_id, password: key_secret },
       headers: { "Content-Type" => "application/json", "User-Agent" => "Carty-Gateway/1.0" },
       body: { amount: amount_paise, currency: currency, receipt: receipt }.to_json,
@@ -163,7 +172,7 @@ class RazorpayGateway
     headers["X-Refund-Idempotency"] = idempotency_key.to_s if idempotency_key.present?
 
     response = HTTParty.post(
-      "https://api.razorpay.com/v1/payments/#{payment_id}/refund",
+      "#{api_base}/payments/#{payment_id}/refund",
       basic_auth: { username: key_id, password: key_secret },
       headers: headers,
       body: body_params.to_json,
@@ -189,7 +198,7 @@ class RazorpayGateway
 
 
     response = HTTParty.get(
-      "https://api.razorpay.com/v1/refunds/#{refund_id}",
+      "#{api_base}/refunds/#{refund_id}",
       basic_auth: { username: key_id, password: key_secret },
       headers: { "Content-Type" => "application/json", "User-Agent" => "Carty-Gateway/1.0" },
       timeout: 15
@@ -214,7 +223,7 @@ class RazorpayGateway
 
 
     response = HTTParty.get(
-      "https://api.razorpay.com/v1/payments/#{payment_id}",
+      "#{api_base}/payments/#{payment_id}",
       basic_auth: { username: key_id, password: key_secret },
       headers: { "Content-Type" => "application/json", "User-Agent" => "Carty-Gateway/1.0" },
       timeout: 15
@@ -237,7 +246,7 @@ class RazorpayGateway
 
 
     response = HTTParty.post(
-      "https://api.razorpay.com/v1/payments/#{payment_id}/capture",
+      "#{api_base}/payments/#{payment_id}/capture",
       basic_auth: { username: key_id, password: key_secret },
       headers: { "Content-Type" => "application/json", "User-Agent" => "Carty-Gateway/1.0" },
       body: { amount: amount_paise, currency: currency }.to_json,
@@ -316,7 +325,7 @@ class RazorpayGateway
     raise GatewayError, "Payment ID is required" if payment_id.blank?
 
     response = HTTParty.get(
-      "https://api.razorpay.com/v1/payments/#{payment_id}/refunds?count=#{count}&skip=#{skip}&to=#{to}",
+      "#{api_base}/payments/#{payment_id}/refunds?count=#{count}&skip=#{skip}&to=#{to}",
       basic_auth: { username: key_id, password: key_secret },
       headers: { "Content-Type" => "application/json", "User-Agent" => "Carty-Gateway/1.0" },
       timeout: 15

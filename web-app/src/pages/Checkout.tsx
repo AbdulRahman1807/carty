@@ -923,7 +923,7 @@ export default function Checkout() {
                         />
 
                         <div>
-                          <label className="block text-sm font-medium text-neutral-700 mb-1.5">
+                          <label htmlFor="shipping-phone" className="block text-sm font-medium text-neutral-700 mb-1.5">
                             Phone Number <span className="text-red-500">*</span>
                           </label>
                           <div className="flex rounded-xl shadow-sm">
@@ -931,6 +931,7 @@ export default function Checkout() {
                               {countryDetails?.phone_code || '+91'}
                             </span>
                             <input
+                              id="shipping-phone"
                               type="tel"
                               value={shippingInfo.phone}
                               placeholder={countryDetails?.phone_placeholder || '98765 43210'}
@@ -969,7 +970,7 @@ export default function Checkout() {
 
                       <div className="grid sm:grid-cols-3 gap-5">
                         <div className="w-full">
-                          <label className="block text-sm font-medium text-neutral-700 mb-1.5">
+                          <label htmlFor="shipping-postal" className="block text-sm font-medium text-neutral-700 mb-1.5">
                             {countryDetails?.postal_label || 'ZIP Code'}{' '}
                             {countryDetails?.postal_required ? (
                               <span className="text-red-500">*</span>
@@ -978,6 +979,7 @@ export default function Checkout() {
                             )}
                           </label>
                           <input
+                            id="shipping-postal"
                             type="text"
                             value={shippingInfo.zipCode}
                             placeholder={countryDetails?.postal_placeholder || 'Postal code'}

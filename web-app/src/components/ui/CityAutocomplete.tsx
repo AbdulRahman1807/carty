@@ -1,5 +1,5 @@
 // web-app/src/components/ui/CityAutocomplete.tsx
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useId } from 'react';
 import { MapPin, Navigation } from 'lucide-react';
 import { addressMetadataService, AutocompleteSuggestion } from '../../services/addressMetadataService';
 
@@ -136,14 +136,17 @@ export const CityAutocomplete: React.FC<CityAutocompleteProps> = ({
     }
   };
 
+  const inputId = useId();
+
   return (
     <div className={`relative ${className}`} ref={containerRef}>
-      <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+      <label htmlFor={inputId} className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
         City / Locality <span className="text-red-500">*</span>
       </label>
 
       <div className="relative">
         <input
+          id={inputId}
           ref={inputRef}
           type="text"
           value={value}

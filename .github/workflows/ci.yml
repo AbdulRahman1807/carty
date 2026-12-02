@@ -104,6 +104,68 @@ jobs:
           cd web-app
           npm run check:bundle
 
+  e2e:
+    name: Checkout in a Browser (Playwright)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: pgvector/pgvector:pg15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3.1'
+          bundler-cache: true
+          working-directory: backend-api
+
+      # Same as the backend job: a paid order issues its tax invoice PDF (DejaVu Sans).
+      - name: Install libvips and fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libvips42 fonts-dejavu-core
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web-app/package-lock.json
+
+      - name: Install dependencies and Chromium
+        run: |
+          cd web-app
+          npm ci
+          npx playwright install --with-deps chromium
+
+      # Starts the fake Razorpay, the API on a freshly seeded database and the storefront
+      # (see web-app/playwright.config.ts and web-app/e2e/start-backend.sh).
+      - name: Run browser tests
+        run: |
+          cd web-app
+          npm run test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: web-app/playwright-report/
+          retention-days: 7
+
   operations-syntax:
     name: Operations & Security Scripts Syntax
     runs-on: ubuntu-24.04

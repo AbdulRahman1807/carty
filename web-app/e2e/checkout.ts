@@ -1,0 +1,46 @@
+import { expect, type Page } from '@playwright/test';
+import { CUSTOMER, PRODUCT_NAME, PRODUCT_PATH } from './constants';
+
+export type Shipping = { fullName: string; email: string; phone: string; address: string; pin: string };
+
+export const shipping = (overrides: Partial<Shipping> = {}): Shipping => ({
+  fullName: 'Asha Guest',
+  email: 'asha.guest@example.com',
+  phone: '9876543210',
+  address: '12 MG Road',
+  pin: '400001', // Mumbai: fills state and city
+  ...overrides,
+});
+
+// From the product page straight to checkout with one of the seeded tee.
+export async function buyNow(page: Page) {
+  await page.goto(PRODUCT_PATH);
+  await expect(page.getByRole('heading', { level: 2, name: PRODUCT_NAME })).toBeVisible();
+  await page.getByRole('button', { name: 'Buy Now' }).click();
+  await expect(page.getByRole('heading', { name: 'Shipping Information' })).toBeVisible();
+}
+
+export async function fillShipping(page: Page, info: Shipping) {
+  await page.getByLabel('Full Name').fill(info.fullName);
+  await page.getByLabel('Email').fill(info.email);
+  await page.getByLabel('Phone Number').fill(info.phone);
+  await page.getByLabel('Address').fill(info.address);
+  await page.getByLabel('PIN Code').fill(info.pin);
+  if (info.pin) await expect(page.getByLabel('City / Locality')).not.toHaveValue('');
+}
+
+export async function reviewOrder(page: Page) {
+  await page.getByRole('button', { name: 'Review Order' }).click();
+  await expect(page.getByRole('heading', { name: 'Review Your Order' })).toBeVisible();
+}
+
+// An amount row (label beside its amount), e.g. checkout's "Total" or the receipt's "To pay on delivery".
+export const amountRow = (page: Page, label: string) => page.getByText(label, { exact: true }).locator('..');
+
+export async function signIn(page: Page) {
+  await page.goto('/login');
+  await page.getByRole('textbox', { name: 'Email Address or Phone Number' }).fill(CUSTOMER.email);
+  await page.getByRole('textbox', { name: 'Password' }).fill(CUSTOMER.password);
+  await page.getByRole('button', { name: 'Sign In' }).click();
+  await expect(page).not.toHaveURL(/\/login/);
+}
