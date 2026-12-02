@@ -140,6 +140,20 @@ describe('SEO-02 — structured data (schema.org JSON-LD)', () => {
     assert.deepEqual(data.aggregateRating, { '@type': 'AggregateRating', ratingValue: '4.3', reviewCount: 3 });
   });
 
+  it('productJsonLd ignores switched-off sizes: their price and stock are not on offer', () => {
+    const data = seo.productJsonLd(product({
+      variants: [
+        { id: 1, sku: 'XS', price: '99', stock: 9, is_active: false },
+        { id: 2, sku: 'M', price: '1899', stock: 0, is_active: true },
+      ],
+    }), SITE, '/products/linen-shirt');
+
+    assert.equal(data.offers['@type'], 'Offer');
+    assert.equal(data.offers.price, '1899.00');
+    assert.equal(data.offers.availability, 'https://schema.org/OutOfStock');
+    assert.equal(data.sku, 'M');
+  });
+
   it('breadcrumbJsonLd numbers the trail from 1 with absolute URLs', () => {
     const data = seo.breadcrumbJsonLd(SITE, [{ name: 'Home', path: '/' }, { name: 'Shirts', path: '/categories/shirts' }]);
 

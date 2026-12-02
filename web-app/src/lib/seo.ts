@@ -2,6 +2,7 @@ import type { MetaDescriptor } from 'react-router';
 import type { Product } from '../types/product';
 import { firstImage, type ImageLike } from '../utils/images';
 import { paiseToDecimal, toPaise, type Money } from './money';
+import { activeVariants } from './productVariants';
 
 /**
  * Search and share metadata for storefront pages: the title and description, a canonical URL,
@@ -113,7 +114,7 @@ export function pricesInPaise(variants: ReadonlyArray<{ price?: Money | null }>)
 
 export function productJsonLd(product: Product, site: SiteInfo, path: string): Record<string, unknown> {
     const url = absoluteUrl(site.siteUrl, path);
-    const variants = product.variants ?? [];
+    const variants = activeVariants(product.variants);
     const prices = pricesInPaise(variants);
     const inStock = variants.some((v) => Number(v.stock) > 0);
     const availability = `https://schema.org/${inStock ? 'InStock' : 'OutOfStock'}`;

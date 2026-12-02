@@ -14,7 +14,8 @@ import { getCategoryRoute, ROUTES } from '../config/routes.constants';
 import { SafeHtml } from '../components/common/SafeHtml';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
 import { ResponsiveImageData, thumbnailUrl, toImageData } from '../utils/images';
-import { formatMoney, toPaise } from '../lib/money';
+import { formatMoney } from '../lib/money';
+import { activeVariants, defaultVariant } from '../lib/productVariants';
 import { apiErrorMessage } from '../utils/apiError';
 import ProductReviews from '../components/reviews/ProductReviews';
 import StarRating from '../components/reviews/StarRating';
@@ -29,9 +30,6 @@ interface ProductDetailProps {
   reviews: ReviewsPage | null;
 }
 
-const cheapestVariant = (product: Product): ProductVariant | null =>
-  [...(product.variants ?? [])].sort((a, b) => toPaise(a.price) - toPaise(b.price))[0] ?? null;
-
 export default function ProductDetail({ product, reviews }: ProductDetailProps) {
   const id = String(product.id);
   const navigate = useNavigate();
@@ -43,8 +41,9 @@ export default function ProductDetail({ product, reviews }: ProductDetailProps) 
 
   const [quantity, setQuantity] = useState(1);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(() => cheapestVariant(product));
+  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(() => defaultVariant(product.variants));
   const [isWishlisted, setIsWishlisted] = useState(false);
+  const sizes = activeVariants(product.variants);
 
   // The wishlist lives in the browser, so it is read after mount.
   useEffect(() => {
@@ -255,11 +254,11 @@ export default function ProductDetail({ product, reviews }: ProductDetailProps) 
             </div>
 
             {/* Variants */}
-            {product.variants && product.variants.length > 0 && (
+            {sizes.length > 0 && (
               <div className="mb-6">
                 <p className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-3">Options</p>
                 <div className="flex gap-2 flex-wrap">
-                  {product.variants.map((variant) => {
+                  {sizes.map((variant) => {
                     const isSelected = selectedVariant?.id === variant.id;
                     const isOOS = variant.stock === 0;
                     return (

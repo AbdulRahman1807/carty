@@ -97,7 +97,7 @@ Switch this off under **Settings → Store details → Ask customers to review t
 
 A new review waits for you. A count appears next to **Reviews** in the sidebar. Open it, read each review, and choose **Publish** or **Reject**. Aim to decide within a few days. India's voluntary standard for online reviews (IS 19000:2022) says reviews that follow the rules should be published promptly, in any case within a month.
 
-- **Reject only for breaking the rules:** spam or fake, abusive or offensive, not about the product, or personal information (phone numbers, addresses). You pick the reason, and the customer sees it. **Never reject a review for being negative.** Treat every review by the same rules, whatever it says about your product.
+- **Reject only for breaking the rules:** spam or fake, abusive or offensive, not about the product, personal information (phone numbers, addresses), or the customer asked you to take it down (guests can't delete their own review once their emailed link has expired). You pick the reason, and the customer sees it. **Never reject a review for being negative.** Treat every review by the same rules, whatever it says about your product.
 - **You can't edit a review.** If it shows a phone number, reject it with that reason; the customer can edit it and send it back.
 - **Customers can edit or delete their own review.** An edit is checked again, and the published review says "Edited". Deleting is the customer's choice, and removes it for good.
 - **The star rating is worked out from published reviews only.** You can't change it.
