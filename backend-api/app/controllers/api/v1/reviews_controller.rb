@@ -22,7 +22,7 @@ module Api
           # Public endpoint: strictly approved reviews only
           reviews = @product.reviews
                             .approved
-                            .includes(:user)
+                            .includes(:user, :order)
                             .recent
           reviews = paginate(reviews)
 
@@ -47,7 +47,7 @@ module Api
           end
 
           store_reviews = Review.where(org_id: current_user.org_id)
-          scope = store_reviews.includes(:product, :user).recent
+          scope = store_reviews.includes(:product, :user, :order).recent
           scope = scope.where(status: params[:status]) if params[:status].present?
 
           reviews = paginate(scope)
@@ -111,6 +111,7 @@ module Api
 
         @review = @product.reviews.build(review_params)
         @review.user = current_user
+        @review.order = ReviewEligibilityService.delivered_order_for(user: current_user, product: @product)
         @review.org_id = @product.org_id
         @review.is_verified_purchase = true # received it, as checked above; new reviews wait for moderation
 
@@ -136,9 +137,7 @@ module Api
         end
 
         # An edit sends the review back for moderation, and says it was edited once published.
-        @review.assign_attributes(review_params)
-        @review.edited_at = Time.current if @review.rating_changed? || @review.title_changed? || @review.body_changed?
-        @review.resubmit
+        @review.revise(review_params)
 
         if @review.save
           render_success(ReviewBlueprint.render_as_json(@review), "reviews.updated")

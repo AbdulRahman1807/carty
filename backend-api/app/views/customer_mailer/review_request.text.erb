@@ -1,0 +1,15 @@
+HOW WAS YOUR ORDER? - <%= @store_name %>
+=======================================
+Hello <%= @customer_name %>,
+
+Order <%= @order.order_number %> was delivered<% if @order.delivered_at %> on <%= email_date(@order.delivered_at) %><% end %>. Now that you've had a chance to use it, would you tell other shoppers what you thought? An honest review helps the next person decide, whether it's good or bad.
+
+<% @products.each do |product| -%>
+* <%= product.name %>
+<% end -%>
+
+Review your order (it only takes a minute, and you don't need to sign in):
+<%= @review_url %>
+
+We don't offer anything in return for a review, and we show every review that follows our review rules. This is the only email we'll send about reviewing this order.
+<%= render "emails/footer" %>

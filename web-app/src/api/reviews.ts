@@ -58,7 +58,11 @@ export interface AdminReview extends Review {
     moderated_at: string | null;
     product_name: string | null;
     product_slug: string | null;
-    user: { id: number; name: string | null; email_address: string | null } | null;
+    /** The author's account; null for a guest, whose review belongs to the order. */
+    user_id: number | null;
+    /** Who wrote it: the account's name and email, or for a guest the order's. */
+    author_name: string | null;
+    author_email: string | null;
 }
 
 export interface AdminReviewsPage {

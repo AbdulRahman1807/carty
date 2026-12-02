@@ -158,6 +158,8 @@ export interface StorefrontAdminResponse {
     return_window_days: number;
     order_notification_emails?: string[];
     cod_enabled?: boolean | string;
+    /** Email each customer a week after delivery asking for a review; on unless false. */
+    review_requests_enabled?: boolean | string;
     /** Largest order total sent cash on delivery; empty for no limit. */
     cod_max_order_value?: Money | null;
   };

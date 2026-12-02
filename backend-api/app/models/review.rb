@@ -33,7 +33,10 @@ class Review < ApplicationRecord
 
   belongs_to :organization, foreign_key: :org_id, inverse_of: :reviews
   belongs_to :product
-  belongs_to :user
+  # A guest checkout has no account, so its review belongs to the order it came from (and has no
+  # user); an account's review has both. Every new review records its order.
+  belongs_to :user, optional: true
+  belongs_to :order, optional: true
   belongs_to :moderated_by, class_name: "User", optional: true
 
   before_validation :assign_org_id, on: :create
@@ -46,7 +49,9 @@ class Review < ApplicationRecord
   validates :status, presence: true, inclusion: { in: STATUSES }
   validates :body, presence: true, length: { maximum: 5000 }
   validates :title, length: { maximum: 255 }, allow_blank: true
-  validates :user_id, uniqueness: { scope: :product_id, message: "has already reviewed this product" }
+  validates :user_id, uniqueness: { scope: :product_id, allow_nil: true, message: "has already reviewed this product" }
+  validates :order_id, uniqueness: { scope: :product_id, allow_nil: true, message: "has already been used to review this product" }
+  validate :belongs_to_a_user_or_an_order
   validates :rejection_reason, inclusion: { in: REJECTION_REASONS }, if: :rejected?
 
   scope :approved, -> { where(status: "approved") }
@@ -58,6 +63,22 @@ class Review < ApplicationRecord
 
   # The team's decision. A rejection needs one of REJECTION_REASONS; approving or reopening
   # clears it. The review's text is never changed by the team.
+  # Who wrote it: the account's name, or for a guest the name on the order.
+  def author_name
+    user&.name.presence || order&.customer_name
+  end
+
+  def author_email
+    user&.email_address || order&.customer_email
+  end
+
+  # The author's edit: the review goes back for moderation, and says it was edited once published.
+  def revise(attributes)
+    assign_attributes(attributes)
+    self.edited_at = Time.current if rating_changed? || title_changed? || body_changed?
+    resubmit
+  end
+
   def moderate!(new_status, admin, note = nil, reason: nil)
     unless STATUSES.include?(new_status.to_s)
       errors.add(:status, "is not a valid moderation status")
@@ -71,6 +92,10 @@ class Review < ApplicationRecord
   end
 
   private
+
+  def belongs_to_a_user_or_an_order
+    errors.add(:base, "A review needs an author: a customer account or an order") if user_id.blank? && order_id.blank?
+  end
 
   def assign_org_id
     self.org_id ||= product&.org_id

@@ -150,6 +150,9 @@ class Organization < ApplicationRecord
     # Staff who receive new-order, payment-review and return emails (up to 5 addresses).
     # Empty means the store's support email is used.
     "order_notification_emails" => [],
+    # Ask each customer to review their order once it has been delivered (ReviewRequestJob): on
+    # unless the store turns it off.
+    "review_requests_enabled" => true,
   }.freeze
 
   STATUSES = %w[draft published].freeze
@@ -229,6 +232,11 @@ class Organization < ApplicationRecord
     base = deep_dup(DEFAULT_BUSINESS_SETTINGS)
     overrides = business_settings.is_a?(Hash) ? business_settings : {}
     deep_merge(base, overrides)
+  end
+
+  # Whether delivered orders are emailed a request to review them. On unless the store turned it off.
+  def review_requests_enabled?
+    ActiveModel::Type::Boolean.new.cast(effective_business_settings.fetch("review_requests_enabled", true)) != false
   end
 
   # Who gets the store's staff emails (new orders, payments needing review, return requests):

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_02_120000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_02_235000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -634,7 +634,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_120000) do
   create_table "reviews", force: :cascade do |t|
     t.bigint "org_id", null: false
     t.bigint "product_id", null: false
-    t.bigint "user_id", null: false
+    t.bigint "user_id"
     t.integer "rating", null: false
     t.string "title"
     t.text "body", null: false
@@ -647,7 +647,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_120000) do
     t.datetime "updated_at", null: false
     t.string "rejection_reason"
     t.datetime "edited_at"
+    t.bigint "order_id"
     t.index ["moderated_by_id"], name: "index_reviews_on_moderated_by_id"
+    t.index ["order_id", "product_id"], name: "index_reviews_on_order_id_and_product_id", unique: true, where: "(order_id IS NOT NULL)"
     t.index ["org_id", "status"], name: "index_reviews_on_org_id_and_status"
     t.index ["product_id", "status"], name: "index_reviews_on_product_id_and_status"
     t.index ["product_id", "user_id"], name: "index_reviews_on_product_id_and_user_id", unique: true
@@ -877,6 +879,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_120000) do
   add_foreign_key "reconciliation_anomaly_resolutions", "reconciliation_anomalies", on_delete: :restrict
   add_foreign_key "refund_operations", "payments"
   add_foreign_key "refund_operations", "users", column: "requested_by_id"
+  add_foreign_key "reviews", "orders"
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_failed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

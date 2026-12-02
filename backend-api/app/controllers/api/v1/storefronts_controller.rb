@@ -345,6 +345,7 @@ module Api
           :return_window_days,
           :cod_enabled,
           :cod_max_order_value,
+          :review_requests_enabled,
           order_notification_emails: [],
         ])
       end

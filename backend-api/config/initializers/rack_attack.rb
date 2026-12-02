@@ -105,6 +105,11 @@ class Rack::Attack
     end
   end
 
+  # Review links: the signed token is the only secret, so limit guessing and bulk posting by IP.
+  throttle("order_reviews/ip", limit: ENV.fetch("RATE_LIMIT_ORDER_REVIEWS_IP", 30).to_i, period: 60.seconds) do |req|
+    req.ip if req.path.start_with?("/api/v1/order_reviews/")
+  end
+
   ### 2. Payment Throttles ###
 
   # Throttle order placement by IP. Each order reserves stock for Order::EXPIRES_AFTER, so
