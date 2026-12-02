@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import { type Review, type ReviewInput } from '../../api/reviews';
 import { apiErrorMessage } from '../../utils/apiError';
@@ -19,6 +19,7 @@ interface ReviewFormProps {
 
 /** Rating, headline and text for a review. Edits are checked again, and the form says so. */
 export default function ReviewForm({ review, submit, onSaved, onCancel }: ReviewFormProps) {
+    const bodyId = useId();
     const [rating, setRating] = useState(review?.rating ?? 0);
     const [title, setTitle] = useState(review?.title ?? '');
     const [body, setBody] = useState(review?.body ?? '');
@@ -50,9 +51,9 @@ export default function ReviewForm({ review, submit, onSaved, onCancel }: Review
             </div>
             <Input label="Headline (optional)" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={255} placeholder="What stood out?" />
             <div className="space-y-1.5">
-                <label htmlFor="review-body" className="block text-sm font-medium text-gray-700">Your review</label>
+                <label htmlFor={bodyId} className="block text-sm font-medium text-gray-700">Your review</label>
                 <textarea
-                    id="review-body"
+                    id={bodyId}
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
                     maxLength={BODY_LIMIT}

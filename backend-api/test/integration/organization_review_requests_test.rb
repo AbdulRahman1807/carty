@@ -19,6 +19,18 @@ class OrganizationReviewRequestsTest < ActionDispatch::IntegrationTest
     assert @store.review_requests_enabled?
   end
 
+  test "every value Rails reads as false is saved as false, so the job and the setting agree" do
+    ActiveModel::Type::Boolean::FALSE_VALUES.each do |off|
+      @store.update!(business_settings: @store.business_settings.merge("review_requests_enabled" => off))
+      assert_equal false, @store.reload.business_settings["review_requests_enabled"], off.inspect
+      assert_not @store.review_requests_enabled?
+    end
+    ["1", "on", "true", true].each do |on|
+      @store.update!(business_settings: @store.business_settings.merge("review_requests_enabled" => on))
+      assert_equal true, @store.reload.business_settings["review_requests_enabled"], on.inspect
+    end
+  end
+
   test "the owner can switch them off in settings, and staff can't" do
     patch "/api/v1/admin/storefront/config", params: { business_settings: { review_requests_enabled: false } },
                                              headers: auth_headers_for(users(:staff)), as: :json

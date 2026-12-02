@@ -37,7 +37,7 @@ class ReviewRequestJob < ApplicationJob
 
   def candidates
     already_asked = NotificationDelivery.where(notification_type: "review_request", record_type: "Order").select(:record_id)
-    Order.joins(:organization)
+    Order.joins(:organization).includes(:organization)
          .where(status: "delivered", delivered_at: MAX_AGE.ago..DELAY.ago)
          .where(organizations: { status: "published" })
          .where("organizations.business_settings->>'review_requests_enabled' IS DISTINCT FROM 'false'")
@@ -45,8 +45,9 @@ class ReviewRequestJob < ApplicationJob
          .includes(:user, order_items: :product)
   end
 
+  # The query above only narrows the list; the store's own answer (and everything else) is decided here.
   def askable?(order)
-    reachable?(order) && order.order_items.filter_map(&:product).uniq.any? do |product|
+    order.organization.review_requests_enabled? && reachable?(order) && order.order_items.filter_map(&:product).uniq.any? do |product|
       ReviewEligibilityService.check_order(order: order, product: product).allowed?
     end
   end

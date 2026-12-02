@@ -15,8 +15,9 @@ Use this when handing a finished store to a client. Setup and deployment are in 
 
 - [ ] The client signs in to the owner account and changes the password.
 - [ ] The client verifies their email address.
-- [ ] Walk through [STORE_OWNER_GUIDE.md](STORE_OWNER_GUIDE.md): orders, shipping, cash on delivery, returns, products, online store.
+- [ ] Walk through [STORE_OWNER_GUIDE.md](STORE_OWNER_GUIDE.md): orders, shipping, cash on delivery, returns, products, reviews, online store.
 - [ ] The client invites their staff under **Settings → Team**.
+- [ ] Agree whether review request emails stay on (**Settings → Store details**). They email each customer once, a week after delivery, so a store with many recent orders sends a batch when they're first on.
 - [ ] The client publishes the store.
 
 ## Give the client
