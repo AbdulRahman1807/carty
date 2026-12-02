@@ -23,7 +23,15 @@ class ImageSafetyValidator
       extensions: %w[.webp],
       description: "WebP",
     },
+    "image/avif" => {
+      extensions: %w[.avif],
+      description: "AVIF",
+    },
   }.freeze
+
+  # AVIF is an ISO media file: an "ftyp" box naming the brand "avif" (still image) or "avis"
+  # (image sequence) as its major or a compatible brand.
+  AVIF_BRANDS = %w[avif avis].freeze
 
   DANGEROUS_PATTERNS = [
     /<(?:script|svg|html|iframe|object|embed|applet|form|body|head|math)/i,
@@ -69,7 +77,7 @@ class ImageSafetyValidator
     # 3. Magic-byte signature detection (no client header trust)
     detected_mime = detect_signature(@data)
     if detected_mime.nil?
-      return failure("File content is invalid and does not match any allowed image format (disguised file detected). Only JPEG, PNG, GIF, and WebP images are allowed (SVG and non-images are strictly prohibited).")
+      return failure("File content is invalid and does not match any allowed image format (disguised file detected). Only JPEG, PNG, GIF, WebP and AVIF images are allowed (SVG and non-images are strictly prohibited).")
     end
 
     format_info = ALLOWED_FORMATS[detected_mime]
@@ -145,6 +153,8 @@ class ImageSafetyValidator
       return "image/webp"
     end
 
+    return "image/avif" if avif?(bytes)
+
     nil
   end
 
@@ -158,6 +168,8 @@ class ImageSafetyValidator
       parse_gif_dimensions(data)
     when "image/webp"
       parse_webp_dimensions(data)
+    when "image/avif"
+      parse_avif_dimensions(data)
     end
   end
 
@@ -292,6 +304,34 @@ class ImageSafetyValidator
       height = 1 + (data.getbyte(27) | (data.getbyte(28) << 8) | (data.getbyte(29) << 16))
       [width, height]
     end
+  end
+
+  def avif?(bytes)
+    return false if bytes.bytesize < 16 || bytes[4..7] != "ftyp".b
+
+    box_size = bytes[0..3].unpack1("N")
+    return false if box_size < 16 || box_size > bytes.bytesize
+
+    # Major brand at 8..11, then the minor version, then compatible brands to the end of the box.
+    brands = [bytes[8..11]] + bytes[16...box_size].scan(/.{4}/mn)
+    brands.any? { |brand| AVIF_BRANDS.include?(brand) }
+  end
+
+  # Each image item's size is in an "ispe" property: version and flags (4 bytes), then the width
+  # and height (4 bytes each). A file can hold several (the image, its alpha plane, a thumbnail,
+  # the tiles of a grid); the largest of each is checked so nothing bigger slips past the limits.
+  def parse_avif_dimensions(data)
+    sizes = []
+    offset = 0
+    while (found = data.index("ispe".b, offset))
+      offset = found + 4
+      next if found + 16 > data.bytesize
+
+      sizes << data[(found + 8)..(found + 15)].unpack("NN")
+    end
+    return nil if sizes.empty?
+
+    [sizes.map(&:first).max, sizes.map(&:last).max]
   end
 
   def success(mime, width, height)

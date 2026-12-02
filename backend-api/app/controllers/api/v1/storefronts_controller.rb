@@ -65,7 +65,7 @@ module Api
       end
 
       # PUT /api/v1/admin/storefront/logo|favicon  (multipart: file)
-      # Replaces the store's logo or favicon with an uploaded image (JPEG, PNG, WebP or GIF; no SVG).
+      # Replaces the store's logo or favicon with an uploaded image (JPEG, PNG, WebP, GIF or AVIF; no SVG).
       def attach_branding
         org = Current.store || Organization.current_store
         asset = params[:asset]

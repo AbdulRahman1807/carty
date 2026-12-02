@@ -186,7 +186,7 @@ export default function CollectionEditor({ collection, categories, sortOrders, o
                 </div>
                 <div className="space-y-1.5">
                     <label htmlFor="collection-image" className="block text-sm font-medium text-neutral-700">Header image (optional)</label>
-                    <input id="collection-image" type="file" accept="image/png,image/jpeg,image/webp,image/gif"
+                    <input id="collection-image" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
                         onChange={(e) => { setImage(e.target.files?.[0] ?? null); setRemoveImage(false); }} className="block w-full text-sm" />
                     {collection?.image && !image && (
                         <label className="flex items-center gap-2 text-xs text-neutral-600">

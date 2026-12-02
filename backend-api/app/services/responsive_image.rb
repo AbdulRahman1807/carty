@@ -109,7 +109,7 @@ class ResponsiveImage
   private
 
   # A file Active Storage can't transform (shouldn't happen: uploads are checked to be JPEG,
-  # PNG, GIF or WebP) is served as it is.
+  # PNG, GIF, WebP or AVIF) is served as it is.
   def plain_json
     url = Rails.application.routes.url_helpers.rails_storage_proxy_url(blob)
     { id: attachment.id, url: url, thumbnail_url: url, width: source_width, height: source_height, srcset: {} }

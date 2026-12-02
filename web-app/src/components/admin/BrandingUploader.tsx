@@ -18,7 +18,7 @@ const COPY: Record<BrandingAsset, { label: string; hint: string }> = {
   },
 };
 
-const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';
+const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,image/avif';
 
 interface BrandingUploaderProps {
   asset: BrandingAsset;

@@ -24,7 +24,7 @@ import type { Category, CategoryPayload } from "../../api/category";
 type CategoryRow = Category & { images: string[] };
 import CategoryDataGrid from "../../components/categories/CategoryDataGrid";
 import CategoryReorderList from "../../components/categories/CategoryReorderList";
-import { apiErrorMessage } from '../../utils/apiError';
+import { apiErrorMessage, apiErrorMessages } from '../../utils/apiError';
 import type { CategoryFormValues } from "../../components/categories/CategoryModal";
 
 // One object for the Add category form: a new object each render would reset what's typed.
@@ -68,8 +68,8 @@ export default function AdminCategories() {
       toast.success("Category created");
       return true;
     } catch (err: unknown) {
-      // One toast per validation problem (the API joins them with commas).
-      apiErrorMessage(err, "Validation failed").split(",").forEach((msg) => toast.error(msg.trim()));
+      // One toast per validation problem the API reports.
+      apiErrorMessages(err, "Validation failed").forEach((msg) => toast.error(msg));
       return false;
     }
   };
@@ -85,8 +85,8 @@ export default function AdminCategories() {
       toast.success("Category updated");
       return true;
     } catch (err: unknown) {
-      // One toast per validation problem (the API joins them with commas).
-      apiErrorMessage(err, "Validation failed").split(",").forEach((msg) => toast.error(msg.trim()));
+      // One toast per validation problem the API reports.
+      apiErrorMessages(err, "Validation failed").forEach((msg) => toast.error(msg));
       return false;
     }
   };
