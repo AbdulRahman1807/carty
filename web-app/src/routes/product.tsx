@@ -20,8 +20,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         throw redirect(`${getProductRoute(product.slug)}${url.search}`, 301);
     }
     // The first page of approved reviews is part of the page (and its rating is in the structured
-    // data), so search engines see what shoppers see; if they can't load, the page still shows.
-    const reviews = await apiGetOr<ReviewsPage | null>(request, `/products/${product.id}/reviews`, null);
+    // data), so search engines see what shoppers see. If they can't load, for any reason, the
+    // product page still shows without them.
+    const reviews = await apiGetOr<ReviewsPage | null>(request, `/products/${product.id}/reviews`, null).catch(() => null);
     return { product, reviews };
 }
 
