@@ -5,15 +5,8 @@ class Rack::Attack
     Rack::Attack.enabled = false
   end
 
-  # Configure cache backend (Redis for distributed multi-instance, Rails.cache for single-instance)
-  if ENV["REDIS_URL"].present?
-    Rack::Attack.cache.store = ActiveSupport::Cache::RedisCacheStore.new(url: ENV["REDIS_URL"])
-  elsif ENV["DISTRIBUTED_RATE_LIMITING_REQUIRED"] == "true" && Rails.env.production?
-    raise KeyError, "REDIS_URL environment variable is required when DISTRIBUTED_RATE_LIMITING_REQUIRED is enabled. " \
-                    "Distributed rate limiting requires a shared Redis cache store across containers."
-  else
-    Rack::Attack.cache.store = Rails.cache
-  end
+  # Counts live in Rails.cache: Solid Cache in production, shared by every container.
+  Rack::Attack.cache.store = Rails.cache
 
   # Helper to safely extract normalized email from JSON or Form request body
   def self.extract_email(req)

@@ -34,21 +34,9 @@ Rails.application.configure do
   # Set ACTIVE_STORAGE_SERVICE=amazon (see config/storage.yml) once S3 is provisioned.
   config.active_storage.service = ENV.fetch("ACTIVE_STORAGE_SERVICE", "local").to_sym
 
-  # Cache Store Configuration
-  if ENV["REDIS_URL"].present?
-    config.cache_store = :redis_cache_store, {
-      url: ENV["REDIS_URL"],
-      connect_timeout: 5,
-      read_timeout: 1,
-      write_timeout: 1,
-      reconnect_attempts: 1,
-      error_handler: ->(method:, exception:, **) {
-        Rails.logger.warn("[Cache Error] Redis #{method} failed: #{exception.message}")
-      },
-    }
-  else
-    config.cache_store = :file_store, Rails.root.join("tmp/cache")
-  end
+  # Rails.cache is Solid Cache, in the main database (config/cache.yml), so every container
+  # shares it: rate limits (Rack::Attack) count across all of them.
+  config.cache_store = :solid_cache_store
 
   # Trusted Proxies Configuration for ActionDispatch::RemoteIp
   if ENV["TRUSTED_PROXIES"].present?

@@ -226,33 +226,20 @@ Schedule daily encrypted backups via cron:
        *Effect:* Closes external ports 80 and 443, preventing any new HTTP requests, uploads, or API traffic from reaching the backend.
      - **Step B (Drain In-Flight Requests & Background Jobs):** Stop the backend application container with an explicit grace period:
        ```bash
-       docker compose -f docker-compose.prod.yml stop -t 30 backend
+       docker compose -f docker-compose.prod.yml stop -t 30 worker backend
        ```
-       *Exact In-Container Shutdown Sequence (Puma & Solid Queue):*
-       1. **Puma Signal Handling:** Docker sends `SIGTERM` to PID 1 (Puma). Puma traps `SIGTERM` and enters `do_graceful_stop`.
-       2. **Solid Queue Draining Phase:**
-          - Puma immediately executes its `on_stopped` callbacks, invoking `stop_solid_queue` in `lib/puma/plugin/solid_queue.rb`.
-          - Puma sends `Process.kill(:INT, solid_queue_pid)` to the forked Solid Queue supervisor child process and synchronously blocks in `Process.wait(solid_queue_pid)`.
-          - The supervisor intercepts `:INT`, ceases polling, and sends `SIGTERM` to each of its forked worker processes and dispatchers (`term_forks`).
-          - Solid Queue workers stop claiming new jobs and wait up to `SolidQueue.shutdown_timeout` (defaults to 5 seconds) for their active thread pools to finish executing claimed jobs.
-          - *If workers finish within 5s:* Workers exit with code 0, the supervisor reaps them, and the supervisor exits with code 0.
-          - *If a job exceeds 5s:* The supervisor's wait timer expires (`shutdown_timeout_exceeded`). The supervisor immediately sends `SIGQUIT` (`quit_forks`), causing workers to abort immediately via `exit!`. The supervisor reaps the aborted workers, records their in-flight jobs as failed (`ProcessExitError`), and the supervisor exits with code 0.
-       3. **Puma HTTP Draining Phase:**
-          - Puma unblocks from `Process.wait(solid_queue_pid)`.
-          - Puma closes its TCP listening socket (`@binder.close`) to prevent any further HTTP connections from being accepted.
-          - Puma begins draining its thread pool (`@thread_pool.shutdown`), waiting for active request threads to finish serving and return responses.
-       4. **Docker Container Stop Timeout (30s):**
-          - The backend service configures `stop_grace_period: 30s` in Compose, matched by `stop -t 30`.
-          - If Puma's request threads complete within this 30-second window, Puma terminates normally and the container exits with code 0.
-          - *If requests exceed 30 seconds:* Docker forcibly sends `SIGKILL` to all processes in the container (exit code 137).
+       *Shutdown sequence:*
+       1. **Worker (Solid Queue):** Docker sends `SIGTERM` to `bin/jobs`. The supervisor stops claiming jobs and waits up to `SolidQueue.shutdown_timeout` (5 seconds by default) for running jobs to finish. Jobs still running after that are stopped and recorded as failed, to be retried.
+       2. **Backend (Puma):** Docker sends `SIGTERM` to Puma. Puma stops accepting connections and finishes the requests in progress.
+       3. **Timeout:** both services set `stop_grace_period: 30s`, matched by `stop -t 30`. A process still running after 30 seconds is killed (`SIGKILL`, exit code 137).
      - **Step C (Verify Clean Quiescent Exit Before Backup):** Check the container exit status:
        ```bash
-       docker compose -f docker-compose.prod.yml ps -a backend
+       docker compose -f docker-compose.prod.yml ps -a worker backend
        ```
        - **What `Exited (0)` Proves vs. What It Does NOT Prove:**
          - `Exited (0)` proves that the container was not forcibly killed by Docker's 30-second timeout (`SIGKILL`).
-         - However, `Exited (0)` **does NOT alone guarantee that all background jobs finished cleanly**: because Solid Queue's supervisor reaps aborted worker child processes internally if they exceed the 5-second worker timeout, Puma still exits with code 0 even if a long-running job was aborted mid-flight by Solid Queue!
-         - *Verification Precondition:* To claim strict consistency, verify both that `backend` reports `Exited (0)` and that `docker compose -f docker-compose.prod.yml logs backend` contains no `shutdown_timeout_exceeded` or worker abort messages.
+         - However, `Exited (0)` **does NOT alone guarantee that all background jobs finished cleanly**: Solid Queue's supervisor stops jobs that run past its 5-second shutdown timeout and still exits with code 0.
+         - *Verification Precondition:* To claim strict consistency, verify both that `worker` and `backend` report `Exited (0)` and that `docker compose -f docker-compose.prod.yml logs worker` contains no `shutdown_timeout_exceeded` or worker abort messages.
        - **Active Storage Upload Failures & Filesystem/Database Divergence:**
          - PostgreSQL transaction rollback protects uncommitted database records, **not filesystem writes**.
          - If an upload is in flight during shutdown or forced termination:
@@ -275,7 +262,7 @@ Schedule daily encrypted backups via cron:
        ```bash
        docker compose -f docker-compose.prod.yml up -d
        ```
-       *Effect:* Restarts `backend`, `storefront` and `frontend`, returning the storefront to service.
+       *Effect:* Restarts `backend`, `worker`, `storefront` and `frontend`, returning the storefront to service.
      - **Step F (Recovery Steps if Backup Fails While Stopped):**
        If the backup command fails partway through (e.g., storage I/O error or offsite transfer failure):
        1. The automatic exit trap in `db_backup_restore.sh` immediately deletes all temporary `.staging_*` files and terminates exporter sessions.
@@ -367,15 +354,15 @@ When bug fixes or new reusable features are merged into the core Carty repositor
 
 - **PostgreSQL Connection Capacity:** The production database image (`pgvector/pgvector:pg15`) defaults to `max_connections = 100` with `superuser_reserved_connections = 3`, providing **97 connections** for application clients.
 - **Process Model & Concurrency:**
-  - **Puma Web Server:** Uses `RAILS_MAX_THREADS` threads (defaults to 5 in production Compose, 3 in development).
-  - **Solid Queue Background Workers:** In single-container production (`SOLID_QUEUE_IN_PUMA=true`), Puma forks a dedicated Solid Queue supervisor child process executing 3 worker threads, 1 dispatcher, and 1 polling/heartbeat loop.
+  - **Puma Web Server (`backend` container):** Uses `RAILS_MAX_THREADS` threads (defaults to 5 in production Compose, 3 in development).
+  - **Solid Queue (`worker` container):** `bin/jobs` runs the Solid Queue supervisor with 3 worker threads, 1 dispatcher, and its heartbeat.
 - **Active Record Pool Resolution:**
   Each process (web and worker) maintains an independent Active Record connection pool configured in `config/database.yml`:
   1. `DB_POOL`: Explicit override. Strictly validated; empty, whitespace-only, non-numeric, zero, or negative values abort startup with an `ArgumentError`.
   2. `RAILS_DB_POOL`: Alternate explicit override, evaluated if `DB_POOL` is unset. Strictly validated with the same rules.
   3. `max(RAILS_MAX_THREADS, 5)`: Default fallback when neither override is set. Provides a baseline floor of 5 connections tailored to the default Solid Queue topology.
 - **Environment-Variable Scope in Production:**
-  `DB_POOL` in `docker-compose.prod.yml` is injected at the backend service/container level. Because Puma (web) and Solid Queue (workers) run within that same container environment (`SOLID_QUEUE_IN_PUMA=true`), the `DB_POOL` override is **shared** across both processes. Setting `DB_POOL=8` allocates an 8-connection pool for Puma and an 8-connection pool for Solid Queue (up to 16 container connections). There is no independent per-process configuration in this single-container setup; if independent pool sizing is required, worker processes must be decoupled into separate container services.
+  `backend` and `worker` share one set of settings (`x-backend-environment` in `docker-compose.prod.yml`), so a `DB_POOL` override applies to each of them: `DB_POOL=8` gives Puma an 8-connection pool and Solid Queue another 8 (up to 16 connections). To size them separately, override `DB_POOL` in that service's own `environment`.
 - **Pool Floor Scope & Background Worker Concurrency:**
   - In `config/queue.yml`, Solid Queue configures 3 worker threads and 1 dispatcher. Active Record connections are checked out dynamically during active query/transaction execution and returned when idle. In peak concurrent bursts (all 3 worker threads actively querying while the dispatcher polls and supervisor writes liveness), up to 4–5 connections may be checked out simultaneously.
   - The pool floor of 5 is a **configuration default tailored to the baseline topology**, NOT a universal guarantee against connection starvation.
@@ -384,7 +371,7 @@ When bug fixes or new reusable features are merged into the core Carty repositor
   $$\text{Total Connections} = (\text{Replicas} \times \text{Pool}_{\text{web}}) + (\text{Replicas} \times \text{Pool}_{\text{worker}}) + \text{Operational/Admin Reserve}$$
   - **Single-Container Baseline ($R = 1$):** $(1 \times 5) + (1 \times 5) + 6 = 16 \text{ connections}$ ($81$ connections of headroom remaining, $16.5\%$ of non-superuser capacity utilized).
   - **Illustrative Scaling Calculation:** Under the strict theoretical assumptions of:
-    1. Exactly 1 Puma process (`Pool_web = 5`) and 1 Solid Queue worker process (`Pool_worker = 5`) per backend container replica;
+    1. Exactly 1 Puma process (`Pool_web = 5`) per `backend` replica and 1 Solid Queue worker process (`Pool_worker = 5`) per `worker` replica;
     2. Zero additional application processes, consoles, or background jobs;
     3. Exactly 6 connections actively utilized for operational tasks (migrations, backups);
     4. Standard default PostgreSQL `max_connections = 100` (97 usable for non-superusers);

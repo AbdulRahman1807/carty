@@ -179,29 +179,6 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     assert_equal "unpaid", order.payment_status
   end
 
-  test "Requirement 8 & FIX 4: DISTRIBUTED_RATE_LIMITING_REQUIRED raises KeyError in production without REDIS_URL" do
-    orig_redis = ENV["REDIS_URL"]
-    orig_req = ENV["DISTRIBUTED_RATE_LIMITING_REQUIRED"]
-
-    begin
-      ENV.delete("REDIS_URL")
-      ENV["DISTRIBUTED_RATE_LIMITING_REQUIRED"] = "true"
-
-      Rails.stub(:env, ActiveSupport::StringInquirer.new("production")) do
-        assert_raises(KeyError) do
-          if ENV["REDIS_URL"].present?
-            ActiveSupport::Cache::RedisCacheStore.new(url: ENV["REDIS_URL"])
-          elsif ENV["DISTRIBUTED_RATE_LIMITING_REQUIRED"] == "true" && Rails.env.production?
-            raise KeyError, "REDIS_URL environment variable is required when DISTRIBUTED_RATE_LIMITING_REQUIRED is enabled."
-          end
-        end
-      end
-    ensure
-      ENV["REDIS_URL"] = orig_redis if orig_redis
-      ENV["DISTRIBUTED_RATE_LIMITING_REQUIRED"] = orig_req if orig_req
-    end
-  end
-
   test "Requirement 9 & FIX 5: rate limiting tracks actual client IP behind proxy and rejects spoofed headers" do
     limit = 5
     proxy_ip = "172.18.0.2" # Docker internal proxy IP
