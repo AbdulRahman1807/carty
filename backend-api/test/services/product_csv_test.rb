@@ -161,6 +161,37 @@ class ProductCsvTest < ActiveSupport::TestCase
     assert_match(/Hsn code must be 4 to 8 digits/, result.errors.map(&:message).join)
   end
 
+  test "MRP: exported and imported back, set, cleared by a blank cell, kept when the column is left out" do
+    variant = @tee.variants.first
+    variant.update!(mrp: BigDecimal("39.99"))
+    rows = CSV.parse(ProductCsv::Exporter.new(@store).to_csv.delete_prefix(ProductCsv::BOM), headers: true)
+    assert_equal "39.99", rows.find { |row| row["Variant SKU"] == variant.sku }["Variant MRP"]
+
+    with_mrp = ->(value) { csv_file([{ "Handle" => "classic-tee", "Variant SKU" => variant.sku, "Variant MRP" => value }], headers: ["Handle", "Variant SKU", "Variant MRP"]) }
+
+    assert importer(with_mrp.call("₹1,000")).import!.ok?
+    assert_equal BigDecimal("1000"), variant.reload.mrp
+
+    assert importer(csv_file([{ "Handle" => "classic-tee", "Variant SKU" => variant.sku, "Variant stock" => "3" }],
+                             headers: ["Handle", "Variant SKU", "Variant stock"])).import!.ok?
+    assert_equal BigDecimal("1000"), variant.reload.mrp, "a file without the column leaves it"
+
+    assert importer(with_mrp.call("")).import!.ok?
+    assert_nil variant.reload.mrp
+  end
+
+  test "MRP: a bad value, or a price above the MRP, is an error on its row" do
+    sku = @tee.variants.first.sku
+    file = csv_file([{ "Handle" => "classic-tee", "Variant SKU" => sku, "Variant MRP" => "abc" }], headers: ["Handle", "Variant SKU", "Variant MRP"])
+    assert_equal [[2, "Variant MRP \"abc\" isn't a price. Write it like 1499 or 1499.50, or leave it empty."]], messages(importer(file).preview)
+
+    file = csv_file([{ "Handle" => "classic-tee", "Variant SKU" => sku, "Variant price" => "50", "Variant MRP" => "40" }],
+                    headers: ["Handle", "Variant SKU", "Variant price", "Variant MRP"])
+    result = importer(file).preview
+    assert_equal [2], result.errors.map(&:row)
+    assert_match(/price can't be more than the MRP/, result.errors.first.message)
+  end
+
   test "a blank price or stock on a known variant is an error, not a zero" do
     file = csv_file([{ "Handle" => "classic-tee", "Variant SKU" => "TEE-M", "Variant price" => "", "Variant stock" => " " }],
                     headers: ["Handle", "Variant SKU", "Variant price", "Variant stock"])

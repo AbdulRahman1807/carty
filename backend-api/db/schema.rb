@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_02_235000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_03_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -525,10 +525,12 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_235000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "name", null: false
+    t.decimal "mrp", precision: 10, scale: 2
     t.index ["is_active", "price"], name: "index_product_variants_on_is_active_and_price"
     t.index ["is_active", "stock"], name: "index_product_variants_on_is_active_and_stock"
     t.index ["product_id"], name: "index_product_variants_on_product_id"
     t.index ["sku"], name: "index_product_variants_on_sku", unique: true
+    t.check_constraint "mrp IS NULL OR mrp >= price", name: "check_product_variants_price_within_mrp"
     t.check_constraint "price >= 0::numeric", name: "check_product_variants_price_non_negative"
     t.check_constraint "stock >= 0", name: "check_product_variants_stock_non_negative"
   end

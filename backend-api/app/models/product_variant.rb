@@ -7,6 +7,9 @@ class ProductVariant < ApplicationRecord
   validates :price, presence: true, unless: :marked_for_destruction?
   validates :price, numericality: { greater_than_or_equal_to: 0 },
           if: -> { price.present? && !marked_for_destruction? }
+  # The printed MRP (inclusive of all taxes), optional; the price can't be above it.
+  validates :mrp, numericality: { greater_than: 0 }, allow_nil: true, unless: :marked_for_destruction?
+  validate :price_within_mrp, unless: :marked_for_destruction?
   validates :stock, presence: true, unless: :marked_for_destruction?
   validates :stock, numericality: { only_integer: true, greater_than_or_equal_to: 0 },
           if: -> { stock.present? && !marked_for_destruction? }
@@ -15,6 +18,12 @@ class ProductVariant < ApplicationRecord
   after_commit :sync_parent_product_embedding, on: [:create, :update, :destroy]
 
   private
+
+  def price_within_mrp
+    return if mrp.nil? || price.nil? || price <= mrp
+
+    errors.add(:price, "can't be more than the MRP (#{Inr.format(mrp)})")
+  end
 
   # Active variants' names are part of the product's search terms.
   def refresh_product_search_terms

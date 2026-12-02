@@ -17,12 +17,13 @@ module ProductCsv
   VARIANT_NAME = "Variant name"
   VARIANT_SKU = "Variant SKU"
   VARIANT_PRICE = "Variant price"
+  VARIANT_MRP = "Variant MRP"
   VARIANT_STOCK = "Variant stock"
   VARIANT_ACTIVE = "Variant active"
   IMAGE_LINKS = "Image links"
 
   HEADERS = [HANDLE, TITLE, DESCRIPTION, CATEGORY, STATUS, GST_RATE, HSN_CODE, VARIANT_NAME, VARIANT_SKU,
-             VARIANT_PRICE, VARIANT_STOCK, VARIANT_ACTIVE, IMAGE_LINKS,].freeze
+             VARIANT_PRICE, VARIANT_MRP, VARIANT_STOCK, VARIANT_ACTIVE, IMAGE_LINKS,].freeze
   # Image links are exported for reference; images are added in the admin, not imported.
   IMPORTED_HEADERS = (HEADERS - [IMAGE_LINKS]).freeze
 

@@ -55,7 +55,7 @@ module Api
       end
 
       def variant_params
-        params.expect(variant: [:name, :price, :stock])
+        params.expect(variant: [:name, :price, :mrp, :stock])
       end
     end
   end
