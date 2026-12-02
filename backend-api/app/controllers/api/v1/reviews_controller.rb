@@ -8,7 +8,11 @@ module Api
       include Authorization
       include ResponseRenderingConcern
 
-      allow_unauthenticated_access only: [:index]
+      allow_unauthenticated_access only: [:index, :eligibility]
+      # Why a customer can't review (ReviewEligibilityService) and the status code that goes with it.
+      ELIGIBILITY_STATUS = Hash.new(:forbidden).merge(not_signed_in: :unauthorized, already_reviewed: :unprocessable_entity).freeze
+      MODERATION_ACTIONS = { "approved" => "review.approved", "rejected" => "review.rejected", "pending" => "review.reopened" }.freeze
+
       before_action :set_product, if: -> { params[:product_id].present? }
 
       # GET /api/v1/products/:product_id/reviews (Public approved list + aggregates)
@@ -41,7 +45,8 @@ module Api
             return render_error("common.forbidden", "Store team access required", :forbidden)
           end
 
-          scope = Review.where(org_id: current_user.org_id).recent
+          store_reviews = Review.where(org_id: current_user.org_id)
+          scope = store_reviews.includes(:product, :user).recent
           scope = scope.where(status: params[:status]) if params[:status].present?
 
           reviews = paginate(scope)
@@ -54,6 +59,8 @@ module Api
                 per_page: reviews.per_page,
                 total_pages: reviews.total_pages,
                 total_count: reviews.total_entries,
+                # What each tab holds, and how many wait for the team.
+                status_counts: Review::STATUSES.index_with { |status| store_reviews.where(status: status).count },
               },
             }
           )
@@ -74,33 +81,37 @@ module Api
         end
       end
 
+      # GET /api/v1/products/:product_id/reviews/eligibility
+      # What the review form needs: whether this shopper can review the product (and if not,
+      # why), and their own review if they've written one. Public, so a signed-out shopper
+      # is told to sign in.
+      def eligibility
+        result = ReviewEligibilityService.check(user: current_user, product: @product)
+        own = current_user && !current_user.guest? ? @product.reviews.find_by(user_id: current_user.id) : nil
+
+        render_success(
+          {
+            can_review: result.allowed?,
+            reason: result.reason,
+            message: result.reason && ReviewEligibilityService::MESSAGES.fetch(result.reason),
+            review: own && ReviewBlueprint.render_as_json(own),
+          }
+        )
+      end
+
       # POST /api/v1/products/:product_id/reviews
+      # Only a customer who has received the product, once each; it waits for the team.
       def create
-        unless current_user
-          return render_error("common.unauthorized", "Authentication required to review", :unauthorized)
+        result = ReviewEligibilityService.check(user: current_user, product: @product)
+        unless result.allowed?
+          return render_error("reviews.already_reviewed", ReviewEligibilityService::MESSAGES.fetch(result.reason),
+                              ELIGIBILITY_STATUS[result.reason])
         end
-
-        if current_user.respond_to?(:guest?) && current_user.guest?
-          return render_error("common.forbidden", "Guest checkout accounts cannot submit reviews", :forbidden)
-        end
-
-        # Store scope check: product must belong to user's organization
-        unless current_user.store_team? || current_user.org_id == @product.org_id
-          return render_error("common.forbidden", "Cross-store review creation not allowed", :forbidden)
-        end
-
-        # Duplicate review check
-        if @product.reviews.exists?(user_id: current_user.id)
-          return render_error("reviews.already_reviewed", "You have already reviewed this product", :unprocessable_entity)
-        end
-
-        # Authoritatively derive verified purchase status from completed orders
-        is_verified = ReviewEligibilityService.verified_purchase?(user: current_user, product: @product)
 
         @review = @product.reviews.build(review_params)
         @review.user = current_user
         @review.org_id = @product.org_id
-        @review.is_verified_purchase = is_verified # new reviews wait for moderation (Review's initial state)
+        @review.is_verified_purchase = true # received it, as checked above; new reviews wait for moderation
 
         if @review.save
           render_success(
@@ -123,9 +134,10 @@ module Api
           return render_error("common.forbidden", "Not authorized to modify this review", :forbidden)
         end
 
-        # A customer's edit sends the review back for moderation.
+        # An edit sends the review back for moderation, and says it was edited once published.
         @review.assign_attributes(review_params)
-        @review.resubmit unless current_user.store_team?
+        @review.edited_at = Time.current if @review.rating_changed? || @review.title_changed? || @review.body_changed?
+        @review.resubmit
 
         if @review.save
           render_success(ReviewBlueprint.render_as_json(@review), "reviews.updated")
@@ -140,7 +152,7 @@ module Api
         return render_error("common.not_found", "Review not found", :not_found) unless @review
 
         unless can_modify?(@review)
-          return render_error("common.forbidden", "Not authorized to delete this review", :forbidden)
+          return render_error("common.forbidden", "Only the author can delete a review. The team rejects a review instead.", :forbidden)
         end
 
         @review.destroy
@@ -161,11 +173,16 @@ module Api
           return render_error("reviews.invalid_status", "Status must be pending, approved, or rejected", :unprocessable_entity)
         end
 
-        if review.moderate!(new_status, current_user, params[:moderation_note])
-          render_success(
-            ReviewBlueprint.render_as_json(review, view: :admin),
-            "reviews.moderated"
-          )
+        saved = Review.transaction do
+          raise ActiveRecord::Rollback unless review.moderate!(new_status, current_user, params[:moderation_note], reason: params[:rejection_reason].to_s.strip)
+
+          ActivityEvent.record!(action: MODERATION_ACTIONS.fetch(new_status), actor: current_user, subject: review, store: current_user.organization,
+                                metadata: { rating: review.rating, reason: review.rejection_reason }.compact)
+          true
+        end
+
+        if saved
+          render_success(ReviewBlueprint.render_as_json(review, view: :admin), "reviews.moderated")
         else
           handle_response(review)
         end
@@ -175,6 +192,7 @@ module Api
 
       def set_product
         @product = Product.find_by(id: params[:product_id])
+        @product = nil unless @product&.status == "active" || current_user&.store_team?
         return render_error("common.not_found", "Product not found", :not_found) unless @product
 
         target_org = Current.store || current_user&.organization
@@ -191,11 +209,10 @@ module Api
         end
       end
 
+      # Only the author edits or deletes a review. The team never changes a review's text: it
+      # approves or rejects it (IS 19000:2022).
       def can_modify?(review)
-        return false unless current_user
-        return true if current_user.store_team? && review.org_id == current_user.org_id
-
-        review.user_id == current_user.id
+        current_user.present? && review.user_id == current_user.id
       end
 
       def review_params

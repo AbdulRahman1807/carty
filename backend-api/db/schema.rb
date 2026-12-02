@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_01_120000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_02_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -645,6 +645,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_01_120000) do
     t.text "moderation_note"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "rejection_reason"
+    t.datetime "edited_at"
     t.index ["moderated_by_id"], name: "index_reviews_on_moderated_by_id"
     t.index ["org_id", "status"], name: "index_reviews_on_org_id_and_status"
     t.index ["product_id", "status"], name: "index_reviews_on_product_id_and_status"

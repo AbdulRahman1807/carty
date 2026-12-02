@@ -2,7 +2,8 @@ import { redirect, useLoaderData } from 'react-router';
 import type { Route } from './+types/product';
 import ProductDetail from '../pages/ProductDetail';
 import type { Product } from '../types/product';
-import { apiGetOrNotFound } from '../lib/api.server';
+import { apiGetOr, apiGetOrNotFound } from '../lib/api.server';
+import type { ReviewsPage } from '../api/reviews';
 import { privatePageMeta, breadcrumbJsonLd, pageMeta, plainText, pricesInPaise, productJsonLd, productShareImage } from '../lib/seo';
 import { siteFromMatches } from '../lib/site';
 import { getCategoryRoute, getProductRoute } from '../config/routes.constants';
@@ -18,7 +19,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         const url = new URL(request.url);
         throw redirect(`${getProductRoute(product.slug)}${url.search}`, 301);
     }
-    return { product };
+    // The first page of approved reviews is part of the page (and its rating is in the structured
+    // data), so search engines see what shoppers see; if they can't load, the page still shows.
+    const reviews = await apiGetOr<ReviewsPage | null>(request, `/products/${product.id}/reviews`, null);
+    return { product, reviews };
 }
 
 export const meta: Route.MetaFunction = ({ data, matches }) => {
@@ -49,7 +53,7 @@ export const meta: Route.MetaFunction = ({ data, matches }) => {
 export { default as ErrorBoundary } from '../components/RouteErrorBoundary';
 
 export default function ProductRoute() {
-    const { product } = useLoaderData<typeof loader>();
+    const { product, reviews } = useLoaderData<typeof loader>();
     // Keyed so moving between products starts fresh (selected variant, gallery position).
-    return <ProductDetail key={product.id} product={product} />;
+    return <ProductDetail key={product.id} product={product} reviews={reviews} />;
 }

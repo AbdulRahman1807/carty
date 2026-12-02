@@ -242,8 +242,7 @@ class ProductSearchQuery
 
     else
       # Default: newest with deterministic tie-breaker
-      # Note: 'rating' and 'popularity' are safely handled by falling back to newest
-      # because Carty does not yet have a reviews table or view/analytics counter.
+      # Note: 'rating' and 'popularity' fall back to newest; sorting by rating is not offered yet.
       scope.order(Arel.sql("products.created_at DESC, products.id DESC"))
     end
   end

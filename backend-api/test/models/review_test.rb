@@ -37,14 +37,28 @@ class ReviewTest < ActiveSupport::TestCase
   end
 
   test "validates status inclusion in allowed statuses" do
-    %w[pending approved rejected].each do |st|
+    %w[pending approved].each do |st|
       r = Review.new(product: @product, user: @user, rating: 4, body: "Good", status: st)
       assert r.valid?
     end
+    assert Review.new(product: @product, user: @user, rating: 4, body: "Good", status: "rejected", rejection_reason: "spam_or_fake").valid?
 
     r_inv = Review.new(product: @product, user: @user, rating: 4, body: "Good", status: "published")
     assert_not r_inv.valid?
     assert_includes r_inv.errors[:status], "is not included in the list"
+  end
+
+  test "a rejection has one of the listed reasons, and other states have none" do
+    review = Review.new(product: @product, user: @user, rating: 3, body: "Okay", status: "rejected")
+    assert_not review.valid?
+    review.rejection_reason = "too negative"
+    assert_not review.valid?
+    assert_equal %w[spam_or_fake abusive off_topic personal_information other], Review::REJECTION_REASONS
+    Review::REJECTION_REASONS.each { |reason| assert Review.new(product: @product, user: @user, rating: 3, body: "Okay", status: "rejected", rejection_reason: reason).valid? }
+
+    approved = Review.new(product: @product, user: @user, rating: 3, body: "Okay", status: "approved", rejection_reason: "abusive")
+    assert approved.valid?
+    assert_nil approved.rejection_reason, "only a rejection keeps a reason"
   end
 
   test "validates body presence and length" do
@@ -131,7 +145,7 @@ class ReviewTest < ActiveSupport::TestCase
     assert_equal 4.5, @product.average_rating.to_f
 
     # Rejecting review1 drops it from aggregates
-    review.moderate!("rejected", @admin)
+    review.moderate!("rejected", @admin, reason: "off_topic")
     assert_equal 1, @product.reload.reviews_count
     assert_equal 5.0, @product.average_rating.to_f
 

@@ -33,7 +33,7 @@ class ProductRatingServiceTest < ActiveSupport::TestCase
     u_4 = User.create!(email_address: "reviewer4@example.com", password: "password123", role: "customer", organization: @org)
     u_5 = User.create!(email_address: "reviewer5@example.com", password: "password123", role: "customer", organization: @org)
     Review.create!(product: @product, user: u_4, rating: 1, body: "Pending", status: "pending")
-    Review.create!(product: @product, user: u_5, rating: 1, body: "Spam", status: "rejected")
+    Review.create!(product: @product, user: u_5, rating: 1, body: "Spam", status: "rejected", rejection_reason: "spam_or_fake")
 
     aggregates = ProductRatingService.aggregates_for(@product)
 

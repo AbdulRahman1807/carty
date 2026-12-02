@@ -10,11 +10,12 @@ import ResponsiveImage from './ui/ResponsiveImage';
 import { firstImage, thumbnailUrl } from '../utils/images';
 import { formatMoney } from '../lib/money';
 import { cardOffer } from '../lib/productVariants';
+import StarRating from './reviews/StarRating';
 import type { Product } from '../types/product';
 import { apiErrorMessage } from '../utils/apiError';
 
 interface ProductCardProps {
-  product: Pick<Product, 'id' | 'slug' | 'name' | 'price' | 'variants' | 'category' | 'images' | 'image_url'>;
+  product: Pick<Product, 'id' | 'slug' | 'name' | 'price' | 'variants' | 'category' | 'images' | 'image_url' | 'reviews_count' | 'average_rating'>;
 }
 
 /**
@@ -224,6 +225,12 @@ export default function ProductCard({ product }: ProductCardProps) {
                          line-clamp-2 min-h-[2.6rem] leading-snug">
             {name}
           </h3>
+          {!!product.reviews_count && Number(product.average_rating) > 0 && (
+            <span className="mt-1.5 flex items-center gap-1.5 text-xs text-gray-500">
+              <StarRating value={Number(product.average_rating)} size={13} />
+              <span>({product.reviews_count})</span>
+            </span>
+          )}
         </Link>
 
         <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2">

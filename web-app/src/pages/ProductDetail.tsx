@@ -16,18 +16,23 @@ import ResponsiveImage from '../components/ui/ResponsiveImage';
 import { ResponsiveImageData, thumbnailUrl, toImageData } from '../utils/images';
 import { formatMoney, toPaise } from '../lib/money';
 import { apiErrorMessage } from '../utils/apiError';
+import ProductReviews from '../components/reviews/ProductReviews';
+import StarRating from '../components/reviews/StarRating';
+import type { ReviewsPage } from '../api/reviews';
 
 const NO_IMAGE = 'https://placehold.co/600x600?text=No+Image';
 
 interface ProductDetailProps {
   /** Loaded on the server by the product route (routes/product.tsx). */
   product: Product;
+  /** The first page of approved reviews, loaded with the product; null if it couldn't be. */
+  reviews: ReviewsPage | null;
 }
 
 const cheapestVariant = (product: Product): ProductVariant | null =>
   [...(product.variants ?? [])].sort((a, b) => toPaise(a.price) - toPaise(b.price))[0] ?? null;
 
-export default function ProductDetail({ product }: ProductDetailProps) {
+export default function ProductDetail({ product, reviews }: ProductDetailProps) {
   const id = String(product.id);
   const navigate = useNavigate();
   const { addToCart, isLoading: isCartLoading } = useCart();
@@ -224,6 +229,14 @@ export default function ProductDetail({ product }: ProductDetailProps) {
               {product.name}
             </h2>
 
+            {!!product.reviews_count && Number(product.average_rating) > 0 && (
+              <a href="#reviews" className="mb-4 inline-flex items-center gap-2 self-start text-sm text-gray-600 hover:text-indigo-600">
+                <StarRating value={Number(product.average_rating)} />
+                <span className="font-semibold">{Number(product.average_rating).toFixed(1)}</span>
+                <span>({product.reviews_count} {product.reviews_count === 1 ? 'review' : 'reviews'})</span>
+              </a>
+            )}
+
             {/* Price */}
             <div className="flex items-baseline gap-3 mb-5">
               <span className="text-2xl sm:text-3xl font-bold text-indigo-600">
@@ -350,6 +363,8 @@ export default function ProductDetail({ product }: ProductDetailProps) {
             </div>
           </div>
         </div>
+
+        <ProductReviews productId={product.id} initial={reviews} />
       </div>
     </div>
   );

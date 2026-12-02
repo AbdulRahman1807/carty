@@ -117,6 +117,7 @@ Rails.application.routes.draw do
         resources :reviews, only: [:index, :create, :update, :destroy] do
           collection do
             get :my_review
+            get :eligibility
           end
         end
       end

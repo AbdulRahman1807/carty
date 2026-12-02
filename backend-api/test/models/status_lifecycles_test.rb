@@ -149,7 +149,8 @@ class StatusLifecyclesTest < ActiveSupport::TestCase
 
     assert review.moderate!("approved", users(:staff), "Fine")
     assert_equal ["approved", users(:staff)], [review.reload.status, review.moderated_by]
-    assert review.moderate!("rejected", users(:staff))
+    assert_equal false, review.moderate!("rejected", users(:staff)), "a rejection needs a reason"
+    assert review.moderate!("rejected", users(:staff), reason: "abusive")
     assert_equal false, review.moderate!("deleted", users(:staff))
 
     review.resubmit!

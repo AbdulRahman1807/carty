@@ -1,7 +1,8 @@
 import { Link, useLocation } from 'react-router';
-import { LayoutDashboard, Package, ShoppingBag, Users, ChevronLeft, ChevronRight, Tags, Settings, Layers, Store, TicketPercent } from 'lucide-react';
+import { LayoutDashboard, Package, ShoppingBag, Users, ChevronLeft, ChevronRight, Tags, Settings, Layers, Store, TicketPercent, Star } from 'lucide-react';
 import { ROUTES, ADMIN_NAV_ITEMS } from '../../config/routes.constants';
 import { useAuth } from '../../contexts/useAuth';
+import { usePendingReviewCount } from '../../hooks/useReviews';
 
 interface AdminSidebarProps {
     isCollapsed: boolean;
@@ -18,12 +19,16 @@ const iconMap = {
     Layers,
     TicketPercent,
     Store,
+    Star,
 };
 
 export default function AdminSidebar({ isCollapsed, onToggle }: AdminSidebarProps) {
     const location = useLocation();
     const { isOwner } = useAuth();
     const navItems = ADMIN_NAV_ITEMS.filter((item) => isOwner || !item.ownerOnly);
+    // Reviews waiting for the team, shown on its link so they aren't forgotten.
+    const { data: pendingReviews = 0 } = usePendingReviewCount();
+    const badgeFor = (path: string) => (path === ROUTES.ADMIN_REVIEWS ? pendingReviews : 0);
 
     return (
         <>
@@ -71,6 +76,11 @@ export default function AdminSidebar({ isCollapsed, onToggle }: AdminSidebarProp
                             >
                                 <Icon className="w-5 h-5 flex-shrink-0" />
                                 {!isCollapsed && <span className="font-medium">{item.label}</span>}
+                                {!isCollapsed && badgeFor(item.path) > 0 && (
+                                    <span className="ml-auto rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white" aria-label={`${badgeFor(item.path)} waiting`}>
+                                        {badgeFor(item.path)}
+                                    </span>
+                                )}
                             </Link>
                         );
                     })}
@@ -118,6 +128,11 @@ export default function AdminSidebar({ isCollapsed, onToggle }: AdminSidebarProp
                             >
                                 <Icon className="w-3.5 h-3.5 flex-shrink-0" />
                                 <span>{item.label}</span>
+                                {badgeFor(item.path) > 0 && (
+                                    <span className="rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white" aria-label={`${badgeFor(item.path)} waiting`}>
+                                        {badgeFor(item.path)}
+                                    </span>
+                                )}
                             </Link>
                         );
                     })}

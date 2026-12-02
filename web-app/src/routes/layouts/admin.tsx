@@ -29,6 +29,7 @@ const TITLES: Record<string, string> = {
     '/admin/coupons': 'Coupons',
     '/admin/online-store': 'Online store',
     '/admin/orders': 'Orders',
+    '/admin/reviews': 'Reviews',
     '/admin/customers': 'Customers',
 };
 
