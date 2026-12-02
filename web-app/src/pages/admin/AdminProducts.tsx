@@ -23,7 +23,7 @@ import { productToFormValues, type ProductFormValues } from "../../components/pr
 import type { Product } from "../../types/product";
 import type { ProductPayload } from "../../services/productService";
 import { ProductCsvAPI } from "../../api/productCsv";
-import { apiErrorMessage } from "../../utils/apiError";
+import { apiErrorMessage, apiErrorMessages } from "../../utils/apiError";
 import { saveBlob } from "../../utils/download";
 import { LOW_STOCK_THRESHOLD } from "../../constants";
 
@@ -67,9 +67,9 @@ export default function AdminProducts() {
   const [isExporting, setIsExporting] = useState(false);
   const viewProductValues = useMemo(() => (viewProduct ? productToFormValues(viewProduct) : null), [viewProduct]);
 
-  // The API reports every validation problem in one comma-separated message: one toast each.
+  // One toast per validation problem the API reports.
   const toastEach = (err: unknown, fallback: string) =>
-    apiErrorMessage(err, fallback).split(",").forEach((msg) => toast.error(msg.trim()));
+    apiErrorMessages(err, fallback).forEach((msg) => toast.error(msg));
 
   // The form stays open until these resolve true, and closes itself then.
   const handleCreate = async (payload: ProductPayload) => {

@@ -34,6 +34,7 @@ class ImageUpload
     "image/jpeg" => { format: "jpg", saver: { quality: 90, strip: true, interlace: true } },
     "image/png" => { format: "png", saver: { compression: 9, strip: true } },
     "image/webp" => { format: "webp", saver: { quality: 90, strip: true } },
+    "image/avif" => { format: "avif", saver: { quality: 80, strip: true } },
   }.freeze
 
   def self.normalize(upload)

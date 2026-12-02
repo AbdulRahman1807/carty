@@ -4,7 +4,7 @@ require "vips"
 
 # Real image files for upload tests, generated with libvips so no binary fixtures are needed.
 module TestImages
-  # A solid-colour image of the given size and format (:jpeg, :png, :webp, :gif).
+  # A solid-colour image of the given size and format (:jpeg, :png, :webp, :gif, :avif).
   # orientation: an EXIF orientation tag (6 = "rotate 90° clockwise to display").
   # camera: an EXIF camera make, to check metadata is stripped.
   def generated_image_bytes(width, height, format: :jpeg, orientation: nil, camera: nil, alpha: false)
@@ -18,16 +18,17 @@ module TestImages
     when :png then image.pngsave_buffer
     when :webp then image.webpsave_buffer
     when :gif then image.gifsave_buffer
+    when :avif then image.heifsave_buffer(compression: "av1", Q: 60)
     end
   end
 
   def generated_image_upload(width, height, format: :jpeg, filename: nil, **options)
-    extension = { jpeg: "jpg", png: "png", webp: "webp", gif: "gif" }.fetch(format)
+    extension = { jpeg: "jpg", png: "png", webp: "webp", gif: "gif", avif: "avif" }.fetch(format)
     file = Tempfile.new(["upload", ".#{extension}"])
     file.binmode
     file.write(generated_image_bytes(width, height, format: format, **options))
     file.rewind
-    content_type = { jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" }.fetch(format)
+    content_type = { jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", avif: "image/avif" }.fetch(format)
     Rack::Test::UploadedFile.new(file.path, content_type, true, original_filename: filename || "photo.#{extension}")
   end
 
