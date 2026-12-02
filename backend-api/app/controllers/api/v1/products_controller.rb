@@ -219,6 +219,8 @@ module Api
             :is_active,
             :_destroy,
           ]],
+          # Specifications, sent the same way (product_attributes_attributes[0][key]).
+          product_attributes_attributes: [[:id, :key, :value, :_destroy]],
         ])
       end
 

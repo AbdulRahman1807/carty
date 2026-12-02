@@ -1,8 +1,15 @@
 class ProductAttribute < ApplicationRecord
   belongs_to :product
 
-  validates :key, presence: true
-  validates :value, presence: true
+  # Shown on the product page as Specifications ("Material: Cotton"); also read by search,
+  # collection rules and the shopping assistant.
+  KEY_MAX_LENGTH = 60
+  VALUE_MAX_LENGTH = 250
+
+  normalizes :key, :value, with: ->(text) { text.to_s.squish }
+
+  validates :key, presence: true, length: { maximum: KEY_MAX_LENGTH }
+  validates :value, presence: true, length: { maximum: VALUE_MAX_LENGTH }
 
   after_commit :refresh_product_search_terms, on: [:create, :update, :destroy]
   after_commit :sync_parent_product_embedding, on: [:create, :update, :destroy]
