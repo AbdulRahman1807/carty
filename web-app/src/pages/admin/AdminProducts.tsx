@@ -71,29 +71,31 @@ export default function AdminProducts() {
   const toastEach = (err: unknown, fallback: string) =>
     apiErrorMessage(err, fallback).split(",").forEach((msg) => toast.error(msg.trim()));
 
+  // The form stays open until these resolve true, and closes itself then.
   const handleCreate = async (payload: ProductPayload) => {
     try {
       await createMutation.mutateAsync(payload);
       toast.success(payload.status === "draft" ? "Draft saved" : "Product created");
-      setIsCreateOpen(false);
+      return true;
     } catch (err: unknown) {
       toastEach(err, "Validation failed");
+      return false;
     }
   };
 
   const handleUpdate = async (payload: ProductPayload) => {
     if (!payload?.id) {
       toast.error("Missing product ID");
-      return;
+      return false;
     }
 
     try {
       await updateMutation.mutateAsync({ id: Number(payload.id), data: payload });
       toast.success("Product updated");
-      setIsViewOpen(false);
-      setViewProduct(null);
+      return true;
     } catch (err: unknown) {
       toastEach(err, "Validation failed");
+      return false;
     }
   };
 
