@@ -70,6 +70,11 @@ RAZORPAY_WEBHOOK_SECRET=zzzzzzzzzzzzzzzzzzzz
 # Outbound Email (Resend or SMTP)
 RESEND_API_KEY=re_xxxxxxxxxxxxxx
 
+# Error reporting (optional; blank = off). Two projects in sentry.io or a self-hosted GlitchTip:
+# a Ruby/Rails one for the API and job worker, a JavaScript one for the storefront and browsers.
+SENTRY_DSN=https://<public-key>@o0.ingest.sentry.io/<rails-project-id>
+STOREFRONT_SENTRY_DSN=https://<public-key>@o0.ingest.sentry.io/<javascript-project-id>
+
 # Optional AI Shopping Assistant / RAG Services (defaults to false)
 AI_ENABLED=false
 # When AI_ENABLED=true, the answer model needs credentials:

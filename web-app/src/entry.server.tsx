@@ -1,12 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import { PassThrough } from 'node:stream';
-import type { EntryContext } from 'react-router';
+import type { EntryContext, HandleErrorFunction } from 'react-router';
 import { createReadableStreamFromReadable } from '@react-router/node';
 import { ServerRouter } from 'react-router';
 import { isbot } from 'isbot';
 import type { RenderToPipeableStreamOptions } from 'react-dom/server';
 import { renderToPipeableStream } from 'react-dom/server';
+import * as Sentry from '@sentry/react-router';
 import { contentSecurityPolicy } from './lib/csp';
+import { reportableError } from './lib/errorReporting';
+import { SENTRY_DSN } from './lib/errorReporting.server';
 
 /**
  * Renders each page on the server. This is React Router's default Node entry
@@ -17,6 +20,18 @@ import { contentSecurityPolicy } from './lib/csp';
  */
 export const streamTimeout = 5_000;
 
+/**
+ * Errors in loaders, actions and server rendering: logged as React Router does by default, and
+ * reported when SENTRY_DSN is set. Requests the visitor abandoned are skipped.
+ */
+export const handleError: HandleErrorFunction = (error, { request }) => {
+    if (request.signal.aborted) return;
+    const reportable = reportableError(error);
+    if (!reportable) return;
+    console.error(reportable);
+    Sentry.captureException(reportable, { mechanism: { type: 'react-router', handled: false } });
+};
+
 export default function handleRequest(
     request: Request,
     responseStatusCode: number,
@@ -26,7 +41,7 @@ export default function handleRequest(
     const nonce = randomBytes(16).toString('base64');
     // Vite's development server injects its own inline scripts, so the policy is production-only.
     if (process.env.NODE_ENV === 'production') {
-        responseHeaders.set('Content-Security-Policy', contentSecurityPolicy(nonce));
+        responseHeaders.set('Content-Security-Policy', contentSecurityPolicy(nonce, SENTRY_DSN));
     }
     responseHeaders.set('Content-Type', 'text/html; charset=utf-8');
 
@@ -71,7 +86,10 @@ export default function handleRequest(
                 onError(error: unknown) {
                     responseStatusCode = 500;
                     // Errors in the shell are rejected above and logged by React Router; log the rest.
-                    if (shellRendered) console.error(error);
+                    if (shellRendered) {
+                        console.error(error);
+                        Sentry.captureException(error);
+                    }
                 },
             },
         );

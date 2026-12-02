@@ -460,7 +460,7 @@ describe('Frontend Rich-Text Sinks Regression Audit', () => {
         const entry = fs.readFileSync(path.join(webAppDir, 'src/entry.server.tsx'), 'utf8');
 
         assert.match(entry, /randomBytes\(16\)/);
-        assert.match(entry, /responseHeaders\.set\('Content-Security-Policy', contentSecurityPolicy\(nonce\)\)/);
+        assert.match(entry, /responseHeaders\.set\('Content-Security-Policy', contentSecurityPolicy\(nonce, SENTRY_DSN\)\)/);
         assert.match(entry, /<ServerRouter[^>]*nonce=\{nonce\}/);
         assert.match(entry, /renderToPipeableStream\([\s\S]*\{\s*nonce,/);
     });
@@ -481,5 +481,14 @@ describe('Frontend Rich-Text Sinks Regression Audit', () => {
 
         // Regression: connect-src must be tightly scoped and NOT include arbitrary https:
         assert.deepStrictEqual(directive('connect-src'), ["'self'", 'https://lumberjack.razorpay.com', 'https://api.razorpay.com']);
+    });
+
+    it('with error reporting on, browsers may also connect to the DSN host, and only that host', async () => {
+        const { contentSecurityPolicy } = await import('../src/lib/csp.ts');
+        const connectSrc = (dsn) => contentSecurityPolicy('n', dsn).split('; ').find((d) => d.startsWith('connect-src '));
+
+        assert.match(connectSrc('https://abc@o123.ingest.sentry.io/456'), / https:\/\/o123\.ingest\.sentry\.io$/);
+        assert.match(connectSrc('https://abc@errors.example.com/1'), / https:\/\/errors\.example\.com$/);
+        assert.match(connectSrc('not a url'), / https:\/\/api\.razorpay\.com$/);
     });
 });

@@ -19,6 +19,7 @@ class RefundReconciliationService
         reconciled_count += 1
       rescue StandardError => e
         Rails.logger.error("[RefundReconciliationService] Error reconciling op ##{claimed_op.id}: #{e.message}")
+        Rails.error.report(e, handled: true, context: { refund_operation_id: claimed_op.id })
         release_claim!(claimed_op, claim_token)
       end
 
@@ -127,6 +128,7 @@ class RefundReconciliationService
       return :transient_error
     rescue StandardError => e
       Rails.logger.error("[RefundReconciliationService] Gateway fetch error for op ##{refund_op.id}: #{e.message}")
+      Rails.error.report(e, handled: true, context: { refund_operation_id: refund_op.id })
       release_claim!(refund_op, claim_token, retry_delay: 10.minutes)
       return :gateway_error
     end

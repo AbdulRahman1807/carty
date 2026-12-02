@@ -48,6 +48,7 @@ class ExpireUnpaidOrdersJob < ApplicationJob
       rescue StandardError => e
         errors_count += 1
         Rails.logger.error("[ExpireUnpaidOrdersJob] Failed to expire Order ##{order.id}: #{e.message}")
+        Rails.error.report(e, handled: true, context: { order_id: order.id })
         # One malformed or locked order does not prevent the batch from continuing
       end
     end

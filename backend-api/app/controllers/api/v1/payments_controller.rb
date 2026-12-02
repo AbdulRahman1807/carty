@@ -473,6 +473,7 @@ module Api
       rescue StandardError => e
         # On unexpected exception, transaction rolls back so event is not marked handled and gateway retries
         Rails.logger.error("[PaymentsController#webhook] Processing error: #{e.message}")
+        Rails.error.report(e, handled: true, context: { webhook_event_id: event_id })
         render json: { error: "Webhook processing error" }, status: :internal_server_error
       end
 
