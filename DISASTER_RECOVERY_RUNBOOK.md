@@ -144,9 +144,9 @@ Use this mode prior to major version upgrades, database migrations, or financial
    ```
 2. **Drain Background Workers & In-Flight HTTP Requests:**
    ```bash
-   docker compose -f docker-compose.prod.yml stop -t 30 backend
+   docker compose -f docker-compose.prod.yml stop -t 30 worker backend
    ```
-   *Verification:* Ensure the container exited with code 0 and logs contain no unhandled job termination errors.
+   *Verification:* Ensure both containers exited with code 0 and the worker's logs contain no unhandled job termination errors.
 3. **Run Backup Container:**
    ```bash
    docker compose -f docker-compose.prod.yml run --rm \

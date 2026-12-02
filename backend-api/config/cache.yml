@@ -1,0 +1,15 @@
+# Solid Cache (production's Rails.cache). No `database:` key, so it uses the main database's
+# connection pool (see the solid_cache README); its table is created by a normal migration.
+default: &default
+  store_options:
+    max_size: <%= 256.megabytes %>
+    namespace: <%= Rails.env %>
+
+development:
+  <<: *default
+
+test:
+  <<: *default
+
+production:
+  <<: *default

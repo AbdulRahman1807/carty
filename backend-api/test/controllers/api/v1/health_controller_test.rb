@@ -124,7 +124,7 @@ class Api::V1::HealthControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "GET /api/v1/health marks cache degraded and returns 503 when cache write fails" do
-    Rails.cache.stub(:write, ->(*) { raise StandardError, "Redis connection refused" }) do
+    Rails.cache.stub(:write, ->(*) { raise StandardError, "cache write failed" }) do
       get api_v1_health_url, as: :json
 
       assert_response :service_unavailable
