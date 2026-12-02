@@ -79,11 +79,30 @@ const productSchema = z.object({
     .max(2000, "Max 2000 characters")
     .optional()
     .or(z.literal("")),
-  category_id: z
-    .number({ message: "Category is required" })
-    .positive("Select a category"),
-  variants: z.array(variantSchema).optional(),
+  // Required unless the product is a draft (checked below).
+  category_id: z.number().positive("Select a category").optional(),
+  variants: z
+    .array(variantSchema)
+    .superRefine((variants, ctx) => {
+      // SKUs are unique across the store; two variants of one product can't share one either.
+      const seen = new Set<string>();
+      variants.forEach((variant, index) => {
+        const sku = variant.sku.trim();
+        if (sku && seen.has(sku)) ctx.addIssue({ code: "custom", path: [index, "sku"], message: "Another variant already uses this SKU" });
+        seen.add(sku);
+      });
+    })
+    .optional(),
+}).superRefine((product, ctx) => {
+  // A draft is saved part-way: the category (and variants) can come later.
+  if (product.status !== "draft" && !product.category_id) {
+    ctx.addIssue({ code: "custom", path: ["category_id"], message: "Category is required" });
+  }
 });
+
+/** A variant row nothing has been typed into (stock 0 is the default). */
+const isBlankVariant = (v: Variant) =>
+  !v.id && !v.name?.trim() && !v.sku.trim() && !v.price.trim() && !v.mrp.trim() && (v.stock === 0 || v.stock === "");
 
 /* ─── Helpers ───────────────────────────────────── */
 const toImageItem = (img: string | ImageItem): ImageItem =>
@@ -209,14 +228,14 @@ export default function ProductModal({
   if (!isOpen || !product || !draft) return null;
 
   /* ── Validation ── */
-  const validate = () => {
-    const catId = draft.category_id ?? draft.category?.id;
+  const validate = (target: DraftProduct = draft) => {
+    const catId = target.category_id ?? target.category?.id;
     const result = productSchema.safeParse({
-      name: draft.name,
-      status: draft.status,
-      description: draft.description ?? "",
+      name: target.name,
+      status: target.status,
+      description: target.description ?? "",
       category_id: catId ? Number(catId) : undefined,
-      variants: draft.variants?.filter((v) => !v._destroy),
+      variants: target.variants?.filter((v) => !v._destroy),
     });
     if (result.success) { setErrors({}); return true; }
     const errs: ValidationErrors = {};
@@ -253,19 +272,29 @@ export default function ProductModal({
     clearErr(key as string);
   };
 
-  const handleSave = () => {
-    if (!draft || !validate()) return;
-    const orderedIds = draft.images
+  /** Saves the form; `status` overrides the chosen status ("Save as draft"). */
+  const handleSave = (status?: string) => {
+    if (!draft) return;
+    const nextStatus = status ?? draft.status;
+    // A draft doesn't need variants yet: variant rows left empty are dropped, not refused.
+    const toSave: DraftProduct = {
+      ...draft,
+      status: nextStatus,
+      variants: nextStatus === "draft" ? draft.variants?.filter((v) => !isBlankVariant(v)) : draft.variants,
+    };
+    setDraft(toSave);
+    if (!validate(toSave)) return;
+    const orderedIds = toSave.images
       .map((i) => i.id)
       .filter((id): id is number => typeof id === "number");
     const payload: ProductPayload = {
-      ...draft,
+      ...toSave,
       images: newFiles.length ? newFiles : undefined,
       delete_image_ids: deletedImageIds.length ? deletedImageIds : undefined,
       image_order_ids: orderedIds,
     };
-    if (draft.variants?.length) {
-      payload.variants_attributes = draft.variants.map((v) => ({
+    if (toSave.variants?.length) {
+      payload.variants_attributes = toSave.variants.map((v) => ({
         id: v.id,
         name: v.name ?? "Default",
         sku: v.sku,
@@ -276,7 +305,7 @@ export default function ProductModal({
         _destroy: v._destroy ?? false,
       }));
     }
-    onSave?.({ ...payload, id: draft.id });
+    onSave?.({ ...payload, id: toSave.id });
     setMode("view");
   };
 
@@ -372,8 +401,16 @@ export default function ProductModal({
                   <X className="w-4 h-4" />
                   Discard
                 </button>
+                {!draft.id && (
+                  <button
+                    onClick={() => handleSave("draft")}
+                    className="px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl transition-all shadow-sm flex items-center gap-2"
+                  >
+                    Save as draft
+                  </button>
+                )}
                 <button
-                  onClick={handleSave}
+                  onClick={() => handleSave()}
                   className="px-5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-primary-600 to-indigo-600 hover:from-primary-700 hover:to-indigo-700 rounded-xl transition-all shadow-md shadow-primary-500/20 hover:shadow-lg hover:shadow-primary-500/40 hover:-translate-y-0.5 flex items-center gap-2 active:scale-95"
                 >
                   <Check className="w-4 h-4" />

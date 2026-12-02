@@ -74,7 +74,7 @@ export default function AdminProducts() {
   const handleCreate = async (payload: ProductPayload) => {
     try {
       await createMutation.mutateAsync(payload);
-      toast.success("Product created");
+      toast.success(payload.status === "draft" ? "Draft saved" : "Product created");
       setIsCreateOpen(false);
     } catch (err: unknown) {
       toastEach(err, "Validation failed");
@@ -147,7 +147,8 @@ export default function AdminProducts() {
     const stock = totalStock(p);
     return stock > 0 && stock < LOW_STOCK_THRESHOLD;
   }).length;
-  const outOfStockProducts = products.filter((p) => totalStock(p) === 0).length;
+  // A draft isn't for sale yet, so it isn't "out of stock".
+  const outOfStockProducts = products.filter((p) => p.status !== "draft" && totalStock(p) === 0).length;
 
   return (
     <div className="space-y-6">

@@ -8,6 +8,9 @@ module Api
       # Shown by slug (or id, for old links), so show loads its own record (set_resource).
       load_and_authorize_resource except: [:autocomplete, :show]
       before_action :verify_storefront_access_state!, only: [:index, :show, :autocomplete]
+      # Two saves claiming the same SKU at the same moment both pass the model's check; the
+      # database's unique index stops the second, which gets the same message as a plain duplicate.
+      rescue_from ActiveRecord::RecordNotUnique, with: :render_duplicate_sku
 
       def index
         query = ::ProductSearchQuery.new(
@@ -170,6 +173,12 @@ module Api
 
 
       private
+
+      def render_duplicate_sku(error)
+        raise error unless error.message.include?("index_product_variants_on_sku")
+
+        render_error("common.operation_failed", ["Variants sku has already been taken"], :unprocessable_entity)
+      end
 
       def verify_storefront_access_state!
         org = current_store
