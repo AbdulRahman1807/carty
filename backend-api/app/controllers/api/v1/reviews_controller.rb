@@ -22,6 +22,7 @@ module Api
           # Public endpoint: strictly approved reviews only
           reviews = @product.reviews
                             .approved
+                            .includes(:user)
                             .recent
           reviews = paginate(reviews)
 
