@@ -42,6 +42,8 @@ x-backend-environment: &backend-environment
   EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-openai}
   EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
   EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+  # Error reporting (Sentry or GlitchTip). Off when blank. Used by the API and the job worker.
+  SENTRY_DSN: ${SENTRY_DSN:-}
 
 services:
   db:
@@ -115,6 +117,8 @@ services:
       NODE_ENV: production
       PORT: "3000"
       API_ORIGIN: http://backend:3000
+      # Error reporting for the storefront (server rendering and shoppers' browsers). Off when blank.
+      SENTRY_DSN: ${STOREFRONT_SENTRY_DSN:-}
     depends_on:
       backend:
         condition: service_healthy

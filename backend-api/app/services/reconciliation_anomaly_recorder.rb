@@ -19,6 +19,7 @@ class ReconciliationAnomalyRecorder
     end
   rescue StandardError => e
     Rails.logger.error("[ReconciliationAnomalyRecorder] CRITICAL: Failed to persist anomaly: #{e.message}")
+    Rails.error.report(e, handled: true, context: { gateway_refund_id: gateway_refund_id, anomaly_type: anomaly_type })
     nil
   end
 end

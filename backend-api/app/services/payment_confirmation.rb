@@ -69,6 +69,7 @@ class PaymentConfirmation
     Cart.transaction(requires_new: true) { cart.remove_purchased!(order) }
   rescue StandardError => e
     Rails.logger.error("[PaymentConfirmation] Could not update cart for order #{order.id}: #{e.message}")
+    Rails.error.report(e, handled: true, context: { order_id: order.id })
   end
 
   # What the order timeline records about the payment behind a status change.

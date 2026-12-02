@@ -15,6 +15,7 @@ import type { Route } from './+types/root';
 import stylesheet from './index.css?url';
 import toastStylesheet from 'react-toastify/dist/ReactToastify.css?url';
 import { loadRootData } from './lib/rootData.server';
+import { SENTRY_DSN } from './lib/errorReporting.server';
 import { pageMeta, privatePageMeta } from './lib/seo';
 import { isComingSoon, siteInfo, type RootLoaderData } from './lib/site';
 import { themeVariables } from './lib/theme';
@@ -27,9 +28,12 @@ import ToastProvider from './components/ToastProvider';
 import AppErrorBoundary from './components/common/ErrorBoundary';
 import ComingSoon from './components/ComingSoon';
 
-/** The store's settings for every page; a closed store's shopper pages throw "coming soon". */
-export async function loader({ request }: Route.LoaderArgs): Promise<RootLoaderData> {
-    return loadRootData(request);
+/**
+ * The store's settings for every page; a closed store's shopper pages throw "coming soon". Also
+ * the storefront's error-reporting DSN, if any, for shoppers' browsers (entry.client.tsx).
+ */
+export async function loader({ request }: Route.LoaderArgs): Promise<RootLoaderData & { sentryDsn: string | null }> {
+    return { ...await loadRootData(request), sentryDsn: SENTRY_DSN };
 }
 
 // A thrown response's headers (Retry-After on "coming soon") reach the page response only through here.
@@ -74,6 +78,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <meta name="emotion-insertion-point" content="" />
                 <Meta />
                 <Links />
+                {rootData?.sentryDsn && <meta name="sentry-dsn" content={rootData.sentryDsn} />}
                 <link rel="icon" href={config.favicon_url || '/logo.svg'} />
                 {config.apple_touch_icon_url && <link rel="apple-touch-icon" href={config.apple_touch_icon_url} />}
             </head>

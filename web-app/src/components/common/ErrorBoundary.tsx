@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, RotateCcw, Home } from 'lucide-react';
+import { reportError } from '../../lib/reportError';
 
 interface Props {
   children: ReactNode;
@@ -56,9 +57,10 @@ export class ErrorBoundary extends Component<Props, State> {
       console.error('[ErrorBoundary] Uncaught render error:', error);
       console.error('[ErrorBoundary] Component stack trace:', errorInfo.componentStack);
     } else {
-      // In production, log minimally or dispatch to Sentry / error monitoring without leaking secrets
       console.error('[ErrorBoundary] An unexpected runtime error occurred:', error.message);
     }
+    // Sent only when error reporting is on (entry.client.tsx); otherwise this does nothing.
+    reportError(error, errorInfo);
   }
 
   public handleReset = () => {

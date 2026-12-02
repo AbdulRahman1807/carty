@@ -69,6 +69,7 @@ class PaymentRefundAuditJob < ApplicationJob
       # rubocop:enable Rails/SkipsModelValidations
     rescue StandardError => e
       Rails.logger.error("[PaymentRefundAuditJob] Failed payment ##{payment.id}: #{e.message}")
+      Rails.error.report(e, handled: true, context: { payment_id: payment.id })
     end
     false
   end

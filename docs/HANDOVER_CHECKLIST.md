@@ -7,6 +7,7 @@ Use this when handing a finished store to a client. Setup and deployment are in 
 - [ ] The store runs at the client's own domain over HTTPS.
 - [ ] Backups run and a restore has been tested ([DISASTER_RECOVERY_RUNBOOK.md](../DISASTER_RECOVERY_RUNBOOK.md)).
 - [ ] Razorpay is in live mode with the client's own account, and the webhook has been received.
+- [ ] Error reporting is on: `SENTRY_DSN` (Ruby project) and `STOREFRONT_SENTRY_DSN` (JavaScript project) are set from sentry.io or a self-hosted GlitchTip, and a test error has arrived. Agree who receives the alerts.
 - [ ] Every item on **Settings → Store status → Launch checklist** is complete, except publishing.
 - [ ] One test order has been placed, shipped, delivered and refunded, then removed or noted.
 - [ ] Demo or placeholder products, banners and text are removed.

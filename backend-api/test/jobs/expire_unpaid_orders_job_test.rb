@@ -99,7 +99,9 @@ class ExpireUnpaidOrdersJobTest < ActiveJob::TestCase
     order_1.update_columns(order_number: "ORD-SIMULATED_FAULT-#{order_1.id}")
     order_2 = create_order_with_variant(1, 10.minutes.ago)
 
-    result = ExpireUnpaidOrdersJob.perform_now
+    result = nil
+    # The failure is still reported (error tracking), though the batch goes on.
+    assert_error_reported(ActiveRecord::StatementInvalid) { result = ExpireUnpaidOrdersJob.perform_now }
     assert_equal 1, result[:expired] # order2 succeeded
     assert_equal 1, result[:errors]  # order1 handled gracefully without failing the batch
     assert_equal "cancelled", order_2.reload.status

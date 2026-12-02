@@ -220,6 +220,7 @@ class RefundService
     rescue StandardError => e
       refund_op.mark_reconciliation_needed!(e.message)
       Rails.logger.error("[RefundService] Unexpected exception during refund dispatch for refund_op #{refund_op.id}: #{e.message}")
+      Rails.error.report(e, handled: true, context: { refund_operation_id: refund_op.id })
       return {
         success: false,
         error: "An unexpected error occurred during refund execution. Refund is marked for reconciliation.",
