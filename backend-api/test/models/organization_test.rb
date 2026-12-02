@@ -212,4 +212,17 @@ class OrganizationTest < ActiveSupport::TestCase
     assert_equal "U74999MH2023PTC123456", public_cfg[:legal]["registration_number"]
     assert_equal "Rajesh Kumar", public_cfg[:legal]["grievance_officer"]["name"]
   end
+
+  test "unserviceable PINs must be 3 to 6 digit entries, and delivery days short text" do
+    @org.business_settings = { "unserviceable_pincodes" => ["560001", "7440"], "standard_delivery_days" => "2-4 business days" }
+    assert @org.valid?, @org.errors.full_messages.to_sentence
+
+    [["abc"], ["12"], ["0123"], ["1234567"], "560001"].each do |bad|
+      @org.business_settings = { "unserviceable_pincodes" => bad }
+      assert_not @org.valid?, "#{bad.inspect} should be rejected"
+    end
+
+    @org.business_settings = { "remote_delivery_days" => "x" * 41 }
+    assert_not @org.valid?
+  end
 end

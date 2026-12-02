@@ -34,6 +34,7 @@ Rails.application.routes.draw do
           get :cities
           get :pin_check
           get :pin_lookup
+          get :delivery_estimate
           get :autocomplete
           post :validate
         end

@@ -265,7 +265,7 @@ module Api
 
         assert_response :unprocessable_entity
         json = response.parsed_body
-        assert_includes json["error"], "unserviceable"
+        assert_includes json["error"], "we don't deliver to PIN code"
         assert_equal initial_orders_count, Order.count
       end
 
@@ -509,7 +509,7 @@ module Api
         assert_response :success
         json = response.parsed_body
         assert_equal false, json.dig("data", "serviceable")
-        assert_includes json.dig("data", "error_message"), "unserviceable"
+        assert_includes json.dig("data", "error_message"), "we don't deliver to PIN code"
       end
 
       # =========================================================================

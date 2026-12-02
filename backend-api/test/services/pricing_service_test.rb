@@ -113,7 +113,7 @@ class PricingServiceTest < ActiveSupport::TestCase
     )
 
     assert_not result[:serviceable]
-    assert_includes result[:error_message], "Delivery is currently unserviceable"
+    assert_includes result[:error_message], "we don't deliver to PIN code"
     assert_equal 0.0, result[:total]
   end
 

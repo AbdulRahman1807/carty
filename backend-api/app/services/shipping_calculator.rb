@@ -107,10 +107,10 @@ class ShippingCalculator
         end
 
         # Check blacklist/unserviceable areas
-        if unserviceable_pincodes.include?(pincode)
+        if unserviceable_pin?(pincode, organization)
           return {
             serviceable: false,
-            error_message: "Delivery is currently unserviceable for pincode #{pincode}",
+            error_message: "Sorry, we don't deliver to PIN code #{pincode} yet",
           }
         end
       else
@@ -255,6 +255,17 @@ class ShippingCalculator
     end
 
     private
+
+    # Not served: the deployment's placeholder PINs, or a PIN the store listed (a whole PIN, or the
+    # start of one to rule out an area).
+    def unserviceable_pin?(pincode, organization)
+      return true if unserviceable_pincodes.include?(pincode)
+
+      Array(store_settings(organization)["unserviceable_pincodes"]).any? do |entry|
+        prefix = entry.to_s.strip
+        prefix.present? && pincode.start_with?(prefix)
+      end
+    end
 
     def store_settings(organization)
       store = organization || (defined?(Current) ? Current.store : nil)

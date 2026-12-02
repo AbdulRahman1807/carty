@@ -89,6 +89,32 @@ module Api
         render_success(place.as_json, nil, "PIN lookup completed")
       end
 
+      # GET /api/v1/address_metadata/delivery_estimate?pin=560001
+      # Whether the store delivers to a PIN and in how many days, for the product page. The state
+      # comes from the India Post directory; a PIN it doesn't list, or lists under several states,
+      # gets the standard timing (the fee and any remote-area surcharge are settled at checkout).
+      def delivery_estimate
+        pin = params[:pin].to_s.gsub(/\s+/, "")
+        store = Organization.current_store
+        place = PinStateLookup.place_for(pin: pin)
+        address = { "zip_code" => pin, "country" => "IN", "state" => place.state }.compact
+        result = ShippingCalculator.calculate(subtotal: 0, address: address, organization: store)
+
+        render_success(
+          {
+            pin: pin,
+            serviceable: result.serviceable,
+            message: result.error_message,
+            delivery_days: result.estimated_delivery_days,
+            delivery_label: result.estimated_delivery_label,
+            state: place.state,
+            city: place.city,
+          },
+          nil,
+          "Delivery estimate retrieved"
+        )
+      end
+
       # GET /api/v1/address_metadata/autocomplete?q=Koramangala&country=IN
       def autocomplete
         query = params[:q].presence || params[:query].presence
