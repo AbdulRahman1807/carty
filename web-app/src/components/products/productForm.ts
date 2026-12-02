@@ -7,6 +7,8 @@ export type Variant = {
   id?: number;
   name?: string;
   price: string;
+  /** The printed MRP as typed; empty for none. */
+  mrp: string;
   sku: string;
   /** Empty while the field is being edited. */
   stock: number | "";
@@ -50,6 +52,7 @@ export const productToFormValues = (product: ApiProduct): ProductFormValues => (
     id: variant.id === undefined ? undefined : Number(variant.id),
     name: variant.name,
     price: String(variant.price ?? ""),
+    mrp: variant.mrp == null ? "" : String(variant.mrp),
     sku: variant.sku,
     stock: variant.stock,
   })),

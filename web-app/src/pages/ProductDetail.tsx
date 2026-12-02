@@ -19,6 +19,7 @@ import { activeVariants, defaultVariant } from '../lib/productVariants';
 import { apiErrorMessage } from '../utils/apiError';
 import ProductReviews from '../components/reviews/ProductReviews';
 import DeliveryEstimate from '../components/products/DeliveryEstimate';
+import MrpPrice from '../components/products/MrpPrice';
 import StarRating from '../components/reviews/StarRating';
 import type { ReviewsPage } from '../api/reviews';
 
@@ -238,10 +239,11 @@ export default function ProductDetail({ product, reviews }: ProductDetailProps) 
             )}
 
             {/* Price */}
-            <div className="flex items-baseline gap-3 mb-5">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-5">
               <span className="text-2xl sm:text-3xl font-bold text-indigo-600">
                 {selectedVariant ? formatMoney(selectedVariant.price) : 'Unavailable'}
               </span>
+              {selectedVariant && <MrpPrice price={selectedVariant.price} mrp={selectedVariant.mrp} className="text-sm" />}
               {selectedVariant && selectedVariant.stock <= 5 && selectedVariant.stock > 0 && (
                 <span className="text-xs text-amber-600 font-bold px-2 py-0.5 bg-amber-50 border border-amber-200 rounded-full">
                   Limited stock available — order soon!

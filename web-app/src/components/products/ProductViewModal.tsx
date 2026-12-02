@@ -48,6 +48,11 @@ const variantSchema = z.object({
     .refine((v) => /^\d+(\.\d{1,2})?$/.test(v.trim()) && Number(v) > 0, {
       message: "Enter a price above ₹0 with at most two decimals",
     }),
+  mrp: z
+    .string()
+    .refine((v) => v.trim() === "" || (/^\d+(\.\d{1,2})?$/.test(v.trim()) && Number(v) > 0), {
+      message: "Enter the MRP in rupees with at most two decimals, or leave it empty",
+    }),
   sku: z.string().min(1, "SKU is required"),
   stock: z
     .union([z.number(), z.string()])
@@ -59,6 +64,9 @@ const variantSchema = z.object({
       { message: "Stock must be ≥ 0" }
     ),
   _destroy: z.boolean().optional(),
+}).refine((v) => v.mrp.trim() === "" || v.price.trim() === "" || Number(v.price) <= Number(v.mrp), {
+  message: "The price can't be more than the MRP",
+  path: ["price"],
 });
 
 const productSchema = z.object({
@@ -262,6 +270,8 @@ export default function ProductModal({
         name: v.name ?? "Default",
         sku: v.sku,
         price: v.price === "" ? undefined : v.price.trim(),
+        // Sent even when empty, so clearing the field clears the MRP.
+        mrp: v.mrp.trim(),
         stock: v.stock,
         _destroy: v._destroy ?? false,
       }));
@@ -272,7 +282,7 @@ export default function ProductModal({
 
   /* ── Variants ── */
   const addVariant = () =>
-    setDraft((p) => p ? { ...p, variants: [...(p.variants ?? []), { price: "", sku: "", stock: 0 }] } : p);
+    setDraft((p) => p ? { ...p, variants: [...(p.variants ?? []), { price: "", mrp: "", sku: "", stock: 0 }] } : p);
 
   const updateVariant = <K extends keyof Variant>(idx: number, key: K, val: Variant[K]) => {
     setDraft((p) =>
@@ -669,15 +679,15 @@ export default function ProductModal({
                         </div>
 
                         {/* Variant fields */}
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                          {(["name", "price", "stock", "sku"] as const).map((field) => {
+                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+                          {(["name", "price", "mrp", "stock", "sku"] as const).map((field) => {
                             const errKey = `variants.${visIdx}.${field}`;
                             return (
                               <div key={field}>
-                                <Label>{field}</Label>
+                                <Label>{field === "mrp" ? "MRP (optional)" : field}</Label>
                                 <input
-                                  type={field === "price" || field === "stock" ? "number" : "text"}
-                                  placeholder={field === "price" ? "0.00" : field === "stock" ? "0" : field === "sku" ? "SKU-001" : "e.g. Large"}
+                                  type={field === "price" || field === "mrp" || field === "stock" ? "number" : "text"}
+                                  placeholder={field === "price" ? "0.00" : field === "mrp" ? "Printed MRP" : field === "stock" ? "0" : field === "sku" ? "SKU-001" : "e.g. Large"}
                                   value={v[field] ?? ""}
                                   disabled={!isEdit}
                                   onChange={(e) =>

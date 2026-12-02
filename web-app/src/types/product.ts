@@ -14,6 +14,8 @@ export interface ProductVariant {
     sku: string;
     /** Rupees as an exact decimal string from the API (a number while being edited). */
     price: Money;
+    /** The printed MRP (inclusive of all taxes), shown struck through; null when the store didn't set one. */
+    mrp?: Money | null;
     stock: number;
     /** False for a size the store has switched off; absent in older data. */
     is_active?: boolean;

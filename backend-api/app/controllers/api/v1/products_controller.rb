@@ -211,6 +211,7 @@ module Api
             :name,
             :sku,
             :price,
+            :mrp,
             :stock,
             :is_active,
             :_destroy,

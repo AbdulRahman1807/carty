@@ -11,6 +11,24 @@ export interface CardOffer {
     inStock: boolean;
     /** The one variant to add straight from the card; null when the shopper has a choice to make. */
     quickAddVariant: ProductVariant | null;
+    /** The MRP of the size whose price the card shows, if the store set one. */
+    mrp: Money | null;
+}
+
+/** What the MRP beside a price shows: the MRP struck through and the whole percent off. */
+export interface MrpDiscount {
+    mrp: Money;
+    /** Rounded down, so the discount is never overstated; 0 when it's under 1%. */
+    percentOff: number;
+}
+
+/** The MRP to show beside a price, or null when there's none or it isn't above the price. */
+export function mrpDiscount(price: Money, mrp: Money | null | undefined): MrpDiscount | null {
+    if (mrp === null || mrp === undefined || mrp === '') return null;
+    const mrpPaise = toPaise(mrp);
+    const pricePaise = toPaise(price);
+    if (mrpPaise <= pricePaise || mrpPaise <= 0) return null;
+    return { mrp, percentOff: Math.floor(((mrpPaise - pricePaise) * 100) / mrpPaise) };
 }
 
 /** Sizes a shopper can choose: switched-off ones (is_active false) don't count. */
@@ -28,7 +46,7 @@ export function defaultVariant(variants: ProductVariant[] | undefined): ProductV
 export function cardOffer(product: Pick<Product, 'variants' | 'price'>): CardOffer {
     const active = activeVariants(product.variants);
     if (active.length === 0) {
-        return { price: product.price ?? 0, hasRange: false, inStock: false, quickAddVariant: null };
+        return { price: product.price ?? 0, hasRange: false, inStock: false, quickAddVariant: null, mrp: null };
     }
 
     const inStock = active.filter((variant) => variant.stock > 0);
@@ -42,5 +60,6 @@ export function cardOffer(product: Pick<Product, 'variants' | 'price'>): CardOff
         inStock: inStock.length > 0,
         // One size means nothing to choose; with several, the product page is where to pick.
         quickAddVariant: active.length === 1 && inStock.length === 1 ? active[0] : null,
+        mrp: lowest.mrp ?? null,
     };
 }

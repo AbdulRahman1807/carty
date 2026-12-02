@@ -6,7 +6,7 @@ module ProductCsv
   # - A handle the store has updates that product; a new handle creates one with that URL.
   # - Variants are matched by SKU within the product; a new SKU adds a variant. Products and
   #   variants that aren't in the file are left as they are.
-  # - A column left out of the file leaves that field unchanged. A blank cell clears Description,
+  # - A column left out of the file leaves that field unchanged. A blank cell clears Description, Variant MRP,
   #   GST rate and HSN code, and keeps the current Status, Variant name and Variant active (new
   #   products start active, new variants are named "Default" and active).
   # - A category path that doesn't exist yet ("Clothing > Shirts") is created.
@@ -264,6 +264,7 @@ module ProductCsv
     def assign_variant(variant, row, new_variant)
       variant.name = row[VARIANT_NAME] if row[VARIANT_NAME].present?
       assign_price(variant, row, new_variant)
+      assign_mrp(variant, row)
       assign_stock(variant, row, new_variant)
       assign_active(variant, row)
     end
@@ -278,6 +279,17 @@ module ProductCsv
       return add_error(row.number, "Variant price \"#{row[VARIANT_PRICE]}\" isn't a price. Write it like 1299 or 1299.50.") unless value.match?(PRICE_FORMAT)
 
       variant.price = BigDecimal(value)
+    end
+
+    # Optional: a blank cell clears it, a column left out leaves it as it is.
+    def assign_mrp(variant, row)
+      return unless row.column?(VARIANT_MRP)
+      return variant.mrp = nil if row[VARIANT_MRP].blank?
+
+      value = row[VARIANT_MRP].delete("₹, ")
+      return add_error(row.number, "Variant MRP \"#{row[VARIANT_MRP]}\" isn't a price. Write it like 1499 or 1499.50, or leave it empty.") unless value.match?(PRICE_FORMAT)
+
+      variant.mrp = BigDecimal(value)
     end
 
     def assign_stock(variant, row, new_variant)

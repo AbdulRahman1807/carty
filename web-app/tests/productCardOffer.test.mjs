@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { cardOffer, activeVariants, defaultVariant } = await import('../src/lib/productVariants.ts');
+const { cardOffer, activeVariants, defaultVariant, mrpDiscount } = await import('../src/lib/productVariants.ts');
 
 const variant = (price, stock, extra = {}) => ({ id: `${price}-${stock}`, name: 'V', sku: `S-${price}-${stock}`, price, stock, ...extra });
 const offer = (variants, price) => cardOffer({ variants, price });
@@ -9,7 +9,7 @@ const offer = (variants, price) => cardOffer({ variants, price });
 describe('What a product card offers', () => {
   it('one size in stock: its price, and it can be added from the card', () => {
     const result = offer([variant('499.00', 5)]);
-    assert.deepEqual({ ...result, quickAddVariant: result.quickAddVariant?.sku }, { price: '499.00', hasRange: false, inStock: true, quickAddVariant: 'S-499.00-5' });
+    assert.deepEqual({ ...result, quickAddVariant: result.quickAddVariant?.sku }, { price: '499.00', hasRange: false, inStock: true, quickAddVariant: 'S-499.00-5', mrp: null });
   });
 
   it('several sizes: the lowest price in stock, "From" when they differ, and the page to choose on', () => {
@@ -43,8 +43,8 @@ describe('What a product card offers', () => {
   });
 
   it('a product with no usable sizes falls back to its own price and is out of stock', () => {
-    assert.deepEqual(offer([], '650.00'), { price: '650.00', hasRange: false, inStock: false, quickAddVariant: null });
-    assert.deepEqual(offer(undefined, undefined), { price: 0, hasRange: false, inStock: false, quickAddVariant: null });
+    assert.deepEqual(offer([], '650.00'), { price: '650.00', hasRange: false, inStock: false, quickAddVariant: null, mrp: null });
+    assert.deepEqual(offer(undefined, undefined), { price: 0, hasRange: false, inStock: false, quickAddVariant: null, mrp: null });
   });
 });
 
@@ -67,5 +67,29 @@ describe('The size a product page starts on', () => {
     assert.equal(defaultVariant([variant('1.00', 5, { is_active: false })]), null);
     assert.equal(defaultVariant([]), null);
     assert.equal(defaultVariant(undefined), null);
+  });
+});
+
+describe('MRP beside a price', () => {
+  it('shows the MRP and the whole percent off, rounded down so it is never overstated', () => {
+    assert.deepEqual(mrpDiscount('499.00', '799.00'), { mrp: '799.00', percentOff: 37 });
+    assert.deepEqual(mrpDiscount('1.99', '3.00'), { mrp: '3.00', percentOff: 33 });
+  });
+
+  it('a discount under 1% keeps the struck MRP but no percent', () => {
+    assert.deepEqual(mrpDiscount('999.00', '1000.00'), { mrp: '1000.00', percentOff: 0 });
+  });
+
+  it('nothing when there is no MRP or it is not above the price', () => {
+    assert.equal(mrpDiscount('499', null), null);
+    assert.equal(mrpDiscount('499', undefined), null);
+    assert.equal(mrpDiscount('499', '499.00'), null);
+    assert.equal(mrpDiscount('499', '450'), null);
+  });
+
+  it('a card carries the MRP of the size whose price it shows', () => {
+    const result = offer([variant('900.00', 2, { mrp: '1200.00' }), variant('400.00', 2, { mrp: '500.00' })]);
+    assert.equal(result.price, '400.00');
+    assert.equal(result.mrp, '500.00');
   });
 });

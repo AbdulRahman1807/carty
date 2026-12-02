@@ -10,6 +10,7 @@ import ResponsiveImage from './ui/ResponsiveImage';
 import { firstImage, thumbnailUrl } from '../utils/images';
 import { formatMoney } from '../lib/money';
 import { cardOffer } from '../lib/productVariants';
+import MrpPrice from './products/MrpPrice';
 import StarRating from './reviews/StarRating';
 import type { Product } from '../types/product';
 import { apiErrorMessage } from '../utils/apiError';
@@ -27,7 +28,7 @@ export default function ProductCard({ product }: ProductCardProps) {
   const id = String(product.id);
   const { slug, name } = product;
   const category = product.category?.name;
-  const { price, hasRange, inStock, quickAddVariant } = cardOffer(product);
+  const { price, hasRange, inStock, quickAddVariant, mrp } = cardOffer(product);
   const variantId = quickAddVariant?.id;
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
@@ -236,9 +237,12 @@ export default function ProductCard({ product }: ProductCardProps) {
         <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
 
           {/* Price */}
-          <span className="text-xl font-bold text-indigo-600 whitespace-nowrap">
-            {hasRange && <span className="mr-1 text-xs font-semibold text-gray-500">From</span>}
-            {formatMoney(price)}
+          <span className="flex flex-col">
+            <span className="text-xl font-bold text-indigo-600 whitespace-nowrap">
+              {hasRange && <span className="mr-1 text-xs font-semibold text-gray-500">From</span>}
+              {formatMoney(price)}
+            </span>
+            <MrpPrice price={price} mrp={mrp} className="text-xs" />
           </span>
 
           {/* Add to Cart */}

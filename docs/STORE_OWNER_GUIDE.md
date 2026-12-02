@@ -73,6 +73,12 @@ Customers request a return from their account's order history. In the order you 
 
 Open **Products** → **Add Product**. Each product can have variants (for example size or colour), each with its own price and stock, and several images. Products with no stock show as out of stock and cannot be bought. The Products page shows counts of low-stock and out-of-stock items.
 
+### MRP and discounts
+
+Each variant has an optional **MRP**. Enter the maximum retail price printed on the pack or label, not a made-up "original" price. When the MRP is above the price, shoppers see it struck through with the discount, for example M.R.P.: ~~₹799~~ 37% off. The percentage is worked out for you and rounded down. The price can't be set higher than the MRP. Leave the MRP empty to show the price alone.
+
+The MRP includes all taxes, so it is only shown while **Product prices include GST** (Settings → Legal & tax) is ticked.
+
 Group products into **Categories** for the shop menu, and into **Collections** for curated lists (for example "New arrivals" or "Under ₹999").
 
 ### Many products at once (spreadsheet)
@@ -81,6 +87,7 @@ On **Products**, **Export** downloads every product as a CSV file, one row per v
 
 - **Handle** is the product's web address (for example `linen-shirt`). A handle your store already has updates that product; a new one adds a product.
 - Variants are matched by **Variant SKU**. A new SKU adds a variant. Products and variants not in the file are left as they are.
+- **Variant MRP** is optional. An empty cell removes the MRP; leaving the column out of the file keeps it.
 - **Variant stock** replaces the current stock. Export just before you edit, so stock sold in the meantime isn't put back.
 - A category written as `Clothing > Shirts` is created if you don't have it yet.
 - **Check file** lists every problem by row and saves nothing. **Import** saves the whole file, or nothing if any row has a problem.
