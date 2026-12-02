@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { z } from "zod";
 import {
   X, Pencil, Check,
-  Eye, Folder, AlertCircle
+  Eye, Folder, AlertCircle, Loader2
 } from "lucide-react";
 import type { CategoryPayload } from "../../api/category";
 
@@ -70,7 +70,8 @@ interface Props {
   category: CategoryFormValues | null;
   isOpen: boolean;
   onClose: () => void;
-  onSave?: (payload: CategoryPayload) => void;
+  /** Saves the category; resolves true once saved (the form then closes), false if it wasn't. */
+  onSave?: (payload: CategoryPayload) => Promise<boolean>;
   categories?: { id: number; name: string }[];
   initialMode?: "view" | "edit";
 }
@@ -87,6 +88,8 @@ export default function CategoryModal({
   const [draft, setDraft] = useState<CategoryFormValues | null>(null);
   const [errors, setErrors] = useState<CategoryErrors>({});
   const [newFiles, setNewFiles] = useState<File[]>([]);
+  // A save is on its way to the server: the form stays open and locked until it answers.
+  const [saving, setSaving] = useState(false);
   const inputRefs = useRef<Record<string, HTMLInputElement | HTMLSelectElement | null>>({});
 
   const isEdit = mode === "edit";
@@ -101,25 +104,41 @@ export default function CategoryModal({
 
   if (!isOpen || !draft) return null;
 
-  const handleClose = () => {
-    setMode(initialMode);
+  const reset = () => {
     setDraft(category ? { ...category, images: [...(category.images || [])] } : null);
     setNewFiles([]);
     setErrors({});
+  };
+
+  const handleClose = () => {
+    if (saving) return;
+    setMode(initialMode);
+    reset();
     onClose();
+  };
+
+  // Cancel: a new category's form closes; an existing one goes back to how it was saved.
+  const discardChanges = () => {
+    if (!category?.id) {
+      handleClose();
+      return;
+    }
+    reset();
+    setMode("view");
   };
 
   const set = <K extends keyof CategoryFormValues,>(key: K, val: CategoryFormValues[K]) => {
     setDraft(p => p ? { ...p, [key]: val } : p);
   };
 
-  const handleSave = () => {
-    if (!draft) return;
+  const handleSave = async () => {
+    if (!draft || saving) return;
     const parsed = categorySchema.safeParse(draft);
     if (!parsed.success) {
       setErrors(parsed.error.flatten().fieldErrors);
       return;
     }
+    setErrors({});
     const payload: CategoryPayload = {
       name: draft.name,
       parent_id: draft.parent_id ?? null,
@@ -128,7 +147,21 @@ export default function CategoryModal({
       image: newFiles[0],
       remove_image: draft.images.length === 0
     };
-    onSave?.(payload);
+    if (!onSave) return;
+    // Stay in the form until the server has accepted the category: if it refuses (the reason
+    // is shown as a toast), everything typed is still here to fix.
+    setSaving(true);
+    let saved = false;
+    try {
+      saved = await onSave(payload);
+    } finally {
+      setSaving(false);
+    }
+    if (saved) {
+      setMode(initialMode);
+      reset();
+      onClose();
+    }
   };
 
   const addImage = (files: FileList | null) => {
@@ -163,13 +196,18 @@ export default function CategoryModal({
               <>
                 <button
                   onClick={handleSave}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary-600 hover:bg-primary-500 text-white text-sm font-bold rounded-lg transition-colors"
+                  disabled={saving}
+                  aria-busy={saving}
+                  className="disabled:cursor-wait disabled:opacity-70 inline-flex items-center gap-1.5 px-4 py-2 bg-primary-600 hover:bg-primary-500 text-white text-sm font-bold rounded-lg transition-colors"
                 >
-                  <Check className="w-4 h-4" /> Save
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                  {saving ? "Saving…" : "Save"}
                 </button>
                 <button
-                  onClick={() => setMode("view")}
-                  className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                  onClick={discardChanges}
+                  disabled={saving}
+                  aria-label="Cancel"
+                  className="disabled:cursor-not-allowed disabled:opacity-50 p-2 hover:bg-slate-100 rounded-lg transition-colors"
                 >
                   <X className="w-4 h-4 text-slate-500" />
                 </button>
