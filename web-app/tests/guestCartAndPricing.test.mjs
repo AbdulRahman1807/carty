@@ -1,7 +1,6 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { guestCart, resolveGuestCartKey } from '../src/services/guestCart.ts';
-import { getStoreSlugFromLocation } from '../src/utils/storeResolution.ts';
 
 // In-memory localStorage mock for node environment
 function createLocalStorageMock() {
@@ -108,36 +107,6 @@ describe('Store Guest Cart Storage Namespacing & Isolation', () => {
     // Ensure no null key was created in storage
     assert.equal(globalThis.window.localStorage.getItem('carty-guest-cart:null'), null);
     assert.equal(globalThis.window.localStorage.getItem('carty-guest-cart:undefined'), null);
-  });
-});
-
-describe('Frontend Store Slug Resolution & Fail-Closed Rules', () => {
-  it('extracts store subdomain from hostname in multi-level domain', () => {
-    globalThis.window = {
-      location: { hostname: 'acme-electronics.cartyshop.store', search: '' }
-    };
-    assert.equal(getStoreSlugFromLocation(), 'acme-electronics');
-  });
-
-  it('fails closed on reserved subdomains in production', () => {
-    const reserved = ['www', 'api', 'app', 'admin', 'mail', 'system'];
-    for (const sub of reserved) {
-      globalThis.window = {
-        location: { hostname: `${sub}.cartyshop.store`, search: '' }
-      };
-      assert.equal(getStoreSlugFromLocation(), null, `Subdomain ${sub} must fail closed`);
-    }
-  });
-
-  it('fails closed and ignores arbitrary query parameter overrides on non-dev host', () => {
-    globalThis.window = {
-      location: {
-        hostname: 'unregistered-domain.com',
-        search: '?store=store-alpha&tenant=store-alpha'
-      }
-    };
-    // Non-dev host must ignore ?store=store-alpha and fail closed
-    assert.equal(getStoreSlugFromLocation(), null);
   });
 });
 

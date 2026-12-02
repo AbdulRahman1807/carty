@@ -2,7 +2,6 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { guestCart } from '../src/services/guestCart.ts';
-import { getStoreSlugFromLocation } from '../src/utils/storeResolution.ts';
 
 // In-memory localStorage mock for node environment
 function createLocalStorageMock() {
@@ -43,10 +42,6 @@ describe('End-to-End Shopper AI Assistant Journey & Cart Flow', () => {
   it('executes full shopper journey: open assistant, query, inspect verified recommendations, and add to cart', async () => {
     const chatService = await import('../src/api/chatService.ts');
     const { apiClient } = await import('../src/api/apiService.ts');
-
-    // 1. Resolve Storefront Identity
-    const resolvedStore = getStoreSlugFromLocation();
-    assert.equal(resolvedStore, storeSlug, 'Store slug must resolve from subdomain');
 
     // 2. Mock Backend RAG Response for Shopper Query
     const mockRetrievedProducts = [
@@ -106,9 +101,9 @@ describe('End-to-End Shopper AI Assistant Journey & Cart Flow', () => {
         history: []
       });
 
-      // 4. Verify API communication and store isolation
+      // 4. Verify API communication: one store per deployment, so no store header is sent
       assert.equal(result.success, true);
-      assert.equal(capturedHeaders['X-Store-Slug'], storeSlug, 'Must send store slug in X-Store-Slug header');
+      assert.equal(capturedHeaders['X-Store-Slug'], undefined);
       assert.equal(capturedPayload.message, queryText);
 
       // 5. Inspect Grounded Recommendations

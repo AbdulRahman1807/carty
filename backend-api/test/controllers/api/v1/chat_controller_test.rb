@@ -64,20 +64,6 @@ class Api::V1::ChatControllerTest < ActionDispatch::IntegrationTest
     assert_match(/exceeds maximum allowed length/i, json["error"])
   end
 
-  test "returns 404 Not Found when store context is unknown" do
-    without_tenant do
-      post api_v1_chat_url,
-           params: { message: "Looking for beanies" },
-           headers: { "X-Store-Slug" => "completely-unknown-store-12345" },
-           as: :json
-
-      assert_response :not_found
-      json = response.parsed_body
-      assert_not json["success"]
-      assert_match(/Store not found/i, json["error"])
-    end
-  end
-
   test "successfully returns grounded recommendation with authoritative ProductBlueprint payload" do
     Ai::LlmProvider.with_provider(@fake_llm) do
       Ai::EmbeddingProvider.with_provider(@fake_embedding) do

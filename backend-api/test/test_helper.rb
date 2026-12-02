@@ -99,55 +99,7 @@ module ActiveSupport
 
     def auth_headers_for(user)
       token = session_token_for(user)
-      headers = { "Authorization" => "Bearer #{token}" }
-      headers["X-Tenant-Slug"] = user.organization.slug if user&.organization&.slug.present?
-      headers
-    end
-  end
-end
-
-
-module ActionDispatch
-  module Integration
-    class Session
-      alias_method :orig_process, :process
-
-      def process(method, path, **args)
-        args[:headers] ||= {}
-        has_auth = args[:headers]["Authorization"].present? || args[:headers]["HTTP_AUTHORIZATION"].present?
-        is_default_host = host == "www.example.com" || host == "127.0.0.1" || host == "localhost"
-        is_session_path = path.to_s.include?("login") || path.to_s.include?("session") || path.to_s.include?("refresh")
-        is_preview = args[:headers].key?("X-Preview-Store-Slug") || args[:headers].key?("HTTP_X_PREVIEW_STORE_SLUG") ||
-                     args[:headers].key?("X-Preview-Tenant-Slug") || args[:headers].key?("HTTP_X_PREVIEW_TENANT_SLUG") ||
-                     (args[:params].is_a?(Hash) && (args[:params][:preview_store_slug].present? || args[:params][:preview_tenant_slug].present?)) ||
-                     path.to_s.include?("preview_store_slug") || path.to_s.include?("preview_tenant_slug")
-        if !has_auth && is_default_host && !is_session_path && !is_preview &&
-           !args[:headers].key?("X-Store-Slug") && !args[:headers].key?("HTTP_X_STORE_SLUG") &&
-           !args[:headers].key?("X-Tenant-Slug") && !args[:headers].key?("HTTP_X_TENANT_SLUG")
-          unless @disable_default_tenant
-            args[:headers]["X-Store-Slug"] = "carty"
-            args[:headers]["X-Tenant-Slug"] = "carty"
-          end
-        end
-        orig_process(method, path, **args)
-      end
-    end
-  end
-
-  class IntegrationTest
-    def without_tenant(&_block)
-      sess = integration_session
-      sess.instance_variable_set(:@disable_default_tenant, true)
-      yield
-    ensure
-      sess&.instance_variable_set(:@disable_default_tenant, false)
-    end
-
-    def tenant_headers_for(tenant, user = nil)
-      slug = tenant.is_a?(Organization) ? tenant.slug : tenant.to_s
-      headers = { "X-Tenant-Slug" => slug }
-      headers.merge!(auth_headers_for(user)) if user
-      headers
+      { "Authorization" => "Bearer #{token}" }
     end
   end
 end

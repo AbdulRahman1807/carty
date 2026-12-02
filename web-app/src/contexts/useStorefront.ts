@@ -7,8 +7,8 @@ export interface StorefrontContextType {
   organization: StorefrontOrganization | null;
   isLoading: boolean;
   error: string | null;
-  tenantSlug: string | null;
-  setTenant: (slug: string) => void;
+  /** This deployment's store (STORE_SLUG on the server); null until its config has loaded. */
+  storeSlug: string | null;
   refetch: () => Promise<void>;
 }
 

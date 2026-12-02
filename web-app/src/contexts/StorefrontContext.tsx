@@ -4,7 +4,6 @@ import { StorefrontContext } from './useStorefront';
 import { DEFAULT_STOREFRONT_CONFIG } from './storefrontDefaults';
 import { StorefrontConfig, StorefrontOrganization } from '../types/storefront';
 import { storefrontApi } from '../api/storefront';
-import { getStoreSlugFromLocation, setStoreSlug as setStoredStoreSlug } from '../utils/storeResolution';
 import { themeVariables } from '../lib/theme';
 
 // Points a <link> in <head> (favicon, home-screen icon) at a URL, creating it if needed. The
@@ -28,11 +27,8 @@ interface StorefrontProviderProps {
 }
 
 export const StorefrontProvider: React.FC<StorefrontProviderProps> = ({ children, initialConfig, initialOrganization }) => {
-  const [tenantSlug, setTenantSlugState] = useState<string | null>(() => getStoreSlugFromLocation());
   const [config, setConfig] = useState<StorefrontConfig>(initialConfig ?? DEFAULT_STOREFRONT_CONFIG);
-  const [organization, setOrganization] = useState<StorefrontOrganization | null>(() =>
-    initialOrganization ?? (tenantSlug ? { id: 1, name: 'Store', slug: tenantSlug } : null)
-  );
+  const [organization, setOrganization] = useState<StorefrontOrganization | null>(initialOrganization ?? null);
   const [isLoading, setIsLoading] = useState<boolean>(!initialConfig);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,11 +49,11 @@ export const StorefrontProvider: React.FC<StorefrontProviderProps> = ({ children
     }
   }, []);
 
-  const fetchConfig = useCallback(async (slug?: string | null) => {
+  const fetchConfig = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await storefrontApi.getPublicConfig(slug || undefined);
+      const data = await storefrontApi.getPublicConfig();
       if (data && data.storefront_config) {
         setConfig(data.storefront_config);
         setOrganization(data.organization);
@@ -74,19 +70,12 @@ export const StorefrontProvider: React.FC<StorefrontProviderProps> = ({ children
   // Only fetched in the browser when the server didn't provide the config.
   const hasInitialConfig = Boolean(initialConfig);
   useEffect(() => {
-    if (!hasInitialConfig) fetchConfig(tenantSlug);
-  }, [tenantSlug, fetchConfig, hasInitialConfig]);
-
-  const setTenant = useCallback((newSlug: string) => {
-    if (!newSlug || newSlug === tenantSlug) return;
-    setStoredStoreSlug(newSlug);
-    setTenantSlugState(newSlug);
-    fetchConfig(newSlug);
-  }, [tenantSlug, fetchConfig]);
+    if (!hasInitialConfig) fetchConfig();
+  }, [fetchConfig, hasInitialConfig]);
 
   const refetch = useCallback(async () => {
-    await fetchConfig(tenantSlug);
-  }, [fetchConfig, tenantSlug]);
+    await fetchConfig();
+  }, [fetchConfig]);
 
   return (
     <StorefrontContext.Provider
@@ -95,8 +84,7 @@ export const StorefrontProvider: React.FC<StorefrontProviderProps> = ({ children
         organization,
         isLoading,
         error,
-        tenantSlug,
-        setTenant,
+        storeSlug: organization?.slug ?? null,
         refetch,
       }}
     >

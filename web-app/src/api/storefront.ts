@@ -25,14 +25,8 @@ export const storefrontApi = {
   /**
    * Retrieves public storefront configuration for the store.
    */
-  async getPublicConfig(previewSlug?: string): Promise<StorefrontPublicResponse> {
-    const headers = previewSlug
-      ? { 'X-Preview-Store-Slug': previewSlug, 'X-Preview-Tenant-Slug': previewSlug }
-      : undefined;
-    const response = await apiClient.get<{ success: boolean; data: StorefrontPublicResponse }>(
-      '/storefront/config',
-      { headers }
-    );
+  async getPublicConfig(): Promise<StorefrontPublicResponse> {
+    const response = await apiClient.get<{ success: boolean; data: StorefrontPublicResponse }>('/storefront/config');
     return response.data.data;
   },
 

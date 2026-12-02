@@ -866,61 +866,6 @@ module Api
         assert_equal "pending", other_order.reload.status
       end
 
-      test "missing tenant context causes order lookup to fail closed with 404 rather than querying Order.all" do
-        post api_v1_orders_url, params: {
-          order: { shipping_address: @valid_address },
-          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
-        }, as: :json
-        assert_response :created
-        creation_data = response.parsed_body["data"]
-        order_id = creation_data["id"]
-        valid_token = creation_data["guest_token"]
-
-        # Simulate complete absence of tenant context (without_tenant disables test_helper auto-slug injection; Organization.stub makes current_store nil)
-        without_tenant do
-          Organization.stub(:current_store, nil) do
-            get api_v1_order_url(order_id), headers: { "X-Guest-Order-Token" => valid_token }, as: :json
-            assert_response :not_found
-            json = response.parsed_body
-            assert_equal "Order not found", json["error"]
-          end
-        end
-      end
-
-      test "guest order lookup succeeds when explicit store slug matches order organization" do
-        other_store = Organization.create!(
-          name: "Other Boutique 3",
-          slug: "other-boutique-3",
-          is_active: true,
-          status: "published"
-        )
-        other_guest_user = User.create!(
-          name: "Other Guest 3",
-          email_address: "guest-orders+#{other_store.slug}@example.local",
-          password: "Password123!",
-          role: :customer,
-          organization: other_store
-        )
-        other_order = Order.create!(
-          user: other_guest_user,
-          organization: other_store,
-          status: "pending",
-          payment_status: "unpaid",
-          shipping_address: "{}"
-        )
-        other_token = other_order.raw_guest_token
-
-        # Query with explicit X-Store-Slug header matching other_store
-        get api_v1_order_url(other_order.id),
-            headers: {
-              "X-Store-Slug" => other_store.slug,
-              "X-Guest-Order-Token" => other_token,
-            },
-            as: :json
-        assert_response :ok
-        assert_equal other_order.id, response.parsed_body["data"]["id"]
-      end
-
       # =========================================================================
       # UX-01: GUEST ORDER CONFIRMATION & RECEIPT SECURITY INVARIANTS
       # =========================================================================

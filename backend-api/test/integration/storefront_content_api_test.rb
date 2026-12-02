@@ -53,11 +53,10 @@ class StorefrontContentApiTest < ActionDispatch::IntegrationTest
 
   test "a draft store's homepage and collections are closed to the public but open to the team" do
     @store.update!(status: "draft")
-    preview = { "X-Preview-Store-Slug" => @store.slug }
 
-    get api_v1_storefront_home_url, headers: @customer_headers.merge(preview), as: :json
+    get api_v1_storefront_home_url, headers: @customer_headers, as: :json
     assert_includes [403, 404], response.status
-    get api_v1_storefront_home_url, headers: @staff_headers.merge(preview), as: :json
+    get api_v1_storefront_home_url, headers: @staff_headers, as: :json
     assert_response :success
   end
 

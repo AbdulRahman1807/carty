@@ -2,11 +2,8 @@
 
 puts "🌱 Seeding database..."
 
-# 1. Create Default Organization
-org = Organization.find_or_create_by!(slug: "carty") do |o|
-  o.name = "Carty"
-  o.is_active = true
-end
+# 1. The deployment's store (STORE_SLUG, default "carty")
+org = Organization.provision!
 puts "✅ Organization '#{org.name}' ready."
 
 # 2. Create Categories

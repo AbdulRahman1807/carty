@@ -8,6 +8,6 @@ class Current < ActiveSupport::CurrentAttributes
   attribute :request_ip, :request_id
 
   def store
-    super || Organization.current_store
+    super || (self.store = Organization.current_store)
   end
 end

@@ -1,7 +1,6 @@
 class ApplicationController < ActionController::API
   include ActionController::Cookies
   include Authentication
-  include StoreResolution
   include StoreTeamAccess
 
   before_action :set_request_context

@@ -13,7 +13,7 @@ class ManualTestingDefectsRegressionTest < ActionDispatch::IntegrationTest
   # =========================================================================
 
   test "products index executes ProductSearchQuery without NameError and returns products under tenant context" do
-    get "/api/v1/products", headers: { "X-Tenant-Slug" => @org.slug }
+    get "/api/v1/products"
 
     assert_response :success
     json = response.parsed_body
@@ -30,8 +30,7 @@ class ManualTestingDefectsRegressionTest < ActionDispatch::IntegrationTest
 
   test "products autocomplete executes ProductSearchQuery without NameError" do
     get "/api/v1/products/autocomplete",
-        params: { q: "Class" },
-        headers: { "X-Tenant-Slug" => @org.slug }
+        params: { q: "Class" }
 
     assert_response :success
     json = response.parsed_body

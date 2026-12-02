@@ -33,7 +33,6 @@ module Api
           }, status: :bad_request
         end
 
-        # Resolve store context (strictly enforced by StoreResolution concern)
         target_store = current_store
         if target_store.nil?
           return render json: {

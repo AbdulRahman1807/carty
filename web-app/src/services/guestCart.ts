@@ -5,7 +5,6 @@ import type {
   CartMergeMergedItem,
   CartMergeRejectedItem,
 } from './cartService';
-import { getStoreSlugFromLocation } from '../utils/storeResolution';
 import { lineTotalPaise, paiseToDecimal, toPaise, type Money } from '../lib/money';
 
 const GUEST_CART_PREFIX = 'carty-guest-cart:';
@@ -45,7 +44,7 @@ interface AddGuestCartItemInput {
 }
 
 export function resolveGuestCartKey(storeSlug?: string | null): string | null {
-  const slug = storeSlug !== undefined ? storeSlug : getStoreSlugFromLocation();
+  const slug = storeSlug;
   if (!slug || !slug.trim()) {
     return null;
   }
@@ -53,7 +52,7 @@ export function resolveGuestCartKey(storeSlug?: string | null): string | null {
 }
 
 export function resolveGuestMigrationKey(storeSlug?: string | null): string | null {
-  const slug = storeSlug !== undefined ? storeSlug : getStoreSlugFromLocation();
+  const slug = storeSlug;
   if (!slug || !slug.trim()) {
     return null;
   }
@@ -61,7 +60,7 @@ export function resolveGuestMigrationKey(storeSlug?: string | null): string | nu
 }
 
 export function resolveGuestNoticeKey(storeSlug?: string | null): string | null {
-  const slug = storeSlug !== undefined ? storeSlug : getStoreSlugFromLocation();
+  const slug = storeSlug;
   if (!slug || !slug.trim()) {
     return null;
   }
@@ -69,7 +68,7 @@ export function resolveGuestNoticeKey(storeSlug?: string | null): string | null 
 }
 
 export function resolveGuestPendingMigrationKey(storeSlug?: string | null): string | null {
-  const slug = storeSlug !== undefined ? storeSlug : getStoreSlugFromLocation();
+  const slug = storeSlug;
   if (!slug || !slug.trim()) {
     return null;
   }
@@ -102,12 +101,12 @@ function normalizeCart(items: GuestCartItem[]): CartResponse {
   };
 }
 
-function readItems(tenantSlug?: string | null): GuestCartItem[] {
+function readItems(storeSlug?: string | null): GuestCartItem[] {
   if (typeof window === 'undefined') {
     return [];
   }
 
-  const key = resolveGuestCartKey(tenantSlug);
+  const key = resolveGuestCartKey(storeSlug);
   if (!key) {
     // Missing tenant: fail closed, do not associate with old unscoped or arbitrary storage
     return [];
@@ -163,12 +162,12 @@ function readItems(tenantSlug?: string | null): GuestCartItem[] {
   }
 }
 
-function writeItems(items: GuestCartItem[], tenantSlug?: string | null) {
+function writeItems(items: GuestCartItem[], storeSlug?: string | null) {
   if (typeof window === 'undefined') {
     return;
   }
 
-  const key = resolveGuestCartKey(tenantSlug);
+  const key = resolveGuestCartKey(storeSlug);
   if (!key) {
     // Missing tenant: do not persist to unscoped or arbitrary storage
     return;
@@ -228,19 +227,19 @@ export function consolidateGuestItems(items: StoredGuestCartItem[]): GuestCartIt
 }
 
 export const guestCart = {
-  getCart(tenantSlug?: string | null): CartResponse {
-    return normalizeCart(readItems(tenantSlug));
+  getCart(storeSlug?: string | null): CartResponse {
+    return normalizeCart(readItems(storeSlug));
   },
 
-  addItem(input: AddGuestCartItemInput, tenantSlug?: string | null): CartResponse {
-    const key = resolveGuestCartKey(tenantSlug);
+  addItem(input: AddGuestCartItemInput, storeSlug?: string | null): CartResponse {
+    const key = resolveGuestCartKey(storeSlug);
     if (!key) {
       return normalizeCart([]);
     }
 
     const productId = normalizeNumber(input.productId);
     const productVariantId = normalizeNumber(input.productVariantId);
-    const items = readItems(tenantSlug);
+    const items = readItems(storeSlug);
 
     const existingItem = items.find(
       (item) =>
@@ -271,17 +270,17 @@ export const guestCart = {
       });
     }
 
-    writeItems(items, tenantSlug);
+    writeItems(items, storeSlug);
     return normalizeCart(items);
   },
 
-  updateItem(itemId: number, quantity: number, tenantSlug?: string | null): CartResponse {
-    const key = resolveGuestCartKey(tenantSlug);
+  updateItem(itemId: number, quantity: number, storeSlug?: string | null): CartResponse {
+    const key = resolveGuestCartKey(storeSlug);
     if (!key) {
       return normalizeCart([]);
     }
 
-    const items = readItems(tenantSlug).map((item, index) => {
+    const items = readItems(storeSlug).map((item, index) => {
       if (index + 1 !== itemId) {
         return item;
       }
@@ -295,18 +294,18 @@ export const guestCart = {
       };
     });
 
-    writeItems(items, tenantSlug);
+    writeItems(items, storeSlug);
     return normalizeCart(items);
   },
 
-  removeItem(itemId: number, tenantSlug?: string | null): CartResponse {
-    const key = resolveGuestCartKey(tenantSlug);
+  removeItem(itemId: number, storeSlug?: string | null): CartResponse {
+    const key = resolveGuestCartKey(storeSlug);
     if (!key) {
       return normalizeCart([]);
     }
 
-    const items = readItems(tenantSlug).filter((_, index) => index + 1 !== itemId);
-    writeItems(items, tenantSlug);
+    const items = readItems(storeSlug).filter((_, index) => index + 1 !== itemId);
+    writeItems(items, storeSlug);
     return normalizeCart(items);
   },
 
@@ -318,9 +317,9 @@ export const guestCart = {
   removePurchased(
     orderNumber: string,
     purchased: { product_variant_id?: number | null; quantity: number }[],
-    tenantSlug?: string | null
+    storeSlug?: string | null
   ): CartResponse {
-    const key = resolveGuestCartKey(tenantSlug);
+    const key = resolveGuestCartKey(storeSlug);
     if (!key || typeof window === 'undefined') {
       return normalizeCart([]);
     }
@@ -333,7 +332,7 @@ export const guestCart = {
       done = [];
     }
     if (done.includes(orderNumber)) {
-      return normalizeCart(readItems(tenantSlug));
+      return normalizeCart(readItems(storeSlug));
     }
 
     const remaining = new Map<number, number>();
@@ -343,7 +342,7 @@ export const guestCart = {
       }
     });
 
-    const items = readItems(tenantSlug).flatMap((item) => {
+    const items = readItems(storeSlug).flatMap((item) => {
       const bought = remaining.get(item.product_variant_id) || 0;
       if (!bought) return [item];
       const left = item.quantity - bought;
@@ -351,36 +350,36 @@ export const guestCart = {
       return left > 0 ? [{ ...item, quantity: left, total: lineTotal(item.price, left) }] : [];
     });
 
-    writeItems(items, tenantSlug);
+    writeItems(items, storeSlug);
     window.localStorage.setItem(doneKey, JSON.stringify([...done, orderNumber].slice(-50)));
     return normalizeCart(items);
   },
 
-  clear(tenantSlug?: string | null) {
+  clear(storeSlug?: string | null) {
     if (typeof window === 'undefined') {
       return;
     }
 
-    const key = resolveGuestCartKey(tenantSlug);
+    const key = resolveGuestCartKey(storeSlug);
     if (key) {
       window.localStorage.removeItem(key);
     }
 
-    const migrationKey = resolveGuestMigrationKey(tenantSlug);
+    const migrationKey = resolveGuestMigrationKey(storeSlug);
     if (migrationKey) {
       window.localStorage.removeItem(migrationKey);
     }
 
-    this.clearPendingMigration(tenantSlug);
-    this.clearNotice(tenantSlug);
+    this.clearPendingMigration(storeSlug);
+    this.clearNotice(storeSlug);
   },
 
-  getNotice(tenantSlug?: string | null): MigrationNoticeRecord | null {
+  getNotice(storeSlug?: string | null): MigrationNoticeRecord | null {
     if (typeof window === 'undefined') {
       return null;
     }
 
-    const key = resolveGuestNoticeKey(tenantSlug);
+    const key = resolveGuestNoticeKey(storeSlug);
     if (!key) {
       return null;
     }
@@ -396,12 +395,12 @@ export const guestCart = {
     }
   },
 
-  setNotice(notice: MigrationNoticeRecord, tenantSlug?: string | null) {
+  setNotice(notice: MigrationNoticeRecord, storeSlug?: string | null) {
     if (typeof window === 'undefined') {
       return;
     }
 
-    const key = resolveGuestNoticeKey(tenantSlug);
+    const key = resolveGuestNoticeKey(storeSlug);
     if (!key) {
       return;
     }
@@ -409,23 +408,23 @@ export const guestCart = {
     window.localStorage.setItem(key, JSON.stringify(notice));
   },
 
-  clearNotice(tenantSlug?: string | null) {
+  clearNotice(storeSlug?: string | null) {
     if (typeof window === 'undefined') {
       return;
     }
 
-    const key = resolveGuestNoticeKey(tenantSlug);
+    const key = resolveGuestNoticeKey(storeSlug);
     if (key) {
       window.localStorage.removeItem(key);
     }
   },
 
-  getMigrationId(tenantSlug?: string | null): string {
+  getMigrationId(storeSlug?: string | null): string {
     if (typeof window === 'undefined') {
       return `mig_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
     }
 
-    const key = resolveGuestMigrationKey(tenantSlug);
+    const key = resolveGuestMigrationKey(storeSlug);
     if (!key) {
       return `mig_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
     }
@@ -438,25 +437,25 @@ export const guestCart = {
     return id;
   },
 
-  clearMigrationId(tenantSlug?: string | null) {
+  clearMigrationId(storeSlug?: string | null) {
     if (typeof window === 'undefined') {
       return;
     }
 
-    const key = resolveGuestMigrationKey(tenantSlug);
+    const key = resolveGuestMigrationKey(storeSlug);
     if (key) {
       window.localStorage.removeItem(key);
     }
 
-    this.clearPendingMigration(tenantSlug);
+    this.clearPendingMigration(storeSlug);
   },
 
-  getPendingMigration(tenantSlug?: string | null): PendingMigrationRecord | null {
+  getPendingMigration(storeSlug?: string | null): PendingMigrationRecord | null {
     if (typeof window === 'undefined') {
       return null;
     }
 
-    const key = resolveGuestPendingMigrationKey(tenantSlug);
+    const key = resolveGuestPendingMigrationKey(storeSlug);
     if (!key) {
       return null;
     }
@@ -479,17 +478,17 @@ export const guestCart = {
     }
   },
 
-  hasPendingMigration(tenantSlug?: string | null): boolean {
-    const pending = this.getPendingMigration(tenantSlug);
+  hasPendingMigration(storeSlug?: string | null): boolean {
+    const pending = this.getPendingMigration(storeSlug);
     return Boolean(pending && pending.migration_id && Array.isArray(pending.items) && pending.items.length > 0);
   },
 
-  setPendingMigration(record: PendingMigrationRecord, tenantSlug?: string | null) {
+  setPendingMigration(record: PendingMigrationRecord, storeSlug?: string | null) {
     if (typeof window === 'undefined') {
       return;
     }
 
-    const key = resolveGuestPendingMigrationKey(tenantSlug);
+    const key = resolveGuestPendingMigrationKey(storeSlug);
     if (!key) {
       return;
     }
@@ -497,12 +496,12 @@ export const guestCart = {
     window.localStorage.setItem(key, JSON.stringify(record));
   },
 
-  clearPendingMigration(tenantSlug?: string | null) {
+  clearPendingMigration(storeSlug?: string | null) {
     if (typeof window === 'undefined') {
       return;
     }
 
-    const key = resolveGuestPendingMigrationKey(tenantSlug);
+    const key = resolveGuestPendingMigrationKey(storeSlug);
     if (key) {
       window.localStorage.removeItem(key);
     }
@@ -515,22 +514,22 @@ export const guestCart = {
       merged_items?: CartMergeMergedItem[];
       rejected_items?: CartMergeRejectedItem[];
     },
-    tenantSlug?: string | null
+    storeSlug?: string | null
   ): CartResponse {
-    const key = resolveGuestCartKey(tenantSlug);
+    const key = resolveGuestCartKey(storeSlug);
     if (!key) {
       return normalizeCart([]);
     }
 
-    const pendingRecord = pending || this.getPendingMigration(tenantSlug);
+    const pendingRecord = pending || this.getPendingMigration(storeSlug);
     if (!pendingRecord) {
-      return this.pruneMergedItems(result.merged_items || [], tenantSlug, false);
+      return this.pruneMergedItems(result.merged_items || [], storeSlug, false);
     }
 
-    const rawItems = readItems(tenantSlug);
+    const rawItems = readItems(storeSlug);
     if (rawItems.length === 0) {
-      this.clearMigrationId(tenantSlug);
-      this.clearPendingMigration(tenantSlug);
+      this.clearMigrationId(storeSlug);
+      this.clearPendingMigration(storeSlug);
       return normalizeCart([]);
     }
 
@@ -626,40 +625,40 @@ export const guestCart = {
     }));
 
     if (finalItems.length === 0) {
-      const cartKey = resolveGuestCartKey(tenantSlug);
+      const cartKey = resolveGuestCartKey(storeSlug);
       if (cartKey && typeof window !== 'undefined') {
         window.localStorage.removeItem(cartKey);
       }
-      this.clearMigrationId(tenantSlug);
-      this.clearPendingMigration(tenantSlug);
+      this.clearMigrationId(storeSlug);
+      this.clearPendingMigration(storeSlug);
       return normalizeCart([]);
     }
 
     // Persist reconciled items to storage first.
     // If storage write throws (e.g. quota limit), the pending migration record is NOT lost!
-    writeItems(finalItems, tenantSlug);
+    writeItems(finalItems, storeSlug);
 
     // Only clear migration ID and pending record after persistence succeeds
-    this.clearMigrationId(tenantSlug);
-    this.clearPendingMigration(tenantSlug);
+    this.clearMigrationId(storeSlug);
+    this.clearPendingMigration(storeSlug);
 
     return normalizeCart(finalItems);
   },
 
   pruneMergedItems(
     mergedItems: Array<{ product_id: number; product_variant_id?: number; quantity_added: number }>,
-    tenantSlug?: string | null,
+    storeSlug?: string | null,
     markAttempted = true
   ): CartResponse {
-    const key = resolveGuestCartKey(tenantSlug);
+    const key = resolveGuestCartKey(storeSlug);
     if (!key) {
       return normalizeCart([]);
     }
 
-    const rawItems = readItems(tenantSlug);
+    const rawItems = readItems(storeSlug);
     if (rawItems.length === 0) {
-      this.clearMigrationId(tenantSlug);
-      this.clearPendingMigration(tenantSlug);
+      this.clearMigrationId(storeSlug);
+      this.clearPendingMigration(storeSlug);
       return normalizeCart([]);
     }
 
@@ -690,7 +689,7 @@ export const guestCart = {
     }
 
     if (consolidated.length === 0) {
-      this.clear(tenantSlug);
+      this.clear(storeSlug);
       return normalizeCart([]);
     }
 
@@ -700,9 +699,9 @@ export const guestCart = {
       }
     }
 
-    writeItems(consolidated, tenantSlug);
-    this.clearMigrationId(tenantSlug);
-    this.clearPendingMigration(tenantSlug);
+    writeItems(consolidated, storeSlug);
+    this.clearMigrationId(storeSlug);
+    this.clearPendingMigration(storeSlug);
 
     return normalizeCart(consolidated);
   },

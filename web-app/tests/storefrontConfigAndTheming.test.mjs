@@ -2,7 +2,6 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_STOREFRONT_CONFIG } from '../src/contexts/storefrontDefaults.ts';
 import { hexToRgbValues } from '../src/lib/theme.ts';
-import { getStoreSlugFromLocation } from '../src/utils/storeResolution.ts';
 
 describe('White-Label Storefront Theming & Dynamic Branding Tokens', () => {
   it('hexToRgbValues correctly converts 6-digit hex color to RGB space', () => {
@@ -52,11 +51,6 @@ describe('White-Label Storefront Theming & Dynamic Branding Tokens', () => {
     assert.ok(Array.isArray(DEFAULT_STOREFRONT_CONFIG.navigation));
     assert.ok(DEFAULT_STOREFRONT_CONFIG.navigation.length >= 2);
     assert.ok(DEFAULT_STOREFRONT_CONFIG.footer.copyright_text.includes('Carty'));
-  });
-
-  it('getStoreSlugFromLocation fails closed and returns null when no tenant context or window present', () => {
-    const slug = getStoreSlugFromLocation();
-    assert.equal(slug, null);
   });
 
   it('two distinct tenant configurations maintain separate brand tokens without pollution', () => {
