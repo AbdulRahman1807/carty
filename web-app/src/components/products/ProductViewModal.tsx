@@ -14,6 +14,7 @@ import {
   Eye,
   Hash,
   Image,
+  Loader2,
 } from "lucide-react";
 import { z } from "zod";
 import { SafeHtml } from "../common/SafeHtml";
@@ -29,7 +30,8 @@ interface Props {
   product: ProductFormValues | null;
   isOpen: boolean;
   onClose: () => void;
-  onSave?: (payload: ProductPayload) => void;
+  /** Saves the product; resolves true once saved (the form then closes), false if it wasn't. */
+  onSave?: (payload: ProductPayload) => Promise<boolean>;
   categories?: { id: number; name: string }[];
   initialMode?: "view" | "edit";
 }
@@ -188,6 +190,8 @@ export default function ProductModal({
   const [deletedImageIds, setDeletedImageIds] = useState<number[]>([]);
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [tab, setTab] = useState<Tab>("details");
+  // A save is on its way to the server: the form stays open and locked until it answers.
+  const [saving, setSaving] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const inputRefs = useRef<Record<string, HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | HTMLDivElement | null>>({});
 
@@ -212,7 +216,7 @@ export default function ProductModal({
     const h = (e: KeyboardEvent) => { if (e.key === "Escape") handleClose(); };
     if (isOpen) window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [isOpen]); // eslint-disable-line
+  }, [isOpen, saving]); // eslint-disable-line -- re-bound when saving changes, so Escape can't close mid-save
 
   useEffect(() => {
     if (!isOpen) return;
@@ -255,6 +259,7 @@ export default function ProductModal({
 
   /* ── Handlers ── */
   const handleClose = () => {
+    if (saving) return;
     setMode(initialMode);
     setDraft(product ? {
       ...product,
@@ -273,8 +278,8 @@ export default function ProductModal({
   };
 
   /** Saves the form; `status` overrides the chosen status ("Save as draft"). */
-  const handleSave = (status?: string) => {
-    if (!draft) return;
+  const handleSave = async (status?: string) => {
+    if (!draft || saving) return;
     const nextStatus = status ?? draft.status;
     // A draft doesn't need variants yet: variant rows left empty are dropped, not refused.
     const toSave: DraftProduct = {
@@ -305,7 +310,40 @@ export default function ProductModal({
         _destroy: v._destroy ?? false,
       }));
     }
-    onSave?.({ ...payload, id: toSave.id });
+    if (!onSave) return;
+    // Stay in the form until the server has accepted the product: if it refuses (the reason
+    // is shown as a toast), everything typed is still here to fix.
+    setSaving(true);
+    let saved = false;
+    try {
+      saved = await onSave({ ...payload, id: toSave.id });
+    } finally {
+      setSaving(false);
+    }
+    if (saved) closeAfterSave();
+  };
+
+  // Like handleClose, which a save in progress would block.
+  const closeAfterSave = () => {
+    setMode(initialMode);
+    setDraft(product ? { ...product, images: (product.images || []).map(toImageItem) } : null);
+    setNewFiles([]);
+    setDeletedImageIds([]);
+    setActiveImg(0);
+    setErrors({});
+    onClose();
+  };
+
+  // Discard: a new product's form closes; an existing product goes back to how it was saved.
+  const discardChanges = () => {
+    if (!product?.id) {
+      handleClose();
+      return;
+    }
+    setDraft({ ...product, images: product.images.map(toImageItem) });
+    setNewFiles([]);
+    setDeletedImageIds([]);
+    setErrors({});
     setMode("view");
   };
 
@@ -374,7 +412,7 @@ export default function ProductModal({
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-[11px] font-bold text-primary-600 tracking-wider mb-0.5 uppercase">
-                {isEdit ? "Edit Product" : "New Product"}
+                {!product?.id ? "New Product" : isEdit ? "Edit Product" : "Product"}
               </p>
               <h2 className="text-xl sm:text-2xl font-display font-bold text-slate-900 truncate">
                 {draft.name || "Untitled Product"}
@@ -391,12 +429,9 @@ export default function ProductModal({
             {isEdit ? (
               <>
                 <button
-                  onClick={() => {
-                    setDraft(product ? { ...product, images: product.images.map(toImageItem) } : null);
-                    setErrors({});
-                    setMode("view");
-                  }}
-                  className="px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl transition-all shadow-sm flex items-center gap-2"
+                  onClick={discardChanges}
+                  disabled={saving}
+                  className="disabled:cursor-not-allowed disabled:opacity-50 px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl transition-all shadow-sm flex items-center gap-2"
                 >
                   <X className="w-4 h-4" />
                   Discard
@@ -404,17 +439,20 @@ export default function ProductModal({
                 {!draft.id && (
                   <button
                     onClick={() => handleSave("draft")}
-                    className="px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl transition-all shadow-sm flex items-center gap-2"
+                    disabled={saving}
+                    className="disabled:cursor-not-allowed disabled:opacity-50 px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl transition-all shadow-sm flex items-center gap-2"
                   >
                     Save as draft
                   </button>
                 )}
                 <button
                   onClick={() => handleSave()}
-                  className="px-5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-primary-600 to-indigo-600 hover:from-primary-700 hover:to-indigo-700 rounded-xl transition-all shadow-md shadow-primary-500/20 hover:shadow-lg hover:shadow-primary-500/40 hover:-translate-y-0.5 flex items-center gap-2 active:scale-95"
+                  disabled={saving}
+                  aria-busy={saving}
+                  className="disabled:cursor-wait disabled:opacity-70 disabled:hover:translate-y-0 px-5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-primary-600 to-indigo-600 hover:from-primary-700 hover:to-indigo-700 rounded-xl transition-all shadow-md shadow-primary-500/20 hover:shadow-lg hover:shadow-primary-500/40 hover:-translate-y-0.5 flex items-center gap-2 active:scale-95"
                 >
-                  <Check className="w-4 h-4" />
-                  Save changes
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                  {saving ? "Saving…" : "Save changes"}
                 </button>
               </>
             ) : (
@@ -427,7 +465,9 @@ export default function ProductModal({
             )}
             <button
               onClick={handleClose}
-              className="ml-1 flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              disabled={saving}
+              aria-label="Close"
+              className="disabled:cursor-not-allowed disabled:opacity-50 ml-1 flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
             >
               <X className="h-4 w-4" />
             </button>

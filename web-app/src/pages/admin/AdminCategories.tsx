@@ -22,6 +22,17 @@ import type { Category, CategoryPayload } from "../../api/category";
 type CategoryRow = Category & { images: string[] };
 import CategoryDataGrid from "../../components/categories/CategoryDataGrid";
 import { apiErrorMessage } from '../../utils/apiError';
+import type { CategoryFormValues } from "../../components/categories/CategoryModal";
+
+// One object for the Add category form: a new object each render would reset what's typed.
+const NEW_CATEGORY: CategoryFormValues = {
+  name: "",
+  slug: "",
+  is_active: true,
+  sort_order: 0,
+  parent_id: null,
+  images: [],
+};
 
 export default function AdminCategories() {
   const [page, setPage] = useState(1);
@@ -51,19 +62,21 @@ export default function AdminCategories() {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<CategoryRow | null>(null);
 
+  // The form stays open until these resolve true, and closes itself then.
   const handleCreate = async (payload: CategoryPayload) => {
     try {
       await createMutation.mutateAsync(payload);
       toast.success("Category created");
-      setIsCreateOpen(false);
+      return true;
     } catch (err: unknown) {
       // One toast per validation problem (the API joins them with commas).
       apiErrorMessage(err, "Validation failed").split(",").forEach((msg) => toast.error(msg.trim()));
+      return false;
     }
   };
 
   const handleUpdate = async (payload: Partial<CategoryPayload>) => {
-    if (!selectedCategory) return;
+    if (!selectedCategory) return false;
 
     try {
       await updateMutation.mutateAsync({
@@ -71,12 +84,11 @@ export default function AdminCategories() {
         payload,
       });
       toast.success("Category updated");
-      setIsEditOpen(false);
-      setIsViewOpen(false); 
-      setSelectedCategory(null);
+      return true;
     } catch (err: unknown) {
       // One toast per validation problem (the API joins them with commas).
       apiErrorMessage(err, "Validation failed").split(",").forEach((msg) => toast.error(msg.trim()));
+      return false;
     }
   };
 
@@ -209,14 +221,7 @@ export default function AdminCategories() {
       </Card>
 
       <CategoryModal
-        category={{
-          name: "",
-          slug: "",
-          is_active: true,
-          sort_order: 0,
-          parent_id: null,
-          images: [],
-        }}
+        category={NEW_CATEGORY}
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
         onSave={handleCreate}
@@ -227,7 +232,10 @@ export default function AdminCategories() {
       <CategoryModal
         category={selectedCategory}
         isOpen={isEditOpen}
-        onClose={() => setIsEditOpen(false)}
+        onClose={() => {
+          setIsEditOpen(false);
+          setSelectedCategory(null);
+        }}
         onSave={handleUpdate}
         categories={categories}
         initialMode="edit"
