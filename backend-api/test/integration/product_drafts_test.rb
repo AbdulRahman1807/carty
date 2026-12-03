@@ -45,6 +45,17 @@ class ProductDraftsTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "the shop hides drafts from the store team too; the admin product list (status=all) shows them" do
+    create({ name: "Team Draft Jacket", status: "draft" })
+    headers = auth_headers_for(users(:staff))
+
+    get "/api/v1/products", params: { search: "Team Draft Jacket" }, headers: headers
+    assert_empty response.parsed_body.dig("data", "data")
+
+    get "/api/v1/products", params: { search: "Team Draft Jacket", status: "all" }, headers: headers
+    assert_equal ["Team Draft Jacket"], response.parsed_body.dig("data", "data").pluck("name")
+  end
+
   test "two saves racing for one SKU: the loser gets a clear message, not a server error" do
     # The model's uniqueness check has passed; the database's unique index refuses the row.
     original_new = Product.method(:new)

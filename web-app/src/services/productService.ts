@@ -49,7 +49,8 @@ function buildProductFormData(data: ProductPayload) {
 }
 
 export const productService = {
-  getProducts: (params?: { page?: number; per_page?: number; search?: string; sort?: string }) =>
+  /** Live products only, unless status asks for others ('all' for the admin product list). */
+  getProducts: (params?: { page?: number; per_page?: number; search?: string; sort?: string; status?: 'all' }) =>
     apiService.get<ProductPage>('/products', params),
 
   getProduct: (id: string | number) =>

@@ -27,9 +27,11 @@ export function useProducts(page = 1, perPage = 10) {
   }>({
     queryKey: ['products', page, perPage],
     queryFn: async () => {
+      // The admin list: every product, drafts and inactive ones included.
       const res = await productService.getProducts({
         page,
         per_page: perPage,
+        status: 'all',
       });
 
       if (!res.success) {
