@@ -12,9 +12,16 @@ export const shipping = (overrides: Partial<Shipping> = {}): Shipping => ({
   ...overrides,
 });
 
+// Opens a page and waits until it is live: the server-rendered HTML shows first, and a click or
+// a typed value before React takes over is lost (root.tsx marks <html data-hydrated>).
+export async function open(page: Page, path: string) {
+  await page.goto(path);
+  await expect(page.locator('html[data-hydrated]')).toBeAttached();
+}
+
 // From the product page straight to checkout with one of the seeded tee.
 export async function buyNow(page: Page) {
-  await page.goto(PRODUCT_PATH);
+  await open(page, PRODUCT_PATH);
   await expect(page.getByRole('heading', { level: 2, name: PRODUCT_NAME })).toBeVisible();
   await page.getByRole('button', { name: 'Buy Now' }).click();
   await expect(page.getByRole('heading', { name: 'Shipping Information' })).toBeVisible();
@@ -38,7 +45,7 @@ export async function reviewOrder(page: Page) {
 export const amountRow = (page: Page, label: string) => page.getByText(label, { exact: true }).locator('..');
 
 export async function signIn(page: Page) {
-  await page.goto('/login');
+  await open(page, '/login');
   await page.getByRole('textbox', { name: 'Email Address or Phone Number' }).fill(CUSTOMER.email);
   await page.getByRole('textbox', { name: 'Password' }).fill(CUSTOMER.password);
   await page.getByRole('button', { name: 'Sign In' }).click();
