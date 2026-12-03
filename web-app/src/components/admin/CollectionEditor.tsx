@@ -84,7 +84,7 @@ export default function CollectionEditor({ collection, categories, sortOrders, o
         }
         const timer = window.setTimeout(async () => {
             try {
-                const res = await productService.getProducts({ search: search.trim(), per_page: 8 });
+                const res = await productService.getProducts({ search: search.trim(), per_page: 8, status: 'all' });
                 setResults((res.data?.data ?? []) as Product[]);
             } catch {
                 setResults([]);
