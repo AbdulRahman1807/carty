@@ -120,7 +120,8 @@ export default function OrderDataGrid({
                 return (
                     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${badgeClass}`}>
                         <Icon className="w-3.5 h-3.5" />
-                        {status.charAt(0).toUpperCase() + status.slice(1)}
+                        {/* Only an online order waiting for its payment is pending. */}
+                        {status === "pending" ? "Awaiting payment" : status.charAt(0).toUpperCase() + status.slice(1)}
                     </span>
                 );
             },

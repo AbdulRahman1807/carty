@@ -7,7 +7,7 @@ import {
 
 import { useAuth } from '../contexts/useAuth';
 import { useStorefront } from '../contexts/useStorefront';
-import { ROUTES } from '../config/routes.constants';
+import { ROUTES, getOrderConfirmationRoute } from '../config/routes.constants';
 import { toast } from 'react-toastify/unstyled';
 import { orderService } from '../services/orderService';
 import { OrderRowSkeleton } from '../components/ui/Skeleton';
@@ -653,6 +653,13 @@ export default function Profile() {
                                 </div>
 
                                 <div className="flex items-center gap-2">
+                                  {/* The order's own page: its summary, tracking and invoice. */}
+                                  <Link
+                                    to={getOrderConfirmationRoute(order.order_number)}
+                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-700 bg-neutral-100 hover:bg-neutral-200 px-4 py-2 rounded-xl transition-colors"
+                                  >
+                                    View order
+                                  </Link>
                                   {/* Payment Resumption Button: strictly for non-expired pending & unpaid orders */}
                                   {(() => {
                                     const isExpired = Boolean(
