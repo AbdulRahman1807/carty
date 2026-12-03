@@ -40,6 +40,8 @@ export default function Checkout() {
   const [savedAddresses, setSavedAddresses] = useState<Address[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
   const [useNewAddress, setUseNewAddress] = useState(false);
+  // Save a newly typed address to the shopper's account when the order is placed.
+  const [saveAddress, setSaveAddress] = useState(true);
   const [countryDetails, setCountryDetails] = useState<CountryDetails | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pinStateCheck, setPinStateCheck] = useState<PinStateCheck | null>(null);
@@ -227,7 +229,8 @@ export default function Checkout() {
 
   const getCurrentStepIndex = () => steps.findIndex(s => s.id === currentStep);
 
-  const validateShipping = (): boolean => {
+  // Every problem with the shipping form, by field.
+  const shippingErrors = (): Record<string, string> => {
     const errors: Record<string, string> = {};
 
     if (!shippingInfo.fullName || shippingInfo.fullName.trim().length < 2) {
@@ -272,6 +275,17 @@ export default function Checkout() {
       errors.country = `Shipping is currently only available within India. Delivery to ${countryDetails.name} is unavailable.`;
     }
 
+    return errors;
+  };
+
+  // A field is checked as the shopper leaves it, so mistakes show while typing the address.
+  const checkField = (field: string) => {
+    const message = shippingErrors()[field] ?? '';
+    setFieldErrors(prev => (prev[field] === message ? prev : { ...prev, [field]: message }));
+  };
+
+  const validateShipping = (): boolean => {
+    const errors = shippingErrors();
     setFieldErrors(errors);
 
     const firstError = Object.values(errors)[0];
@@ -582,6 +596,21 @@ export default function Checkout() {
       const createdOrder = res.data;
 
       if (res.success && createdOrder?.id) {
+        const typedNewAddress = !selectedAddressId || useNewAddress;
+        if (user && saveAddress && typedNewAddress) {
+          // The order is placed either way; a failed save only costs retyping it next time.
+          addressService.createAddress({
+            full_name: shippingInfo.fullName.trim(),
+            phone_number: shippingInfo.phone.trim(),
+            address_line_1: shippingInfo.address.trim(),
+            city: shippingInfo.city.trim(),
+            state: shippingInfo.state.trim() || undefined,
+            postal_code: shippingInfo.zipCode.trim() || undefined,
+            country: shippingInfo.country.trim(),
+            address_type: 'shipping',
+            is_default: savedAddresses.length === 0,
+          }).catch(() => toast.warning("Your order is placed, but the address couldn't be saved to your account."));
+        }
         const guestToken = createdOrder.guest_token;
         const targetOrderNumber = createdOrder.order_number || String(createdOrder.id);
 
@@ -898,6 +927,7 @@ export default function Checkout() {
                         label="Full Name"
                         placeholder="Full Name"
                         value={shippingInfo.fullName}
+                        onBlur={() => checkField('fullName')}
                         onChange={(e) => {
                           setShippingInfo({ ...shippingInfo, fullName: e.target.value });
                           if (fieldErrors.fullName) setFieldErrors(prev => ({ ...prev, fullName: '' }));
@@ -913,6 +943,7 @@ export default function Checkout() {
                           label="Email"
                           placeholder="Email Address"
                           value={shippingInfo.email}
+                          onBlur={() => checkField('email')}
                           onChange={(e) => {
                             setShippingInfo({ ...shippingInfo, email: e.target.value });
                             if (fieldErrors.email) setFieldErrors(prev => ({ ...prev, email: '' }));
@@ -935,6 +966,7 @@ export default function Checkout() {
                               type="tel"
                               value={shippingInfo.phone}
                               placeholder={countryDetails?.phone_placeholder || '98765 43210'}
+                              onBlur={() => checkField('phone')}
                               onChange={(e) => {
                                 setShippingInfo({ ...shippingInfo, phone: e.target.value });
                                 if (fieldErrors.phone) setFieldErrors(prev => ({ ...prev, phone: '' }));
@@ -959,6 +991,7 @@ export default function Checkout() {
                         label="Address"
                         placeholder="Street address, house/flat, landmark"
                         value={shippingInfo.address}
+                        onBlur={() => checkField('address')}
                         onChange={(e) => {
                           setShippingInfo({ ...shippingInfo, address: e.target.value });
                           if (fieldErrors.address) setFieldErrors(prev => ({ ...prev, address: '' }));
@@ -983,6 +1016,7 @@ export default function Checkout() {
                             type="text"
                             value={shippingInfo.zipCode}
                             placeholder={countryDetails?.postal_placeholder || 'Postal code'}
+                            onBlur={() => checkField('zipCode')}
                             onChange={(e) => {
                               setShippingInfo({
                                 ...shippingInfo,
@@ -1012,6 +1046,7 @@ export default function Checkout() {
                               <select
                                 id="shipping-state"
                                 value={shippingInfo.state}
+                                onBlur={() => checkField('state')}
                                 onChange={(e) => {
                                   handleStateChange(e.target.value);
                                   if (fieldErrors.state) setFieldErrors(prev => ({ ...prev, state: '' }));
@@ -1033,6 +1068,7 @@ export default function Checkout() {
                                 id="shipping-state"
                                 type="text"
                                 value={shippingInfo.state}
+                                onBlur={() => checkField('state')}
                                 onChange={(e) => {
                                   handleStateChange(e.target.value);
                                   if (fieldErrors.state) setFieldErrors(prev => ({ ...prev, state: '' }));
@@ -1074,6 +1110,18 @@ export default function Checkout() {
 
                       </div>
                       {pinStateNotice}
+
+                      {user && (
+                        <label className="flex items-center gap-2 text-sm text-neutral-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={saveAddress}
+                            onChange={(e) => setSaveAddress(e.target.checked)}
+                            className="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                          />
+                          Save this address to my account
+                        </label>
+                      )}
 
                       <div className="lg:hidden">
                         {renderStepActions()}
