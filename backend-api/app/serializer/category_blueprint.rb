@@ -6,7 +6,7 @@ class CategoryBlueprint < Blueprinter::Base
          :slug,
          :parent_id,
          :is_active,
-         :sort_order,
+         :position,
          :created_at,
          :updated_at
 

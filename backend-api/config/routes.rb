@@ -105,7 +105,12 @@ Rails.application.routes.draw do
       post "payments/refund", to: "payments#refund"
 
       # Catalog
-      resources :categories
+      resources :categories do
+        # The order a parent's categories show in: { parent_id, ids } with every one of them.
+        collection do
+          put :reorder
+        end
+      end
 
       # AI Shopping Assistant
       post "chat", to: "chat#create"

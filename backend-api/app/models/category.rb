@@ -10,8 +10,13 @@ class Category < ApplicationRecord
   has_one_attached :image
   has_many :products, dependent: :destroy
 
+  # The order the store dragged them into: position counts from 0 among a parent's categories.
+  scope :ordered, -> { order(:position, :name) }
+
   attr_accessor :remove_image
   before_save :purge_image_if_requested
+  # A new category, or one moved under another parent, goes last among its new siblings.
+  before_save :place_last, if: -> { new_record? || parent_id_changed? }
   after_commit :refresh_products_search_terms, on: :update, if: -> { saved_change_to_name? || saved_change_to_parent_id? }
   after_commit :sync_products_embedding, on: :update
 
@@ -45,7 +50,16 @@ class Category < ApplicationRecord
     self.class.with_descendant_ids(id)
   end
 
+  # This category's siblings: the store's other categories with the same parent.
+  def siblings
+    self.class.where(org_id: org_id, parent_id: parent_id).where.not(id: id)
+  end
+
   private
+
+  def place_last
+    self.position = (siblings.maximum(:position) || -1) + 1
+  end
 
   # Products list their category and its parent among their search terms.
   def refresh_products_search_terms

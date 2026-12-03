@@ -12,7 +12,6 @@ export type CategoryFormValues = {
   name: string;
   slug?: string;
   is_active: boolean;
-  sort_order?: number | "";
   parent_id?: number | null;
   images: string[];
 };
@@ -20,7 +19,6 @@ export type CategoryFormValues = {
 const categorySchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
   is_active: z.boolean(),
-  sort_order: z.union([z.number().min(0), z.literal("")]).optional(),
   parent_id: z.number().nullable().optional(),
 });
 
@@ -143,7 +141,6 @@ export default function CategoryModal({
       name: draft.name,
       parent_id: draft.parent_id ?? null,
       is_active: draft.is_active,
-      sort_order: draft.sort_order || 0,
       image: newFiles[0],
       remove_image: draft.images.length === 0
     };
@@ -258,54 +255,32 @@ export default function CategoryModal({
                 )}
               </InfoCard>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <InfoCard label="Status">
-                  {isEdit ? (
-                    <div>
-                      <select
-                        value={draft.is_active ? "active" : "inactive"}
-                        onChange={e => set("is_active", e.target.value === "active")}
-                        className={selectCls()}
-                      >
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                      </select>
-                      <FieldError error={errors.is_active} />
-                    </div>
-                  ) : (
-                    <div className="mt-2">
-                      <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold ${
-                        draft.is_active
-                          ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
-                          : "bg-slate-50 text-slate-600 ring-1 ring-slate-200"
-                      }`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${draft.is_active ? "bg-emerald-500" : "bg-slate-400"}`} />
-                        {draft.is_active ? "Active" : "Inactive"}
-                      </span>
-                    </div>
-                  )}
-                </InfoCard>
-
-                <InfoCard label="Sort Order">
-                  {isEdit ? (
-                    <div>
-                      <input
-                        ref={(el) => (inputRefs.current.sort_order = el)}
-                        type="number"
-                        min="0"
-                        value={draft.sort_order ?? ""}
-                        onChange={(e) => set("sort_order", e.target.value === "" ? "" : Number(e.target.value))}
-                        className={inputCls(!!errors.sort_order)}
-                      />
-                      <FieldError error={errors.sort_order} />
-                    </div>
-                  ) : (
-                    <p className="text-sm font-semibold text-slate-800 mt-2">
-                      {draft.sort_order === "" || draft.sort_order == null ? "—" : draft.sort_order}
-                    </p>
-                  )}
-                </InfoCard>
-              </div>
+              <InfoCard label="Status">
+                {isEdit ? (
+                  <div>
+                    <select
+                      value={draft.is_active ? "active" : "inactive"}
+                      onChange={e => set("is_active", e.target.value === "active")}
+                      className={selectCls()}
+                    >
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                    </select>
+                    <FieldError error={errors.is_active} />
+                  </div>
+                ) : (
+                  <div className="mt-2">
+                    <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold ${
+                      draft.is_active
+                        ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                        : "bg-slate-50 text-slate-600 ring-1 ring-slate-200"
+                    }`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${draft.is_active ? "bg-emerald-500" : "bg-slate-400"}`} />
+                      {draft.is_active ? "Active" : "Inactive"}
+                    </span>
+                  </div>
+                )}
+              </InfoCard>
             </div>
           </section>
 
