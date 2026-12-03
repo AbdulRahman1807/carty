@@ -206,9 +206,9 @@ export default function Register() {
               />
               <span className="text-sm text-gray-500">
                 I agree to the{' '}
-                <Link to={ROUTES.TERMS} className="text-indigo-600 hover:text-indigo-700 font-medium">Terms of Service</Link>
+                <Link to={ROUTES.TERMS} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:text-indigo-700 font-medium">Terms of Service</Link>
                 {' '}and{' '}
-                <Link to={ROUTES.PRIVACY} className="text-indigo-600 hover:text-indigo-700 font-medium">Privacy Policy</Link>
+                <Link to={ROUTES.PRIVACY} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:text-indigo-700 font-medium">Privacy Policy</Link>
               </span>
             </div>
 
