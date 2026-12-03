@@ -33,8 +33,12 @@ services:
       RAILS_ENV: development
       DATABASE_URL: postgresql://postgres:password@db:5432/ecommerce_development
       EMBEDDING_MODEL_CACHE: /models
+      # Development emails are caught by Mailpit (config/environments/development.rb)
+      SMTP_ADDRESS: mailpit
+      SMTP_PORT: "1025"
     depends_on:
       - db
+      - mailpit
     stdin_open: true
     tty: true
     networks:
@@ -55,6 +59,16 @@ services:
       API_ORIGIN: http://backend:3000
     depends_on:
       - backend
+    networks:
+      - ecommerce_network
+
+  # A local inbox for development: every email the app sends lands here, none leave the
+  # machine. Read them at http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "8025:8025"
+      - "1025:1025"
     networks:
       - ecommerce_network
 

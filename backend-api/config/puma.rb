@@ -34,6 +34,11 @@ bind "tcp://0.0.0.0:3000"
 # Allow puma to be restarted by `bin/rails restart` command.
 plugin :tmp_restart
 
+# Development runs background jobs (Solid Queue) in a process of their own beside the server, so
+# slow jobs (embeddings, image versions) never hold up requests. Production runs them in the
+# worker container (docker-compose.prod.yml), so this stays off there.
+plugin :solid_queue if !ENV["SOLID_QUEUE_IN_PUMA"].to_s.empty? || ENV.fetch("RAILS_ENV", "development") == "development"
+
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.
 pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
