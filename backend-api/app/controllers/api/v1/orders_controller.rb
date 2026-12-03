@@ -13,6 +13,9 @@ module Api
 
       def index
         scope = Order.accessible_by(current_ability).includes(:user, order_items: :product)
+        # mine=true: only the signed-in user's own orders (the profile's My Orders). Without it the
+        # store team gets every order in the store, as the admin order list needs.
+        scope = scope.where(user_id: current_user.id) if ActiveModel::Type::Boolean.new.cast(params[:mine])
 
         # Filters
         scope = scope.where(status: params[:status]) if params[:status].present?
