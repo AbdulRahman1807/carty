@@ -24,7 +24,7 @@ export async function fillShipping(page: Page, info: Shipping) {
   await page.getByLabel('Full Name').fill(info.fullName);
   await page.getByLabel('Email').fill(info.email);
   await page.getByLabel('Phone Number').fill(info.phone);
-  await page.getByLabel('Address').fill(info.address);
+  await page.getByRole('textbox', { name: 'Address' }).fill(info.address);
   await page.getByLabel('PIN Code').fill(info.pin);
   if (info.pin) await expect(page.getByLabel('City / Locality')).not.toHaveValue('');
 }

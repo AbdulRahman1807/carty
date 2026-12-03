@@ -27,6 +27,6 @@ test('closing the payment window leaves the order to pay later', async ({ page }
   await page.getByRole('button', { name: 'Place Order' }).click();
 
   await expect(page).toHaveURL(/\/order-confirmation\/ORD-/);
-  await expect(page.getByRole('heading', { name: 'Order Placed — Payment Pending' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Awaiting Payment' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Complete Payment Now' })).toBeVisible();
 });
