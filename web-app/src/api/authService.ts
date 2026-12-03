@@ -265,6 +265,26 @@ export const authService = {
         return apiService.post('/passwords', { email });
     },
 
+    /**
+     * Changes the signed-in user's password. The server ends every other session and returns a
+     * new token for this one, which replaces the old.
+     */
+    changePassword: async (
+        user: Pick<User, 'role'>,
+        currentPassword: string,
+        password: string,
+        passwordConfirmation: string
+    ): Promise<void> => {
+        const response = await apiService.patch<{ token?: string }>('/account/password', {
+            current_password: currentPassword,
+            password,
+            password_confirmation: passwordConfirmation,
+        });
+        if (response.data?.token) {
+            await TokenManager.setToken(response.data.token, isStoreTeam(user));
+        }
+    },
+
     resetPasswordWithToken: async (token: string, password: string) => {
         return apiService.put(`/passwords/${token}`, {
             token,

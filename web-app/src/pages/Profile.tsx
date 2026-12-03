@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import ChangePasswordForm from '../components/auth/ChangePasswordForm';
 import {
   User, Package, Heart, ChevronDown, ChevronUp, Mail, Pencil, Check, X, Image as ImageIcon, CreditCard, MapPin,
   Trash2, Plus, Undo2
@@ -542,6 +543,16 @@ export default function Profile() {
                     </p>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {activeTab === "profile" && (
+              <div className="mt-6 bg-white border border-neutral-100 rounded-3xl shadow-lg shadow-neutral-200/40 px-6 sm:px-8 py-8 animate-fade-in">
+                <h2 className="text-2xl font-display font-bold text-neutral-900">Password</h2>
+                <p className="text-sm text-neutral-500 mt-1 mb-6">
+                  Change your password. You'll stay signed in here and be signed out everywhere else.
+                </p>
+                <ChangePasswordForm user={user} />
               </div>
             )}
 
