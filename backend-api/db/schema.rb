@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_03_200000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_03_200100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -175,10 +175,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_200000) do
     t.string "name", null: false
     t.bigint "parent_id"
     t.boolean "is_active", default: true
-    t.integer "sort_order", default: 0
+    t.integer "position", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "slug", null: false
+    t.index ["org_id", "parent_id", "position"], name: "index_categories_on_org_id_and_parent_id_and_position"
     t.index ["org_id", "slug"], name: "index_categories_on_org_id_and_slug", unique: true
     t.index ["org_id"], name: "index_categories_on_org_id"
     t.index ["parent_id"], name: "index_categories_on_parent_id"

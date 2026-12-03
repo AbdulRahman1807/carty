@@ -1,15 +1,17 @@
 import { useState } from "react";
-import { Plus, Layers, CheckCircle, Clock } from "lucide-react";
+import { Plus, Layers, CheckCircle, Clock, ArrowUpDown } from "lucide-react";
 import { toast } from "react-toastify/unstyled";
 
 import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
 
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
+import Modal from "../../components/ui/Modal";
 import { TableRowSkeleton } from "../../components/ui/Skeleton";
 
 import {
   useCategories,
+  useAllCategories,
   useCreateCategory,
   useUpdateCategory,
   useDeleteCategory,
@@ -21,6 +23,7 @@ import type { Category, CategoryPayload } from "../../api/category";
 /** A category from the API, with its picture as the form's list of images. */
 type CategoryRow = Category & { images: string[] };
 import CategoryDataGrid from "../../components/categories/CategoryDataGrid";
+import CategoryReorderList from "../../components/categories/CategoryReorderList";
 import { apiErrorMessage } from '../../utils/apiError';
 import type { CategoryFormValues } from "../../components/categories/CategoryModal";
 
@@ -29,7 +32,6 @@ const NEW_CATEGORY: CategoryFormValues = {
   name: "",
   slug: "",
   is_active: true,
-  sort_order: 0,
   parent_id: null,
   images: [],
 };
@@ -39,19 +41,16 @@ export default function AdminCategories() {
   const [pageSize, setPageSize] = useState(10);
 
   const { data, isLoading } = useCategories(page, pageSize);
-  const { data: allCategoriesData } = useCategories(1, 200);
+  // Every category: for the counts, the parent picker and the Reorder view.
+  const { data: allCategories = [] } = useAllCategories();
   const [isViewOpen, setIsViewOpen] = useState(false);
+  const [isReorderOpen, setIsReorderOpen] = useState(false);
 
-  const rawCategories = data?.data ?? [];
-  // In the form's shape (one picture as a list), in display order.
-  const categories: CategoryRow[] = rawCategories
-    .map((c) => ({ ...c, images: c.image_url ? [c.image_url] : [] }))
-    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  // In the form's shape (one picture as a list), in the store's arranged order.
+  const categories: CategoryRow[] = (data?.data ?? []).map((c) => ({ ...c, images: c.image_url ? [c.image_url] : [] }));
   const meta = data?.meta;
-  const activeCategoryCount =
-    allCategoriesData?.data?.filter((category) => category.is_active).length ?? 0;
-  const inactiveCategoryCount =
-    allCategoriesData?.data?.filter((category) => !category.is_active).length ?? 0;
+  const activeCategoryCount = allCategories.filter((category) => category.is_active).length;
+  const inactiveCategoryCount = allCategories.length - activeCategoryCount;
 
   const createMutation = useCreateCategory();
   const updateMutation = useUpdateCategory();
@@ -120,10 +119,16 @@ export default function AdminCategories() {
           </p>
         </div>
 
-        <Button onClick={() => setIsCreateOpen(true)}>
-          <Plus className="w-5 h-5" />
-          Add Category
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setIsReorderOpen(true)}>
+            <ArrowUpDown className="w-5 h-5" />
+            Reorder
+          </Button>
+          <Button onClick={() => setIsCreateOpen(true)}>
+            <Plus className="w-5 h-5" />
+            Add Category
+          </Button>
+        </div>
       </div>
 
       {meta && (
@@ -200,7 +205,6 @@ export default function AdminCategories() {
               setSelectedCategory({
                 ...cat,
                 images: cat.image_url ? [cat.image_url] : [],
-                sort_order: cat.sort_order ?? 0,
               });
               setIsEditOpen(true);
             }}
@@ -212,7 +216,6 @@ export default function AdminCategories() {
               setSelectedCategory({
                 ...cat,
                 images: cat.image_url ? [cat.image_url] : [],
-                sort_order: cat.sort_order ?? 0,
               });
               setIsViewOpen(true);
             }}
@@ -225,7 +228,7 @@ export default function AdminCategories() {
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
         onSave={handleCreate}
-        categories={categories}
+        categories={allCategories}
         initialMode="edit"
       />
 
@@ -237,7 +240,7 @@ export default function AdminCategories() {
           setSelectedCategory(null);
         }}
         onSave={handleUpdate}
-        categories={categories}
+        categories={allCategories}
         initialMode="edit"
       />
 
@@ -249,9 +252,13 @@ export default function AdminCategories() {
           setSelectedCategory(null);
         }}
         onSave={handleUpdate}
-        categories={categories}
+        categories={allCategories}
         initialMode="view"
       />
+
+      <Modal isOpen={isReorderOpen} onClose={() => setIsReorderOpen(false)} title="Reorder categories" size="lg">
+        <CategoryReorderList categories={allCategories} />
+      </Modal>
 
       <ConfirmDialog
         isOpen={isDeleteOpen}

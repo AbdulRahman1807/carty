@@ -53,7 +53,7 @@ export interface BackendCategory {
   slug?: string;
   parent_id?: string | null;
   is_active?: boolean;
-  sort_order?: number | null;
+  position?: number;
   image_url?: string | null;
   products_count?: number;
 }

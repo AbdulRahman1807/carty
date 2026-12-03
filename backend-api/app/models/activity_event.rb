@@ -39,6 +39,7 @@ class ActivityEvent < ApplicationRecord
     "announcement.updated" => "Changed an announcement",
     "announcement.deleted" => "Removed an announcement",
     "homepage.updated" => "Rearranged the homepage",
+    "categories.reordered" => "Reordered categories",
     "products.imported" => "Imported products from a spreadsheet",
   }.freeze
 
