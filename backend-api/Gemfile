@@ -39,6 +39,8 @@ gem "csv", "~> 3.3"
 # GST tax invoices as PDF (TaxInvoicePdf). Fonts come from the OS (fonts-dejavu-core).
 gem "prawn", "~> 2.5"
 gem "prawn-table", "~> 0.2.2"
+# Typo-tolerant product search (ProductSearchIndex). Self-hosted Typesense server; Postgres search is the fallback.
+gem "typesense", "~> 5.1"
 
 
 # Active Storage variants: resized AVIF/WebP/JPEG product images (libvips, see ResponsiveImage)

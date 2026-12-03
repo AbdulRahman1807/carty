@@ -77,6 +77,7 @@ class Product < ApplicationRecord
   before_save :purge_images_if_requested
   after_commit :refresh_search_terms!, on: [:create, :update], if: -> { previously_new_record? || saved_change_to_category_id? }
   after_commit :enqueue_embedding_sync, on: [:create, :update]
+  after_commit :enqueue_search_index_sync, on: [:create, :update, :destroy], if: :search_index_stale?
 
   # A draft is work in progress: it needs a name, and anything else filled in must be valid,
   # but the category and variants can come later. Drafts are never shown to shoppers; setting
@@ -110,6 +111,14 @@ class Product < ApplicationRecord
     return if product_ids.empty?
 
     connection.exec_update(sanitize_sql_array([REFRESH_SEARCH_TERMS_SQL, { ids: product_ids, generic_names: GENERIC_VARIANT_NAMES }]))
+    enqueue_search_index_sync(product_ids)
+  end
+
+  # Typesense search (ProductSearchIndex) indexes the name, description, status and search_terms.
+  def self.enqueue_search_index_sync(product_ids)
+    return unless ProductSearchIndex.enabled?
+
+    ActiveJob.perform_all_later(Array(product_ids).map { |id| SyncProductSearchIndexJob.new(id) })
   end
 
   REFRESH_SEARCH_TERMS_SQL = <<~SQL.squish
@@ -131,6 +140,14 @@ class Product < ApplicationRecord
 
   def refresh_search_terms!
     self.class.refresh_search_terms(id)
+  end
+
+  def enqueue_search_index_sync
+    self.class.enqueue_search_index_sync(id)
+  end
+
+  def search_index_stale?
+    destroyed? || previously_new_record? || saved_change_to_name? || saved_change_to_description? || saved_change_to_status?
   end
 
   private

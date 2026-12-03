@@ -58,6 +58,8 @@ ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=<generated-primary-key>
 ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=<generated-deterministic-key>
 ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=<generated-salt>
 BACKUP_ENCRYPTION_KEY=<generated-backup-key>
+# Product search server (Typesense, runs in the stack). Any long random string: openssl rand -hex 32
+TYPESENSE_API_KEY=<generated-typesense-key>
 
 # Dedicated Database
 DATABASE_URL=postgresql://client_user:client_pass@db:5432/client_store_production
@@ -98,6 +100,11 @@ docker compose -f docker-compose.prod.yml up --build -d
 Run database migrations:
 ```bash
 docker compose -f docker-compose.prod.yml exec backend bin/rails db:migrate
+```
+
+Build the product search index (typo-tolerant search). Until it exists, search falls back to the database:
+```bash
+docker compose -f docker-compose.prod.yml exec backend bin/rails search:reindex
 ```
 
 Initialize the client store record:
