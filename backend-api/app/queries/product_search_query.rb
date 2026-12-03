@@ -94,6 +94,8 @@ class ProductSearchQuery
     is_admin = current_user.present? && current_user.respond_to?(:store_team?) && current_user.store_team?
     status_param = params[:status].to_s.strip.downcase
 
+    # Live products unless the store team asks for others (the admin product list sends
+    # status=all): a team member browsing the shop sees what shoppers see, no drafts.
     if is_admin && status_param.present?
       case status_param
       when "all"
@@ -103,10 +105,7 @@ class ProductSearchQuery
       else
         scope.where(status: "active")
       end
-    elsif is_admin
-      scope
     else
-      # Public storefront / customer browsing: strictly active products only
       scope.where(status: "active")
     end
   end

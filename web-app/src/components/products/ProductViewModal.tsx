@@ -96,9 +96,12 @@ const productSchema = z.object({
     })
     .optional(),
 }).superRefine((product, ctx) => {
-  // A draft is saved part-way: the category (and variants) can come later.
+  // A draft is saved part-way: the category and variants can come later.
   if (product.status !== "draft" && !product.category_id) {
     ctx.addIssue({ code: "custom", path: ["category_id"], message: "Category is required" });
+  }
+  if (product.status !== "draft" && !product.variants?.length) {
+    ctx.addIssue({ code: "custom", path: ["variants"], message: "Add at least one variant, or save as a draft" });
   }
 });
 
@@ -724,6 +727,11 @@ export default function ProductModal({
                     <Package className="mb-2 h-8 w-8 text-slate-200" />
                     <p className="text-sm font-medium text-slate-400">No variants yet</p>
                     {isEdit && <p className="mt-1 text-xs text-slate-300">Click below to add one</p>}
+                    {errors.variants && (
+                      <div data-err className="mt-2">
+                        <FieldError error={errors.variants} />
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-3">
