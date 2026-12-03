@@ -111,10 +111,12 @@ export const orderService = {
     });
   },
 
+  /** The signed-in user's own orders, also for the store team (whose plain /orders is every order). */
   getOrders() {
     return api<OrderList>({
       url: '/orders',
       method: 'get',
+      params: { mine: true },
     });
   },
 
