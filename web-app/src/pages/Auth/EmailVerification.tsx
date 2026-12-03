@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useParams } from 'react-router';
 import { CheckCircle2, XCircle, Package, ArrowRight } from 'lucide-react';
 import { ROUTES } from '../../config/routes.constants';
@@ -12,8 +12,14 @@ export default function EmailVerification() {
     const { token } = useParams();
     const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
     const [message, setMessage] = useState('');
+    // A token works once. React's development mode runs this effect twice, and the second call
+    // would answer "invalid token" after the first had verified it, so each token is sent once.
+    const sentToken = useRef<string | undefined>(undefined);
 
     useEffect(() => {
+        if (token && sentToken.current === token) return;
+        sentToken.current = token;
+
         const verify = async () => {
             if (!token) {
                 setStatus('error');

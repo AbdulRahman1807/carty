@@ -81,11 +81,8 @@ module Api
         product = model_class.new(resource_params.except(:images))
         product.org_id = current_store.id if product.respond_to?(:org_id)
 
-        if resource_params[:images].present?
-          resource_params[:images].each do |img|
-            product.images.attach(ImageUpload.normalize(img))
-          end
-        end
+        # All in one call: separate calls leave the earlier files unreadable to validation.
+        product.images.attach(resource_params[:images].map { |img| ImageUpload.normalize(img) }) if resource_params[:images].present?
 
         if product.save
           render_success(
@@ -122,11 +119,8 @@ module Api
             end
           end
 
-          if resource_params[:images].present?
-            resource_params[:images].each do |img|
-              product.images.attach(ImageUpload.normalize(img))
-            end
-          end
+          # All in one call: separate calls leave the earlier files unreadable to validation.
+          product.images.attach(resource_params[:images].map { |img| ImageUpload.normalize(img) }) if resource_params[:images].present?
 
           if product.errors.empty? && product.update(resource_params.except(:images, :delete_image_ids, :image_order_ids))
             success = true

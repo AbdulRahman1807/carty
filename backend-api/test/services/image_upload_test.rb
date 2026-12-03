@@ -12,7 +12,7 @@ class ImageUploadTest < ActiveSupport::TestCase
 
     assert_equal [1600, 2400], [image.width, image.height], "rotated to portrait, longest side 2400"
     assert_empty image.get_fields.grep(/exif|xmp|iptc|orientation/), "no metadata may survive"
-    assert_equal({ "width" => 1600, "height" => 2400, "analyzed" => true, "identified" => true }, result[:metadata])
+    assert_equal({ "width" => 1600, "height" => 2400, "analyzed" => true, "identified" => true, "reencoded" => true }, result[:metadata])
     assert_equal ["image/jpeg", "photo.jpg"], result.values_at(:content_type, :filename)
   end
 

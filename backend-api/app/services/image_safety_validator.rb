@@ -33,15 +33,18 @@ class ImageSafetyValidator
   ].freeze
 
   class << self
-    def validate(data, filename: nil, declared_type: nil)
-      new(data, filename: filename, declared_type: declared_type).validate
+    # scan_markup: false skips the search for markup and scripts, for bytes that will be
+    # re-encoded before they're stored (see ImageUpload); every other check still runs.
+    def validate(data, filename: nil, declared_type: nil, scan_markup: true)
+      new(data, filename: filename, declared_type: declared_type, scan_markup: scan_markup).validate
     end
   end
 
-  def initialize(data, filename: nil, declared_type: nil)
+  def initialize(data, filename: nil, declared_type: nil, scan_markup: true)
     @data = extract_binary_data(data)
     @filename = filename.to_s
     @declared_type = declared_type.to_s.strip.downcase.presence
+    @scan_markup = scan_markup
   end
 
   def validate
@@ -56,7 +59,7 @@ class ImageSafetyValidator
 
     # 2. Strict Full-Buffer Polyglot & Script Inspection
     # Scans the entire file byte-stream (no truncated sample) to prevent evasion in large files or comments
-    if contains_dangerous_payload?(@data)
+    if @scan_markup && contains_dangerous_payload?(@data)
       if @data.to_s.downcase.include?("<svg") || @filename.downcase.end_with?(".svg")
         return failure("File contains forbidden SVG markup or script (invalid image format; SVG files are prohibited).")
       end

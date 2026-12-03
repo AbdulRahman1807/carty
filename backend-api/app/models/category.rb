@@ -93,7 +93,8 @@ class Category < ApplicationRecord
       result = ImageSafetyValidator.validate(
         bytes,
         filename: image.blob.filename.to_s,
-        declared_type: image.blob.content_type.to_s
+        declared_type: image.blob.content_type.to_s,
+        scan_markup: !image_reencoded?(image)
       )
 
       unless result[:valid]
@@ -105,23 +106,36 @@ class Category < ApplicationRecord
     end
   end
 
-  def extract_image_bytes(img)
+  # Re-encoded by ImageUpload (just now, or when it was first stored): its bytes came from
+  # libvips, so the markup scan is skipped (see ImageUpload).
+  def image_reencoded?(img)
+    attachable = pending_attachable(img)
+    return ImageUpload.reencoded?(attachable) if attachable.is_a?(Hash)
+
+    img.blob.metadata[ImageUpload::REENCODED] == true
+  end
+
+  # The file a not-yet-saved attachment was built from: blobs line up with attachables one to
+  # one (matching by filename would check the wrong file when two share a name).
+  def pending_attachable(img)
     change = attachment_changes[img.name.to_s]
-    if change
-      attachables = change.respond_to?(:attachables) ? change.attachables : [change.attachable]
-      matching = attachables.find do |att|
-        att_blob = att.is_a?(ActiveStorage::Blob) ? att : nil
-        filename = att.is_a?(Hash) ? att[:filename] : (att.respond_to?(:original_filename) ? att.original_filename : nil)
-        att_blob == img.blob || filename == img.blob.filename.to_s
-      end
-      if matching
-        io = matching.is_a?(Hash) ? matching[:io] : matching
-        if io.respond_to?(:read)
-          io.rewind if io.respond_to?(:rewind)
-          bytes = io.read(ImageSafetyValidator::MAX_BYTES + 1)
-          io.rewind if io.respond_to?(:rewind)
-          return bytes
-        end
+    return unless change.respond_to?(:blob) || change.respond_to?(:blobs)
+
+    attachables = change.respond_to?(:attachables) ? change.attachables : [change.attachable]
+    blobs = change.respond_to?(:blobs) ? change.blobs : [change.blob]
+    index = blobs.index { |blob| blob.equal?(img.blob) }
+    index && attachables[index]
+  end
+
+  def extract_image_bytes(img)
+    matching = pending_attachable(img)
+    if matching
+      io = matching.is_a?(Hash) ? matching[:io] : matching
+      if io.respond_to?(:read)
+        io.rewind if io.respond_to?(:rewind)
+        bytes = io.read(ImageSafetyValidator::MAX_BYTES + 1)
+        io.rewind if io.respond_to?(:rewind)
+        return bytes
       end
     end
 
