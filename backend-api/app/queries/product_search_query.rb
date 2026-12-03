@@ -59,6 +59,9 @@ class ProductSearchQuery
     scope = Product.where(status: "active", org_id: store.id)
                    .includes(:category, :variants, images_attachments: :blob)
 
+    ids = ProductSearchIndex.search_ids(cleaned_term, org_id: store.id, statuses: ["active"], limit: effective_limit)
+    return scope.where(id: ids).order(relevance_order(ids)) if ids
+
     exact_pattern = sanitized
     prefix_pattern = "#{sanitized}%"
     substring_pattern = "%#{sanitized}%"
@@ -79,6 +82,11 @@ class ProductSearchQuery
          .limit(effective_limit)
   end
 
+  # Keeps rows in the order of ids (best match first).
+  def self.relevance_order(ids)
+    Arel.sql(ActiveRecord::Base.sanitize_sql_array(["array_position(ARRAY[?]::bigint[], products.id)", ids.presence || [0]]))
+  end
+
   private
 
   def apply_org_scope(scope)
@@ -91,6 +99,12 @@ class ProductSearchQuery
   end
 
   def apply_status_filter(scope)
+    statuses = visible_statuses
+    statuses ? scope.where(status: statuses) : scope
+  end
+
+  # The statuses listed, or nil for all of them.
+  def visible_statuses
     is_admin = current_user.present? && current_user.respond_to?(:store_team?) && current_user.store_team?
     status_param = params[:status].to_s.strip.downcase
 
@@ -99,20 +113,28 @@ class ProductSearchQuery
     if is_admin && status_param.present?
       case status_param
       when "all"
-        scope
+        nil
       when "active", "inactive", "archived", "draft"
-        scope.where(status: status_param)
+        [status_param]
       else
-        scope.where(status: "active")
+        ["active"]
       end
     else
-      scope.where(status: "active")
+      ["active"]
     end
   end
 
   def apply_search_filter(scope)
     query_str = (params[:search] || params[:q]).to_s.strip
     return scope if query_str.blank?
+
+    store = current_store || Current.store
+    ids = store && ProductSearchIndex.search_ids(query_str, org_id: store.id, statuses: visible_statuses)
+    if ids
+      scope = scope.where(id: ids)
+      # Best match first, unless the shopper picked a sort.
+      return sort_option.present? ? scope : scope.order(self.class.relevance_order(ids))
+    end
 
     sanitized = ActiveRecord::Base.sanitize_sql_like(query_str)
     term = "%#{sanitized}%"
@@ -202,9 +224,11 @@ class ProductSearchQuery
     scope.where("products.id IN (#{attr_subquery.to_sql}) OR products.id IN (#{variant_subquery.to_sql})")
   end
 
-  def apply_sorting(scope)
-    sort_option = (params[:sort] || params[:order]).to_s.strip.downcase
+  def sort_option
+    (params[:sort] || params[:order]).to_s.strip.downcase
+  end
 
+  def apply_sorting(scope)
     case sort_option
     when "price_asc", "price_low_to_high"
       aggregate_subquery = ProductVariant.where(is_active: true)

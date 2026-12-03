@@ -130,6 +130,15 @@ GEM
     erubi (1.13.1)
     et-orbi (1.2.11)
       tzinfo
+    faraday (2.15.1)
+      faraday-net_http (>= 2.0, < 3.6)
+      json
+      logger
+    faraday-net_http (3.5.0)
+      net-http (~> 0.5)
+    faraday-net_http_persistent (2.3.1)
+      faraday (~> 2.5)
+      net-http-persistent (>= 4.0.4, < 5)
     ffi (1.17.4)
     ffi (1.17.4-aarch64-linux-gnu)
     ffi (1.17.4-aarch64-linux-musl)
@@ -205,6 +214,10 @@ GEM
     msgpack (1.7.5)
     multi_xml (0.9.1)
       bigdecimal (>= 3.1, < 5)
+    net-http (0.9.1)
+      uri (>= 0.11.1)
+    net-http-persistent (4.0.8)
+      connection_pool (>= 2.2.4, < 4)
     net-imap (0.5.3)
       date
       net-protocol
@@ -434,6 +447,12 @@ GEM
     tokenizers (0.7.0-x86_64-linux-musl)
     ttfunk (1.8.0)
       bigdecimal (~> 3.1)
+    typesense (5.1.0)
+      base64 (~> 0.2)
+      faraday (~> 2.8)
+      faraday-net_http_persistent (~> 2.0)
+      json (>= 2.9, < 4)
+      net-http-persistent (~> 4.0)
     tzinfo (2.0.6)
       concurrent-ruby (~> 1.0)
     unicode-display_width (3.1.2)
@@ -497,6 +516,7 @@ DEPENDENCIES
   sentry-ruby (~> 7.3)
   solid_cache
   solid_queue
+  typesense (~> 5.1)
   tzinfo-data
   will_paginate (~> 3.3)
 
