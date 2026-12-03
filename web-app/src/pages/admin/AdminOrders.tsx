@@ -103,7 +103,7 @@ export default function AdminOrders() {
                     <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-neutral-500 to-neutral-400 opacity-80`} />
                     <div className="flex items-start justify-between">
                         <div>
-                            <p className="text-sm font-medium text-neutral-500 mb-1">Pending</p>
+                            <p className="text-sm font-medium text-neutral-500 mb-1">Awaiting payment</p>
                             <p className="text-3xl font-display font-bold text-neutral-900 tracking-tight">{pendingOrders}</p>
                         </div>
                         <div className="p-3 rounded-xl bg-neutral-100 transition-transform duration-300 group-hover:scale-110">
