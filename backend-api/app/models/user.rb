@@ -45,7 +45,7 @@ class User < ApplicationRecord
 
   belongs_to :organization, foreign_key: :org_id, inverse_of: :users
   normalizes :email_address, with: ->(e) { e.strip.downcase }
-  normalizes :phone_number, with: ->(phone) { phone.to_s.gsub(/\D/, "") }
+  normalizes :phone_number, with: ->(phone) { PhoneNumber.normalize(phone) }
 
   def store_team?
     role.in?(STORE_TEAM_ROLES)
