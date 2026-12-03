@@ -38,7 +38,7 @@ class StorefrontHome
 
       base.merge(products: ProductBlueprint.render_as_hash(products))
     when "categories"
-      categories = @store.categories.where(is_active: true, parent_id: nil).order(:sort_order, :name).with_attached_image.to_a
+      categories = @store.categories.where(is_active: true, parent_id: nil).ordered.with_attached_image.to_a
       return if categories.empty?
 
       base.merge(categories: CategoryBlueprint.render_as_hash(categories))

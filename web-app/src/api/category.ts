@@ -8,7 +8,8 @@ export interface Category {
   slug: string;
   parent_id?: number | null;
   is_active: boolean;
-  sort_order: number;
+  /** Place among the categories with the same parent, from 0 (set by dragging, see reorder). */
+  position: number;
   created_at: string;
   updated_at: string;
   /** Responsive versions of the category image; image_url is its default URL. */
@@ -22,7 +23,6 @@ export interface CategoryPayload {
   name: string;
   parent_id?: number | null;
   is_active?: boolean;
-  sort_order?: number;
   image?: File | null;
   remove_image?: boolean;
 }
@@ -43,10 +43,6 @@ const categoryToFormData = (payload: Partial<CategoryPayload>) => {
 
   if (payload.is_active !== undefined) {
     fd.append("category[is_active]", String(payload.is_active));
-  }
-
-  if (payload.sort_order !== undefined) {
-    fd.append("category[sort_order]", String(payload.sort_order));
   }
 
   if (payload.image) {
@@ -93,6 +89,11 @@ const CategoryAPI = {
 
   delete(id: number) {
     return apiService.delete<void>(`${BASE_PATH}/${id}`);
+  },
+
+  /** PUT /api/v1/categories/reorder: every category under the parent (null: the top level), in their new order. */
+  reorder(parentId: number | null, ids: number[]) {
+    return apiService.put<{ data: Category[] }>(`${BASE_PATH}/reorder`, { parent_id: parentId, ids });
   },
 };
 
