@@ -421,6 +421,10 @@ export default function OrderConfirmation() {
   // An online order still waiting for its payment.
   const isUnpaid = order.payment_status === 'unpaid' && !isCashOnDelivery;
   const isRequiresReview = order.status === 'payment_requires_review';
+  // Until when an unpaid online order holds its items (it is cancelled after that).
+  const holdUntil = isUnpaid && order.expires_at
+    ? new Date(order.expires_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+    : null;
 
   return (
     <div className="min-h-screen bg-neutral-50 py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
@@ -460,7 +464,7 @@ export default function OrderConfirmation() {
               ? 'Order Cancelled'
               : isRequiresReview
               ? 'Payment Under Review'
-              : 'Order Placed — Payment Pending'}
+              : 'Awaiting Payment'}
           </h1>
 
           <p className="text-sm sm:text-base text-neutral-600 max-w-lg mx-auto mb-6">
@@ -472,7 +476,7 @@ export default function OrderConfirmation() {
               ? 'This order has been cancelled and inventory released.'
               : isRequiresReview
               ? 'Your payment has been recorded and is currently being verified by our operations team.'
-              : 'Your order has been recorded. Please complete payment to begin order fulfillment.'}
+              : `Your order isn't placed until it's paid.${holdUntil ? ` We're holding your items until ${holdUntil}; after that the order is cancelled.` : ''}`}
           </p>
 
           {/* Order Reference Pill */}
@@ -773,6 +777,13 @@ export default function OrderConfirmation() {
                   >
                     Download tax invoice
                   </Button>
+                )}
+                {!order.invoice_number && !isCancelled && (
+                  <p className="text-xs text-neutral-500 text-center">
+                    {isCashOnDelivery
+                      ? 'Your tax invoice is issued when the order ships.'
+                      : 'Your tax invoice is issued once the order is paid.'}
+                  </p>
                 )}
                 {(order.credit_notes ?? []).map((note) => (
                   <Button
