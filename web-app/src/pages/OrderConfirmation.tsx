@@ -3,7 +3,7 @@ import { useParams, useLocation, Link } from 'react-router';
 import {
   CheckCircle2, Clock, AlertTriangle, AlertCircle, Package, Truck,
   MapPin, Phone, Mail, ArrowRight, RefreshCw, Copy, Check, ShoppingBag,
-  CreditCard, FileText, Lock, ChevronRight
+  CreditCard, FileText, Lock, ChevronRight, Undo2
 } from 'lucide-react';
 import { ROUTES, getProductRoute } from '../config/routes.constants';
 import { useAuth } from '../contexts/useAuth';
@@ -23,6 +23,10 @@ import type { RazorpaySuccessResponse } from '../types/razorpay';
 import type { ApiError } from '../api/apiService';
 import { apiErrorMessage } from '../utils/apiError';
 import { saveBlob } from '../utils/download';
+import ReturnRequestModal from '../components/orders/ReturnRequestModal';
+import OrderReturnSummary from '../components/orders/OrderReturnSummary';
+import type { OrderReturn, ReturnOptions } from '../api/returns';
+import { isStoreTeam } from '../utils/roles';
 
 export interface OrderItem {
   id: number;
@@ -83,12 +87,16 @@ export interface OrderDetail {
   is_expired?: boolean;
   shipping_address?: OrderShippingAddress;
   order_items: OrderItem[];
+  /** Whether (and what) the customer can still return. */
+  return_options?: ReturnOptions;
+  order_returns?: OrderReturn[];
 }
 
 export default function OrderConfirmation() {
   const { orderNumber } = useParams<{ orderNumber: string }>();
   const location = useLocation();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const [returnOpen, setReturnOpen] = useState(false);
   const { config: storefront, organization } = useStorefront();
 
   const [order, setOrder] = useState<OrderDetail | null>(null);
@@ -625,6 +633,8 @@ export default function OrderConfirmation() {
               </div>
             </div>
 
+            <OrderReturnSummary returns={order.order_returns || []} />
+
             {/* Financial Breakdown */}
             <div className="bg-white rounded-3xl p-6 sm:p-8 border border-neutral-200/80 shadow-sm space-y-4">
               <h2 className="text-lg font-bold text-neutral-900 font-['Outfit'] border-b border-neutral-100 pb-3">
@@ -757,6 +767,19 @@ export default function OrderConfirmation() {
                   </Button>
                 </Link>
 
+                {/* The delivered email sends customers here to return items. */}
+                {isAuthenticated && !isStoreTeam(user) && order.return_options?.eligible && (
+                  <Button
+                    variant="outline"
+                    size="md"
+                    onClick={() => setReturnOpen(true)}
+                    className="w-full"
+                    leftIcon={<Undo2 className="w-4 h-4" />}
+                  >
+                    Request return
+                  </Button>
+                )}
+
                 {isAuthenticated && (
                   <Link to={ROUTES.ORDERS} className="block w-full">
                     <Button variant="outline" size="md" className="w-full" rightIcon={<ChevronRight className="w-4 h-4" />}>
@@ -806,6 +829,15 @@ export default function OrderConfirmation() {
         </div>
 
       </div>
+
+      {returnOpen && order.return_options && (
+        <ReturnRequestModal
+          isOpen
+          order={{ ...order, return_options: order.return_options }}
+          onClose={() => setReturnOpen(false)}
+          onRequested={() => fetchOrder()}
+        />
+      )}
     </div>
   );
 }
