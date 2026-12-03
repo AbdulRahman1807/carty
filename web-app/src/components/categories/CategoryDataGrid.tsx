@@ -55,14 +55,8 @@ export default function CategoryDataGrid({
         const traverse = (node: Category, depth: number) => {
             result.push({ ...node, depth });
 
-            let children = childrenMap.get(node.id) || [];
-
-            // leaf children first
-            children = children.sort((a, b) => {
-            const aHasChildren = childrenMap.has(a.id);
-            const bHasChildren = childrenMap.has(b.id);
-            return Number(aHasChildren) - Number(bHasChildren);
-            });
+            // In the order the server sent them: the store's arranged order.
+            const children = childrenMap.get(node.id) || [];
 
             children.forEach(child => traverse(child, depth + 1));
         };

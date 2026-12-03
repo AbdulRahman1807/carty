@@ -6,16 +6,37 @@ module Api
       include Crudable
 
       allow_unauthenticated_access only: %i[index show]
-      load_and_authorize_resource
+      load_and_authorize_resource except: :reorder
 
-
+      # In the order the store arranged them.
       def index
-        categories = paginate(scoped_collection.includes(:products).order(updated_at: :desc))
+        categories = paginate(scoped_collection.includes(:products).ordered)
 
         render_success(
           categories_response(categories),
           success_response_key
         )
+      end
+
+      # PUT /api/v1/categories/reorder  { parent_id: (blank for the top level), ids: [...] }
+      # Every category under that parent, once each, in their new order.
+      def reorder
+        authorize! :update, Category
+
+        siblings = scoped_collection.where(parent_id: params[:parent_id].presence)
+        ids = Array(params[:ids]).map(&:to_i)
+        unless ids.any? && ids.uniq.size == ids.size && ids.sort == siblings.ids.sort
+          return render_error("common.validation_error", "Send every category under this parent once, in the new order", :unprocessable_entity)
+        end
+
+        Category.transaction do
+          # rubocop:disable Rails/SkipsModelValidations -- only positions change: one statement, no image re-validation
+          siblings.update_all([ "position = array_position(ARRAY[?]::bigint[], id) - 1", ids ])
+          # rubocop:enable Rails/SkipsModelValidations
+          ActivityEvent.record!(action: "categories.reordered", actor: current_user, subject: current_store, store: current_store,
+                                metadata: { order: siblings.ordered.pluck(:name) })
+        end
+        render_success({ data: CategoryBlueprint.render_as_json(siblings.includes(:products).ordered) })
       end
 
       private
@@ -38,7 +59,6 @@ module Api
           :name,
           :parent_id,
           :is_active,
-          :sort_order,
           :image,
           :remove_image,
         ])
