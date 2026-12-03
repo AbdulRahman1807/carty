@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
     isRouteErrorResponse,
     Links,
@@ -98,6 +98,12 @@ export default function App() {
     const [queryClient] = useState(() => new QueryClient({
         defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
     }));
+
+    // The page is live (hydrated): its buttons work. Browser tests wait for this before clicking,
+    // since a click on the server-rendered HTML before then does nothing.
+    useEffect(() => {
+        document.documentElement.dataset.hydrated = 'true';
+    }, []);
 
     return (
         <AppErrorBoundary>
