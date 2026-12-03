@@ -17,7 +17,8 @@ export default defineConfig({
   },
   optimizeDeps: {
     exclude: ['lucide-react'],
-    // Loaded only on some pages (admin drag-and-drop, the product photo viewer), so Vite wouldn't
+    // Loaded only on some pages (admin drag-and-drop, the product photo viewer, the sanitizer for
+    // product descriptions), so Vite wouldn't
     // see them at startup: it would bundle them on first use and reload its dependencies
     // mid-session, leaving two copies of React in the page ("Invalid hook call"). Development
     // only; production bundles everything up front.
@@ -25,6 +26,7 @@ export default defineConfig({
       '@dnd-kit/core',
       '@dnd-kit/sortable',
       '@dnd-kit/utilities',
+      'isomorphic-dompurify',
       'yet-another-react-lightbox',
       'yet-another-react-lightbox/plugins/zoom',
     ],
