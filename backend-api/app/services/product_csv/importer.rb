@@ -22,6 +22,8 @@ module ProductCsv
     MAX_REPORTED_ERRORS = 100
 
     REQUIRED_HEADERS = [HANDLE, VARIANT_SKU].freeze
+    # Lines searched for the column names (see #parse).
+    HEADER_SEARCH_LINES = 5
     HANDLE_FORMAT = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
     PRICE_FORMAT = /\A\d+(?:\.\d{1,2})?\z/
     STOCK_FORMAT = /\A\d+\z/
@@ -113,17 +115,24 @@ module ProductCsv
       text = @file.read.to_s.dup.force_encoding(Encoding::UTF_8).delete_prefix(BOM)
       return file_error("The file isn't UTF-8 text. In your spreadsheet, save it as \"CSV UTF-8\".") unless text.valid_encoding?
 
-      table = CSV.parse(text, headers: true, skip_blanks: true, header_converters: ->(h) { canonical_header(h) })
-      headers = table.headers.compact
-      missing = REQUIRED_HEADERS - headers
-      return file_error("The file has no #{missing.join(' or ')} column. Start from an exported file to get the right columns.") if missing.any?
+      lines = CSV.parse(text, skip_blanks: true)
+      # The column names are usually the first line, but a spreadsheet may put a title above them
+      # (Apple Numbers writes the table's name there), so the first few lines are searched.
+      header_index = lines.first(HEADER_SEARCH_LINES).index { |cells| (REQUIRED_HEADERS - cells.map { |cell| canonical_header(cell) }).empty? }
+      if header_index.nil?
+        missing = REQUIRED_HEADERS - Array(lines.first).map { |cell| canonical_header(cell) }
+        return file_error("The file has no #{missing.join(' or ')} column. Start from an exported file to get the right columns.")
+      end
 
+      header_cells = lines[header_index].map { |cell| canonical_header(cell) }
+      headers = header_cells.compact_blank
       duplicated = headers.tally.select { |header, count| count > 1 && HEADERS.include?(header) }.keys
       return file_error("The #{duplicated.join(', ')} column appears more than once.") if duplicated.any?
 
-      rows = table.each.with_index.filter_map do |record, index|
+      rows = lines.drop(header_index + 1).each.with_index.filter_map do |values, index|
+        record = header_cells.zip(values).to_h
         cells = IMPORTED_HEADERS.each_with_object({}) { |header, hash| hash[header] = clean(record[header]) if headers.include?(header) }
-        Row.new(index + 2, cells) unless cells.values.all?(&:blank?)
+        Row.new(header_index + index + 2, cells) unless cells.values.all?(&:blank?)
       end
       return file_error("The file has no products.") if rows.empty?
       return file_error("The file has #{rows.size} rows; the limit is #{MAX_ROWS}. Split it into smaller files.") if rows.size > MAX_ROWS

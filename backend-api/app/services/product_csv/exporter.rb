@@ -26,7 +26,8 @@ module ProductCsv
     end
 
     def row(product, variant, first:)
-      product_columns = first ? product_values(product) : Array.new(7)
+      # The handle on every row (it groups the variants); the product's other columns on its first.
+      product_columns = first ? product_values(product) : [product.slug] + Array.new(6)
       product_columns + [variant.name, variant.sku, Inr.decimal(variant.price), variant.mrp && Inr.decimal(variant.mrp), variant.stock, variant.is_active != false ? "TRUE" : "FALSE",
                          first ? specifications(product) : nil, first ? image_links(product) : nil,]
     end
