@@ -138,4 +138,76 @@ class ImageUploadsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_nil @store.reload.storefront_config["logo_url"]
   end
+
+  # ------------------------------------------------------------------ several files, hidden markup
+
+  def product_with_images(images)
+    post api_v1_products_url, headers: @staff_headers, params: {
+      product: {
+        name: "Multi #{SecureRandom.hex(2)}", category_id: @category.id, status: "active",
+        variants_attributes: [{ name: "M", sku: "MUL-#{SecureRandom.hex(3)}", price: 10, stock: 1 }],
+        images: images,
+      },
+    }
+  end
+
+  def upload_of(bytes, filename, content_type)
+    file = Tempfile.new(["upload", File.extname(filename)])
+    file.binmode
+    file.write(bytes)
+    file.rewind
+    Rack::Test::UploadedFile.new(file.path, content_type, true, original_filename: filename)
+  end
+
+  # A PNG carrying SVG markup in an extra chunk right after its header, as AI-made images do in
+  # their provenance (C2PA) data.
+  def png_with_svg_chunk
+    png = generated_image_bytes(600, 600, format: :png)
+    data = %(<svg width="16" xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>).b
+    chunk = [data.bytesize].pack("N") + "caBX".b + data + [Zlib.crc32("caBX#{data}")].pack("N")
+    ihdr_end = 8 + 4 + 4 + 13 + 4
+    png.byteslice(0, ihdr_end) + chunk + png.byteslice(ihdr_end..)
+  end
+
+  test "several photos in one save are all stored, including two with the same file name" do
+    product_with_images([generated_image_upload(400, 300, filename: "a.jpeg"), generated_image_upload(300, 400, format: :webp, filename: "a.webp")])
+    assert_response :created
+    id = response.parsed_body.dig("data", "id")
+
+    put api_v1_product_url(id), headers: @staff_headers, params: {
+      product: { images: [generated_image_upload(500, 500, filename: "b.jpeg"), generated_image_upload(200, 200, filename: "b.jpeg")] },
+    }
+    assert_response :success
+    assert_equal 4, Product.find(id).images.count
+  end
+
+  test "a broken file is refused even when it shares its name with a good one" do
+    product_with_images([generated_image_upload(400, 300, filename: "b.jpeg"), upload_of("\xFF\xD8\xFF".b + ("x" * 200), "b.jpeg", "image/jpeg")])
+    assert_response :unprocessable_entity
+  end
+
+  test "markup hidden in a photo is accepted and gone once the photo is re-encoded" do
+    product_with_images([upload_of(png_with_svg_chunk, "ai.png", "image/png")])
+    assert_response :created
+    stored = Product.find(response.parsed_body.dig("data", "id")).images.first.blob.download
+    assert_not_includes stored, "<svg"
+
+    put "/api/v1/admin/storefront/logo", headers: @owner_headers, params: { file: upload_of(png_with_svg_chunk, "logo.png", "image/png") }
+    assert_response :success
+    assert_not_includes @store.reload.logo.blob.download, "<svg"
+  end
+
+  test "a GIF, stored as uploaded, is still scanned for markup" do
+    gif = generated_image_bytes(40, 40, format: :gif)
+    product_with_images([upload_of(gif.byteslice(0...-1) + "<script>alert(1)</script>".b + ";".b, "x.gif", "image/gif")])
+    assert_response :unprocessable_entity
+    assert_match(/forbidden/, response.parsed_body["error"].to_s)
+  end
+
+  test "an image given as anything but an uploaded file is refused" do
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(generated_image_bytes(50, 50)), filename: "direct.jpg", content_type: "image/jpeg")
+    product_with_images([blob.signed_id])
+    assert_response :unprocessable_entity
+    assert_equal "This image couldn't be read. Try saving it again as PNG or JPEG.", response.parsed_body["error"]
+  end
 end

@@ -5,6 +5,10 @@ class ApplicationController < ActionController::API
 
   before_action :set_request_context
 
+  rescue_from ImageUpload::UnreadableImage do |error|
+    render json: { success: false, error: error.message }, status: :unprocessable_content
+  end
+
   private
 
   # Read by ActivityEvent.record! so log entries say where an action came from.

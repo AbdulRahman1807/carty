@@ -8,6 +8,7 @@ import { useStorefront } from '../../contexts/useStorefront';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import PasswordStrengthIndicator from '../../components/auth/PasswordStrengthIndicator';
+import ShowPasswordButton from '../../components/auth/ShowPasswordButton';
 import { validatePassword } from '../../utils/validators';
 import { apiErrorMessage } from '../../utils/apiError';
 import { ROLE_LABELS } from '../../utils/roles';
@@ -25,6 +26,8 @@ export default function AcceptInvite() {
     const [name, setName] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    // One switch for both fields, so the two can be compared.
+    const [showPassword, setShowPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [isDone, setIsDone] = useState(false);
 
@@ -132,23 +135,25 @@ export default function AcceptInvite() {
                         leftIcon={<UserIcon className="w-5 h-5" />}
                     />
                     <Input
-                        type="password"
+                        type={showPassword ? 'text' : 'password'}
                         label="Password"
                         placeholder="••••••••"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         leftIcon={<Lock className="w-5 h-5" />}
+                        rightIcon={<ShowPasswordButton shown={showPassword} onToggle={() => setShowPassword((shown) => !shown)} />}
                         autoComplete="new-password"
                         required
                     />
                     <PasswordStrengthIndicator password={password} />
                     <Input
-                        type="password"
+                        type={showPassword ? 'text' : 'password'}
                         label="Confirm password"
                         placeholder="••••••••"
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         leftIcon={<Lock className="w-5 h-5" />}
+                        rightIcon={<ShowPasswordButton shown={showPassword} onToggle={() => setShowPassword((shown) => !shown)} />}
                         autoComplete="new-password"
                         required
                     />

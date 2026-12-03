@@ -9,6 +9,7 @@ import Input from '../../components/ui/Input';
 import { toast } from 'react-toastify/unstyled';
 import { validatePassword } from '../../utils/validators';
 import PasswordStrengthIndicator from '../../components/auth/PasswordStrengthIndicator';
+import ShowPasswordButton from '../../components/auth/ShowPasswordButton';
 import authService from '../../api/authService';
 
 export default function ResetPassword() {
@@ -17,6 +18,8 @@ export default function ResetPassword() {
     const navigate = useNavigate();
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    // One switch for both fields, so the two can be compared.
+    const [showPassword, setShowPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [isSuccess, setIsSuccess] = useState(false);
 
@@ -102,24 +105,26 @@ export default function ResetPassword() {
                     <form onSubmit={handleSubmit} className="space-y-6">
                         <div className="space-y-4">
                             <Input
-                                type="password"
+                                type={showPassword ? 'text' : 'password'}
                                 label="New Password"
                                 placeholder="••••••••"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 leftIcon={<Lock className="w-5 h-5" />}
+                                rightIcon={<ShowPasswordButton shown={showPassword} onToggle={() => setShowPassword((shown) => !shown)} />}
                                 required
                             />
 
                             <PasswordStrengthIndicator password={password} />
 
                             <Input
-                                type="password"
+                                type={showPassword ? 'text' : 'password'}
                                 label="Confirm Password"
                                 placeholder="••••••••"
                                 value={confirmPassword}
                                 onChange={(e) => setConfirmPassword(e.target.value)}
                                 leftIcon={<Lock className="w-5 h-5" />}
+                                rightIcon={<ShowPasswordButton shown={showPassword} onToggle={() => setShowPassword((shown) => !shown)} />}
                                 required
                             />
                         </div>
