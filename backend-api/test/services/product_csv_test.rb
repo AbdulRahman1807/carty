@@ -48,13 +48,21 @@ class ProductCsvTest < ActiveSupport::TestCase
     assert_nil result.summary[:variants_updated]
   end
 
-  test "the export has one row per variant and product columns on the first row only" do
+  test "a product with several variants exports and imports back unchanged" do
+    @tee.variants.create!(name: "Large", sku: "TEE-L", price: 31, stock: 4)
+    result = importer(upload(ProductCsv::Exporter.new(@store).to_csv)).preview
+
+    assert result.ok?, messages(result).inspect
+  end
+
+  test "the export has one row per variant, the handle on each, and product columns on the first row only" do
     @tee.variants.create!(name: "Large", sku: "TEE-L", price: 31, stock: 0, is_active: false)
     rows = CSV.parse(ProductCsv::Exporter.new(@store).to_csv.delete_prefix(ProductCsv::BOM), headers: true)
     tee_rows = rows.select { |row| row["Variant SKU"].start_with?("TEE-") }
 
     assert_equal ProductCsv::HEADERS, rows.headers
-    assert_equal ["classic-tee", nil], tee_rows.pluck("Handle")
+    assert_equal ["classic-tee", "classic-tee"], tee_rows.pluck("Handle")
+    assert_equal [@tee.name, nil], tee_rows.pluck("Title")
     assert_equal %w[TEE-M TEE-L], tee_rows.pluck("Variant SKU")
     assert_equal %w[29.99 31.00], tee_rows.pluck("Variant price")
     assert_equal %w[TRUE FALSE], tee_rows.pluck("Variant active")
@@ -246,6 +254,15 @@ class ProductCsvTest < ActiveSupport::TestCase
     text = "#{ProductCsv::BOM} handle ,VARIANT SKU,variant price\nclassic-tee,TEE-M,40\n"
 
     assert importer(upload(text)).import!.ok?
+    assert_equal BigDecimal("40"), product_variants(:tshirt_medium).reload.price
+  end
+
+  test "a title line above the column names (Apple Numbers adds the table's name) is skipped" do
+    with_error = "products-2026-12-03\r\nHandle,Variant SKU,Variant price\r\nclassic-tee,TEE-M,40\r\n,TEE-L,40\r\n"
+    assert_equal [[4, "Handle is empty. Every row needs the product's handle."]], messages(importer(upload(with_error)).preview),
+                 "rows keep their spreadsheet numbers"
+
+    assert importer(upload("products-2026-12-03\r\nHandle,Variant SKU,Variant price\r\nclassic-tee,TEE-M,40\r\n")).import!.ok?
     assert_equal BigDecimal("40"), product_variants(:tshirt_medium).reload.price
   end
 
