@@ -74,7 +74,7 @@ module Api
 
       def authenticate_user
         identifier = params[:identifier] || params[:email_address] || params[:email] || params[:phone]
-        normalized_phone = identifier.to_s.gsub(/\D/, "")
+        normalized_phone = PhoneNumber.normalize(identifier)
         normalized_email = identifier.to_s.strip.downcase
 
         @user = user_for_sign_in(normalized_email, normalized_phone)
