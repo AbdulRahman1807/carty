@@ -1,137 +1,227 @@
-# 🛒 Carty — Reusable, Client-Customizable Ecommerce Product
+# Carty
 
-Carty is a polished, production-ready, reusable single-store ecommerce platform built with Rails 8, React 18, and PostgreSQL, containerized with Docker.
-
-Designed as an agency-grade foundation, Carty allows you to build, customize, and deploy separate, branded ecommerce stores for multiple clients from a single, maintainable codebase.
+Carty is a single-store ecommerce platform for Indian retailers, built with Rails 8, React Router 7 and PostgreSQL and shipped as Docker images. One codebase is deployed once per client: each store gets its own database, credentials, domain and branding.
 
 ---
 
-## 🏛️ Architecture & Business Model
+## Contents
 
-- **One Store per Deployment:** Each client receives an independent deployment with its own database, credentials, domain, and operational boundary. There is no multi-tenant runtime routing, shared customer accounts, or cross-tenant data leak risks.
-- **Configuration-Driven Customization:** Brand identity, logos, color palettes, typography, shipping rates, tax rules, and payment keys are managed via database configuration and environment variables without altering core application code.
-- **Shared, Reusable Codebase:** A single, clean repository receives bug fixes, performance optimizations, and security updates that can be easily pulled and deployed across all client instances.
-
----
-
-## 🚀 Tech Stack
-
-- **Backend API**: Ruby on Rails 8.0 (API mode), Puma, Solid Queue, CanCanCan, JWT
-- **Frontend Storefront**: React 18, React Router 7 (framework mode, server-side rendering), Vite, TypeScript, Tailwind CSS, TanStack Query
-- **Runtime**: Node.js 24 LTS for the storefront server; nginx in front for TLS, static assets and the reverse proxy
-- **Database**: PostgreSQL 15
-- **Payment Processing**: Razorpay (stateless client supporting store credentials & webhook verification)
-- **File Storage**: Active Storage (local disk or S3-compatible cloud storage)
-- **Containerization**: Docker & Docker Compose (dev and prod configurations)
-- **Testing**: Minitest (models, controllers, integration) & Node.js test runner
+- [Architecture](#architecture)
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Project structure](#project-structure)
+- [Local development](#local-development)
+- [Tests](#tests)
+- [Continuous integration](#continuous-integration)
+- [Search engines and sharing](#search-engines-and-sharing)
+- [Money](#money)
+- [Lifecycles](#lifecycles)
+- [Store configuration and theming](#store-configuration-and-theming)
+- [Deploying a client store](#deploying-a-client-store)
 
 ---
 
-## 📦 Project Structure
+## Architecture
+
+- **One store per deployment.** Every client runs an independent deployment with its own database, secrets and domain. There is no multi-tenant routing and no data shared between stores.
+- **Configured, not forked.** Brand, theme, shipping, tax and payment settings live in the database and environment variables, so client stores run the same code.
+- **One codebase.** Fixes and updates are made once and rolled out to every client by deploying a new release.
+
+---
+
+## Features
+
+**Storefront**
+- Server-rendered product, category and collection pages with readable URLs, structured data and a sitemap.
+- Typo-tolerant search and autocomplete (Typesense), falling back to PostgreSQL full-text search when Typesense is unavailable.
+- Product variants, MRP and discount display, stock levels, and delivery estimates by PIN code.
+- Guest and signed-in carts, saved addresses, coupons, and checkout priced on the server.
+- Payments through Razorpay (cards, UPI, netbanking) and cash on delivery.
+- Order history, guest order tracking, return requests, reviews and a wishlist.
+- Optional AI shopping assistant using local embeddings (off unless `AI_ENABLED` is set).
+
+**Admin**
+- Products, categories, collections, homepage sections, banners and the announcement bar.
+- Product CSV import and export.
+- Orders: fulfilment, shipping, cancellations, returns and refunds (through Razorpay or recorded manually).
+- GST tax invoices and credit notes as PDFs.
+- Coupons, review moderation, customers and a dashboard.
+- Team roles (owner, staff) with an activity log of admin changes.
+- Draft and published store states.
+
+**Operations**
+- Transactional email (order, shipping, refund, review request) through any SMTP provider.
+- Background jobs with Solid Queue.
+- Encrypted, paired database and file backups with an offsite copy and a restore drill.
+- Error tracking with Sentry (off until a DSN is set).
+- nginx in front for TLS, static assets and image caching.
+
+---
+
+## Tech stack
+
+| Area | Technology |
+|------|------------|
+| Backend API | Ruby on Rails 8.0 (API mode), Puma, Solid Queue, CanCanCan, JWT, AASM, friendly_id, Prawn |
+| Frontend | React 18, React Router 7 (framework mode, server-side rendering), Vite, TypeScript, Tailwind CSS, TanStack Query |
+| Runtime | Node.js 24 for the storefront server; nginx for TLS, static assets and the reverse proxy |
+| Database | PostgreSQL 15 with pgvector |
+| Search | Typesense 30 (self-hosted) |
+| Payments | Razorpay |
+| Files and images | Active Storage (local disk or S3-compatible storage), libvips |
+| Email in development | Mailpit |
+| Monitoring | Sentry |
+| Containers | Docker and Docker Compose (development and production stacks) |
+| Testing | Minitest, Node.js test runner, Playwright |
+
+---
+
+## Project structure
 
 ```text
 .
-├── backend-api/                # Rails 8 REST API backend
-│   ├── app/                    # Models, Controllers, Services, Blueprints
-│   ├── config/                 # Routes, CORS, database, environments
-│   ├── lib/tasks/store.rake    # Store setup & admin bootstrap tasks
-│   ├── Dockerfile.dev          # Development Dockerfile
-│   ├── Dockerfile.prod         # Multi-stage Production Dockerfile
-│   └── test/                   # Backend unit and integration tests
-├── web-app/                    # React Router storefront (server-rendered) and admin
-│   ├── src/root.tsx            # Document shell, providers, store settings loader
-│   ├── src/routes.ts           # Route table: storefront pages, browser-only pages, admin
-│   ├── src/routes/             # Route modules: loaders, search metadata, redirects
-│   ├── src/                    # Components, Pages, Context, Services
-│   ├── Dockerfile.dev          # Development container (react-router dev)
-│   └── Dockerfile.prod         # Production images: `storefront` (Node SSR) and `edge` (nginx)
-├── docker-compose.yml           # Local development compose stack
-├── docker-compose.prod.yml      # Production compose stack
-├── nginx.server.conf           # Reverse proxy & SSL termination config
-├── CLIENT_PROVISIONING_GUIDE.md# End-to-end client onboarding guide
-├── docs/                       # Store owner guide and client handover checklist
-└── Makefile                    # Convenient developer shortcuts
+├── backend-api/                   Rails 8 API
+│   ├── app/                       Models, controllers, services, jobs, mailers, blueprints
+│   ├── config/                    Routes, environments, initializers
+│   ├── lib/tasks/                 Rake tasks (store setup, search index, backups, e2e database)
+│   ├── test/                      Minitest suite
+│   ├── Dockerfile.dev
+│   └── Dockerfile.prod
+├── web-app/                       React Router storefront and admin
+│   ├── src/root.tsx               Document shell, providers, store settings loader
+│   ├── src/routes.ts              Route table: storefront, browser-only pages, admin
+│   ├── src/routes/                Route modules: loaders, metadata, redirects
+│   ├── tests/                     Unit tests (Node.js test runner)
+│   ├── e2e/                       Browser tests (Playwright)
+│   ├── Dockerfile.dev
+│   └── Dockerfile.prod            Two images: storefront (Node SSR) and edge (nginx)
+├── mobile_app/                    Expo client (not covered by CI)
+├── docs/                          Store owner guide, handover checklist
+├── docker-compose.yml             Development stack
+├── docker-compose.prod.yml        Production stack
+├── nginx.server.conf              Reverse proxy and TLS configuration
+├── CLIENT_PROVISIONING_GUIDE.md   Deploying a new client store
+├── DISASTER_RECOVERY_RUNBOOK.md   Restoring a store from backups
+└── Makefile                       Developer shortcuts
 ```
 
 ---
 
-## 🧑‍💻 Local Development Setup
+## Local development
 
 ### Prerequisites
 
 - [Docker Desktop](https://www.docker.com/) (running)
 - Git
+- Node.js 24, only for running the Playwright tests from the host
 
-### 1. Start the Development Stack
+### 1. Start the stack
 
 ```bash
 docker compose up --build -d
 ```
 
-### 2. First-Time Database Setup & Admin Bootstrap
+This starts PostgreSQL, the Rails API (with Solid Queue running inside Puma), the Vite dev server, Typesense and Mailpit.
 
-Once the containers are running:
+### 2. Set up the database and search index
 
 ```bash
 docker compose exec backend bin/rails db:prepare db:seed
 ```
 
-Bootstrap the store owner (who can then invite the rest of the team from Admin › Settings › Team):
+```bash
+docker compose exec backend bin/rails search:reindex
+```
+
+Products are kept in sync with the search index as they change; run `search:reindex` again only after resetting the database or Typesense volume.
+
+### 3. Create the store owner
+
+The owner can then invite staff from Admin › Settings › Team.
 
 ```bash
-docker compose exec -e ADMIN_EMAIL="admin@cartyshop.store" \
-  -e ADMIN_PASSWORD="AdminPassword123!" \
+docker compose exec -e ADMIN_EMAIL="owner@example.com" \
+  -e ADMIN_PASSWORD="choose-a-password" \
   -e ADMIN_NAME="Store Owner" \
   backend bin/rails store:bootstrap_admin
 ```
 
-### 3. Accessing the Application
+### 4. Open the app
 
 | Service | URL | Notes |
 |---------|-----|-------|
-| **Frontend Storefront** | [http://localhost:5173](http://localhost:5173) | Vite HMR enabled |
-| **Backend API** | [http://localhost:3000](http://localhost:3000) | Rails API server |
-| **API Health Check** | [http://localhost:3000/up](http://localhost:3000/up) | Returns HTTP 200 when alive |
-| **Swagger API Docs** | [http://localhost:3000/api-docs](http://localhost:3000/api-docs) | Interactive Swagger UI (dev/test) |
-| **PostgreSQL Database** | `localhost:5434` | User: `postgres`, Password: `password` |
+| Storefront and admin | [http://localhost:5173](http://localhost:5173) | Vite with hot reload; proxies `/api` to Rails |
+| Backend API | [http://localhost:3000](http://localhost:3000) | Rails API |
+| Health check | [http://localhost:3000/up](http://localhost:3000/up) | Returns 200 when the API is up |
+| API docs | [http://localhost:3000/api-docs](http://localhost:3000/api-docs) | Swagger UI (development and test only) |
+| Mailpit | [http://localhost:8025](http://localhost:8025) | Every email the app sends in development |
+| PostgreSQL | `localhost:5434` | User `postgres`, password `password` |
 
 ---
 
-## 🧪 Running Automated Tests
+## Tests
 
-### Backend Rails Tests
-Run the comprehensive test suite (controllers, models, services, integration):
+### Backend
+
 ```bash
-docker compose exec backend bin/rails test test/controllers test/models test/services test/unit test/integration/single_store_architecture_test.rb
+docker compose exec backend bin/rails test
 ```
 
-### Frontend Tests
-Run all storefront and theme token unit tests:
+Typesense is off in tests unless a test supplies a client, so the suite does not need the search server.
+
+### Frontend
+
 ```bash
 docker compose exec frontend npm test
 ```
 
-### Checkout in a Browser (Playwright)
-Real storefront and API on a separate, freshly seeded database (`ecommerce_e2e`), with Razorpay replaced by a local fake. Run from the host with the `db` container up; the API starts in a temporary `backend` container. One-time: `npx playwright install chromium`.
-```bash
-cd web-app && npm run test:e2e
-```
+### Typecheck, build and bundle check
 
-### Frontend Production Build & Typecheck
-Verify compilation and TypeScript correctness (`build` runs the typecheck first):
+`build` runs the typecheck for the app first; `typecheck` also covers the Playwright tests.
+
 ```bash
 docker compose exec frontend npm run typecheck
+```
+
+```bash
 docker compose exec frontend npm run build
 ```
 
-Then check what shoppers download (CI runs this after the build): no storefront page may load admin code, and each stays within a 200 KB (gzip) JavaScript budget.
+Then check what shoppers download: no storefront page may load admin code, and each stays within a 200 KB (gzip) JavaScript budget.
+
 ```bash
 docker compose exec frontend npm run check:bundle
 ```
 
+### Checkout in a browser (Playwright)
+
+Runs the real storefront and API against a separate, freshly seeded database (`ecommerce_e2e`), with Razorpay replaced by a local fake. Run it from the host with the `db` container up; the API starts in a temporary `backend` container. One-time setup: `npx playwright install chromium`.
+
+```bash
+docker compose up -d db
+```
+
+```bash
+cd web-app && npm run test:e2e
+```
+
 ---
 
-## 🔎 Search Engines & Sharing
+## Continuous integration
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request into `main` and on every push to `main`:
+
+| Job | What it checks |
+|-----|----------------|
+| Backend Tests & Resiliency | The full Rails test suite against PostgreSQL |
+| Frontend Tests & Production Build | ESLint, unit tests, typecheck, production build, bundle check |
+| Checkout in a Browser (Playwright) | Guest and signed-in checkout in Chromium: cash on delivery, coupons, online payment |
+| Operations & Security Scripts Syntax | Syntax of the backup scripts |
+| Security Quality Gates (Brakeman & RuboCop) | Static security analysis and lint |
+
+---
+
+## Search engines and sharing
 
 Storefront pages are rendered on the server, so search engines and link previews (WhatsApp, Facebook, X) get the full page:
 
@@ -142,11 +232,12 @@ Storefront pages are rendered on the server, so search engines and link previews
 - **Draft stores** are not indexed at all: `robots.txt` disallows everything and the sitemap is empty until the store is published.
 
 ### Draft and published
+
 A new store starts as a **draft**. The public sees a "coming soon" page with the store's name, logo and colours (HTTP 503 with `Retry-After`); sign-in, password reset, invitations and the admin stay open. The store team, signed in, sees the store as it will look, under a preview notice. The owner publishes it from Admin › Settings › Store status once the legal details are filled in.
 
 ---
 
-## 💰 Money
+## Money
 
 Amounts are exact everywhere; floating-point numbers never carry money.
 
@@ -158,41 +249,41 @@ Amounts are exact everywhere; floating-point numbers never carry money.
 
 ---
 
-## 🔁 Lifecycles
+## Lifecycles
 
 Every status with a lifecycle is a state machine ([AASM](https://github.com/aasm/aasm)): orders and their payment status, payments, refund operations, returns, coupon reservations, email deliveries, the store's draft/published state and review moderation. A status changes only through its machine's events (`order.ship!(actor: user)`, `payment.record_refund!(:refunded)`), each of which knows the statuses it may start from. `StatusLifecycle` (`app/models/concerns/status_lifecycle.rb`) reads the allowed changes from the events and holds any direct write to the same rules. Order events also record the order's timeline (who, from, to, why).
 
 ---
 
-## ⚙️ Store Configuration & Theming
+## Store configuration and theming
 
-### Configurable Without Code Changes
-- **Store Identity**: Store name, tagline, description, and uploaded logo and favicon.
-- **Responsive images**: uploads are cleaned (upright, no EXIF/GPS, at most 2400px) and served as AVIF/WebP at several widths with a JPEG/PNG fallback (libvips; included in the Docker images).
-- **Theme & Colors**: Primary, secondary, accent, and neutral colors mapped dynamically to CSS variables.
-- **Typography**: Selectable font families and heading fonts (Inter, Outfit, Playfair, etc.).
-- **Merchandising Layout**: Number of product grid columns and banner style (theme files).
-- **Collections & Online store**: hand-picked or rule-based product collections with their own pages; scheduled homepage banners, an announcement bar and an ordered list of homepage sections, edited by owners and staff in the admin and recorded in the activity log.
-- **Business Policies**: Free shipping threshold, flat shipping rate, tax rate (e.g. GST), return window days.
-- **Payment Keys**: Razorpay Key ID, Key Secret, and Webhook Secret via `.env` or Admin Dashboard.
+### Configurable without code changes
 
-### Customizations Requiring Code Extensions
-- Custom third-party ERP / warehouse management synchronizations.
-- Bespoke 3D canvas / WebGL interactive product visualizers.
-- Custom payment gateway adapters beyond Razorpay.
+- **Store identity**: name, tagline, description, logo and favicon.
+- **Responsive images**: uploads are cleaned (upright, no EXIF/GPS, at most 2400px) and served as AVIF/WebP at several widths with a JPEG/PNG fallback.
+- **Theme and colours**: primary, secondary, accent and neutral colours, applied as CSS variables.
+- **Typography**: body and heading fonts (Inter, Outfit, Playfair and others).
+- **Merchandising**: product grid columns and banner style; hand-picked or rule-based collections; scheduled homepage banners, an announcement bar and an ordered list of homepage sections, all edited in the admin and recorded in the activity log.
+- **Business policies**: free shipping threshold, flat shipping rate, GST rate and return window.
+- **Payments**: Razorpay key ID, key secret and webhook secret, from `.env` or the admin.
+
+### Changes that need code
+
+- Integrations with a client's ERP or warehouse system.
+- Payment gateways other than Razorpay.
+- Custom interactive product viewers (3D, WebGL).
 
 ---
 
-## 🚀 Client Provisioning Workflow
+## Deploying a client store
 
-For the complete 12-step guide to deploying an independent, branded instance for a new client, see [CLIENT_PROVISIONING_GUIDE.md](CLIENT_PROVISIONING_GUIDE.md).
+[CLIENT_PROVISIONING_GUIDE.md](CLIENT_PROVISIONING_GUIDE.md) covers every step of setting up a new client. Hand the finished store over with [docs/HANDOVER_CHECKLIST.md](docs/HANDOVER_CHECKLIST.md) and give the client [docs/STORE_OWNER_GUIDE.md](docs/STORE_OWNER_GUIDE.md). Restores are covered in [DISASTER_RECOVERY_RUNBOOK.md](DISASTER_RECOVERY_RUNBOOK.md).
 
-When the store is ready, hand it over with [docs/HANDOVER_CHECKLIST.md](docs/HANDOVER_CHECKLIST.md) and give the client [docs/STORE_OWNER_GUIDE.md](docs/STORE_OWNER_GUIDE.md).
+In short:
 
-Quick summary:
-1. Clone the approved release tag on the client host.
-2. Configure client-specific `.env` with unique secrets, domain, and Razorpay credentials.
-3. Boot `docker-compose.prod.yml` and run `bin/rails db:migrate`.
-4. Run `bin/rails store:bootstrap_admin` to create the client's store owner. The owner invites staff from Admin › Settings › Team.
-5. Log in to the Admin Dashboard to customize colors, upload the logo, and create the product catalog.
-6. Connect the client's custom domain and provision SSL certificates.
+1. Check out the approved release tag on the client's host.
+2. Write the client's `.env`: unique secrets (including `TYPESENSE_API_KEY`), domain, SMTP and Razorpay credentials.
+3. Start `docker-compose.prod.yml`, run `bin/rails db:migrate`, then `bin/rails search:reindex`.
+4. Run `bin/rails store:bootstrap_admin` to create the store owner, who invites staff from Admin › Settings › Team.
+5. In the admin, set the brand and theme, upload the logo and add the catalogue.
+6. Point the client's domain at the host, issue TLS certificates and publish the store.
