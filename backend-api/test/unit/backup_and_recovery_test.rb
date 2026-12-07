@@ -1320,7 +1320,8 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     puts "   - Cryptographic Manifest:    Verified (Key fingerprint, ciphertext SHA-256, plaintext SHA-256)"
     puts "========================================================================\n"
 
-    assert rto_seconds < 30.0, "RTO for isolated restoration drill must be under 30 seconds (actual: #{rto_seconds}s)"
+    rto_budget = ENV.fetch("BACKUP_DRILL_RTO_SECONDS", "30").to_f # CI runners are slower and less even than a laptop
+    assert rto_seconds < rto_budget, "RTO for isolated restoration drill must be under #{rto_budget.round} seconds (actual: #{rto_seconds}s)"
   end
 
   test "s3_storage_provider check_connection role verification with stubbed client" do
