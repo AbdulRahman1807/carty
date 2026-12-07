@@ -184,6 +184,25 @@ class Api::V1::AddressesControllerTest < ActionDispatch::IntegrationTest
   # 3. HISTORICAL ORDER ADDRESS PRESERVATION
   # =========================================================================
 
+  test "an order is placed with a saved address chosen inside the order, as checkout sends it" do
+    saved_addr = Address.create!(
+      user: @user, full_name: "Rahul Sharma", phone_number: "9876543210",
+      address_line_1: "Original Street 123", city: "Mumbai", state: "Maharashtra",
+      postal_code: "400050"
+    )
+
+    post "/api/v1/orders",
+         params: {
+           order: { address_id: saved_addr.id },
+           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
+         },
+         headers: auth_headers_for(@user),
+         as: :json
+
+    assert_response :created
+    assert_includes Order.find(response.parsed_body["data"]["id"]).shipping_address, "Original Street 123"
+  end
+
   test "editing or deleting a saved address preserves historical order addresses" do
     saved_addr = Address.create!(
       user: @user, full_name: "Rahul Sharma", phone_number: "9876543210",
