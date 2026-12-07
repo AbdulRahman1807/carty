@@ -25,7 +25,7 @@ import TeamSettings from '../../components/admin/TeamSettings';
 import ActivityLog from '../../components/admin/ActivityLog';
 import BrandingUploader from '../../components/admin/BrandingUploader';
 import { useStorefront } from '../../contexts/useStorefront';
-import AdminPaymentSettings from './AdminPaymentSettings';
+import PaymentSettings from '../../components/admin/PaymentSettings';
 import { storefrontApi } from '../../api/storefront';
 import { useAuth } from '../../contexts/useAuth';
 import {
@@ -1034,7 +1034,7 @@ export default function AdminSettings() {
               />
             </div>
           </div>
-          <AdminPaymentSettings embedded />
+          <PaymentSettings />
         </div>
       )}
 
