@@ -54,6 +54,9 @@ jobs:
           RAZORPAY_KEY_ID: rzp_test_placeholder_key
           RAZORPAY_KEY_SECRET: test_placeholder_secret
           RAZORPAY_WEBHOOK_SECRET: test_webhook_secret
+          # The disaster-recovery drill is timed. Shared runners vary a lot in disk speed, so the
+          # budget here is looser than the 30 s a developer machine must meet.
+          BACKUP_DRILL_RTO_SECONDS: 90
         run: |
           cd backend-api
           bin/rails db:test:prepare

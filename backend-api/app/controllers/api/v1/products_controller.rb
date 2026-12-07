@@ -38,7 +38,7 @@ module Api
         end
 
         render_success(
-          { data: ProductBlueprint.render_as_json(products), meta: meta },
+          { data: ProductBlueprint.render_as_json(products, include_inactive: store_team?), meta: meta },
           success_response_key
         )
       end
@@ -82,7 +82,7 @@ module Api
       # GET /api/v1/products/:slug (an id still works for old links; the response has the slug)
       def show
         authorize! :read, @resource
-        render_success(ProductBlueprint.render_as_json(@resource), success_response_key)
+        render_success(ProductBlueprint.render_as_json(@resource, include_inactive: store_team?), success_response_key)
       end
 
       RELATED_LIMIT = 8
@@ -111,7 +111,7 @@ module Api
 
         if product.save
           render_success(
-            ProductBlueprint.render_as_json(product),
+            ProductBlueprint.render_as_json(product, include_inactive: true),
             create_response_key,
             nil,
             :created
@@ -157,7 +157,7 @@ module Api
         if success
           product.reload
           render_success(
-            ProductBlueprint.render_as_json(product),
+            ProductBlueprint.render_as_json(product, include_inactive: true),
             success_response_key
           )
         else
@@ -217,6 +217,11 @@ module Api
 
       def model_class
         Product
+      end
+
+      # The store team sees sizes that are switched off; shoppers don't (ProductBlueprint).
+      def store_team?
+        current_user&.store_team? || false
       end
 
       def resource_params

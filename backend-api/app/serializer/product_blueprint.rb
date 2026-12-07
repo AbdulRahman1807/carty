@@ -17,7 +17,14 @@ class ProductBlueprint < Blueprinter::Base
          :updated_at
 
   association :category, blueprint: CategoryBlueprint
-  association :variants, blueprint: ::ProductVariantBlueprint
+  # Sizes switched off are for the store team's eyes only (`include_inactive: true`): they would
+  # otherwise be sent to every shopper. Filtered in Ruby so the variants loaded with the products
+  # are used, with no query per product.
+  field :variants do |product, options|
+    variants = product.variants
+    variants = variants.select(&:is_active) unless options[:include_inactive]
+    ::ProductVariantBlueprint.render_as_hash(variants)
+  end
   association :product_attributes, blueprint: ::ProductAttributeBlueprint
 
   # Uploaded images in responsive sizes and formats (ResponsiveImage). A product that only has
