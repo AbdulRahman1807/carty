@@ -3,6 +3,8 @@ import { Trash2, Plus, Minus, ShoppingBag, ArrowRight, Tag, Check, AlertCircle, 
 import { Link } from 'react-router';
 import { ROUTES } from '../config/routes.constants';
 import { useCart } from '../contexts/useCart';
+import { useAuth } from '../contexts/useAuth';
+import { getWishlist, toggleWishlistItem } from '../utils/wishlist';
 import { cartService } from '../services/cartService';
 import { toast } from 'react-toastify/unstyled';
 import { CartItemSkeleton } from '../components/ui/Skeleton';
@@ -27,6 +29,7 @@ export default function Cart() {
     isMigrationPending,
   } = useCart();
 
+  const { isAuthenticated } = useAuth();
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
@@ -92,6 +95,31 @@ export default function Cart() {
       toast.success(`${name} removed from cart`);
     } catch {
       toast.error('Failed to remove item. Please try again.');
+    } finally {
+      setRemovingId(null);
+    }
+  };
+
+  // Saves the product to the wishlist, and only then takes the line out of the cart, so a failure loses nothing.
+  const moveToWishlist = async (itemId: number, productId: number) => {
+    if (isMigrationPending) {
+      toast.info('Cart synchronization in progress. Please wait a moment.');
+      return;
+    }
+    setRemovingId(itemId);
+    try {
+      // Toggling a product that is already saved would remove it.
+      if (!getWishlist().has(String(productId))) await toggleWishlistItem(String(productId));
+    } catch {
+      toast.error('Could not save it to your wishlist. It is still in your cart.');
+      setRemovingId(null);
+      return;
+    }
+    try {
+      await removeFromCart(itemId);
+      toast.success('Moved to your wishlist');
+    } catch {
+      toast.error('Saved to your wishlist, but it could not be taken out of your cart.');
     } finally {
       setRemovingId(null);
     }
@@ -452,6 +480,16 @@ export default function Cart() {
                             <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
                             {item.unavailable_reason || 'Product is no longer available'}
                           </p>
+                        )}
+                        {isAuthenticated && (
+                          <button
+                            type="button"
+                            onClick={() => moveToWishlist(item.id, item.product_id)}
+                            disabled={isRemoving || isLoading || isMigrationPending}
+                            className="mt-3 text-sm font-semibold text-primary-700 hover:underline disabled:opacity-40 disabled:pointer-events-none"
+                          >
+                            Move to wishlist
+                          </button>
                         )}
                       </div>
                       

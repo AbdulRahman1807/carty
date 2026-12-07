@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import ChangePasswordForm from '../components/auth/ChangePasswordForm';
 import {
   User, Package, Heart, ChevronDown, ChevronUp, Mail, Pencil, Check, X, Image as ImageIcon, CreditCard, MapPin,
@@ -8,6 +8,8 @@ import {
 
 import { useAuth } from '../contexts/useAuth';
 import { useStorefront } from '../contexts/useStorefront';
+import { useCart } from '../contexts/useCart';
+import { cartService } from '../services/cartService';
 import { ROUTES, getOrderConfirmationRoute } from '../config/routes.constants';
 import { toast } from 'react-toastify/unstyled';
 import { orderService } from '../services/orderService';
@@ -70,6 +72,9 @@ export default function Profile() {
   const { user, updateUser } = useAuth();
   const { config: storefront } = useStorefront();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { refreshCart } = useCart();
+  const [reorderingId, setReorderingId] = useState<number | null>(null);
 
   const initialTab = tabFromSearchParams(searchParams);
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
@@ -209,6 +214,29 @@ export default function Profile() {
       toast.error("Failed to load wishlist");
     } finally {
       setWishlistLoading(false);
+    }
+  };
+
+  const handleBuyAgain = async (order: Order) => {
+    setReorderingId(order.id);
+    try {
+      const res = await cartService.reorder(order.id);
+      const { added = [], skipped = [] } = res.data ?? {};
+      await refreshCart();
+      if (added.length === 0) {
+        toast.error(skipped.length ? `Nothing could be added: ${skipped.map((line) => `${line.product_name} (${line.reason})`).join('; ')}` : 'Nothing could be added.');
+        return;
+      }
+      if (skipped.length) {
+        toast.warning(`Added what we could. ${skipped.map((line) => `${line.product_name}${line.variant_name ? ` (${line.variant_name})` : ''}: ${line.reason}`).join('; ')}`);
+      } else {
+        toast.success('Added to your cart');
+      }
+      navigate(ROUTES.CART);
+    } catch (err: unknown) {
+      toast.error(apiErrorMessage(err, "Couldn't add this order to your cart"));
+    } finally {
+      setReorderingId(null);
     }
   };
 
@@ -694,6 +722,16 @@ export default function Profile() {
                                     return null;
                                   })()}
 
+                                  {order.status === "delivered" && (
+                                    <button
+                                      type="button"
+                                      disabled={reorderingId === order.id}
+                                      onClick={() => handleBuyAgain(order)}
+                                      className="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-800 bg-neutral-100 hover:bg-neutral-200 px-4 py-2 rounded-xl transition-colors disabled:opacity-50"
+                                    >
+                                      {reorderingId === order.id ? "Adding..." : "Buy again"}
+                                    </button>
+                                  )}
                                   {order.return_options?.eligible && (
                                     <button
                                       type="button"

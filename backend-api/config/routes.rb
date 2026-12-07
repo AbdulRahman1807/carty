@@ -62,6 +62,7 @@ Rails.application.routes.draw do
           put    "update", to: "carts#update_item"
           delete "remove", to: "carts#remove_item"
           post   "merge",  to: "carts#merge"
+          post   "reorder", to: "carts#reorder"
           post   "acknowledge_prices", to: "carts#acknowledge_prices"
           post   "summary", to: "carts#summary"
         end
