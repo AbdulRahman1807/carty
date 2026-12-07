@@ -15,4 +15,5 @@ export const JWT_SECRET = 'e2e-jwt-secret-for-the-browser-tests-only';
 export const PRODUCT_PATH = '/products/e2e-tee';
 export const PRODUCT_NAME = 'E2E Tee';
 export const CUSTOMER = { email: 'e2e.customer@example.com', password: 'e2e-password-123' };
+export const OWNER = { email: 'e2e.owner@example.com', password: 'e2e-owner-password-123' };
 export const COUPON = 'E2E100';

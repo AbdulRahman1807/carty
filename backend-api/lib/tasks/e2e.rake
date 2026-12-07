@@ -4,7 +4,7 @@
 # database, run this, and start the API against it. Test environment only: it creates an account
 # with a published password.
 namespace :e2e do
-  desc "Seed the published store, a product, a customer and a coupon for the browser tests"
+  desc "Seed the published store, a product, a customer, the owner and a coupon for the browser tests"
   task seed: :environment do
     abort "e2e:seed runs only with RAILS_ENV=test" unless Rails.env.test?
 
@@ -27,6 +27,13 @@ namespace :e2e do
       u.name = "E2E Customer"
       u.role = :customer
       u.password = "e2e-password-123"
+      u.email_verified_at = Time.current
+    end
+
+    User.find_or_create_by!(organization: store, email_address: "e2e.owner@example.com") do |u|
+      u.name = "E2E Owner"
+      u.role = :owner
+      u.password = "e2e-owner-password-123"
       u.email_verified_at = Time.current
     end
 
