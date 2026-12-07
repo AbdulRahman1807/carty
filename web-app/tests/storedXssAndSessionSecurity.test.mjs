@@ -324,6 +324,7 @@ describe('Stored Cross-Site Scripting (XSS) & Ingestion Remediation', () => {
 describe('Authentication Token Lifecycle & Session Storage Hardening', () => {
     let TokenManager;
     let apiClient;
+    let apiService;
     let authService;
 
     before(async () => {
@@ -336,6 +337,7 @@ describe('Authentication Token Lifecycle & Session Storage Hardening', () => {
 
         const apiServiceModule = await import('../src/api/apiService.ts');
         apiClient = apiServiceModule.apiClient;
+        apiService = apiServiceModule.apiService;
 
         const authServiceModule = await import('../src/api/authService.ts');
         authService = authServiceModule.authService;
@@ -377,20 +379,43 @@ describe('Authentication Token Lifecycle & Session Storage Hardening', () => {
         assert.strictEqual(globalThis.localStorage.getItem('shophub_auth_token'), null);
     });
 
-    it('persistent login hint alone is never treated as proof of authentication', () => {
+    it('persistent login hint alone is never treated as proof of authentication', async () => {
         globalThis.localStorage.clear();
-        // Attacker or stale state sets login hint
+        // Attacker or stale state sets the login hint; the server refuses the session
         globalThis.localStorage.setItem('carty_logged_in', 'true');
-
-        // TokenManager has hint, but authService.isAuthenticated() MUST return false
         assert.strictEqual(TokenManager.hasValidToken(), true);
-        assert.strictEqual(authService.isAuthenticated(), false, 'Tampered login hint must not grant authentication proof');
 
-        // Only when a verified user profile exists does client consider session active
-        globalThis.localStorage.setItem('shophub_current_user', JSON.stringify({ id: '123', email: 'user@example.com' }));
-        assert.strictEqual(authService.isAuthenticated(), true);
+        const origGet = apiService.get;
+        apiService.get = async () => ({ success: false });
+        try {
+            assert.strictEqual(await authService.getCurrentUser(), null, 'A tampered hint with no valid session must give no user');
+        } finally {
+            apiService.get = origGet;
+        }
+        assert.strictEqual(globalThis.localStorage.getItem('carty_logged_in'), null, 'The refused hint is cleared');
+        assert.strictEqual(globalThis.localStorage.getItem('shophub_current_user'), null);
+        assert.strictEqual(globalThis.sessionStorage.getItem('shophub_current_user'), null);
+    });
 
-        // Cleaning up
+    it('the user profile is never stored in the browser, and one an earlier version left is erased', async () => {
+        await TokenManager.setToken('session-token');
+        // Left by an earlier version, in either storage (or planted)
+        globalThis.localStorage.setItem('shophub_current_user', JSON.stringify({ id: '123', email: 'user@example.com', role: 'admin' }));
+        globalThis.sessionStorage.setItem('shophub_current_user', JSON.stringify({ id: '123', email: 'user@example.com', role: 'admin' }));
+
+        const origGet = apiService.get;
+        apiService.get = async () => ({ success: true, data: { id: 7, email_address: 'real@example.com', name: 'Real', role: 'customer' } });
+        try {
+            const result = await authService.getCurrentUser();
+            assert.strictEqual(result.user.email, 'real@example.com', 'The user comes from the server, not from storage');
+            assert.strictEqual(result.user.role, 'customer');
+        } finally {
+            apiService.get = origGet;
+        }
+        assert.strictEqual(globalThis.localStorage.getItem('shophub_current_user'), null);
+        assert.strictEqual(globalThis.sessionStorage.getItem('shophub_current_user'), null);
+        assert.ok(!JSON.stringify({ ...globalThis.localStorage }).includes('real@example.com'), 'No profile data in localStorage');
+        assert.ok(!JSON.stringify({ ...globalThis.sessionStorage }).includes('real@example.com'), 'No profile data in sessionStorage');
         globalThis.localStorage.clear();
     });
 

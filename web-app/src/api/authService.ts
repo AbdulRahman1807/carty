@@ -33,6 +33,19 @@ export interface LogoutResult {
 
 let inFlightLogoutPromise: Promise<LogoutResult> | null = null;
 
+/** Earlier versions kept the signed-in user's profile in the browser under this name. */
+const STORED_PROFILE_KEY = 'shophub_current_user';
+
+function forgetStoredProfile(): void {
+    if (typeof window === 'undefined') return;
+    try {
+        localStorage.removeItem(STORED_PROFILE_KEY);
+        sessionStorage.removeItem(STORED_PROFILE_KEY);
+    } catch {
+        // Storage is unavailable (private browsing): nothing was kept there.
+    }
+}
+
 // Auth Service
 export const authService = {
     loginUser: async (identifier: string, password: string): Promise<AuthResponse> => {
@@ -195,6 +208,9 @@ export const authService = {
     },
 
     getCurrentUser: async (): Promise<{ success: boolean; user?: User } | null> => {
+        // The profile is no longer kept in browser storage (name, email and phone would stay there
+        // after the session ends); erase what an earlier version stored, on every load.
+        forgetStoredProfile();
         try {
             if (inFlightLogoutPromise) {
                 return null;
@@ -206,8 +222,6 @@ export const authService = {
 
             if (!response.success || !response.data) {
                 TokenManager.clearTokenSync();
-                localStorage.removeItem('shophub_current_user');
-                sessionStorage.removeItem('shophub_current_user');
                 return null;
             }
 
@@ -223,14 +237,6 @@ export const authService = {
                 orgId: userData.org_id,
             };
 
-            if (isStoreTeam(user)) {
-                sessionStorage.setItem('shophub_current_user', JSON.stringify(user));
-                localStorage.removeItem('shophub_current_user');
-            } else {
-                localStorage.setItem('shophub_current_user', JSON.stringify(user));
-                sessionStorage.removeItem('shophub_current_user');
-            }
-
             return {
                 success: true,
                 user,
@@ -238,27 +244,8 @@ export const authService = {
         } catch (error) {
             console.error('Error fetching current user:', error);
             TokenManager.clearTokenSync();
-            localStorage.removeItem('shophub_current_user');
-            sessionStorage.removeItem('shophub_current_user');
             return null;
         }
-    },
-
-    isAuthenticated: (): boolean => {
-        // The presence hint is solely a session restoration trigger, never proof of authentication.
-        // Proof requires a verified active user profile in client state.
-        if (typeof window !== 'undefined') {
-            const cachedUser = localStorage.getItem('shophub_current_user') || sessionStorage.getItem('shophub_current_user');
-            if (cachedUser && TokenManager.hasValidToken()) {
-                try {
-                    const parsed = JSON.parse(cachedUser);
-                    return Boolean(parsed?.id);
-                } catch {
-                    return false;
-                }
-            }
-        }
-        return false;
     },
 
     sendPasswordResetEmail: async (email: string) => {
