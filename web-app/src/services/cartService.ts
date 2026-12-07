@@ -87,6 +87,13 @@ export interface CartMergeResponse {
     migration_id: string;
 }
 
+/** What "Buy again" did: what went into the cart, and what didn't (and why). */
+export interface ReorderResult {
+    cart: CartResponse;
+    added: { product_name: string | null; variant_name: string | null; quantity: number }[];
+    skipped: { product_name: string | null; variant_name: string | null; reason: string }[];
+}
+
 export const cartService = {
     getCart: () => apiService.get<CartResponse>('/cart'),
 
@@ -108,6 +115,9 @@ export const cartService = {
             migration_id: migrationId,
             items,
         }),
+
+    /** "Buy again": puts an order's products back in the cart, as far as they can still be bought. */
+    reorder: (orderId: number) => apiService.post<ReorderResult>('/cart/reorder', { order_id: orderId }),
 
     acknowledgePrices: () =>
         apiService.post<CartResponse>('/cart/acknowledge_prices'),

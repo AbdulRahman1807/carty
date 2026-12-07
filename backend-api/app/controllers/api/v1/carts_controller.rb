@@ -62,6 +62,16 @@ module Api
         render_success(cart_json(cart.reload))
       end
 
+      # POST /api/v1/cart/reorder { order_id }: "Buy again" for one of the signed-in customer's orders.
+      def reorder
+        order = current_user.orders.find_by(id: params[:order_id])
+        return render_error("common.not_found", "Order not found", :not_found) unless order
+
+        cart = find_or_create_cart
+        result = ReorderService.call(cart: cart, order: order)
+        render_success({ cart: cart_json(cart.reload), added: result.added, skipped: result.skipped })
+      end
+
       def update_item
         cart = find_or_create_cart
 

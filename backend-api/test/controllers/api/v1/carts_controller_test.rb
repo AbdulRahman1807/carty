@@ -273,4 +273,52 @@ class Api::V1::CartsControllerTest < ActionDispatch::IntegrationTest
       User.define_method(:create_cart!, orig_create)
     end
   end
+
+  # --- Buy again -----------------------------------------------------------------------------------
+
+  def delivered_order_with(user, *lines)
+    order = Order.new(org_id: @org.id, user: user, shipping_address: "{}", status: "delivered", payment_status: "paid")
+    lines.each { |product, variant, quantity| order.order_items.build(product: product, product_variant: variant, price: variant.price, quantity: quantity, total: variant.price * quantity) }
+    order.save!
+    order
+  end
+
+  test "POST /api/v1/cart/reorder puts back what can be bought and names what can't" do
+    gone = Product.new(name: "Retired jacket", status: "active", org_id: @org.id, category: categories(:clothing))
+    gone.variants.build(name: "Retired L", sku: "RE-L", price: 10, stock: 3)
+    gone.save!
+    gone.update_columns(status: "archived")
+    off = @product.variants.create!(name: "Switched off", sku: "TEE-OFF", price: 29.99, stock: 5, is_active: false)
+    scarce = @product.variants.create!(name: "Scarce", sku: "TEE-SC", price: 29.99, stock: 2)
+    order = delivered_order_with(@user, [@product, @variant, 2], [@product, off, 1], [@product, scarce, 5], [gone, gone.variants.first, 1])
+
+    post "/api/v1/cart/reorder", params: { order_id: order.id }, headers: @auth_headers, as: :json
+
+    assert_response :success
+    data = response.parsed_body["data"]
+    assert_equal [["Medium", 2], ["Scarce", 2]], data["added"].map { |line| [line["variant_name"], line["quantity"]] }.sort
+    reasons = data["skipped"].to_h { |line| [line["variant_name"] || line["product_name"], line["reason"]] }
+    assert_equal "No longer sold", reasons["Switched off"]
+    assert_equal "No longer sold", reasons["Retired L"]
+    assert_equal "Only 2 of 5 are in stock", reasons["Scarce"]
+    assert_equal({ @variant.id => 2, scarce.id => 2 }, Cart.find(data["cart"]["id"]).cart_items.to_h { |item| [item.product_variant_id, item.quantity] })
+  end
+
+  test "reorder adds to what is already in the cart, never beyond the stock, and only for your own orders" do
+    scarce = @product.variants.create!(name: "Scarce", sku: "TEE-SC", price: 29.99, stock: 3)
+    post "/api/v1/cart/add", params: { product_id: @product.id, product_variant_id: scarce.id, quantity: 2 }, headers: @auth_headers, as: :json
+    order = delivered_order_with(@user, [@product, scarce, 2])
+
+    post "/api/v1/cart/reorder", params: { order_id: order.id }, headers: @auth_headers, as: :json
+    assert_response :success
+    assert_equal 3, @user.cart.reload.cart_items.find_by(product_variant_id: scarce.id).quantity
+    assert_equal ["Only 1 of 2 are in stock"], response.parsed_body.dig("data", "skipped").pluck("reason")
+
+    other = User.create!(email_address: "someone@example.com", password: "password123", role: "customer", organization: @org)
+    post "/api/v1/cart/reorder", params: { order_id: delivered_order_with(other, [@product, @variant, 1]).id }, headers: @auth_headers, as: :json
+    assert_response :not_found
+
+    post "/api/v1/cart/reorder", params: { order_id: order.id }, as: :json
+    assert_response :unauthorized
+  end
 end
