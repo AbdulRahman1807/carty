@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Top-level orchestrator for Address Intelligence in Carty.
-# Manages provider selection (Mock, Google Address Validation, Amazon Location, Nominatim),
+# Manages provider selection (Mock, Google Address Validation, Nominatim),
 # enforces non-blocking fail-open execution, and ensures customer-entered addresses
 # and landmarks are always preserved.
 module AddressIntelligence
@@ -12,11 +12,12 @@ module AddressIntelligence
       case configured_name.to_s.downcase
       when "google", "google_address_validation"
         @google_provider ||= GoogleAddressValidationProvider.new
-      when "amazon", "aws", "amazon_location"
-        @amazon_provider ||= AmazonLocationProvider.new
       when "nominatim", "osm"
         @nominatim_provider ||= NominatimProvider.new
       else
+        unless configured_name.to_s.casecmp?("mock")
+          Rails.logger.warn("[AddressIntelligence] Unknown provider #{configured_name.inspect}; using the offline mock.")
+        end
         @mock_provider ||= MockProvider.new
       end
     end
@@ -53,7 +54,6 @@ module AddressIntelligence
 
     def reset_providers!
       @google_provider = nil
-      @amazon_provider = nil
       @nominatim_provider = nil
       @mock_provider = nil
     end

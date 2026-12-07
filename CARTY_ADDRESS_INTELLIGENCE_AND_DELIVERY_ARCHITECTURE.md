@@ -8,7 +8,7 @@ Modern global e-commerce platforms (e.g., Amazon, Flipkart, Shopify) manage addr
 
 Carty's updated architecture implements this separation through five key architectural pillars:
 - **Standards-Compliant, Decoupled Metadata**: Dynamic ISO 3166 and Google `libaddressinput` metadata loaded from standalone JSON configurations rather than hardcoded application code, hot-reloading at runtime via file-mtime tracking without code redeployments.
-- **Pluggable Address Intelligence**: An extensible abstraction (`AddressIntelligence`) supporting offline heuristics, Google Address Validation, Amazon Location, and OpenStreetMap Nominatim.
+- **Pluggable Address Intelligence**: An extensible abstraction (`AddressIntelligence`) supporting offline heuristics, Google Address Validation, and OpenStreetMap Nominatim.
 - **Strict Distinction Between Mock and Verified Geocoding**: Mock providers never return synthetic coordinates that could be mistaken for rooftop geocodes or used in automated carrier dispatch. `MockProvider#geocode` returns `nil` by default.
 - **Non-Bypassable Internal Serviceability**: External address intelligence providers operate as advisory services only. Carty's internal business rules (`ShippingCalculator.serviceability` and `AddressValidator`) authoritatively decide order placement and serviceability. External provider downtime returns `:unable_to_verify` rather than pretending confirmation.
 - **Informal Address & Landmark Preservation**: In India and emerging markets, landmark references ("Opposite Metro Pillar 124", "Behind Forum Mall") are essential for last-mile courier delivery. Carty guarantees that heuristic normalization never strips or discards user-supplied landmarks.
@@ -86,9 +86,9 @@ Google's `libaddressinput` is the de facto industry standard for international p
                ┌───────────────────────────────┼───────────────────────────────┐
                ▼                               ▼                               ▼
      ┌───────────────────┐           ┌───────────────────┐           ┌───────────────────┐
-     │   MockProvider    │           │  GoogleAddress-   │           │  AmazonLocation   │
-     │  (100% Offline,   │           │    Validation     │           │ (AWS Place Index, │
-     │ No fake geocodes) │           │ (Rooftop & CASS)  │           │   Esri / HERE)    │
+     │   MockProvider    │           │  GoogleAddress-   │           │     Nominatim     │
+     │  (100% Offline,   │           │    Validation     │           │  (OpenStreetMap,  │
+     │ No fake geocodes) │           │ (Rooftop & CASS)  │           │  free / hosted)   │
      └───────────────────┘           └───────────────────┘           └───────────────────┘
 ```
 
@@ -105,7 +105,6 @@ All providers implement `AddressIntelligence::Provider`:
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **MockProvider** | Built-in offline | **Disabled** (`nil` by default) | Top 20+ Metro Localities | High (Heuristic landmark extraction) | Free (Zero network cost) | Internal | **Default Active** |
 | **Google Address Validation** | 200+ countries | Yes (High precision) | Places Autocomplete | Excellent | \$17 per 1,000 requests (\$200/mo credit) | Google Maps Platform TOS | **Adapter Implemented** (`ENV["GOOGLE_MAPS_API_KEY"]`) |
-| **Amazon Location Service** | Global (Esri / HERE) | Yes (Index dependent) | Suggestions API | Good | \$0.50 per 1,000 requests (Free tier: 10,000/mo) | AWS Customer Agreement | **Adapter Implemented** (`AWS_LOCATION_PLACE_INDEX`) |
 | **OSM Nominatim** | Global (Crowdsourced) | Medium (Interpolated) | Substring search | Moderate | Free public / Self-hosted cost | ODbL / OpenStreetMap | **Adapter Implemented** (`NOMINATIM_BASE_URL`) |
 
 ### 3.3 Strict Geocoding Boundaries
