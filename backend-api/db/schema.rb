@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_04_100000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_07_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -860,6 +860,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_04_100000) do
   add_foreign_key "collection_products", "collections", on_delete: :cascade
   add_foreign_key "collection_products", "products", on_delete: :cascade
   add_foreign_key "collections", "organizations", column: "org_id"
+  add_foreign_key "coupon_redemptions", "coupons"
+  add_foreign_key "coupon_redemptions", "orders"
+  add_foreign_key "coupon_redemptions", "users"
+  add_foreign_key "coupons", "organizations", column: "org_id"
   add_foreign_key "credit_notes", "orders"
   add_foreign_key "credit_notes", "organizations", column: "org_id"
   add_foreign_key "credit_notes", "payments"
@@ -894,6 +898,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_04_100000) do
   add_foreign_key "refund_operations", "payments"
   add_foreign_key "refund_operations", "users", column: "requested_by_id"
   add_foreign_key "reviews", "orders"
+  add_foreign_key "reviews", "organizations", column: "org_id"
+  add_foreign_key "reviews", "products"
+  add_foreign_key "reviews", "users"
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_failed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

@@ -21,6 +21,36 @@ class DatabaseIntegrityConstraintsTest < ActiveSupport::TestCase
   end
 
   # ===========================================================================
+  # Foreign keys on reviews, coupons and coupon redemptions
+  # ===========================================================================
+
+  test "reviews, coupons and coupon redemptions have foreign keys to their parents" do
+    keys = {
+      reviews: %w[products users organizations orders],
+      coupon_redemptions: %w[coupons orders users],
+      coupons: %w[organizations],
+    }
+    keys.each do |table, parents|
+      actual = ActiveRecord::Base.connection.foreign_keys(table).map(&:to_table)
+      parents.each { |parent| assert_includes actual, parent, "#{table} should have a foreign key to #{parent}" }
+    end
+  end
+
+  test "a review can't outlive its product in the database" do
+    product = Product.new(name: "FK Tee", status: "active", org_id: @org.id, category: categories(:clothing))
+    product.variants.build(name: "FK Tee M", sku: "FK-#{SecureRandom.hex(3)}", price: 100, stock: 1)
+    product.save!
+    Review.create!(product: product, user: @user, organization: @org, rating: 5, body: "Fine", status: "approved")
+
+    assert_raises(ActiveRecord::InvalidForeignKey) do
+      # In a savepoint, so the failed statement doesn't abort the test's transaction
+      ActiveRecord::Base.transaction(requires_new: true) do
+        ActiveRecord::Base.connection.execute("DELETE FROM products WHERE id = #{product.id.to_i}")
+      end
+    end
+  end
+
+  # ===========================================================================
   # DATA-02: ProductVariant Database Constraints
   # ===========================================================================
 
