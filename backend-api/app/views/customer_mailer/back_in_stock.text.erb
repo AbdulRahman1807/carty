@@ -1,0 +1,13 @@
+BACK IN STOCK - <%= @store_name %>
+=================================
+Hello <%= @customer_name %>,
+
+You asked us to tell you when this was available again:
+
+* <%= @product.name %> (<%= @variant.name %>)
+
+See it in the shop:
+<%= @product_url %>
+
+We don't keep it aside for you, so it can sell out again. This is the only email we'll send about it.
+<%= render "emails/footer" %>

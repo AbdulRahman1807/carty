@@ -108,6 +108,11 @@ class Rack::Attack
     req.ip if req.post? && req.path.match?(%r{\A/api/v1/products/\d+/reviews/\d+/report\z})
   end
 
+  # Asking to be told when a size is back: bounded per IP, on top of the per-customer limit on open alerts.
+  throttle("stock_alerts/ip", limit: ENV.fetch("RATE_LIMIT_STOCK_ALERTS_IP", 20).to_i, period: 60.seconds) do |req|
+    req.ip if req.post? && req.path == "/api/v1/stock_alerts"
+  end
+
   ### 2. Payment Throttles ###
 
   # Throttle order placement by IP. Each order reserves stock for Order::EXPIRES_AFTER, so

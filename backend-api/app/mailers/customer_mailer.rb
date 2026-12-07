@@ -107,6 +107,17 @@ class CustomerMailer < ApplicationMailer
     mail(reply_to: @support_email, to: order.customer_email, subject: "How was your order from #{@store_name}?")
   end
 
+  # Once, when a sold-out size the customer asked about is back (StockAlertJob). Says nothing is
+  # reserved: it can sell out again before they order.
+  def back_in_stock(alert)
+    @customer_name = alert.user.name.presence || "there"
+    @product = alert.product
+    @variant = alert.product_variant
+    assign_store(alert.product.organization)
+    @product_url = "#{Rails.configuration.client_url}/products/#{ERB::Util.url_encode(@product.slug)}"
+    mail(reply_to: @support_email, to: alert.user.email_address, subject: "Back in stock: #{@product.name} - #{@store_name}")
+  end
+
   # Sent once when the order is marked delivered (OrderFulfillmentService.deliver!).
   def order_delivered(order)
     prepare_order(order)
