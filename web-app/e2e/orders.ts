@@ -1,10 +1,13 @@
 import { expect, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { OWNER } from './constants';
-import { buyNow, fillShipping, open, reviewOrder, shipping, signIn } from './checkout';
+import { buyNow, fillShipping, open, openSignedIn, reviewOrder, shipping, signIn } from './checkout';
+import { stubRazorpayCheckout } from './razorpayStub';
 
-// Signs in as the seeded customer, buys the seeded tee with cash on delivery and returns the
-// order number from the confirmation page.
-export async function placeOrder(page: Page): Promise<string> {
+// Signs in as the seeded customer, buys the seeded tee and returns the order number from the
+// confirmation page. The customer pays on delivery, or online through the stand-in Razorpay
+// (the order is then confirmed and paid, ready for a refund).
+export async function placeOrder(page: Page, { pay = 'on delivery' }: { pay?: 'on delivery' | 'online' } = {}): Promise<string> {
+  if (pay === 'online') await stubRazorpayCheckout(page, 'pay');
   await signIn(page);
   const addresses = page.waitForResponse(
     (response) => response.url().includes('/api/v1/addresses') && response.request().method() === 'GET'
@@ -19,9 +22,10 @@ export async function placeOrder(page: Page): Promise<string> {
     await fillShipping(page, shipping({ fullName: 'E2E Customer', email: 'e2e.customer@example.com' }));
   }
   await reviewOrder(page);
-  await page.getByRole('radio', { name: /Cash on delivery/ }).check();
+  if (pay === 'on delivery') await page.getByRole('radio', { name: /Cash on delivery/ }).check();
   await page.getByRole('button', { name: 'Place Order' }).click();
   await expect(page).toHaveURL(/\/order-confirmation\/ORD-/);
+  if (pay === 'online') await expect(page.getByText('Your payment was successfully received and verified.', { exact: false })).toBeVisible();
   return new URL(page.url()).pathname.split('/').pop()!;
 }
 
@@ -57,4 +61,23 @@ export async function openOrderAsOwner(browser: Browser, baseURL: string | undef
   await admin.getByRole('row').filter({ hasText: orderNumber }).getByTitle('View details').click();
   await expect(admin.getByText(`Order Details: ${orderNumber}`)).toBeVisible();
   return { admin, context };
+}
+
+// The customer's page lists every order they have placed; this is one order's card.
+export const orderCard = (page: Page, orderNumber: string) =>
+  page
+    .locator('div')
+    .filter({ has: page.getByText(`Order #${orderNumber}`) })
+    .filter({ has: page.getByRole('link', { name: 'View order' }) })
+    .last();
+
+export async function requestReturn(page: Page, orderNumber: string) {
+  await openSignedIn(page, '/profile?tab=orders');
+  await orderCard(page, orderNumber).getByRole('button', { name: 'Request return' }).click();
+  await expect(page.getByText(`Return items from order #${orderNumber}`)).toBeVisible();
+  await page.getByRole('checkbox').first().check();
+  await page.getByLabel('Reason').selectOption('Damaged or defective');
+  await page.getByLabel(/Details/).fill('The seam came apart.');
+  await page.getByRole('button', { name: 'Request return' }).last().click();
+  await expect(orderCard(page, orderNumber).getByText('RETURN REQUESTED').first()).toBeVisible();
 }

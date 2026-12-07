@@ -8,6 +8,7 @@ cd "$(dirname "$0")/../.."
 PREPARE_AND_SERVE="bin/rails db:create db:schema:load e2e:seed && exec bin/rails server -b 0.0.0.0 -p ${API_PORT}"
 COMMON_ENV=(
   RAILS_ENV=test
+  ACTIVE_JOB_QUEUE_ADAPTER=async
   AI_ENABLED=false
   STORE_SLUG=carty
   FRONTEND_URL="http://localhost:${FRONTEND_PORT}"
