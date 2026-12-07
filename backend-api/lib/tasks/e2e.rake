@@ -48,7 +48,7 @@ namespace :e2e do
 
     # Two other shoppers' published reviews of the tee, for sorting, reporting and replying.
     [["e2e.reviewer.one@example.com", "Rhea Verma", 5, "Great fit", "Fits well and the cotton is soft."],
-     ["e2e.reviewer.two@example.com", "Sam Iyer", 2, "Shrank", "Shrank after the first wash."]].each do |email, name, rating, title, body|
+     ["e2e.reviewer.two@example.com", "Sam Iyer", 2, "Shrank", "Shrank after the first wash."],].each do |email, name, rating, title, body|
       reviewer = User.find_or_create_by!(organization: store, email_address: email) do |u|
         u.name = name
         u.role = :customer

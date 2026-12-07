@@ -100,11 +100,13 @@ class Review < ApplicationRecord
     assign_attributes(moderated_at: Time.current, moderated_by: admin, moderation_note: note.presence,
                       rejection_reason: (reason.presence if new_status.to_s == "rejected"))
     aasm.fire(MODERATION_EVENTS.fetch(new_status.to_s)) # sets the status; saved below
-    return false unless save
+    transaction do
+      next false unless save
 
-    # The decision answers whatever shoppers reported about it.
-    reports.open.update_all(resolved_at: Time.current) # rubocop:disable Rails/SkipsModelValidations -- closing every open report in one statement
-    true
+      # The decision answers whatever shoppers reported about it.
+      ReviewReport.open.where(review_id: id).update_all(resolved_at: Time.current) # rubocop:disable Rails/SkipsModelValidations -- closing every open report in one statement
+      true
+    end
   end
 
   # The store's public answer; a blank one removes it. Returns false (with errors) if it's too long.
