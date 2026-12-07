@@ -25,12 +25,28 @@ class ProductSearchQuery
     scope = apply_ids_filter(scope)
     scope = apply_category_filter(scope)
     scope = apply_price_and_stock_filter(scope)
+    scope = apply_brand_filter(scope)
+    scope = apply_rating_filter(scope)
     scope = apply_attribute_filter(scope, "size")
     scope = apply_attribute_filter(scope, "color")
     scope = apply_sorting(scope)
     scope = apply_eager_loading(scope)
 
     scope
+  end
+
+  # The brands a shopper can pick, with how many products each has, among the products every filter
+  # but the brand one leaves in. Counting with the brand filter on would show only the picked brand.
+  def brand_facets
+    other_filters = params.except("brand", "page", "per_page", "sort", "order")
+    matching = self.class.new(relation, other_filters, current_user: current_user, current_store: current_store)
+    ids = matching.call.except(:includes, :order).select(:id)
+    ProductAttribute.where(product_id: ids)
+                    .where("LOWER(product_attributes.key) = 'brand' AND product_attributes.value <> ''")
+                    .group("LOWER(product_attributes.value)")
+                    .order(Arel.sql("LOWER(product_attributes.value)"))
+                    .pluck(Arel.sql("MIN(product_attributes.value)"), Arel.sql("COUNT(DISTINCT product_attributes.product_id)"))
+                    .map { |value, count| { value: value, count: count } }
   end
 
   def page
@@ -206,6 +222,23 @@ class ProductSearchQuery
     scope = scope.where.not(id: stocked.select(:product_id)) if in_stock == false
 
     scope
+  end
+
+  # By the product's "Brand" attribute only: unlike size and colour, a variant's name says nothing about it.
+  def apply_brand_filter(scope)
+    brands = parse_string_list(params[:brand])
+    return scope if brands.empty?
+
+    scope.where(id: ProductAttribute.where("LOWER(product_attributes.key) = 'brand' AND LOWER(product_attributes.value) IN (?)", brands)
+                                    .select(:product_id))
+  end
+
+  # "4 stars and up": the product's average rating, rounded as shown.
+  def apply_rating_filter(scope)
+    minimum = params[:min_rating].to_i
+    return scope unless minimum.between?(1, 5)
+
+    scope.where(products: { average_rating: minimum.. })
   end
 
   def apply_attribute_filter(scope, attribute_key)

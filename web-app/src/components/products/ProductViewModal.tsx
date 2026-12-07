@@ -931,7 +931,7 @@ export default function ProductModal({
               <div>
                 <SectionHeading icon={<ListChecks className="h-4 w-4" />}>Specifications</SectionHeading>
                 <p className="-mt-3 mb-5 text-xs text-slate-500">
-                  Shown on the product page as a table, e.g. Material: Cotton. Search and collection rules use them too.
+                  Shown on the product page as a table, e.g. Material: Cotton. Search and collection rules use them too. A specification named Brand is listed under the Brand filter in the shop.
                 </p>
 
                 {visibleSpecs(draft).length === 0 ? (

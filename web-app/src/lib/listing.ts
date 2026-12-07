@@ -20,6 +20,16 @@ export interface ListingFilters {
     minPrice: string | null;
     maxPrice: string | null;
     inStock: boolean;
+    /** Brands picked, as typed in the address (comma-separated there). */
+    brands: string[];
+    /** "4 stars and up". */
+    topRated: boolean;
+}
+
+/** A brand to filter by, with how many products carry it. */
+export interface BrandFacet {
+    value: string;
+    count: number;
 }
 
 /** A price as the filters accept it: rupees, with at most two decimals. */
@@ -30,9 +40,16 @@ export function listingFilters(params: URLSearchParams): ListingFilters {
         const value = params.get(key)?.trim() ?? '';
         return PRICE_FILTER_FORMAT.test(value) ? value : null;
     };
-    return { minPrice: price('min_price'), maxPrice: price('max_price'), inStock: params.get('in_stock') === '1' };
+    const brands = (params.get('brand') ?? '').split(',').map((brand) => brand.trim()).filter(Boolean);
+    return {
+        minPrice: price('min_price'),
+        maxPrice: price('max_price'),
+        inStock: params.get('in_stock') === '1',
+        brands,
+        topRated: params.get('min_rating') === '4',
+    };
 }
 
-export function hasListingFilters({ minPrice, maxPrice, inStock }: ListingFilters): boolean {
-    return minPrice !== null || maxPrice !== null || inStock;
+export function hasListingFilters({ minPrice, maxPrice, inStock, brands, topRated }: ListingFilters): boolean {
+    return minPrice !== null || maxPrice !== null || inStock || brands.length > 0 || topRated;
 }
