@@ -54,18 +54,8 @@ module CookieRequestForgeryProtection
                    .split(",").map(&:strip).reject(&:empty?)
     end
 
-    # Check exact match with request base_url or explicit allowed origins
-    return true if candidate_origin == request.base_url
-    return true if allowed.include?(candidate_origin)
-
-    # Check host match with request host (ignoring scheme/port for internal proxies)
-    begin
-      parsed = URI.parse(candidate_origin)
-      return true if parsed.host.present? && parsed.host.downcase == request.host.downcase
-    rescue URI::InvalidURIError
-      return false
-    end
-
-    false
+    # The origin must match exactly (scheme, host and port): the request's own base URL, which
+    # behind the proxy follows its Host and X-Forwarded-Proto headers, or an allowed origin.
+    candidate_origin == request.base_url || allowed.include?(candidate_origin)
   end
 end

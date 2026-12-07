@@ -123,6 +123,27 @@ class CookieAuthenticationTest < ActionDispatch::IntegrationTest
     assert_response :created
   end
 
+  test "cookie authenticated request needs the Origin to match the site's scheme, host and port exactly" do
+    post api_v1_login_url, params: { identifier: @user.email_address, password: "password123" }, as: :json
+    assert_response :success
+
+    address = { address: { full_name: "Exact Origin", address_line_1: "1 Main St", city: "Metropolis", state: "Karnataka", postal_code: "560001", country: "IN", phone_number: "9876543210" } }
+    post_from = lambda do |origin|
+      post api_v1_addresses_url, params: address,
+                                 headers: { "Origin" => origin, "X-Requested-With" => "XMLHttpRequest", "Accept" => "application/json" }, as: :json
+    end
+
+    own_origin = request.base_url
+    host = URI.parse(own_origin).host
+
+    post_from.call("https://#{host}") # another scheme (this host is served over http in tests)
+    assert_response :unauthorized
+    post_from.call("#{own_origin}:8080") # another port
+    assert_response :unauthorized
+    post_from.call(own_origin)
+    assert_response :created
+  end
+
   test "password change revokes all active cookie-authenticated sessions" do
     # 1. Login
     post api_v1_login_url, params: { identifier: @user.email_address, password: "password123" }, as: :json
