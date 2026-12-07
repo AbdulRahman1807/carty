@@ -103,7 +103,7 @@ module Authentication
   # Issues a new server-side session + access token for `user` and sets the auth cookie.
   def start_user_session!(user, auth_time: Time.current.to_i)
     _session, token = UserSession.issue!(user, request: request, auth_time: auth_time)
-    set_auth_cookie(token, expires: user.store_team? ? nil : UserSession::CUSTOMER_ACCESS_TTL.from_now)
+    set_auth_cookie(token, expires: user.store_team? ? nil : UserSession::CUSTOMER_COOKIE_TTL.from_now)
     token
   end
 

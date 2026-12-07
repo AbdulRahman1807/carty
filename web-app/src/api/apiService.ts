@@ -5,6 +5,8 @@ import axios, {
     InternalAxiosRequestConfig,
 } from 'axios';
 import { TokenManager } from '../services/TokenManager';
+import { isStoreTeam } from '../utils/roles';
+import type { UserRole } from '../types';
 import { toast } from 'react-toastify/unstyled';
 
 // --------------------
@@ -107,6 +109,47 @@ apiClient.interceptors.request.use(
 );
 
 // --------------------
+// Session refresh
+// --------------------
+// An expired access token is renewed through POST /refresh (the backend keeps sessions for up to
+// 90 days). /refresh sends no Authorization header: it is authenticated by the auth cookie, which
+// always holds the latest token, so a tab holding an older token can't trip reuse detection.
+const NO_REFRESH_URLS = ['/login', '/signup', '/refresh', '/logout'];
+
+type RetryableRequest = InternalAxiosRequestConfig & { _retried?: boolean };
+
+interface RefreshResponse {
+    data?: { token?: string; user?: { role: UserRole } };
+}
+
+// Parallel 401s share one refresh: each rotation retires the previous token.
+let refreshPromise: Promise<boolean> | null = null;
+
+const refreshSession = (): Promise<boolean> => {
+    refreshPromise ??= (async () => {
+        try {
+            const response = await apiClient.post<RefreshResponse>('/refresh');
+            const token = response.data?.data?.token;
+            if (!token) return false;
+            await TokenManager.setToken(token, isStoreTeam(response.data.data?.user));
+            return true;
+        } catch {
+            return false;
+        } finally {
+            refreshPromise = null;
+        }
+    })();
+    return refreshPromise;
+};
+
+const endSession = async () => {
+    await TokenManager.clearToken();
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('auth-logout', { detail: { reason: 'unauthorized' } }));
+    }
+};
+
+// --------------------
 // Response interceptor
 // --------------------
 apiClient.interceptors.response.use(
@@ -125,15 +168,20 @@ apiClient.interceptors.response.use(
             );
         }
 
-        // Handle 401 Unauthorized
-        if (error.response?.status === 401) {
-            const originalRequest = error.config;
-            if (!originalRequest?.url?.includes('/login') && !originalRequest?.url?.includes('/signup')) {
-                await TokenManager.clearToken();
-                // Redirect to login or dispatch an event if needed
-                if (typeof window !== 'undefined') {
-                    window.dispatchEvent(new CustomEvent('auth-logout', { detail: { reason: 'unauthorized' } }));
+        // Handle 401 Unauthorized: renew the session once and retry; sign out only if that fails
+        const originalRequest = error.config as RetryableRequest | undefined;
+        if (error.response?.status === 401 && originalRequest) {
+            const url = originalRequest.url ?? '';
+            if (!NO_REFRESH_URLS.some((skipped) => url.includes(skipped))) {
+                const canRefresh =
+                    typeof window !== 'undefined' && !originalRequest._retried && TokenManager.hasValidToken();
+                if (canRefresh) {
+                    originalRequest._retried = true;
+                    if (await refreshSession()) {
+                        return apiClient(originalRequest);
+                    }
                 }
+                await endSession();
             }
         }
 

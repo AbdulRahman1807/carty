@@ -15,6 +15,9 @@
 class UserSession < ApplicationRecord
   ADMIN_ACCESS_TTL = 4.hours
   CUSTOMER_ACCESS_TTL = 24.hours
+  # The browser keeps a customer's cookie until the token can no longer be refreshed, so a
+  # customer back after the 24-hour token expired can still renew it through /refresh.
+  CUSTOMER_COOKIE_TTL = CUSTOMER_ACCESS_TTL + JsonWebToken::MAX_REFRESH_GRACE_PERIOD
   ROTATION_GRACE = 30.seconds
   RETIRED_JTI_LIMIT = 20
 

@@ -66,7 +66,7 @@ module Api
           return render_unauthorized("Session has been revoked, please log in again")
         end
 
-        set_auth_cookie(new_token, expires: @user.store_team? ? nil : UserSession::CUSTOMER_ACCESS_TTL.from_now)
+        set_auth_cookie(new_token, expires: @user.store_team? ? nil : UserSession::CUSTOMER_COOKIE_TTL.from_now)
         generate_token_response(new_token)
       end
 
