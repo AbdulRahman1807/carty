@@ -209,3 +209,21 @@ jobs:
           cd backend-api
           bundle exec rubocop
 
+      # These fail when a new advisory is published for a gem or package already in use, even
+      # with no code change: update the dependency (or, if no fix exists yet, record why and ignore it).
+      - name: Scan gems for known vulnerabilities (bundler-audit)
+        run: |
+          gem install bundler-audit --no-document
+          cd backend-api
+          bundler-audit check --update
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Scan npm packages that ship to users for known vulnerabilities
+        run: |
+          cd web-app
+          npm audit --omit=dev --audit-level=high
+
