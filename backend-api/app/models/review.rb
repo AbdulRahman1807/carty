@@ -108,6 +108,9 @@ class Review < ApplicationRecord
 
   def recalculate_product_rating
     target_product = product || Product.find_by(id: product_id)
-    target_product&.recalculate_rating_aggregates!
+    # Gone when the review was removed along with its product: nothing left to update
+    return if target_product.nil? || target_product.destroyed?
+
+    target_product.recalculate_rating_aggregates!
   end
 end
