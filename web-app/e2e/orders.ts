@@ -1,6 +1,6 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { OWNER } from './constants';
-import { buyNow, fillShipping, reviewOrder, shipping, signIn } from './checkout';
+import { buyNow, fillShipping, open, reviewOrder, shipping, signIn } from './checkout';
 
 // Signs in as the seeded customer, buys the seeded tee with cash on delivery and returns the
 // order number from the confirmation page.
@@ -46,4 +46,15 @@ export async function deliverOrder(request: APIRequestContext, orderNumber: stri
     const response = await request.patch(`/api/v1/orders/${id}/${step}`, { headers, data });
     expect(response.ok(), `${step}: ${(await response.text()).slice(0, 300)}`).toBe(true);
   }
+}
+
+// The owner, in a browser of their own, with the order's details open in the admin orders list.
+export async function openOrderAsOwner(browser: Browser, baseURL: string | undefined, orderNumber: string) {
+  const context = await browser.newContext({ baseURL });
+  const admin = await context.newPage();
+  await signIn(admin, OWNER);
+  await open(admin, '/admin/orders');
+  await admin.getByRole('row').filter({ hasText: orderNumber }).getByTitle('View details').click();
+  await expect(admin.getByText(`Order Details: ${orderNumber}`)).toBeVisible();
+  return { admin, context };
 }

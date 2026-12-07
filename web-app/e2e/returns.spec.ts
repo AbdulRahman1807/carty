@@ -1,7 +1,6 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
-import { open, openSignedIn, signIn } from './checkout';
-import { OWNER } from './constants';
-import { deliverOrder, placeOrder } from './orders';
+import { expect, test, type Page } from '@playwright/test';
+import { openSignedIn } from './checkout';
+import { deliverOrder, openOrderAsOwner, placeOrder } from './orders';
 
 // A delivered order, a customer asking to send it back, and the store answering. The customer and
 // the owner use separate browsers.
@@ -24,15 +23,11 @@ async function requestReturn(page: Page, orderNumber: string) {
   await expect(orderCard(page, orderNumber).getByText('RETURN REQUESTED').first()).toBeVisible();
 }
 
-async function openOrderAsOwner(browser: Browser, baseURL: string | undefined, orderNumber: string) {
-  const context = await browser.newContext({ baseURL });
-  const admin = await context.newPage();
-  await signIn(admin, OWNER);
-  await open(admin, '/admin/orders');
-  await admin.getByRole('row').filter({ hasText: orderNumber }).getByTitle('View details').click();
+// The returns section of the order the owner has open.
+async function returnsSection(admin: Page) {
   const heading = admin.getByRole('heading', { name: 'Returns (1)' });
   await expect(heading).toBeVisible();
-  return { admin, context, returns: heading.locator('..') };
+  return heading.locator('..');
 }
 
 test('a customer returns a delivered order and the store approves it and refunds it', async ({ page, request, browser, baseURL }) => {
@@ -40,7 +35,8 @@ test('a customer returns a delivered order and the store approves it and refunds
   await deliverOrder(request, orderNumber);
   await requestReturn(page, orderNumber);
 
-  const { admin, context, returns } = await openOrderAsOwner(browser, baseURL, orderNumber);
+  const { admin, context } = await openOrderAsOwner(browser, baseURL, orderNumber);
+  const returns = await returnsSection(admin);
   await expect(returns.getByText('The seam came apart.')).toBeVisible();
   await admin.getByRole('button', { name: 'Approve', exact: true }).click();
   await admin.getByRole('button', { name: 'Approve return' }).click();
@@ -67,7 +63,8 @@ test('the store declines a return and the customer is told', async ({ page, requ
   await deliverOrder(request, orderNumber);
   await requestReturn(page, orderNumber);
 
-  const { admin, context, returns } = await openOrderAsOwner(browser, baseURL, orderNumber);
+  const { admin, context } = await openOrderAsOwner(browser, baseURL, orderNumber);
+  const returns = await returnsSection(admin);
   await admin.getByRole('button', { name: 'Decline', exact: true }).click();
   // A reason is needed: it is emailed to the customer.
   await expect(admin.getByRole('button', { name: 'Decline return' })).toBeDisabled();
