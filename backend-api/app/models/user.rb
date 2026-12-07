@@ -178,6 +178,7 @@ class User < ApplicationRecord
       cart&.destroy
       addresses.destroy_all
       reviews.find_each(&:destroy)
+      ReviewReport.where(user_id: id).delete_all
       wishlist_items.delete_all
 
       # 2. Revoke active JWT user sessions and scrub identifying telemetry

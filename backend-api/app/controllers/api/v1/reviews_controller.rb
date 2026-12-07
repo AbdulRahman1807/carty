@@ -12,6 +12,11 @@ module Api
       # Why a customer can't review (ReviewEligibilityService) and the status code that goes with it.
       ELIGIBILITY_STATUS = Hash.new(:forbidden).merge(not_signed_in: :unauthorized, already_reviewed: :unprocessable_entity).freeze
       MODERATION_ACTIONS = { "approved" => "review.approved", "rejected" => "review.rejected", "pending" => "review.reopened" }.freeze
+      # Reports are the shoppers' opinion, so one wrong click on the form is bounded: one per review.
+      REPORT_PARAMS = %i[reason note].freeze
+
+      # Public list orders: newest (default), best rated first, worst rated first.
+      REVIEW_SORTS = { "newest" => :recent, "highest" => :highest_rated, "lowest" => :lowest_rated }.freeze
 
       before_action :set_product, if: -> { params[:product_id].present? }
 
@@ -20,10 +25,9 @@ module Api
       def index
         if @product
           # Public endpoint: strictly approved reviews only
-          reviews = @product.reviews
-                            .approved
-                            .includes(:user, :order)
-                            .recent
+          reviews = @product.reviews.approved.includes(:user, :order, :organization)
+          reviews = reviews.where(rating: min_rating..) if min_rating
+          reviews = reviews.public_send(REVIEW_SORTS.fetch(params[:sort].to_s, :recent))
           reviews = paginate(reviews)
 
           aggregates = ProductRatingService.aggregates_for(@product)
@@ -47,8 +51,9 @@ module Api
           end
 
           store_reviews = Review.where(org_id: current_user.org_id)
-          scope = store_reviews.includes(:product, :user, :order).recent
+          scope = store_reviews.includes(:product, :user, :order, :reports, :organization).recent
           scope = scope.where(status: params[:status]) if params[:status].present?
+          scope = scope.reported if params[:reported] == "true"
 
           reviews = paginate(scope)
 
@@ -62,6 +67,7 @@ module Api
                 total_count: reviews.total_entries,
                 # What each tab holds, and how many wait for the team.
                 status_counts: Review::STATUSES.index_with { |status| store_reviews.where(status: status).count },
+                reported_count: store_reviews.reported.count,
               },
             }
           )
@@ -188,7 +194,58 @@ module Api
         end
       end
 
+      # POST /api/v1/products/:product_id/reviews/:id/report
+      # A signed-in shopper tells the team a published review breaks the rules. Reporting changes
+      # nothing for the shopper who reads it: the team decides.
+      def report
+        review = @product.reviews.approved.find_by(id: params[:id])
+        return render_error("common.not_found", "Review not found", :not_found) unless review
+
+        if review.user_id == current_user.id
+          return render_error("reviews.report_own", "You can't report your own review", :unprocessable_entity)
+        end
+
+        input = params.fetch(:report, {}).permit(*REPORT_PARAMS)
+        report = review.reports.find_or_initialize_by(user: current_user)
+        report.assign_attributes(input) if report.new_record?
+        if report.save
+          render_success({ reported: true }, "reviews.reported", nil, :created)
+        else
+          handle_response(report)
+        end
+      end
+
+      # PATCH /api/v1/reviews/:id/reply (store team): the store's public answer; a blank one removes it.
+      def reply
+        unless current_user&.store_team?
+          return render_error("common.forbidden", "Only the store team can reply to reviews", :forbidden)
+        end
+
+        review = Review.find_by(id: params[:id], org_id: current_user.org_id)
+        return render_error("common.not_found", "Review not found", :not_found) unless review
+
+        saved = Review.transaction do
+          raise ActiveRecord::Rollback unless review.reply!(params[:reply_body], current_user)
+
+          ActivityEvent.record!(action: review.reply_body ? "review.replied" : "review.reply_removed", actor: current_user,
+                                subject: review, store: current_user.organization)
+          true
+        end
+
+        if saved
+          render_success(ReviewBlueprint.render_as_json(review, view: :admin), "reviews.replied")
+        else
+          handle_response(review)
+        end
+      end
+
       private
+
+      # "4 stars and up": only a whole rating from 1 to 5 filters.
+      def min_rating
+        value = params[:min_rating].to_i
+        value if value.between?(1, 5)
+      end
 
       def set_product
         @product = Product.find_by(id: params[:product_id])

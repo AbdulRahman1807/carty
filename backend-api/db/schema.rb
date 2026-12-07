@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_08_120000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_08_121000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -635,6 +635,20 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_08_120000) do
     t.check_constraint "refund_method::text = ANY (ARRAY['razorpay'::character varying::text, 'upi'::character varying::text, 'bank_transfer'::character varying::text, 'cash'::character varying::text])", name: "check_refund_operations_refund_method"
   end
 
+  create_table "review_reports", force: :cascade do |t|
+    t.bigint "review_id", null: false
+    t.bigint "user_id", null: false
+    t.string "reason", null: false
+    t.text "note"
+    t.datetime "resolved_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["review_id", "user_id"], name: "index_review_reports_on_review_id_and_user_id", unique: true
+    t.index ["review_id"], name: "index_review_reports_on_review_id"
+    t.index ["review_id"], name: "index_review_reports_open", where: "(resolved_at IS NULL)"
+    t.index ["user_id"], name: "index_review_reports_on_user_id"
+  end
+
   create_table "reviews", force: :cascade do |t|
     t.bigint "org_id", null: false
     t.bigint "product_id", null: false
@@ -652,11 +666,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_08_120000) do
     t.string "rejection_reason"
     t.datetime "edited_at"
     t.bigint "order_id"
+    t.text "reply_body"
+    t.datetime "replied_at"
+    t.bigint "replied_by_id"
     t.index ["moderated_by_id"], name: "index_reviews_on_moderated_by_id"
     t.index ["order_id", "product_id"], name: "index_reviews_on_order_id_and_product_id", unique: true, where: "(order_id IS NOT NULL)"
     t.index ["org_id", "status"], name: "index_reviews_on_org_id_and_status"
     t.index ["product_id", "status"], name: "index_reviews_on_product_id_and_status"
     t.index ["product_id", "user_id"], name: "index_reviews_on_product_id_and_user_id", unique: true
+    t.index ["replied_by_id"], name: "index_reviews_on_replied_by_id"
     t.index ["user_id"], name: "index_reviews_on_user_id"
     t.check_constraint "rating >= 1 AND rating <= 5", name: "check_reviews_rating_range"
     t.check_constraint "status::text = ANY (ARRAY['pending'::character varying::text, 'approved'::character varying::text, 'rejected'::character varying::text])", name: "check_reviews_status_inclusion"
@@ -908,10 +926,13 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_08_120000) do
   add_foreign_key "reconciliation_anomaly_resolutions", "reconciliation_anomalies", on_delete: :restrict
   add_foreign_key "refund_operations", "payments"
   add_foreign_key "refund_operations", "users", column: "requested_by_id"
+  add_foreign_key "review_reports", "reviews", on_delete: :cascade
+  add_foreign_key "review_reports", "users", on_delete: :cascade
   add_foreign_key "reviews", "orders"
   add_foreign_key "reviews", "organizations", column: "org_id"
   add_foreign_key "reviews", "products"
   add_foreign_key "reviews", "users"
+  add_foreign_key "reviews", "users", column: "replied_by_id", on_delete: :nullify
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_failed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

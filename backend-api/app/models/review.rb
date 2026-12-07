@@ -6,6 +6,10 @@ class Review < ApplicationRecord
   # Why a review can be rejected: only for breaking the review rules, never for being negative.
   REJECTION_REASONS = %w[spam_or_fake abusive off_topic personal_information author_requested_removal other].freeze
 
+  # A removed (rejected) review is kept this long for the author's appeal, then deleted.
+  REJECTED_RETENTION = 180.days
+  REPLY_MAX_LENGTH = 1000
+
   include AASM
   include StatusLifecycle
 
@@ -38,9 +42,12 @@ class Review < ApplicationRecord
   belongs_to :user, optional: true
   belongs_to :order, optional: true
   belongs_to :moderated_by, class_name: "User", optional: true
+  belongs_to :replied_by, class_name: "User", optional: true
+  has_many :reports, class_name: "ReviewReport", dependent: :delete_all, inverse_of: :review
 
   before_validation :assign_org_id, on: :create
   before_validation :sanitize_content
+  before_validation { self.reply_body = HtmlSanitizerService.strip_tags(reply_body).strip.presence if reply_body }
   # A reason belongs to a rejection: approving, reopening or the customer's edit clears it.
   before_validation { self.rejection_reason = nil unless rejected? }
 
@@ -52,12 +59,17 @@ class Review < ApplicationRecord
   validates :user_id, uniqueness: { scope: :product_id, allow_nil: true, message: "has already reviewed this product" }
   validates :order_id, uniqueness: { scope: :product_id, allow_nil: true, message: "has already been used to review this product" }
   validate :belongs_to_a_user_or_an_order
+  validates :reply_body, length: { maximum: REPLY_MAX_LENGTH }, allow_nil: true
   validates :rejection_reason, inclusion: { in: REJECTION_REASONS }, if: :rejected?
 
   scope :approved, -> { where(status: "approved") }
   scope :pending, -> { where(status: "pending") }
   scope :rejected, -> { where(status: "rejected") }
-  scope :recent, -> { order(created_at: :desc) }
+  scope :reported, -> { where(id: ReviewReport.open.select(:review_id)) }
+  scope :past_retention, -> { rejected.where(moderated_at: ...REJECTED_RETENTION.ago) }
+  scope :recent, -> { order(created_at: :desc, id: :desc) }
+  scope :highest_rated, -> { order(rating: :desc, created_at: :desc, id: :desc) }
+  scope :lowest_rated, -> { order(rating: :asc, created_at: :desc, id: :desc) }
 
   after_commit :recalculate_product_rating, on: [:create, :update, :destroy]
 
@@ -88,6 +100,20 @@ class Review < ApplicationRecord
     assign_attributes(moderated_at: Time.current, moderated_by: admin, moderation_note: note.presence,
                       rejection_reason: (reason.presence if new_status.to_s == "rejected"))
     aasm.fire(MODERATION_EVENTS.fetch(new_status.to_s)) # sets the status; saved below
+    return false unless save
+
+    # The decision answers whatever shoppers reported about it.
+    reports.open.update_all(resolved_at: Time.current) # rubocop:disable Rails/SkipsModelValidations -- closing every open report in one statement
+    true
+  end
+
+  # The store's public answer; a blank one removes it. Returns false (with errors) if it's too long.
+  def reply!(text, user)
+    if text.to_s.strip.blank?
+      assign_attributes(reply_body: nil, replied_at: nil, replied_by: nil)
+    else
+      assign_attributes(reply_body: text, replied_at: Time.current, replied_by: user)
+    end
     save
   end
 

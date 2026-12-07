@@ -166,6 +166,15 @@ en:
       moderated:
         message: "Review moderation status updated successfully"
         status: :ok
+      reported:
+        message: "Thanks. The team will look at this review."
+        status: :created
+      replied:
+        message: "Reply saved"
+        status: :ok
+      report_own:
+        message: "You can't report your own review"
+        status: :unprocessable_entity
       already_reviewed:
         message: "You have already reviewed this product"
         status: :unprocessable_entity

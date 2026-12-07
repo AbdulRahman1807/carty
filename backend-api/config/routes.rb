@@ -139,6 +139,9 @@ Rails.application.routes.draw do
             get :my_review
             get :eligibility
           end
+          member do
+            post :report
+          end
         end
       end
 
@@ -146,6 +149,7 @@ Rails.application.routes.draw do
       resources :reviews, only: [:index] do
         member do
           patch :moderate
+          patch :reply
         end
       end
 

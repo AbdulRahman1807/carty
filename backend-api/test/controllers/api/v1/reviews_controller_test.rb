@@ -68,6 +68,133 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, aggregates["rating_distribution"]["2"] # Pending review excluded from aggregates
   end
 
+  test "the public list can be sorted by rating and filtered to 4 stars and up" do
+    third = User.create!(email_address: "third@example.com", password: "password123", role: "customer", organization: @org)
+    Review.create!(product: @product, user: @user, rating: 3, body: "Okay", status: "approved", created_at: 3.days.ago)
+    Review.create!(product: @product, user: @other_user, rating: 5, body: "Great", status: "approved", created_at: 2.days.ago)
+    Review.create!(product: @product, user: third, rating: 1, body: "Bad", status: "approved", created_at: 1.day.ago)
+    ratings = ->(query) do
+      get "/api/v1/products/#{@product.id}/reviews#{query}", as: :json
+      assert_response :success
+      response.parsed_body.dig("data", "data").pluck("rating")
+    end
+
+    assert_equal [1, 5, 3], ratings.call("")
+    assert_equal [1, 5, 3], ratings.call("?sort=newest")
+    assert_equal [5, 3, 1], ratings.call("?sort=highest")
+    assert_equal [1, 3, 5], ratings.call("?sort=lowest")
+    assert_equal [5], ratings.call("?min_rating=4")
+    assert_equal [5, 3], ratings.call("?min_rating=3&sort=highest")
+    assert_equal [1, 5, 3], ratings.call("?min_rating=9&sort=nonsense"), "unknown values fall back to the default"
+    # The summary always describes every approved review, whatever the list is filtered to.
+    get "/api/v1/products/#{@product.id}/reviews?min_rating=5", as: :json
+    assert_equal 3, response.parsed_body.dig("data", "meta", "rating_aggregates", "reviews_count")
+  end
+
+  # --- Reports, replies, retention -------------------------------------------------------------
+
+  def published_review(user: @user, rating: 4)
+    Review.create!(product: @product, user: user, rating: rating, body: "Decent", status: "approved")
+  end
+
+  test "a signed-in shopper can report a published review, once, but not their own" do
+    review = published_review
+    path = "/api/v1/products/#{@product.id}/reviews/#{review.id}/report"
+
+    post path, params: { report: { reason: "spam_or_fake" } }, as: :json
+    assert_response :unauthorized
+
+    post path, params: { report: { reason: "spam_or_fake", note: "<b>Looks</b> copied" } }, headers: auth_headers_for(@other_user), as: :json
+    assert_response :created
+    report = review.reports.sole
+    assert_equal "Looks copied", report.note
+
+    assert_no_difference -> { ReviewReport.count } do
+      post path, params: { report: { reason: "abusive" } }, headers: auth_headers_for(@other_user), as: :json
+    end
+    assert_equal "spam_or_fake", report.reload.reason, "a second report from the same shopper changes nothing"
+
+    post path, params: { report: { reason: "abusive" } }, headers: auth_headers_for(@user), as: :json
+    assert_response :unprocessable_entity
+    post path, params: { report: { reason: "nonsense" } }, headers: auth_headers_for(@admin), as: :json
+    assert_response :unprocessable_entity
+  end
+
+  test "a review that isn't published can't be reported" do
+    review = Review.create!(product: @product, user: @user, rating: 2, body: "Hidden", status: "pending")
+    post "/api/v1/products/#{@product.id}/reviews/#{review.id}/report", params: { report: { reason: "other" } },
+                                                                          headers: auth_headers_for(@other_user), as: :json
+    assert_response :not_found
+  end
+
+  test "the team sees reported reviews, and a decision closes the reports" do
+    review = published_review
+    other = published_review(user: @other_user, rating: 5)
+    review.reports.create!(user: @other_user, reason: "abusive")
+
+    get "/api/v1/reviews?reported=true", headers: auth_headers_for(@admin), as: :json
+    assert_response :success
+    assert_equal [review.id], response.parsed_body.dig("data", "data").pluck("id")
+    assert_equal 1, response.parsed_body.dig("data", "meta", "reported_count")
+    assert_equal ["abusive"], response.parsed_body.dig("data", "data", 0, "open_reports").pluck("reason")
+    assert_not_includes response.parsed_body.dig("data", "data").pluck("id"), other.id
+
+    patch "/api/v1/reviews/#{review.id}/moderate", params: { status: "approved" }, headers: auth_headers_for(@admin), as: :json
+    assert_response :success
+    assert_empty Review.reported
+    assert_not_nil review.reports.sole.resolved_at
+  end
+
+  test "the store team can reply to a review, and the reply is public with the store's name" do
+    review = published_review
+
+    patch "/api/v1/reviews/#{review.id}/reply", params: { reply_body: "x" }, headers: auth_headers_for(@user), as: :json
+    assert_response :forbidden
+
+    patch "/api/v1/reviews/#{review.id}/reply", params: { reply_body: "<i>Thanks</i> for the note" }, headers: auth_headers_for(@admin), as: :json
+    assert_response :success
+    assert_equal ["review.replied"], ActivityEvent.where(subject: review).pluck(:action).grep(/replied/)
+
+    get "/api/v1/products/#{@product.id}/reviews", as: :json
+    public_review = response.parsed_body.dig("data", "data", 0)
+    assert_equal "Thanks for the note", public_review["reply_body"]
+    assert_equal @org.name, public_review["reply_author"]
+    assert_not public_review.key?("replied_by_id")
+
+    patch "/api/v1/reviews/#{review.id}/reply", params: { reply_body: "a" * 1001 }, headers: auth_headers_for(@admin), as: :json
+    assert_response :unprocessable_entity
+
+    patch "/api/v1/reviews/#{review.id}/reply", params: { reply_body: "  " }, headers: auth_headers_for(@admin), as: :json
+    assert_response :success
+    assert_nil review.reload.reply_body
+    assert_nil review.replied_at
+  end
+
+  test "rejected reviews are deleted once they are past the retention period, and only those" do
+    old_removed = Review.create!(product: @product, user: @user, rating: 1, body: "Spam", status: "approved")
+    old_removed.moderate!("rejected", @admin, nil, reason: "spam_or_fake")
+    old_removed.reports.create!(user: @other_user, reason: "spam_or_fake")
+    old_removed.update_columns(moderated_at: 181.days.ago)
+    recent_removed = Review.create!(product: @product, user: @other_user, rating: 1, body: "Rude", status: "approved")
+    recent_removed.moderate!("rejected", @admin, nil, reason: "abusive")
+    recent_removed.update_columns(moderated_at: 179.days.ago)
+
+    PurgeRejectedReviewsJob.perform_now
+
+    assert_not Review.exists?(old_removed.id)
+    assert_not ReviewReport.exists?(review_id: old_removed.id)
+    assert Review.exists?(recent_removed.id)
+  end
+
+  test "deleting a customer account removes the reports they made" do
+    review = published_review
+    review.reports.create!(user: @other_user, reason: "other")
+
+    @other_user.anonymize_account!
+
+    assert_empty review.reports.reload
+  end
+
   # =========================================================================
   # 2. REVIEW CREATION & VERIFIED PURCHASE
   # =========================================================================

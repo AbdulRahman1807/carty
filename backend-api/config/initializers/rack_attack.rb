@@ -103,6 +103,11 @@ class Rack::Attack
     req.ip if req.path.start_with?("/api/v1/order_reviews/")
   end
 
+  # Reporting a review: a few a minute per IP is plenty for a shopper, and bounds a script's flagging.
+  throttle("review_reports/ip", limit: ENV.fetch("RATE_LIMIT_REVIEW_REPORTS_IP", 10).to_i, period: 60.seconds) do |req|
+    req.ip if req.post? && req.path.match?(%r{\A/api/v1/products/\d+/reviews/\d+/report\z})
+  end
+
   ### 2. Payment Throttles ###
 
   # Throttle order placement by IP. Each order reserves stock for Order::EXPIRES_AFTER, so
