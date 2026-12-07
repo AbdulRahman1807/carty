@@ -21,14 +21,16 @@ import ProductReviews from '../components/reviews/ProductReviews';
 import DeliveryEstimate from '../components/products/DeliveryEstimate';
 import MrpPrice from '../components/products/MrpPrice';
 import StarRating from '../components/reviews/StarRating';
-import ProductShelf from '../components/products/ProductShelf';
-import RecentlyViewed from '../components/products/RecentlyViewed';
 import type { ReviewsPage } from '../api/reviews';
 
 const NO_IMAGE = 'https://placehold.co/600x600?text=No+Image';
 
 // The full-screen photo viewer downloads only when a shopper opens it.
 const ImageZoom = lazy(() => import('../components/products/ImageZoom'));
+// The shelves of other products sit below the fold; their code (product cards) loads apart from the page's.
+const ProductShelf = lazy(() => import('../components/products/ProductShelf'));
+// Recently viewed is read from the browser's storage, so it only exists after the page loads.
+const RecentlyViewed = lazy(() => import('../components/products/RecentlyViewed'));
 
 interface ProductDetailProps {
   /** Loaded on the server by the product route (routes/product.tsx). */
@@ -465,8 +467,12 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
 
         <ProductReviews productId={product.id} initial={reviews} />
 
-        <ProductShelf id="related" title="You may also like" products={related} />
-        <RecentlyViewed productId={id} />
+        <Suspense fallback={null}>
+          <ProductShelf id="related" title="You may also like" products={related} />
+        </Suspense>
+        <Suspense fallback={null}>
+          <RecentlyViewed productId={id} />
+        </Suspense>
 
         {zoomOpen && listed.length > 0 && (
           <Suspense fallback={null}>
