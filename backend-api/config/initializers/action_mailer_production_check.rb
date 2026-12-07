@@ -6,7 +6,7 @@
 Rails.application.config.after_initialize do
   if Rails.env.production?
     has_credentials = ENV["RESEND_API_KEY"].present? || ENV["SMTP_ADDRESS"].present?
-    allow_log = ENV["ALLOW_LOG_MAILER_IN_PRODUCTION"] == "true"
+    allow_log = ENV["MAIL_DELIVERY_METHOD"] == "log"
 
     unless has_credentials || allow_log
       raise KeyError, "ActionMailer production delivery credentials missing. " \
@@ -14,7 +14,7 @@ Rails.application.config.after_initialize do
                       "be delivered without configured SMTP or Resend credentials. " \
                       "Set RESEND_API_KEY or SMTP_ADDRESS (and SMTP_PASSWORD) in your environment. " \
                       "To explicitly permit logging emails in non-live staging environments, " \
-                      "set ALLOW_LOG_MAILER_IN_PRODUCTION=true."
+                      "set MAIL_DELIVERY_METHOD=log."
     end
 
     if has_credentials && ENV["MAILER_SENDER"].blank?
