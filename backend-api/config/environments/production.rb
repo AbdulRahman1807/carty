@@ -55,6 +55,16 @@ Rails.application.configure do
   # Log level
   config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
 
+  # One JSON line per request (method, path, status, timings, controller#action, request id,
+  # client IP and user id), in place of Rails' several text lines. Parameters are not logged. It
+  # has its own untagged logger so the line is pure JSON, which means it needs its own health
+  # check silencing: the load balancer's /up probe would otherwise log every few seconds.
+  config.lograge.enabled = true
+  config.lograge.formatter = Lograge::Formatters::Json.new
+  config.lograge.logger = ActiveSupport::Logger.new($stdout)
+  config.lograge.ignore_actions = ["Rails::HealthController#show"]
+  config.lograge.custom_options = ->(event) { event.payload.slice(:request_id, :remote_ip, :user_id) }
+
   # Silence health check logs
   config.silence_healthcheck_path = "/up"
 

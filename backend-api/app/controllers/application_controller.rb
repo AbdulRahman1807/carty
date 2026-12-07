@@ -9,6 +9,15 @@ class ApplicationController < ActionController::API
     render json: { success: false, error: error.message }, status: :unprocessable_content
   end
 
+  # Added to each request's log line (lograge). Only what the request has already worked out: a
+  # guest's request, or one that never asked who is signed in, has no user_id.
+  def append_info_to_payload(payload)
+    super
+    payload[:request_id] = request.request_id
+    payload[:remote_ip] = request.remote_ip
+    payload[:user_id] = Current.user&.id
+  end
+
   private
 
   # Read by ActivityEvent.record! so log entries say where an action came from.
