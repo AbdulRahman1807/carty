@@ -22,6 +22,7 @@ import { SafeHtml } from "../common/SafeHtml";
 import type { ImageItem, ProductFormValues, Variant } from "./productForm";
 import type { ProductPayload } from "../../services/productService";
 import type { ProductAttribute } from "../../types/product";
+import { OPTION_SEPARATOR, optionValues } from "../../lib/productVariants";
 
 /* ─── Types ─────────────────────────────────────── */
 type DraftProduct = Omit<ProductFormValues, "images"> & {
@@ -97,7 +98,28 @@ const productSchema = z.object({
       });
     })
     .optional(),
+  option_names: z.array(z.string().max(30, "At most 30 characters")).optional(),
 }).superRefine((product, ctx) => {
+  // What the variants are chosen by (the server checks the same): both names or neither, and then
+  // each variant is named by its two choices, none the same as another's.
+  const optionNames = (product.option_names ?? []).map((name) => name.trim()).filter(Boolean);
+  if (optionNames.length === 1) {
+    ctx.addIssue({ code: "custom", path: ["option_names"], message: "Name both options, or leave both empty" });
+  }
+  if (optionNames.length === 2) {
+    const pattern = optionNames.map((name) => `<${name}>`).join(OPTION_SEPARATOR);
+    const seen = new Set<string>();
+    (product.variants ?? []).forEach((variant, index) => {
+      const values = optionValues(variant.name);
+      if (values.length !== 2 || values.some((value) => value === "")) {
+        ctx.addIssue({ code: "custom", path: ["variants", index, "name"], message: `Name it like ${pattern}` });
+        return;
+      }
+      const key = values.join(OPTION_SEPARATOR).toLowerCase();
+      if (seen.has(key)) ctx.addIssue({ code: "custom", path: ["variants", index, "name"], message: "Another variant is the same choice" });
+      seen.add(key);
+    });
+  }
   // A draft is saved part-way: the category and variants can come later.
   if (product.status !== "draft" && !product.category_id) {
     ctx.addIssue({ code: "custom", path: ["category_id"], message: "Category is required" });
@@ -267,6 +289,7 @@ export default function ProductModal({
       description: target.description ?? "",
       category_id: catId ? Number(catId) : undefined,
       variants: target.variants?.filter((v) => !v._destroy),
+      option_names: target.option_names ?? [],
     });
     const specs = specificationsSchema.safeParse(visibleSpecs(target).map(({ key, value }) => ({ key, value })));
     if (result.success && specs.success) { setErrors({}); return true; }
@@ -281,7 +304,7 @@ export default function ProductModal({
     });
     // Show the tab the first problem is on.
     const first = issues[0]?.path[0];
-    setTab(first === "specs" ? "specs" : first === "variants" ? "variants" : "details");
+    setTab(first === "specs" ? "specs" : first === "variants" || first === "option_names" ? "variants" : "details");
     setErrors(errs);
     setTimeout(() => {
       contentRef.current?.querySelector("[data-err]")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -350,6 +373,7 @@ export default function ProductModal({
       .filter((a) => a.id || (!a._destroy && (a.key.trim() || a.value.trim())))
       .map((a) => ({ id: a.id, key: a.key.trim(), value: a.value.trim(), _destroy: a._destroy ?? false }));
     delete payload.product_attributes;
+    payload.option_names = (toSave.option_names ?? []).map((name) => name.trim()).filter(Boolean);
     if (!onSave) return;
     // Stay in the form until the server has accepted the product: if it refuses (the reason
     // is shown as a toast), everything typed is still here to fix.
@@ -450,6 +474,14 @@ export default function ProductModal({
   /* ── Derived ── */
   const heroSrc = draft.images[activeImg]?.url ?? null;
   const visibleVariants = (draft.variants ?? []).map((v, i) => ({ ...v, _realIdx: i })).filter((v) => !v._destroy);
+  // "Colour: Black, Navy · Size: M, L": what shoppers will be offered, read from the variant names.
+  const optionNames = (draft.option_names ?? []).map((name) => name.trim());
+  const optionPreview = optionNames[0] && optionNames[1]
+    ? optionNames.slice(0, 2).map((name, slot) => {
+        const choices = [...new Set(visibleVariants.map((v) => optionValues(v.name)[slot]).filter(Boolean))];
+        return `${name}: ${choices.join(", ") || "none yet"}`;
+      }).join(" · ")
+    : "";
   const hasErrors = Object.keys(errors).length > 0;
   const statusCfg = STATUS_CONFIG[draft.status] ?? STATUS_CONFIG.inactive;
 
@@ -778,6 +810,36 @@ export default function ProductModal({
             {tab === "variants" && (
               <div>
                 <SectionHeading icon={<Package className="h-4 w-4" />}>Variants</SectionHeading>
+
+                {/* What the variants are chosen by: shoppers then pick a colour and a size, not one long list. */}
+                <div className="mb-5 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+                  <Label>Options (optional)</Label>
+                  <p className="mb-3 text-xs text-slate-500">
+                    For a product chosen by two things, like colour and size, name them here and name each variant like Black{OPTION_SEPARATOR}M.
+                    Shoppers then pick a colour, then a size.
+                  </p>
+                  <div className="grid grid-cols-2 gap-4" data-err={errors.option_names ? true : undefined}>
+                    {([0, 1] as const).map((slot) => (
+                      <input
+                        key={slot}
+                        type="text"
+                        aria-label={slot === 0 ? "First option name" : "Second option name"}
+                        placeholder={slot === 0 ? "e.g. Colour" : "e.g. Size"}
+                        maxLength={30}
+                        value={draft.option_names?.[slot] ?? ""}
+                        disabled={!isEdit}
+                        onChange={(e) => {
+                          const names = [draft.option_names?.[0] ?? "", draft.option_names?.[1] ?? ""];
+                          names[slot] = e.target.value;
+                          set("option_names", names);
+                        }}
+                        className={inputCls(!!errors.option_names)}
+                      />
+                    ))}
+                  </div>
+                  <FieldError error={errors.option_names} />
+                  {optionPreview && <p className="mt-3 text-xs text-slate-500">{optionPreview}</p>}
+                </div>
 
                 {visibleVariants.length === 0 ? (
                   <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 py-12 text-center">

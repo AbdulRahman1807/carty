@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_08_100000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_08_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -556,6 +556,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_08_100000) do
     t.string "slug", null: false
     t.text "search_terms"
     t.virtual "search_vector", type: :tsvector, as: "((setweight(to_tsvector('english'::regconfig, (COALESCE(name, ''::character varying))::text), 'A'::\"char\") || setweight(to_tsvector('english'::regconfig, COALESCE(search_terms, ''::text)), 'B'::\"char\")) || setweight(to_tsvector('english'::regconfig, COALESCE(description, ''::text)), 'C'::\"char\"))", stored: true
+    t.string "option_names", default: [], null: false, array: true
     t.index "lower((((name)::text || ' '::text) || COALESCE(search_terms, ''::text))) gin_trgm_ops", name: "index_products_on_search_text_trgm", using: :gin
     t.index ["category_id"], name: "index_products_on_category_id"
     t.index ["embedding"], name: "index_products_on_embedding_cosine", opclass: :vector_cosine_ops, using: :hnsw

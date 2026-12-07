@@ -64,6 +64,9 @@ class Product < ApplicationRecord
   accepts_nested_attributes_for :product_attributes, allow_destroy: true, reject_if: :all_blank
 
   STATUSES = %w[active inactive archived draft].freeze
+  # A product can be chosen by up to two things (colour and size), each at most this long.
+  MAX_OPTIONS = 2
+  MAX_OPTION_NAME_LENGTH = 30
   # Fewer units than this across a product's variants, but some, is "low stock" (the admin
   # Products summary). Keep equal to LOW_STOCK_THRESHOLD in web-app/src/constants.ts.
   LOW_STOCK_THRESHOLD = 20
@@ -106,6 +109,7 @@ class Product < ApplicationRecord
 
   attr_accessor :remove_image
   before_validation :sanitize_description
+  before_validation :tidy_option_names
   before_save :purge_images_if_requested
   after_commit :refresh_search_terms!, on: [:create, :update], if: -> { previously_new_record? || saved_change_to_category_id? }
   after_commit :enqueue_embedding_sync, on: [:create, :update]
@@ -117,6 +121,8 @@ class Product < ApplicationRecord
   validates :category, presence: true, unless: :draft?
   validate :must_have_at_least_one_variant, unless: :draft?
   validate :variant_skus_are_distinct
+  validate :option_names_are_valid
+  validate :variant_names_follow_option_names
   validate :category_belongs_to_same_organization
   validate :validate_image_attachments
   validate :specifications_are_distinct
@@ -249,6 +255,38 @@ class Product < ApplicationRecord
     skus = variants.reject(&:marked_for_destruction?).map(&:sku).compact_blank
     skus.tally.each do |sku, count|
       errors.add(:base, "SKU #{sku} is used by more than one variant.") if count > 1
+    end
+  end
+
+  def tidy_option_names
+    self.option_names = Array(option_names).map { |name| name.to_s.squish }.compact_blank
+  end
+
+  def option_names_are_valid
+    if option_names.size > MAX_OPTIONS
+      errors.add(:option_names, "can list at most #{MAX_OPTIONS} options")
+    end
+    if option_names.any? { |name| name.length > MAX_OPTION_NAME_LENGTH }
+      errors.add(:option_names, "must be #{MAX_OPTION_NAME_LENGTH} characters or fewer each")
+    end
+    if option_names.map(&:downcase).uniq.size != option_names.size
+      errors.add(:option_names, "can't repeat a name")
+    end
+  end
+
+  # With option names set, each variant is named by its choices in the same order ("Black / M"),
+  # and no two variants make the same choice: the product page builds its rows from the names.
+  def variant_names_follow_option_names
+    return if option_names.empty?
+
+    remaining = variants.reject(&:marked_for_destruction?)
+    remaining.each do |variant|
+      next if variant.option_values.size == option_names.size && variant.option_values.all?(&:present?)
+
+      errors.add(:base, "Variant \"#{variant.name}\" should be named like #{option_names.map { |n| "<#{n}>" }.join(ProductVariant::OPTION_SEPARATOR)}.")
+    end
+    remaining.map { |variant| variant.option_values.map(&:downcase) }.tally.each do |values, count|
+      errors.add(:base, "More than one variant is #{values.join(ProductVariant::OPTION_SEPARATOR)}.") if count > 1
     end
   end
 

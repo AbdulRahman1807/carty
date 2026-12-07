@@ -32,6 +32,8 @@ export type ProductFormValues = {
   category?: { id?: number; name: string };
   category_id?: number;
   variants?: Variant[];
+  /** What the variants are chosen by, e.g. ["Colour", "Size"]; the form always has two boxes. */
+  option_names?: string[];
   product_attributes?: ProductAttribute[];
 };
 
@@ -56,5 +58,6 @@ export const productToFormValues = (product: ApiProduct): ProductFormValues => (
     sku: variant.sku,
     stock: variant.stock,
   })),
+  option_names: product.option_names ?? [],
   product_attributes: product.product_attributes,
 });

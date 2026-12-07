@@ -43,6 +43,69 @@ export function defaultVariant(variants: ProductVariant[] | undefined): ProductV
     return [...pool].sort((a, b) => toPaise(a.price) - toPaise(b.price))[0] ?? null;
 }
 
+/** A variant of a product with option names is named by its choices: "Black / M". */
+export const OPTION_SEPARATOR = ' / ';
+
+/** The choices a variant name is made of ("Black / M" is Black, M). */
+export const optionValues = (name: string | undefined): string[] =>
+    (name ?? '').split(OPTION_SEPARATOR).map((value) => value.trim());
+
+/** A product's sizes laid out as rows of choices, e.g. colours and, for the colour picked, sizes. */
+export interface VariantGrid {
+    /** What each row is called ("Colour", "Size"). */
+    names: [string, string];
+    /** The first row's choices, then the second's, each once, in the order the sizes are listed. */
+    rows: [string[], string[]];
+    /** The size for a pair of choices, if the store sells that pair. */
+    find: (first: string, second: string) => ProductVariant | undefined;
+}
+
+/**
+ * The picker's rows for a product with two option names, or null when the sizes can't be laid
+ * out that way (then the page lists them as they are): no option names, a size not named by two
+ * choices, or two sizes making the same choice. The server checks this when the store saves.
+ */
+export function variantGrid(variants: ProductVariant[] | undefined, optionNames: string[] | undefined): VariantGrid | null {
+    if (!optionNames || optionNames.length !== 2) return null;
+    const active = activeVariants(variants);
+    if (active.length < 2) return null;
+
+    const pairs = new Map<string, ProductVariant>();
+    const rows: [string[], string[]] = [[], []];
+    for (const variant of active) {
+        const values = optionValues(variant.name);
+        if (values.length !== 2 || values.some((value) => value === '')) return null;
+        const key = values.map((value) => value.toLowerCase()).join('\u0000');
+        if (pairs.has(key)) return null;
+        pairs.set(key, variant);
+        values.forEach((value, row) => {
+            if (!rows[row].some((other) => other.toLowerCase() === value.toLowerCase())) rows[row].push(value);
+        });
+    }
+
+    return {
+        names: [optionNames[0], optionNames[1]],
+        rows,
+        find: (first, second) => pairs.get(`${first.toLowerCase()}\u0000${second.toLowerCase()}`),
+    };
+}
+
+/**
+ * The size to move to when a choice is clicked: the one with the new choice and the other
+ * choice kept, if it is in stock; else the first of that choice in stock; else none.
+ */
+export function variantAfterChoice(grid: VariantGrid, row: 0 | 1, choice: string, current: ProductVariant | null): ProductVariant | null {
+    const keep = optionValues(current?.name)[row === 0 ? 1 : 0] ?? '';
+    const candidate = row === 0 ? grid.find(choice, keep) : grid.find(keep, choice);
+    if (candidate && candidate.stock > 0) return candidate;
+    const others = grid.rows[row === 0 ? 1 : 0];
+    for (const other of others) {
+        const variant = row === 0 ? grid.find(choice, other) : grid.find(other, choice);
+        if (variant && variant.stock > 0) return variant;
+    }
+    return null;
+}
+
 export function cardOffer(product: Pick<Product, 'variants' | 'price'>): CardOffer {
     const active = activeVariants(product.variants);
     if (active.length === 0) {

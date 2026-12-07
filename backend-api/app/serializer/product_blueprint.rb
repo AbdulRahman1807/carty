@@ -12,6 +12,7 @@ class ProductBlueprint < Blueprinter::Base
          :average_rating,
          :gst_rate,
          :hsn_code,
+         :option_names,
          :created_at,
          :updated_at
 

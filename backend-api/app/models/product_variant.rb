@@ -3,6 +3,9 @@ class ProductVariant < ApplicationRecord
   has_many :order_items, dependent: :restrict_with_error
   has_many :cart_items, dependent: :destroy
 
+  # A product chosen by colour and size names its variants "Black / M" (see Product#option_names).
+  OPTION_SEPARATOR = " / "
+
   validates :sku, presence: true, uniqueness: true, unless: :marked_for_destruction?
   validates :price, presence: true, unless: :marked_for_destruction?
   validates :price, numericality: { greater_than_or_equal_to: 0 },
@@ -16,6 +19,11 @@ class ProductVariant < ApplicationRecord
 
   after_commit :refresh_product_search_terms, on: [:create, :update, :destroy]
   after_commit :sync_parent_product_embedding, on: [:create, :update, :destroy]
+
+  # The choices this variant is named by: "Black / M" is ["Black", "M"].
+  def option_values
+    name.to_s.split(OPTION_SEPARATOR, -1).map(&:strip)
+  end
 
   private
 
