@@ -23,10 +23,11 @@ namespace :e2e do
                               status: "active", category: category,
                               variants_attributes: [{ name: "Medium", sku: "E2E-TEE-M", price: 500, stock: 10_000, is_active: true }])
 
-    # A second product in the same category: what "You may also like" offers on the tee's page.
+    # A second product in the same category: what "You may also like" offers on the tee's page. Chosen
+    # by colour and size, with one pair sold out.
     Product.find_by(organization: store, slug: "e2e-jacket") ||
       Product.create!(organization: store, slug: "e2e-jacket", name: "E2E Jacket", description: "A light jacket.",
-                      status: "active", category: category,
+                      status: "active", category: category, option_names: %w[Colour Size],
                       variants_attributes: [
                         { name: "Black / M", sku: "E2E-JKT-BM", price: 1500, stock: 10_000, is_active: true },
                         { name: "Black / L", sku: "E2E-JKT-BL", price: 1500, stock: 10_000, is_active: true },

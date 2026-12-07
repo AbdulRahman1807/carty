@@ -19,6 +19,8 @@ export interface ProductPayload {
   /** Specifications: { id?, key, value, _destroy? } each. */
   product_attributes_attributes?: object[];
   variants?: object[];
+  /** What the variants are chosen by, e.g. ["Colour", "Size"]; empty for none. */
+  option_names?: string[];
   images?: unknown[];
   delete_image_ids?: number[];
   image_order_ids?: number[];
@@ -42,6 +44,11 @@ function buildProductFormData(data: ProductPayload) {
       }
     });
   });
+  // Always sent when given; one blank entry says "none", since an empty list can't be sent in a form.
+  if (Array.isArray(data.option_names)) {
+    const names = data.option_names as string[];
+    (names.length ? names : ['']).forEach((name) => fd.append('product[option_names][]', name));
+  }
   (data.images ?? []).forEach((image) => {
     if (image instanceof File) fd.append('product[images][]', image);
   });

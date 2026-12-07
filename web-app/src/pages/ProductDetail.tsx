@@ -15,7 +15,7 @@ import { SafeHtml } from '../components/common/SafeHtml';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
 import { ResponsiveImageData, thumbnailUrl, toImageData, zoomSlide } from '../utils/images';
 import { formatMoney } from '../lib/money';
-import { activeVariants, defaultVariant } from '../lib/productVariants';
+import { activeVariants, defaultVariant, optionValues, variantAfterChoice, variantGrid } from '../lib/productVariants';
 import { apiErrorMessage } from '../utils/apiError';
 import ProductReviews from '../components/reviews/ProductReviews';
 import DeliveryEstimate from '../components/products/DeliveryEstimate';
@@ -54,6 +54,9 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(() => defaultVariant(product.variants));
   const [isWishlisted, setIsWishlisted] = useState(false);
   const sizes = activeVariants(product.variants);
+  // A product chosen by colour and size shows a row for each; otherwise the sizes are one list.
+  const grid = variantGrid(product.variants, product.option_names);
+  const chosen = optionValues(selectedVariant?.name);
 
   // The wishlist is loaded in the browser after sign-in, so it is read after mount and when it changes.
   useEffect(() => {
@@ -291,8 +294,51 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
               )}
             </div>
 
-            {/* Variants */}
-            {sizes.length > 0 && (
+            {/* Variants: a row of choices for each option name, e.g. Colour then Size */}
+            {grid && (
+              <div className="mb-6 space-y-4">
+                {([0, 1] as const).map((row) => (
+                  <div key={grid.names[row]} role="group" aria-label={grid.names[row]}>
+                    <p className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-3">
+                      {grid.names[row]}
+                      <span className="ml-2 normal-case tracking-normal font-semibold text-gray-700">{chosen[row]}</span>
+                    </p>
+                    <div className="flex gap-2 flex-wrap">
+                      {grid.rows[row].map((choice) => {
+                        const isSelected = chosen[row]?.toLowerCase() === choice.toLowerCase();
+                        // A colour is out when none of its sizes is in stock; a size, when the chosen colour
+                        // doesn't come in it or has none left.
+                        const unavailable = row === 0
+                          ? variantAfterChoice(grid, 0, choice, selectedVariant) === null
+                          : !((grid.find(chosen[0] ?? '', choice)?.stock ?? 0) > 0);
+                        return (
+                          <button
+                            key={choice}
+                            type="button"
+                            aria-pressed={isSelected}
+                            disabled={unavailable}
+                            onClick={() => {
+                              const next = variantAfterChoice(grid, row, choice, selectedVariant);
+                              if (next) setSelectedVariant(next);
+                            }}
+                            className={`px-4 py-2 rounded-xl border text-sm font-semibold transition-all ${isSelected
+                              ? 'border-indigo-500 bg-indigo-50 text-indigo-700 shadow-sm'
+                              : unavailable
+                                ? 'border-gray-200 text-gray-300 line-through cursor-not-allowed'
+                                : 'border-gray-200 text-gray-700 hover:border-indigo-300 hover:text-indigo-600'
+                              }`}
+                          >
+                            {choice}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {!grid && sizes.length > 0 && (
               <div className="mb-6">
                 <p className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-3">Options</p>
                 <div className="flex gap-2 flex-wrap">

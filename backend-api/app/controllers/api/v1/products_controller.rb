@@ -227,6 +227,7 @@ module Api
           :description,
           :gst_rate,
           :hsn_code,
+          option_names: [],
           images: [],
           delete_image_ids: [],
           image_order_ids: [],

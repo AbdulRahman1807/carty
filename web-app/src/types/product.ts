@@ -39,6 +39,8 @@ export interface Product {
     reviews_count?: number;
     average_rating?: number | string;
     variants: ProductVariant[];
+    /** What the variants are chosen by, e.g. ["Colour", "Size"]; each is then named "Black / M". */
+    option_names?: string[];
     product_attributes: ProductAttribute[];
     /** Responsive images from the API (see utils/images); a plain URL in older data. */
     images?: ImageLike[];
