@@ -210,6 +210,7 @@ export default function ProductCard({ product }: ProductCardProps) {
                      sm:group-hover:opacity-100
                      active:scale-90"
           aria-label="Toggle wishlist"
+          aria-pressed={isWishlisted}
         >
           <Heart
             className={`w-4 h-4 transition-all duration-200 ${isWishlisted

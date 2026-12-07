@@ -19,12 +19,13 @@ test('a product chosen by colour and size shows a row for each, and only offers 
   await expect(choice(page, 'Size', 'M')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('₹1,600', { exact: true }).first()).toBeVisible();
 
-  // Navy doesn't come in L any more: that size can't be picked for it, but can for Black.
-  await expect(choice(page, 'Size', 'L')).toBeDisabled();
-  await choice(page, 'Colour', 'Black').click();
-  await expect(choice(page, 'Size', 'L')).toBeEnabled();
+  // Navy / L is sold out: it can still be picked (to ask to be emailed when it is back), but not bought.
   await choice(page, 'Size', 'L').click();
   await expect(choice(page, 'Size', 'L')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Add to Cart' })).toBeDisabled();
+  await choice(page, 'Colour', 'Black').click();
+  await expect(choice(page, 'Size', 'L')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Add to Cart' })).toBeEnabled();
 
   // Going to Navy from Black / L moves to a size Navy has.
   await choice(page, 'Colour', 'Navy').click();
