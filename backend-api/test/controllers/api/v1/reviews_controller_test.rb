@@ -24,6 +24,20 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     order
   end
 
+  test "the store team can delete a product that has reviews, and the reviews go with it" do
+    product = Product.new(name: "Delete me", status: "active", org_id: @org.id, category: categories(:clothing))
+    product.variants.build(name: "Delete me M", sku: "DEL-#{SecureRandom.hex(3)}", price: 100, stock: 1)
+    product.save!
+    Review.create!(product: product, user: @user, rating: 4, body: "Fine", status: "approved")
+
+    assert_difference -> { Review.count }, -1 do
+      delete "/api/v1/products/#{product.id}", headers: auth_headers_for(@admin), as: :json
+    end
+
+    assert_response :success
+    assert_not Product.exists?(product.id)
+  end
+
   # =========================================================================
   # 1. PUBLIC LISTING & AGGREGATES
   # =========================================================================

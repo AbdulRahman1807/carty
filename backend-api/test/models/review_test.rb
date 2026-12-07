@@ -26,6 +26,18 @@ class ReviewTest < ActiveSupport::TestCase
     assert_not review.is_verified_purchase
   end
 
+  test "destroying a product removes its reviews" do
+    product = Product.new(name: "Short-lived tee", status: "active", org_id: @org.id, category: categories(:clothing))
+    product.variants.build(name: "Short-lived tee M", sku: "GONE-#{SecureRandom.hex(3)}", price: 100, stock: 1)
+    product.save!
+    Review.create!(product: product, user: @user, rating: 5, body: "Lovely", status: "approved")
+
+    assert_difference -> { Review.count }, -1 do
+      product.destroy!
+    end
+    assert_not Product.exists?(product.id)
+  end
+
   test "validates rating integer between 1 and 5" do
     [1, 2, 3, 4, 5].each do |val|
       r = Review.new(product: @product, user: @user, rating: val, body: "Good")
