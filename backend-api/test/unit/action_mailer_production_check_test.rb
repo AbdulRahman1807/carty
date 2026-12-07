@@ -11,16 +11,16 @@ class ActionMailerProductionCheckTest < ActiveSupport::TestCase
   test "production boot raises KeyError if mailer is unconfigured without opt-in" do
     orig_resend = ENV["RESEND_API_KEY"]
     orig_smtp = ENV["SMTP_ADDRESS"]
-    orig_allow = ENV["ALLOW_LOG_MAILER_IN_PRODUCTION"]
+    orig_allow = ENV["MAIL_DELIVERY_METHOD"]
 
     begin
       ENV.delete("RESEND_API_KEY")
       ENV.delete("SMTP_ADDRESS")
-      ENV.delete("ALLOW_LOG_MAILER_IN_PRODUCTION")
+      ENV.delete("MAIL_DELIVERY_METHOD")
 
       assert_raises(KeyError) do
         has_credentials = ENV["RESEND_API_KEY"].present? || ENV["SMTP_ADDRESS"].present?
-        allow_log = ENV["ALLOW_LOG_MAILER_IN_PRODUCTION"] == "true"
+        allow_log = ENV["MAIL_DELIVERY_METHOD"] == "log"
         unless has_credentials || allow_log
           raise KeyError, "ActionMailer production delivery credentials missing"
         end
@@ -28,7 +28,7 @@ class ActionMailerProductionCheckTest < ActiveSupport::TestCase
     ensure
       ENV["RESEND_API_KEY"] = orig_resend if orig_resend
       ENV["SMTP_ADDRESS"] = orig_smtp if orig_smtp
-      ENV["ALLOW_LOG_MAILER_IN_PRODUCTION"] = orig_allow if orig_allow
+      ENV["MAIL_DELIVERY_METHOD"] = orig_allow if orig_allow
     end
   end
 
@@ -47,17 +47,17 @@ class ActionMailerProductionCheckTest < ActiveSupport::TestCase
     end
   end
 
-  test "production boot succeeds when ALLOW_LOG_MAILER_IN_PRODUCTION is explicitly set" do
-    orig_allow = ENV["ALLOW_LOG_MAILER_IN_PRODUCTION"]
+  test "production boot succeeds when MAIL_DELIVERY_METHOD=log is explicitly set" do
+    orig_allow = ENV["MAIL_DELIVERY_METHOD"]
     begin
-      ENV["ALLOW_LOG_MAILER_IN_PRODUCTION"] = "true"
-      allow_log = ENV["ALLOW_LOG_MAILER_IN_PRODUCTION"] == "true"
+      ENV["MAIL_DELIVERY_METHOD"] = "log"
+      allow_log = ENV["MAIL_DELIVERY_METHOD"] == "log"
       assert allow_log
     ensure
       if orig_allow
-        ENV["ALLOW_LOG_MAILER_IN_PRODUCTION"] = orig_allow
+        ENV["MAIL_DELIVERY_METHOD"] = orig_allow
       else
-        ENV.delete("ALLOW_LOG_MAILER_IN_PRODUCTION")
+        ENV.delete("MAIL_DELIVERY_METHOD")
       end
     end
   end

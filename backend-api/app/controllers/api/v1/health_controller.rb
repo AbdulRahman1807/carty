@@ -108,7 +108,7 @@ module Api
           has_mailer = ENV["RESEND_API_KEY"].present? || ENV["SMTP_ADDRESS"].present?
           if delivery_method == :smtp && has_mailer
             checks[:mailer] = { status: "up" }
-          elsif ENV["ALLOW_LOG_MAILER_IN_PRODUCTION"] == "true"
+          elsif ENV["MAIL_DELIVERY_METHOD"] == "log"
             checks[:mailer] = { status: "degraded", warning: "Production emails written to log only" }
           else
             all_healthy = false
