@@ -15,6 +15,13 @@ type Props = {
     onView: (order: Order) => void;
 };
 
+const PAYMENT_LABELS: Record<string, string> = {
+    paid: "Paid",
+    refunded: "Refunded",
+    partially_refunded: "Partly refunded",
+    unpaid: "Unpaid",
+};
+
 export default function OrderDataGrid({
     rows,
     page,
@@ -129,14 +136,19 @@ export default function OrderDataGrid({
         {
             field: "payment_status",
             headerName: "Payment",
-            width: 120,
+            width: 150,
             renderCell: (params) => {
-                const isPaid = params.value === "paid";
+                const label = PAYMENT_LABELS[params.value as string] ?? "Unpaid";
+                const style =
+                    params.value === "paid"
+                        ? "bg-green-100 text-green-700 border-green-200"
+                        : params.value === "refunded" || params.value === "partially_refunded"
+                            ? "bg-amber-100 text-amber-700 border-amber-200"
+                            : "bg-neutral-100 text-neutral-600 border-neutral-200";
                 return (
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${isPaid ? "bg-green-100 text-green-700 border-green-200" : "bg-neutral-100 text-neutral-600 border-neutral-200"
-                        }`}>
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${style}`}>
                         <CreditCard className="w-3 h-3" />
-                        {isPaid ? "Paid" : "Unpaid"}
+                        {label}
                     </span>
                 );
             },
