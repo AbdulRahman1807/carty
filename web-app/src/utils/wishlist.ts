@@ -1,41 +1,66 @@
-const WISHLIST_KEY = 'wishlist';
+import { wishlistApi } from '../api/wishlist';
+
+// The wishlist is kept on the server, per customer. This keeps a copy of the saved product ids
+// in memory so the hearts can be drawn straight away; it is filled when a customer signs in and
+// emptied when they sign out. Taps update the copy first and revert it if the server refuses.
+const LEGACY_KEY = 'wishlist';
 const WISHLIST_EVENT = 'wishlist-updated';
 
+let saved = new Set<string>();
+// Requests go out one at a time, in the order they were tapped.
+let queue: Promise<unknown> = Promise.resolve();
+
+const announce = () => window.dispatchEvent(new CustomEvent(WISHLIST_EVENT));
+
 export function getWishlist(): Set<string> {
-  try {
-    const raw = localStorage.getItem(WISHLIST_KEY);
-    return new Set(raw ? JSON.parse(raw) : []);
-  } catch {
-    return new Set();
-  }
+  return new Set(saved);
 }
 
 export function getWishlistCount(): number {
-  return getWishlist().size;
+  return saved.size;
 }
 
-export function toggleWishlistItem(id: string): boolean {
-  const wishlist = getWishlist();
-
-  if (wishlist.has(id)) {
-    wishlist.delete(id);
-    localStorage.setItem(WISHLIST_KEY, JSON.stringify([...wishlist]));
-    window.dispatchEvent(new CustomEvent(WISHLIST_EVENT));
-    return false;
+/** Reads the customer's saved products from the server. */
+export async function loadWishlist(): Promise<void> {
+  const { data } = await wishlistApi.list();
+  saved = new Set((data ?? []).map((product) => String(product.id)));
+  try {
+    // The browser-wide list from before wishlists were saved per customer; it isn't theirs.
+    localStorage.removeItem(LEGACY_KEY);
+  } catch {
+    // Storage is unavailable (private browsing): nothing to clean up.
   }
+  announce();
+}
 
-  wishlist.add(id);
-  localStorage.setItem(WISHLIST_KEY, JSON.stringify([...wishlist]));
-  window.dispatchEvent(new CustomEvent(WISHLIST_EVENT));
-  return true;
+export function clearWishlist(): void {
+  if (saved.size === 0) return;
+  saved = new Set();
+  announce();
+}
+
+/** Saves or removes a product and says which it now is. Rejects, with the change undone, if the server refuses. */
+export async function toggleWishlistItem(id: string): Promise<boolean> {
+  const wasSaved = saved.has(id);
+  const set = (isSaved: boolean) => {
+    if (isSaved) saved.add(id);
+    else saved.delete(id);
+    announce();
+  };
+
+  set(!wasSaved);
+  const request = queue.then(() => (wasSaved ? wishlistApi.remove(id) : wishlistApi.add(id)));
+  queue = request.catch(() => undefined);
+  try {
+    await request;
+  } catch (error) {
+    set(wasSaved);
+    throw error;
+  }
+  return !wasSaved;
 }
 
 export function addWishlistListener(listener: () => void) {
   window.addEventListener(WISHLIST_EVENT, listener);
-  window.addEventListener('storage', listener);
-
-  return () => {
-    window.removeEventListener(WISHLIST_EVENT, listener);
-    window.removeEventListener('storage', listener);
-  };
+  return () => window.removeEventListener(WISHLIST_EVENT, listener);
 }

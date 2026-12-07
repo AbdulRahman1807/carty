@@ -12,7 +12,7 @@ import { ROUTES, getOrderConfirmationRoute } from '../config/routes.constants';
 import { toast } from 'react-toastify/unstyled';
 import { orderService } from '../services/orderService';
 import { OrderRowSkeleton } from '../components/ui/Skeleton';
-import { productService } from '../services/productService';
+import { wishlistApi } from '../api/wishlist';
 import ProductCard from '../components/ProductCard';
 import type { Product } from '../types/product';
 import { addWishlistListener, getWishlist } from '../utils/wishlist';
@@ -203,19 +203,8 @@ export default function Profile() {
   const fetchWishlist = async () => {
     setWishlistLoading(true);
     try {
-      const ids: string[] = [...getWishlist()];
-
-      if (ids.length === 0) {
-        setWishlistProducts([]);
-        return;
-      }
-
-      const results = await Promise.all(ids.map((id) => productService.getProduct(id)));
-      const products = results
-        .filter((res) => res.success && res.data)
-        .map((res) => res.data as Product);
-
-      setWishlistProducts(products);
+      const { data } = await wishlistApi.list();
+      setWishlistProducts(data ?? []);
     } catch {
       toast.error("Failed to load wishlist");
     } finally {
@@ -295,7 +284,12 @@ export default function Profile() {
 
   useEffect(() => {
     if (activeTab !== "wishlist") return;
-    return addWishlistListener(fetchWishlist);
+    // A product un-hearted here leaves the grid at once; the list is read from the server only
+    // when the tab opens.
+    return addWishlistListener(() => {
+      const saved = getWishlist();
+      setWishlistProducts((current) => current.filter((product) => saved.has(String(product.id))));
+    });
   }, [activeTab]);
 
   useEffect(() => {

@@ -7,6 +7,7 @@ import { TokenManager } from '../services/TokenManager';
 import PaymentAPI from '../api/payment';
 import { toast } from 'react-toastify/unstyled';
 import { isOwner, isStoreTeam } from '../utils/roles';
+import { clearWishlist, loadWishlist } from '../utils/wishlist';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
@@ -32,6 +33,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         loadUser();
     }, []);
+
+    // The wishlist belongs to whoever is signed in: loaded when they are, dropped when they leave.
+    const userId = user?.id;
+    useEffect(() => {
+        if (!userId) {
+            clearWishlist();
+            return;
+        }
+        // Hearts just show empty if it can't be read.
+        loadWishlist().catch(() => undefined);
+    }, [userId]);
 
     // Listen for force logout events (e.g. 401 from API)
     useEffect(() => {

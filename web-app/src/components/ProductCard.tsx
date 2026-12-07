@@ -125,7 +125,7 @@ export default function ProductCard({ product }: ProductCardProps) {
     }
   };
 
-  const handleWishlist = (e: React.MouseEvent) => {
+  const handleWishlist = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
 
@@ -135,12 +135,15 @@ export default function ProductCard({ product }: ProductCardProps) {
       return;
     }
 
-    const nowLiked = toggleWishlistItem(id);
-    setIsWishlisted(nowLiked);
-    if (nowLiked) {
-      toast.success('Added to wishlist');
-    } else {
-      toast.info('Removed from wishlist');
+    try {
+      const nowLiked = await toggleWishlistItem(id);
+      if (nowLiked) {
+        toast.success('Added to wishlist');
+      } else {
+        toast.info('Removed from wishlist');
+      }
+    } catch {
+      toast.error('Could not update your wishlist. Please try again.');
     }
   };
 

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_07_120000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_08_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -209,7 +209,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["org_id", "slug"], name: "index_collections_on_org_id_and_slug", unique: true
-    t.check_constraint "kind::text = ANY (ARRAY['manual'::character varying, 'automatic'::character varying]::text[])", name: "collections_kind_check"
+    t.check_constraint "kind::text = ANY (ARRAY['manual'::character varying::text, 'automatic'::character varying::text])", name: "collections_kind_check"
   end
 
   create_table "coupon_redemptions", force: :cascade do |t|
@@ -445,7 +445,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_120000) do
     t.index ["tracking_number"], name: "index_orders_on_tracking_number"
     t.index ["user_id", "status"], name: "index_orders_on_user_id_and_status"
     t.check_constraint "discount >= 0::numeric", name: "check_orders_discount_non_negative"
-    t.check_constraint "payment_method::text = ANY (ARRAY['online'::character varying, 'cash_on_delivery'::character varying]::text[])", name: "check_orders_payment_method"
+    t.check_constraint "payment_method::text = ANY (ARRAY['online'::character varying::text, 'cash_on_delivery'::character varying::text])", name: "check_orders_payment_method"
     t.check_constraint "shipping_fee >= 0::numeric", name: "check_orders_shipping_fee_non_negative"
     t.check_constraint "subtotal >= 0::numeric", name: "check_orders_subtotal_non_negative"
     t.check_constraint "tax >= 0::numeric", name: "check_orders_tax_non_negative"
@@ -502,9 +502,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_120000) do
     t.index ["order_id"], name: "index_unique_pending_payment_per_order", unique: true, where: "((status)::text = 'pending'::text)"
     t.index ["payment_reference"], name: "index_payments_on_payment_reference", unique: true
     t.index ["requires_manual_review"], name: "index_payments_on_requires_manual_review", where: "(requires_manual_review = true)"
-    t.index ["status", "last_refund_audited_at"], name: "index_payments_on_refund_audit_rotation", where: "((status)::text = ANY ((ARRAY['completed'::character varying, 'partially_refunded'::character varying, 'refunded'::character varying])::text[]))"
+    t.index ["status", "last_refund_audited_at"], name: "index_payments_on_refund_audit_rotation", where: "((status)::text = ANY (ARRAY[('completed'::character varying)::text, ('partially_refunded'::character varying)::text, ('refunded'::character varying)::text]))"
     t.check_constraint "amount > 0::numeric", name: "check_payments_amount_positive"
-    t.check_constraint "provider::text = ANY (ARRAY['razorpay'::character varying, 'cash_on_delivery'::character varying]::text[])", name: "check_payments_provider"
+    t.check_constraint "provider::text = ANY (ARRAY['razorpay'::character varying::text, 'cash_on_delivery'::character varying::text])", name: "check_payments_provider"
   end
 
   create_table "product_attributes", force: :cascade do |t|
@@ -629,9 +629,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_120000) do
     t.index ["payment_id"], name: "index_refund_operations_on_payment_id"
     t.index ["requested_by_id"], name: "index_refund_operations_on_requested_by_id"
     t.index ["requires_manual_review"], name: "index_refund_operations_on_manual_review", where: "(requires_manual_review = true)"
-    t.index ["status", "claim_expires_at", "next_reconciliation_at"], name: "index_refund_operations_on_claim_poll", where: "((status)::text = ANY ((ARRAY['submitted'::character varying, 'reconciliation_needed'::character varying, 'rate_limited'::character varying])::text[]))"
+    t.index ["status", "claim_expires_at", "next_reconciliation_at"], name: "index_refund_operations_on_claim_poll", where: "((status)::text = ANY (ARRAY[('submitted'::character varying)::text, ('reconciliation_needed'::character varying)::text, ('rate_limited'::character varying)::text]))"
     t.index ["status"], name: "index_refund_operations_on_status"
-    t.check_constraint "refund_method::text = ANY (ARRAY['razorpay'::character varying, 'upi'::character varying, 'bank_transfer'::character varying, 'cash'::character varying]::text[])", name: "check_refund_operations_refund_method"
+    t.check_constraint "refund_method::text = ANY (ARRAY['razorpay'::character varying::text, 'upi'::character varying::text, 'bank_transfer'::character varying::text, 'cash'::character varying::text])", name: "check_refund_operations_refund_method"
   end
 
   create_table "reviews", force: :cascade do |t|
@@ -837,7 +837,17 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_120000) do
     t.index ["org_id", "phone_number"], name: "index_users_on_org_id_and_phone_number", unique: true, where: "((deleted_at IS NULL) AND (phone_number IS NOT NULL) AND ((phone_number)::text <> ''::text))"
     t.index ["org_id", "role"], name: "index_users_on_org_id_and_role"
     t.index ["org_id"], name: "index_users_on_org_id"
-    t.check_constraint "role::text = ANY (ARRAY['owner'::character varying, 'staff'::character varying, 'customer'::character varying]::text[])", name: "users_role_check"
+    t.check_constraint "role::text = ANY (ARRAY['owner'::character varying::text, 'staff'::character varying::text, 'customer'::character varying::text])", name: "users_role_check"
+  end
+
+  create_table "wishlist_items", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "product_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["product_id"], name: "index_wishlist_items_on_product_id"
+    t.index ["user_id", "product_id"], name: "index_wishlist_items_on_user_id_and_product_id", unique: true
+    t.index ["user_id"], name: "index_wishlist_items_on_user_id"
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
@@ -909,4 +919,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_120000) do
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "user_sessions", "users"
   add_foreign_key "users", "organizations", column: "org_id"
+  add_foreign_key "wishlist_items", "products"
+  add_foreign_key "wishlist_items", "users"
 end
