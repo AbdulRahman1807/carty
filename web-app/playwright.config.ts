@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { API_PORT, FAKE_RAZORPAY_PORT, FRONTEND_PORT, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET } from './e2e/constants';
+import { API_PORT, FAKE_RAZORPAY_PORT, FRONTEND_PORT, JWT_SECRET, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET } from './e2e/constants';
 
 // Browser tests for checkout: the real storefront (Vite dev server) and the real Rails API on a
 // freshly seeded database, with Razorpay replaced by a local fake. Locally the API runs in the
@@ -10,6 +10,7 @@ const shared = {
   FAKE_RAZORPAY_PORT: String(FAKE_RAZORPAY_PORT),
   RAZORPAY_KEY_ID,
   RAZORPAY_KEY_SECRET,
+  JWT_SECRET_KEY: JWT_SECRET,
 };
 
 export default defineConfig({
