@@ -452,7 +452,7 @@ module Api
       end
 
       test "unsupported sort option safely defaults to newest" do
-        get api_v1_products_url, params: { sort: "rating" }
+        get api_v1_products_url, params: { sort: "popularity" }
 
         assert_response :success
         body = response.parsed_body
@@ -582,6 +582,23 @@ module Api
         attributes.each { |a| product.product_attributes.build(a) }
         product.save!
         product
+      end
+
+      test "sort=rating puts the best average first, then the most reviewed, and unrated last" do
+        rated = create_product({ name: "Rated high", status: "active", org_id: @org.id, category: @parent_category },
+                               [{ name: "Rated high M", sku: "RATE-1", price: 10, stock: 5 }])
+        busy = create_product({ name: "Rated high busy", status: "active", org_id: @org.id, category: @parent_category },
+                              [{ name: "Rated high busy M", sku: "RATE-2", price: 10, stock: 5 }])
+        rated.update_columns(average_rating: 4.5, reviews_count: 2)
+        busy.update_columns(average_rating: 4.5, reviews_count: 9)
+        @product_1.update_columns(average_rating: 0, reviews_count: 0)
+
+        get "/api/v1/products?sort=rating", as: :json
+
+        assert_response :success
+        ids = response.parsed_body.dig("data", "data").pluck("id")
+        assert_equal [busy.id, rated.id], ids.first(2)
+        assert_operator ids.index(@product_1.id), :>, 1
       end
     end
   end

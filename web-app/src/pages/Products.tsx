@@ -18,6 +18,7 @@ const SEARCH_DELAY_MS = 350;
 const SORT_OPTIONS: { value: string; label: string }[] = [
   { value: 'newest', label: 'Newest' },
   { value: 'best_selling', label: 'Best selling' },
+  { value: 'rating', label: 'Top rated' },
   { value: 'price_asc', label: 'Price: Low to High' },
   { value: 'price_desc', label: 'Price: High to Low' },
   { value: 'name_asc', label: 'Name: A to Z' },

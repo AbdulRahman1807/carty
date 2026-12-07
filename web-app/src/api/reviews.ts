@@ -1,5 +1,5 @@
 import { apiService } from './apiService';
-import type { RejectionReason } from '../lib/reviewRules';
+import type { RejectionReason, ReportReason } from '../lib/reviewRules';
 
 export type ReviewStatus = 'pending' | 'approved' | 'rejected';
 
@@ -18,6 +18,10 @@ export interface Review {
     edited_at: string | null;
     created_at: string;
     customer_name: string;
+    /** The store's public answer, signed with the store's name; null if it hasn't replied. */
+    reply_body: string | null;
+    replied_at: string | null;
+    reply_author: string | null;
 }
 
 export interface RatingAggregates {
@@ -63,6 +67,8 @@ export interface AdminReview extends Review {
     /** Who wrote it: the account's name and email, or for a guest the order's. */
     author_name: string | null;
     author_email: string | null;
+    /** What shoppers reported about it that the team hasn't decided on yet. */
+    open_reports: { reason: ReportReason; note: string | null; created_at: string }[];
 }
 
 export interface AdminReviewsPage {
@@ -73,13 +79,26 @@ export interface AdminReviewsPage {
         total_count: number;
         /** How many reviews each tab holds; "pending" is what waits for the team. */
         status_counts: Record<ReviewStatus, number>;
+        /** Published reviews with an open report. */
+        reported_count: number;
     };
+}
+
+/** How the public review list is ordered and cut down; the default is newest first, every rating. */
+export interface ReviewListOptions {
+    sort?: 'newest' | 'highest' | 'lowest';
+    /** 4 shows only 4 and 5 star reviews. */
+    minRating?: number;
 }
 
 /** Product reviews: reading and writing them (storefront) and approving them (admin). */
 export const reviewsApi = {
-    async list(productId: number | string, page = 1): Promise<ReviewsPage> {
-        const res = await apiService.get<ReviewsPage>(`/products/${productId}/reviews`, { page });
+    async list(productId: number | string, page = 1, options: ReviewListOptions = {}): Promise<ReviewsPage> {
+        const res = await apiService.get<ReviewsPage>(`/products/${productId}/reviews`, {
+            page,
+            sort: options.sort && options.sort !== 'newest' ? options.sort : undefined,
+            min_rating: options.minRating,
+        });
         if (!res.data) throw new Error('The reviews came back empty');
         return res.data;
     },
@@ -102,8 +121,19 @@ export const reviewsApi = {
         await apiService.delete(`/products/${productId}/reviews/${id}`);
     },
 
-    async adminList(status: ReviewStatus, page = 1, perPage = 10): Promise<AdminReviewsPage> {
-        const res = await apiService.get<AdminReviewsPage>('/reviews', { status, page, per_page: perPage });
+    /** Tells the team a published review breaks the rules (signed in; once per review). */
+    async report(productId: number | string, id: number, input: { reason: ReportReason; note?: string }): Promise<void> {
+        await apiService.post(`/products/${productId}/reviews/${id}/report`, { report: input });
+    },
+    async reply(id: number, replyBody: string): Promise<AdminReview> {
+        const res = await apiService.patch<AdminReview>(`/reviews/${id}/reply`, { reply_body: replyBody });
+        if (!res.data) throw new Error('The review came back empty');
+        return res.data;
+    },
+
+    async adminList(filter: ReviewStatus | 'reported', page = 1, perPage = 10): Promise<AdminReviewsPage> {
+        const filters = filter === 'reported' ? { reported: true } : { status: filter };
+        const res = await apiService.get<AdminReviewsPage>('/reviews', { ...filters, page, per_page: perPage });
         if (!res.data) throw new Error('The reviews came back empty');
         return res.data;
     },

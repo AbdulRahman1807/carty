@@ -1,21 +1,24 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, Check, MessageSquareText, X } from 'lucide-react';
+import { BadgeCheck, Check, Flag, MessageSquareText, X } from 'lucide-react';
 import { toast } from 'react-toastify/unstyled';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
 import StarRating from '../../components/reviews/StarRating';
 import { reviewsApi, type AdminReview, type ReviewStatus } from '../../api/reviews';
 import { ADMIN_REVIEWS_KEY } from '../../hooks/useReviews';
-import { REJECTION_REASONS, type RejectionReason } from '../../lib/reviewRules';
+import { REJECTION_REASONS, REPORT_REASONS, type RejectionReason } from '../../lib/reviewRules';
 import { getProductRoute } from '../../config/routes.constants';
 import { apiErrorMessage } from '../../utils/apiError';
 
-const TABS: { status: ReviewStatus; label: string; empty: string }[] = [
+type Tab = ReviewStatus | 'reported';
+
+const TABS: { status: Tab; label: string; empty: string }[] = [
     { status: 'pending', label: 'Waiting', empty: 'Nothing is waiting. New reviews from customers who received a product show up here.' },
     { status: 'approved', label: 'Published', empty: 'No reviews are published yet.' },
-    { status: 'rejected', label: 'Rejected', empty: 'No reviews have been rejected.' },
+    { status: 'reported', label: 'Reported', empty: 'No published review has an open report.' },
+    { status: 'rejected', label: 'Rejected', empty: 'No reviews have been rejected. Rejected reviews are deleted after 180 days.' },
 ];
 
 const formatDate = (iso: string) =>
@@ -28,22 +31,24 @@ const formatDate = (iso: string) =>
 export default function AdminReviews() {
     const [searchParams, setSearchParams] = useSearchParams();
     const requested = searchParams.get('status');
-    const status: ReviewStatus = TABS.some((tab) => tab.status === requested) ? (requested as ReviewStatus) : 'pending';
+    const status: Tab = TABS.some((tab) => tab.status === requested) ? (requested as Tab) : 'pending';
     const [page, setPage] = useState(1);
     const [rejecting, setRejecting] = useState<AdminReview | null>(null);
     const [reason, setReason] = useState<RejectionReason | ''>('');
     const [note, setNote] = useState('');
     const [busyId, setBusyId] = useState<number | null>(null);
+    const [replying, setReplying] = useState<AdminReview | null>(null);
+    const [replyText, setReplyText] = useState('');
     const queryClient = useQueryClient();
 
     const { data, isLoading, isError } = useQuery({
         queryKey: [...ADMIN_REVIEWS_KEY, status, page],
         queryFn: () => reviewsApi.adminList(status, page),
     });
-    const counts = data?.meta.status_counts;
+    const counts = data ? { ...data.meta.status_counts, reported: data.meta.reported_count } : undefined;
     const tab = TABS.find((candidate) => candidate.status === status)!;
 
-    const chooseTab = (next: ReviewStatus) => {
+    const chooseTab = (next: Tab) => {
         setPage(1);
         setSearchParams(next === 'pending' ? {} : { status: next }, { replace: true });
     };
@@ -52,11 +57,30 @@ export default function AdminReviews() {
         setBusyId(review.id);
         try {
             await reviewsApi.moderate(review.id, decision, details);
-            toast.success(decision === 'approved' ? 'Review published' : 'Review rejected');
+            toast.success(decision === 'approved' ? (review.status === 'approved' ? 'Reports closed' : 'Review published') : 'Review rejected');
             setRejecting(null);
             await queryClient.invalidateQueries({ queryKey: ADMIN_REVIEWS_KEY });
         } catch (error) {
             toast.error(apiErrorMessage(error, "Couldn't save the decision"));
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    const startReplying = (review: AdminReview) => {
+        setReplyText(review.reply_body ?? '');
+        setReplying(review);
+    };
+
+    const saveReply = async (review: AdminReview, text: string) => {
+        setBusyId(review.id);
+        try {
+            await reviewsApi.reply(review.id, text);
+            toast.success(text.trim() ? 'Reply saved' : 'Reply removed');
+            setReplying(null);
+            await queryClient.invalidateQueries({ queryKey: ADMIN_REVIEWS_KEY });
+        } catch (error) {
+            toast.error(apiErrorMessage(error, "Couldn't save the reply"));
         } finally {
             setBusyId(null);
         }
@@ -124,6 +148,16 @@ export default function AdminReviews() {
                                         </div>
                                     </div>
                                     <div className="flex gap-2">
+                                        {review.status === 'approved' && (
+                                            <Button size="sm" variant="outline" onClick={() => startReplying(review)} disabled={busyId !== null}>
+                                                {review.reply_body ? 'Edit reply' : 'Reply'}
+                                            </Button>
+                                        )}
+                                        {review.status === 'approved' && review.open_reports.length > 0 && (
+                                            <Button size="sm" onClick={() => decide(review, 'approved')} isLoading={busyId === review.id} disabled={busyId !== null} leftIcon={<Check className="w-4 h-4" />}>
+                                                Keep published
+                                            </Button>
+                                        )}
                                         {review.status !== 'approved' && (
                                             <Button size="sm" onClick={() => decide(review, 'approved')} isLoading={busyId === review.id} disabled={busyId !== null} leftIcon={<Check className="w-4 h-4" />}>
                                                 Publish
@@ -146,6 +180,24 @@ export default function AdminReviews() {
                                         <span className="ml-2 inline-flex items-center gap-1 font-semibold text-emerald-700"><BadgeCheck className="w-3.5 h-3.5" /> Verified purchase</span>
                                     )}
                                 </p>
+                                {review.open_reports.length > 0 && (
+                                    <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                                        <p className="flex items-center gap-1.5 font-semibold">
+                                            <Flag className="w-3.5 h-3.5" /> Reported by {review.open_reports.length} {review.open_reports.length === 1 ? 'shopper' : 'shoppers'}
+                                        </p>
+                                        <ul className="mt-1 list-disc pl-5">
+                                            {review.open_reports.map((report) => (
+                                                <li key={`${report.reason}-${report.created_at}`}>
+                                                    {REPORT_REASONS[report.reason]}{report.note ? `: ${report.note}` : ''}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                        <p className="mt-1">Keep published closes the reports. Reject removes the review.</p>
+                                    </div>
+                                )}
+                                {review.reply_body && (
+                                    <p className="mt-3 rounded-lg bg-neutral-50 p-3 text-xs text-neutral-700"><span className="font-semibold">Your reply:</span> {review.reply_body}</p>
+                                )}
                                 {review.status === 'rejected' && (
                                     <p className="mt-2 text-xs text-red-700">
                                         Rejected: {review.rejection_reason ? REJECTION_REASONS[review.rejection_reason] : 'no reason recorded'}
@@ -165,6 +217,35 @@ export default function AdminReviews() {
                     <Button variant="outline" size="sm" onClick={() => setPage(page + 1)} disabled={page >= data.meta.total_pages}>Next</Button>
                 </div>
             )}
+
+            <Modal isOpen={replying !== null} onClose={() => setReplying(null)} title="Reply to this review" size="md">
+                {replying && (
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            saveReply(replying, replyText);
+                        }}
+                        className="space-y-4"
+                    >
+                        <p className="text-sm text-neutral-600">Everyone sees this under the review, with your store's name. Keep it polite, and leave it empty to remove your reply.</p>
+                        <div className="space-y-1.5">
+                            <label htmlFor="review-reply" className="block text-sm font-medium text-neutral-700">Your reply</label>
+                            <textarea
+                                id="review-reply"
+                                value={replyText}
+                                onChange={(e) => setReplyText(e.target.value)}
+                                maxLength={1000}
+                                rows={4}
+                                className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+                            />
+                        </div>
+                        <div className="flex justify-end gap-3 pt-2 border-t border-neutral-100">
+                            <Button type="button" variant="outline" onClick={() => setReplying(null)} disabled={busyId !== null}>Cancel</Button>
+                            <Button type="submit" disabled={busyId !== null} isLoading={busyId === replying.id}>Save reply</Button>
+                        </div>
+                    </form>
+                )}
+            </Modal>
 
             <Modal isOpen={rejecting !== null} onClose={() => setRejecting(null)} title="Reject this review?" size="md">
                 {rejecting && (

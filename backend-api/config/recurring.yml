@@ -15,6 +15,9 @@ default: &default
   request_reviews:
     class: ReviewRequestJob
     schedule: "every 1 hour"
+  purge_rejected_reviews:
+    class: PurgeRejectedReviewsJob
+    schedule: "every day at 3am"
 
 production:
   <<: *default

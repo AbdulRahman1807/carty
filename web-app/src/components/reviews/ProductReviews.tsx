@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { BadgeCheck } from 'lucide-react';
 import { toast } from 'react-toastify/unstyled';
 import { useAuth } from '../../contexts/useAuth';
 import { ROUTES } from '../../config/routes.constants';
-import { reviewsApi, type Review, type ReviewEligibility, type ReviewsPage } from '../../api/reviews';
+import { reviewsApi, type Review, type ReviewEligibility, type ReviewListOptions, type ReviewsPage } from '../../api/reviews';
 import { REVIEW_RULES } from '../../lib/reviewRules';
 import { apiErrorMessage } from '../../utils/apiError';
 import Button from '../ui/Button';
@@ -12,6 +12,9 @@ import ConfirmDialog from '../ui/ConfirmDialog';
 import StarRating from './StarRating';
 import OwnReview from './OwnReview';
 import ReviewForm from './ReviewForm';
+
+// Only needed once someone reports a review.
+const ReportReviewDialog = lazy(() => import('./ReportReviewDialog'));
 
 // A fixed time zone, so the server-rendered date is the one the browser shows.
 const formatDate = (iso: string) =>
@@ -34,6 +37,9 @@ export default function ProductReviews({ productId, initial }: ProductReviewsPro
     const [reviews, setReviews] = useState<Review[]>(initial?.data ?? []);
     const [meta, setMeta] = useState(initial?.meta ?? null);
     const [loadingMore, setLoadingMore] = useState(false);
+    const [listOptions, setListOptions] = useState<ReviewListOptions>({});
+    const [relisting, setRelisting] = useState(false);
+    const [reportingId, setReportingId] = useState<number | null>(null);
     const [eligibility, setEligibility] = useState<ReviewEligibility | null>(null);
     const [writing, setWriting] = useState(false);
     const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -60,13 +66,28 @@ export default function ProductReviews({ productId, initial }: ProductReviewsPro
         if (!meta) return;
         setLoadingMore(true);
         try {
-            const next = await reviewsApi.list(productId, meta.current_page + 1);
+            const next = await reviewsApi.list(productId, meta.current_page + 1, listOptions);
             setReviews((current) => [...current, ...next.data]);
             setMeta(next.meta);
         } catch (err: unknown) {
             toast.error(apiErrorMessage(err, "Couldn't load more reviews"));
         } finally {
             setLoadingMore(false);
+        }
+    };
+
+    // Sorting or filtering starts the list again from the first page.
+    const changeListOptions = async (options: ReviewListOptions) => {
+        setListOptions(options);
+        setRelisting(true);
+        try {
+            const first = await reviewsApi.list(productId, 1, options);
+            setReviews(first.data);
+            setMeta(first.meta);
+        } catch (err: unknown) {
+            toast.error(apiErrorMessage(err, "Couldn't load the reviews"));
+        } finally {
+            setRelisting(false);
         }
     };
 
@@ -164,8 +185,36 @@ export default function ProductReviews({ productId, initial }: ProductReviewsPro
                     ) : null}
 
                     {/* Published reviews */}
+                    {total > 0 && (
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <label className="flex items-center gap-2 text-sm text-gray-700">
+                                <input
+                                    type="checkbox"
+                                    checked={listOptions.minRating === 4}
+                                    onChange={(e) => changeListOptions({ ...listOptions, minRating: e.target.checked ? 4 : undefined })}
+                                    className="h-4 w-4 rounded border-gray-300"
+                                />
+                                4 stars and up
+                            </label>
+                            <label className="flex items-center gap-2 text-sm text-gray-700">
+                                Sort reviews
+                                <select
+                                    value={listOptions.sort ?? 'newest'}
+                                    onChange={(e) => changeListOptions({ ...listOptions, sort: e.target.value as ReviewListOptions['sort'] })}
+                                    className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm"
+                                >
+                                    <option value="newest">Newest</option>
+                                    <option value="highest">Highest rated</option>
+                                    <option value="lowest">Lowest rated</option>
+                                </select>
+                            </label>
+                        </div>
+                    )}
+                    {total > 0 && reviews.length === 0 && !relisting && (
+                        <p className="text-sm text-gray-500">No reviews match.</p>
+                    )}
                     {reviews.length > 0 && (
-                        <ul className="divide-y divide-gray-100">
+                        <ul className={`divide-y divide-gray-100 ${relisting ? 'opacity-50' : ''}`}>
                             {reviews.map((review) => (
                                 <li key={review.id} className="py-6 first:pt-0">
                                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -182,6 +231,24 @@ export default function ProductReviews({ productId, initial }: ProductReviewsPro
                                         </p>
                                     )}
                                     <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-gray-700">{review.body}</p>
+                                    {review.reply_body && (
+                                        <div className="mt-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-700">
+                                            <p className="text-xs font-semibold text-gray-900">
+                                                Reply from {review.reply_author ?? 'the store'}
+                                                {review.replied_at && <span className="font-normal text-gray-500"> · {formatDate(review.replied_at)}</span>}
+                                            </p>
+                                            <p className="mt-1 whitespace-pre-line">{review.reply_body}</p>
+                                        </div>
+                                    )}
+                                    {isAuthenticated && review.id !== own?.id && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setReportingId(review.id)}
+                                            className="mt-3 text-xs text-gray-500 underline hover:text-gray-800"
+                                        >
+                                            Report this review
+                                        </button>
+                                    )}
                                 </li>
                             ))}
                         </ul>
@@ -191,6 +258,12 @@ export default function ProductReviews({ productId, initial }: ProductReviewsPro
                     )}
                 </div>
             </div>
+
+            {reportingId !== null && (
+                <Suspense fallback={null}>
+                    <ReportReviewDialog productId={productId} reviewId={reportingId} onClose={() => setReportingId(null)} />
+                </Suspense>
+            )}
 
             <ConfirmDialog
                 isOpen={confirmingDelete}

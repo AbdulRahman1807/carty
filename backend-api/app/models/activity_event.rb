@@ -32,6 +32,8 @@ class ActivityEvent < ApplicationRecord
     "review.approved" => "Approved a review",
     "review.rejected" => "Rejected a review",
     "review.reopened" => "Sent a review back to the queue",
+    "review.replied" => "Replied to a review",
+    "review.reply_removed" => "Removed a reply to a review",
     "banner.created" => "Added a homepage banner",
     "banner.updated" => "Changed a homepage banner",
     "banner.deleted" => "Removed a homepage banner",

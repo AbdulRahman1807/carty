@@ -263,6 +263,10 @@ class ProductSearchQuery
       scope.joins("LEFT JOIN (#{sales.to_sql}) AS sales ON sales.product_id = products.id")
            .order(Arel.sql("COALESCE(sales.units_sold, 0) DESC, products.created_at DESC, products.id DESC"))
 
+    when "rating"
+      # Best average first; unreviewed products (average 0) come last, more reviews break ties.
+      scope.order(Arel.sql("products.average_rating DESC, products.reviews_count DESC, products.id DESC"))
+
     when "oldest", "created_at_asc"
       scope.order(Arel.sql("products.created_at ASC, products.id ASC"))
 
@@ -274,7 +278,7 @@ class ProductSearchQuery
 
     else
       # Default: newest with deterministic tie-breaker
-      # Note: 'rating' and 'popularity' fall back to newest; sorting by rating is not offered yet.
+      # Note: 'popularity' falls back to newest.
       scope.order(Arel.sql("products.created_at DESC, products.id DESC"))
     end
   end
