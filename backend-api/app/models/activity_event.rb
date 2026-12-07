@@ -41,6 +41,7 @@ class ActivityEvent < ApplicationRecord
     "homepage.updated" => "Rearranged the homepage",
     "categories.reordered" => "Reordered categories",
     "products.imported" => "Imported products from a spreadsheet",
+    "customer.deleted" => "Deleted a customer account",
   }.freeze
 
   belongs_to :organization, foreign_key: :org_id, inverse_of: false

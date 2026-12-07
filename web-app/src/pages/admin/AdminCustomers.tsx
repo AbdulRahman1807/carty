@@ -135,7 +135,7 @@ export default function AdminCustomers() {
         onClose={() => setDeleting(null)}
         onConfirm={handleDelete}
         title="Delete Account"
-        message={`Delete ${deleting?.name || deleting?.email_address}'s account? This can't be undone. Accounts with orders can't be deleted.`}
+        message={`Delete ${deleting?.name || deleting?.email_address}'s account? Their name, contact details, addresses and reviews are removed and they can't sign in again. Their orders stay, without personal details, for your tax records. This can't be undone.`}
         confirmText="Delete"
         variant="danger"
         isLoading={deleteMutation.isPending}

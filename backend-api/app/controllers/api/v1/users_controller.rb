@@ -19,7 +19,7 @@ module Api
       # ?role=customer lists customers only (the admin Customers page); ?q= searches name,
       # email and phone.
       def index
-        scope = scoped_collection.accessible_by(current_ability, :read).without_guest_checkout
+        scope = scoped_collection.accessible_by(current_ability, :read).active.without_guest_checkout
         scope = scope.where(role: params[:role]) if User.roles.key?(params[:role].to_s)
         if params[:q].present?
           term = "%#{User.sanitize_sql_like(params[:q].to_s.strip)}%"
@@ -46,7 +46,23 @@ module Api
         )
       end
 
-      # show, update, destroy inherited from Crudable. Accounts are created by signing up,
+      # -----------------------------------
+      # DELETE /api/v1/users/:id
+      # -----------------------------------
+      # Only the owner may delete a customer. The account is anonymized, as when customers delete
+      # their own: orders stay for tax records with the personal details removed. The log entry
+      # is written after, so it names no one.
+      def destroy
+        if @resource.anonymize_account!
+          ActivityEvent.record!(action: "customer.deleted", actor: current_user, subject: @resource,
+                                store: current_store, metadata: { customer_id: @resource.id })
+          render_success(nil, delete_response_key)
+        else
+          render_error("common.operation_failed", @resource.errors.full_messages.join(", "), :unprocessable_entity)
+        end
+      end
+
+      # show and update inherited from Crudable. Accounts are created by signing up,
       # checking out or (for the team) by invitation, never with a password set by someone else.
 
       private
