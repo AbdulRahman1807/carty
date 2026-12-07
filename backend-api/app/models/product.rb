@@ -19,6 +19,7 @@ class Product < ApplicationRecord
   has_many :order_items, dependent: :restrict_with_error
   has_many :collection_products, dependent: :delete_all
   has_many :reviews, dependent: :destroy
+  has_many :wishlist_items, dependent: :delete_all
   has_many_attached :images
 
   def recalculate_rating_aggregates!

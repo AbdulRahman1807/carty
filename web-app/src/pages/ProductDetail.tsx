@@ -9,7 +9,7 @@ import { useCart } from '../contexts/useCart';
 import { useAuth } from '../contexts/useAuth';
 import { useStorefront } from '../contexts/useStorefront';
 import { toast } from 'react-toastify/unstyled';
-import { getWishlist, toggleWishlistItem } from '../utils/wishlist';
+import { addWishlistListener, getWishlist, toggleWishlistItem } from '../utils/wishlist';
 import { getCategoryRoute, ROUTES } from '../config/routes.constants';
 import { SafeHtml } from '../components/common/SafeHtml';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
@@ -51,9 +51,11 @@ export default function ProductDetail({ product, reviews }: ProductDetailProps) 
   const [isWishlisted, setIsWishlisted] = useState(false);
   const sizes = activeVariants(product.variants);
 
-  // The wishlist lives in the browser, so it is read after mount.
+  // The wishlist is loaded in the browser after sign-in, so it is read after mount and when it changes.
   useEffect(() => {
-    setIsWishlisted(isAuthenticated ? getWishlist().has(id) : false);
+    const sync = () => setIsWishlisted(isAuthenticated ? getWishlist().has(id) : false);
+    sync();
+    return addWishlistListener(sync);
   }, [id, isAuthenticated]);
 
   const handleAddToCart = async () => {
@@ -95,19 +97,22 @@ export default function ProductDetail({ product, reviews }: ProductDetailProps) 
     }
   };
 
-  const handleWishlist = () => {
+  const handleWishlist = async () => {
     if (!isAuthenticated) {
       toast.info('Please login to add favourites');
       navigate(ROUTES.LOGIN);
       return;
     }
 
-    const nowLiked = toggleWishlistItem(id);
-    setIsWishlisted(nowLiked);
-    if (nowLiked) {
-      toast.success('Added to wishlist ❤️');
-    } else {
-      toast.info('Removed from wishlist');
+    try {
+      const nowLiked = await toggleWishlistItem(id);
+      if (nowLiked) {
+        toast.success('Added to wishlist ❤️');
+      } else {
+        toast.info('Removed from wishlist');
+      }
+    } catch {
+      toast.error('Could not update your wishlist. Please try again.');
     }
   };
 

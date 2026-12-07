@@ -28,6 +28,11 @@ Rails.application.routes.draw do
         end
       end
 
+      # Wishlist
+      get    "wishlist",             to: "wishlist#index"
+      put    "wishlist/:product_id", to: "wishlist#add"
+      delete "wishlist/:product_id", to: "wishlist#remove"
+
       # Address Metadata & International Standards
       resources :address_metadata, only: [:index, :show] do
         collection do
