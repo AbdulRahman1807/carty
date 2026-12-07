@@ -129,6 +129,7 @@ Rails.application.routes.draw do
       resources :products do
         collection do
           get :autocomplete
+          get :facets
         end
         member do
           get :related

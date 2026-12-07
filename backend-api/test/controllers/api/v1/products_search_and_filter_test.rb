@@ -584,6 +584,57 @@ module Api
         product
       end
 
+      # Brands and ratings -----------------------------------------------------------------------
+
+      def branded(name, brand, price: 10, average_rating: 0)
+        product = create_product({ name: name, status: "active", org_id: @org.id, category: @parent_category },
+                                 [{ name: "#{name} M", sku: "BR-#{SecureRandom.hex(3)}", price: price, stock: 5 }],
+                                 [{ key: "Brand", value: brand }])
+        product.update_columns(average_rating: average_rating, reviews_count: average_rating.positive? ? 3 : 0)
+        product
+      end
+
+      test "filters by brand, case-insensitively and with several brands, using only the Brand attribute" do
+        acme = branded("Acme shirt", "Acme")
+        zed = branded("Zed shirt", "Zed")
+        # A size or colour called "Acme" must not count as the brand.
+        decoy = create_product({ name: "Decoy", status: "active", org_id: @org.id, category: @parent_category },
+                               [{ name: "Acme", sku: "BR-DECOY", price: 10, stock: 5 }], [{ key: "Color", value: "Acme" }])
+
+        get "/api/v1/products?brand=acme", as: :json
+        assert_equal [acme.id], response.parsed_body.dig("data", "data").pluck("id")
+
+        get "/api/v1/products?brand=ACME,zed", as: :json
+        assert_equal [acme.id, zed.id].sort, response.parsed_body.dig("data", "data").pluck("id").sort
+        assert_not_includes response.parsed_body.dig("data", "data").pluck("id"), decoy.id
+      end
+
+      test "min_rating keeps products rated at that average or better" do
+        high = branded("High", "Acme", average_rating: 4.6)
+        branded("Mid", "Acme", average_rating: 3.2)
+        branded("Unrated", "Acme")
+
+        get "/api/v1/products?min_rating=4", as: :json
+
+        assert_equal [high.id], response.parsed_body.dig("data", "data").pluck("id")
+      end
+
+      test "facets lists the brands with their counts among the other filters, ignoring the picked brand" do
+        branded("A1", "Acme", price: 10)
+        branded("A2", "acme", price: 900)
+        branded("Z1", "Zed", price: 10)
+
+        get "/api/v1/products/facets", as: :json
+        assert_response :success
+        brands = response.parsed_body.dig("data", "brands")
+        assert_equal [["acme", 2], ["zed", 1]], brands.map { |brand| [brand["value"].downcase, brand["count"]] }, "spellings of one brand count together"
+
+        get "/api/v1/products/facets?max_price=100&brand=zed", as: :json
+        brands = response.parsed_body.dig("data", "brands")
+        assert_equal [["acme", 1], ["zed", 1]], brands.map { |brand| [brand["value"].downcase, brand["count"]] },
+                     "the price filter narrows the counts; the chosen brand doesn't"
+      end
+
       test "sort=rating puts the best average first, then the most reviewed, and unrated last" do
         rated = create_product({ name: "Rated high", status: "active", org_id: @org.id, category: @parent_category },
                                [{ name: "Rated high M", sku: "RATE-1", price: 10, stock: 5 }])

@@ -1,9 +1,11 @@
 import { useEffect, useId, useState } from 'react';
-import { PRICE_FILTER_FORMAT, type ListingFilters } from '../../lib/listing';
+import { PRICE_FILTER_FORMAT, type BrandFacet, type ListingFilters } from '../../lib/listing';
 import { toPaise } from '../../lib/money';
 
 interface Props {
     filters: ListingFilters;
+    /** The brands to pick from; none hides the brand filter. */
+    brands: BrandFacet[];
     /** Changes to the listing address; null removes a parameter. */
     onChange: (changes: Record<string, string | null>) => void;
 }
@@ -11,10 +13,10 @@ interface Props {
 const inputClass = 'w-full h-10 rounded-xl border border-neutral-200 bg-neutral-50 pl-7 pr-2 text-sm font-medium text-neutral-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500';
 
 /**
- * The price range and "in stock only" filters on product listings. The range applies on its
- * button (or Enter), not while typing; availability applies at once.
+ * The price range, availability, rating and brand filters on product listings. The range applies
+ * on its button (or Enter), not while typing; the others apply at once.
  */
-export default function ListingFilterControls({ filters, onChange }: Props) {
+export default function ListingFilterControls({ filters, brands, onChange }: Props) {
     const id = useId();
     const [min, setMin] = useState(filters.minPrice ?? '');
     const [max, setMax] = useState(filters.maxPrice ?? '');
@@ -38,6 +40,18 @@ export default function ListingFilterControls({ filters, onChange }: Props) {
         }
         setError(null);
         onChange({ min_price: from || null, max_price: to || null });
+    };
+
+    // A picked brand stays listed even when the other filters leave it no products.
+    const listed = [...brands, ...filters.brands
+        .filter((picked) => !brands.some((brand) => brand.value.toLowerCase() === picked.toLowerCase()))
+        .map((picked) => ({ value: picked, count: 0 }))];
+    const isPicked = (brand: BrandFacet) => filters.brands.some((picked) => picked.toLowerCase() === brand.value.toLowerCase());
+    const toggleBrand = (brand: BrandFacet) => {
+        const next = isPicked(brand)
+            ? filters.brands.filter((picked) => picked.toLowerCase() !== brand.value.toLowerCase())
+            : [...filters.brands, brand.value];
+        onChange({ brand: next.length ? next.join(',') : null });
     };
 
     return (
@@ -68,7 +82,35 @@ export default function ListingFilterControls({ filters, onChange }: Props) {
                     />
                     In stock only
                 </label>
+                <label className="mt-3 flex items-center gap-3 cursor-pointer text-sm font-medium text-neutral-700">
+                    <input
+                        type="checkbox"
+                        checked={filters.topRated}
+                        onChange={(e) => onChange({ min_rating: e.target.checked ? '4' : null })}
+                        className="w-5 h-5 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
+                    />
+                    4 stars and up
+                </label>
             </div>
+            {listed.length > 0 && (
+                <fieldset className="p-5 border-b border-neutral-100">
+                    <legend className="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-3">Brand</legend>
+                    <div className="space-y-3 max-h-48 overflow-y-auto pr-2">
+                        {listed.map((brand) => (
+                            <label key={brand.value} className="flex items-center gap-3 cursor-pointer text-sm font-medium text-neutral-700">
+                                <input
+                                    type="checkbox"
+                                    checked={isPicked(brand)}
+                                    onChange={() => toggleBrand(brand)}
+                                    className="w-5 h-5 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
+                                />
+                                <span className="flex-1">{brand.value}</span>
+                                <span className="text-xs text-neutral-400">{brand.count}</span>
+                            </label>
+                        ))}
+                    </div>
+                </fieldset>
+            )}
         </>
     );
 }

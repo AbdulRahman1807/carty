@@ -6,7 +6,7 @@ import {
 import ProductCard from '../components/ProductCard';
 import ProductPager from '../components/ProductPager';
 import ListingFilterControls from '../components/products/ListingFilterControls';
-import { hasListingFilters, listingFilters, type ListingFilters } from '../lib/listing';
+import { hasListingFilters, listingFilters, type BrandFacet, type ListingFilters } from '../lib/listing';
 import type { Product } from '../types/product';
 import type { Category } from '../api/category';
 import type { Page } from '../api/content';
@@ -32,6 +32,7 @@ type FilterSidebarProps = {
   searchQuery: string;
   setSearchQuery: (v: string) => void;
   filters: ListingFilters;
+  brands: BrandFacet[];
   changeFilters: (changes: Record<string, string | null>) => void;
   hasActiveFilters: boolean;
   clearAll: () => void;
@@ -45,6 +46,7 @@ function FilterSidebar({
   searchQuery,
   setSearchQuery,
   filters,
+  brands,
   changeFilters,
   hasActiveFilters,
   clearAll,
@@ -128,7 +130,7 @@ function FilterSidebar({
         </div>
       </div>
 
-      <ListingFilterControls filters={filters} onChange={changeFilters} />
+      <ListingFilterControls filters={filters} brands={brands} onChange={changeFilters} />
 
       <div className="p-5 flex-1">
         <p className="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-4 flex items-center gap-2">
@@ -169,6 +171,8 @@ interface ProductListingProps {
   categories: Category[];
   /** On /categories/:slug, the category this page is about. */
   category?: Category | null;
+  /** Brands to filter by, counted among the other filters. */
+  brands?: BrandFacet[];
 }
 
 /**
@@ -176,7 +180,7 @@ interface ProductListingProps {
  * Filters live in the URL, so every filtered page is a real address the server renders, and
  * the API does the filtering and paging (not the browser).
  */
-export default function Products({ products: page, categories, category = null }: ProductListingProps) {
+export default function Products({ products: page, categories, category = null, brands = [] }: ProductListingProps) {
   const [showMobileFilters, setShowMobileFilters] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -199,7 +203,7 @@ export default function Products({ products: page, categories, category = null }
   const filters = useMemo(() => listingFilters(query), [query]);
   const hasActiveFilters = selectedCategories.length > 0 || searchParam !== '' || hasListingFilters(filters);
   // What the mobile "Show Filters" button counts: each category, the price range and availability.
-  const filterCount = selectedCategories.length + Number(filters.minPrice !== null || filters.maxPrice !== null) + Number(filters.inStock);
+  const filterCount = selectedCategories.length + Number(filters.minPrice !== null || filters.maxPrice !== null) + Number(filters.inStock) + Number(filters.topRated) + filters.brands.length;
   const selectedNames = selectedCategories.map((slug) => categories.find((c) => c.slug === slug)?.name ?? slug);
 
   /** Same page (or /products), with these query parameters changed; always back to page 1. */
@@ -255,6 +259,7 @@ export default function Products({ products: page, categories, category = null }
     searchQuery: searchText,
     setSearchQuery: setSearchText,
     filters,
+    brands,
     changeFilters: go,
     hasActiveFilters,
     clearAll

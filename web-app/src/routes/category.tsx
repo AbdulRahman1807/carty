@@ -1,7 +1,7 @@
 import { data, useLoaderData } from 'react-router';
 import type { Route } from './+types/category';
 import Products from '../pages/Products';
-import { activeCategories, listingProducts } from '../lib/listing.server';
+import { activeCategories, listingBrands, listingProducts } from '../lib/listing.server';
 import { canonicalListingPath, hasListingFilters, listingFilters } from '../lib/listing';
 import { privatePageMeta, breadcrumbJsonLd, itemListJsonLd, pageMeta } from '../lib/seo';
 import { siteFromMatches } from '../lib/site';
@@ -12,8 +12,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     const categories = await activeCategories(request);
     const category = categories.find((c) => c.slug === params.slug);
     if (!category) throw data('Not found', { status: 404 });
-    const products = await listingProducts(request, [category.slug]);
-    return { products, categories, category };
+    const [products, brands] = await Promise.all([listingProducts(request, [category.slug]), listingBrands(request, [category.slug])]);
+    return { products, categories, category, brands };
 }
 
 export const meta: Route.MetaFunction = ({ data: loaderData, matches, location }) => {
@@ -37,6 +37,6 @@ export const meta: Route.MetaFunction = ({ data: loaderData, matches, location }
 export { default as ErrorBoundary } from '../components/RouteErrorBoundary';
 
 export default function CategoryRoute() {
-    const { products, categories, category } = useLoaderData<typeof loader>();
-    return <Products key={category.id} products={products} categories={categories} category={category} />;
+    const { products, categories, category, brands } = useLoaderData<typeof loader>();
+    return <Products key={category.id} products={products} categories={categories} category={category} brands={brands} />;
 }

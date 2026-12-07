@@ -4,13 +4,19 @@ module Api
       include Authorization
       include Crudable
 
-      allow_unauthenticated_access only: [:index, :show, :autocomplete, :related]
+      allow_unauthenticated_access only: [:index, :show, :autocomplete, :related, :facets]
       # Shown by slug (or id, for old links), so show loads its own record (set_resource).
-      load_and_authorize_resource except: [:autocomplete, :show, :related]
-      before_action :verify_storefront_access_state!, only: [:index, :show, :autocomplete, :related]
+      load_and_authorize_resource except: [:autocomplete, :show, :related, :facets]
+      before_action :verify_storefront_access_state!, only: [:index, :show, :autocomplete, :related, :facets]
       # Two saves claiming the same SKU at the same moment both pass the model's check; the
       # database's unique index stops the second, which gets the same message as a plain duplicate.
       rescue_from ActiveRecord::RecordNotUnique, with: :render_duplicate_sku
+
+      # GET /api/v1/products/facets: the brands to filter by, counted among the other filters' results.
+      def facets
+        query = ::ProductSearchQuery.new(model_class.all, params, current_user: current_user, current_store: current_store)
+        render_success({ brands: query.brand_facets })
+      end
 
       def index
         query = ::ProductSearchQuery.new(

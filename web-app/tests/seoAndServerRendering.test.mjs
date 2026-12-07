@@ -191,9 +191,11 @@ describe('SEO-03 — listing canonicals and pagination', () => {
   });
 
   it('listingFilters reads the price range and availability, ignoring anything that is not an amount', () => {
-    assert.deepEqual(listingFilters(new URLSearchParams('min_price=500&max_price=1999.50&in_stock=1')), { minPrice: '500', maxPrice: '1999.50', inStock: true });
+    assert.deepEqual(listingFilters(new URLSearchParams('min_price=500&max_price=1999.50&in_stock=1')), { minPrice: '500', maxPrice: '1999.50', inStock: true, brands: [], topRated: false });
+    assert.deepEqual(listingFilters(new URLSearchParams('brand=Acme, Zed&min_rating=4')), { minPrice: null, maxPrice: null, inStock: false, brands: ['Acme', 'Zed'], topRated: true });
+    assert.equal(hasListingFilters(listingFilters(new URLSearchParams('brand=Acme'))), true);
     const junk = listingFilters(new URLSearchParams('min_price=-5&max_price=abc&in_stock=yes'));
-    assert.deepEqual(junk, { minPrice: null, maxPrice: null, inStock: false });
+    assert.deepEqual(junk, { minPrice: null, maxPrice: null, inStock: false, brands: [], topRated: false });
     assert.equal(hasListingFilters(junk), false);
     assert.equal(hasListingFilters(listingFilters(new URLSearchParams('max_price=0'))), true);
   });
