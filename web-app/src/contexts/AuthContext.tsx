@@ -8,6 +8,7 @@ import PaymentAPI from '../api/payment';
 import { toast } from 'react-toastify/unstyled';
 import { isOwner, isStoreTeam } from '../utils/roles';
 import { clearWishlist, loadWishlist } from '../utils/wishlist';
+import { clearRecentlyViewed } from '../utils/recentlyViewed';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
@@ -49,6 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         const handleAuthLogout = () => {
             setUser(null);
+            clearRecentlyViewed();
             revalidate();
         };
         window.addEventListener('auth-logout', handleAuthLogout);
@@ -89,6 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
         TokenManager.clearTokenSync();
         PaymentAPI.clearAllRefundIntents();
+        clearRecentlyViewed();
         if (typeof window !== 'undefined') {
             try {
                 localStorage.removeItem('shophub_current_user');

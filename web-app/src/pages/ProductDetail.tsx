@@ -21,6 +21,8 @@ import ProductReviews from '../components/reviews/ProductReviews';
 import DeliveryEstimate from '../components/products/DeliveryEstimate';
 import MrpPrice from '../components/products/MrpPrice';
 import StarRating from '../components/reviews/StarRating';
+import ProductShelf from '../components/products/ProductShelf';
+import RecentlyViewed from '../components/products/RecentlyViewed';
 import type { ReviewsPage } from '../api/reviews';
 
 const NO_IMAGE = 'https://placehold.co/600x600?text=No+Image';
@@ -33,9 +35,11 @@ interface ProductDetailProps {
   product: Product;
   /** The first page of approved reviews, loaded with the product; null if it couldn't be. */
   reviews: ReviewsPage | null;
+  /** Other products on sale from the same category, loaded with the product. */
+  related: Product[];
 }
 
-export default function ProductDetail({ product, reviews }: ProductDetailProps) {
+export default function ProductDetail({ product, reviews, related }: ProductDetailProps) {
   const id = String(product.id);
   const navigate = useNavigate();
   const { addToCart, isLoading: isCartLoading } = useCart();
@@ -414,6 +418,9 @@ export default function ProductDetail({ product, reviews }: ProductDetailProps) 
         )}
 
         <ProductReviews productId={product.id} initial={reviews} />
+
+        <ProductShelf id="related" title="You may also like" products={related} />
+        <RecentlyViewed productId={id} />
 
         {zoomOpen && listed.length > 0 && (
           <Suspense fallback={null}>

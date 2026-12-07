@@ -22,6 +22,7 @@ class ProductSearchQuery
     scope = apply_org_scope(scope)
     scope = apply_status_filter(scope)
     scope = apply_search_filter(scope)
+    scope = apply_ids_filter(scope)
     scope = apply_category_filter(scope)
     scope = apply_price_and_stock_filter(scope)
     scope = apply_attribute_filter(scope, "size")
@@ -160,6 +161,14 @@ class ProductSearchQuery
         ])
       )
     )
+  end
+
+  # Only these products (ids=3,7,9), as the storefront asks for what a shopper viewed lately.
+  # The status filter still applies, so a product no longer on sale is simply left out.
+  def apply_ids_filter(scope)
+    return scope if params[:ids].blank?
+
+    scope.where(id: parse_ids(params[:ids]).first(MAX_PER_PAGE))
   end
 
   # By id (category_id / category_ids) or by URL slug (category_slugs, as on /categories/:slug).

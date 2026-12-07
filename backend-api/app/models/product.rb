@@ -84,6 +84,21 @@ class Product < ApplicationRecord
     )
     { active_count: active, low_stock_count: low, out_of_stock_count: out }
   end
+  # Other products on sale from the same category, for "You may also like": the ones in stock
+  # first, then the best rated, then the newest. None for a product without a category.
+  def related_products(limit)
+    return Product.none if category_id.blank?
+
+    on_sale = ProductVariant.where(is_active: true)
+    in_stock = on_sale.where("product_variants.stock > 0")
+    Product.where(org_id: org_id, status: "active", category_id: category_id)
+           .where.not(id: id)
+           .where(id: on_sale.select(:product_id))
+           .order(Arel.sql("CASE WHEN products.id IN (#{in_stock.select(:product_id).to_sql}) THEN 0 ELSE 1 END"),
+                  average_rating: :desc, reviews_count: :desc, id: :desc)
+           .limit(limit)
+  end
+
   # GST rate as a fraction (0.05 = 5%). nil = use the store default rate. Must be one of the
   # official GST rates; the correct one for a product follows from its HSN classification.
   validate :gst_rate_is_official, if: -> { gst_rate.present? }

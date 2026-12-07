@@ -130,6 +130,9 @@ Rails.application.routes.draw do
         collection do
           get :autocomplete
         end
+        member do
+          get :related
+        end
         resources :variants, controller: "product_variants"
         resources :reviews, only: [:index, :create, :update, :destroy] do
           collection do

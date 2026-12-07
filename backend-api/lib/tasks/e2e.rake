@@ -23,6 +23,17 @@ namespace :e2e do
                               status: "active", category: category,
                               variants_attributes: [{ name: "Medium", sku: "E2E-TEE-M", price: 500, stock: 10_000, is_active: true }])
 
+    # A second product in the same category: what "You may also like" offers on the tee's page.
+    Product.find_by(organization: store, slug: "e2e-jacket") ||
+      Product.create!(organization: store, slug: "e2e-jacket", name: "E2E Jacket", description: "A light jacket.",
+                      status: "active", category: category,
+                      variants_attributes: [
+                        { name: "Black / M", sku: "E2E-JKT-BM", price: 1500, stock: 10_000, is_active: true },
+                        { name: "Black / L", sku: "E2E-JKT-BL", price: 1500, stock: 10_000, is_active: true },
+                        { name: "Navy / M", sku: "E2E-JKT-NM", price: 1600, stock: 10_000, is_active: true },
+                        { name: "Navy / L", sku: "E2E-JKT-NL", price: 1600, stock: 0, is_active: true },
+                      ])
+
     User.find_or_create_by!(organization: store, email_address: "e2e.customer@example.com") do |u|
       u.name = "E2E Customer"
       u.role = :customer
