@@ -154,7 +154,8 @@ module Api
       end
 
       def create
-        @order = Order.new(order_params.except(:expected_total))
+        # expected_total and address_id are read below; neither is a column on the order.
+        @order = Order.new(order_params.except(:expected_total, :address_id))
         assign_order_owner!
 
         unless @order.user && @order.organization
