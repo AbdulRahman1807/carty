@@ -54,4 +54,13 @@ Rails.application.configure do
 
   # Default URL options for route and ActiveStorage url helpers in test
   Rails.application.routes.default_url_options = { host: "www.example.com" }
+
+  # The browser tests (web-app/e2e) run the API in this environment and need its background jobs
+  # to run, e.g. the refund after a cancellation. They set this to async; the test suite leaves
+  # it unset and keeps the test adapter. Production's Solid Queue enqueues inside the caller's
+  # transaction; the async adapter would start a job before that commits, so it waits.
+  if ENV["ACTIVE_JOB_QUEUE_ADAPTER"].present?
+    config.active_job.queue_adapter = ENV["ACTIVE_JOB_QUEUE_ADAPTER"].to_sym
+    config.active_job.enqueue_after_transaction_commit = :always
+  end
 end

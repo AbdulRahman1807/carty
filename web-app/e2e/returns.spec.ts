@@ -1,28 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openSignedIn } from './checkout';
-import { deliverOrder, openOrderAsOwner, placeOrder } from './orders';
+import { deliverOrder, openOrderAsOwner, orderCard, placeOrder, requestReturn } from './orders';
 
 // A delivered order, a customer asking to send it back, and the store answering. The customer and
 // the owner use separate browsers.
-// The customer's page lists every order they have placed; this is one order's card.
-const orderCard = (page: Page, orderNumber: string) =>
-  page
-    .locator('div')
-    .filter({ has: page.getByText(`Order #${orderNumber}`) })
-    .filter({ has: page.getByRole('link', { name: 'View order' }) })
-    .last();
-
-async function requestReturn(page: Page, orderNumber: string) {
-  await openSignedIn(page, '/profile?tab=orders');
-  await orderCard(page, orderNumber).getByRole('button', { name: 'Request return' }).click();
-  await expect(page.getByText(`Return items from order #${orderNumber}`)).toBeVisible();
-  await page.getByRole('checkbox').first().check();
-  await page.getByLabel('Reason').selectOption('Damaged or defective');
-  await page.getByLabel(/Details/).fill('The seam came apart.');
-  await page.getByRole('button', { name: 'Request return' }).last().click();
-  await expect(orderCard(page, orderNumber).getByText('RETURN REQUESTED').first()).toBeVisible();
-}
-
 // The returns section of the order the owner has open.
 async function returnsSection(admin: Page) {
   const heading = admin.getByRole('heading', { name: 'Returns (1)' });
