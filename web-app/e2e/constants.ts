@@ -8,6 +8,9 @@ export const FAKE_RAZORPAY_PORT = 4010;
 export const RAZORPAY_KEY_ID = 'rzp_test_e2e';
 export const RAZORPAY_KEY_SECRET = 'e2e_secret';
 
+// The API signs its session tokens with this, so the session specs can age one by hand.
+export const JWT_SECRET = 'e2e-jwt-secret-for-the-browser-tests-only';
+
 // Seeded by `bin/rails e2e:seed`.
 export const PRODUCT_PATH = '/products/e2e-tee';
 export const PRODUCT_NAME = 'E2E Tee';
