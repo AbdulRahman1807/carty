@@ -19,6 +19,13 @@ export async function open(page: Page, path: string) {
   await expect(page.locator('html[data-hydrated]')).toBeAttached();
 }
 
+// A page load restores the session from the cookie after hydration; until then the navbar still
+// offers "Login" and, say, a heart tap would send the customer to sign in.
+export async function openSignedIn(page: Page, path: string) {
+  await open(page, path);
+  await expect(page.getByRole('link', { name: 'Login' })).toBeHidden();
+}
+
 // From the product page straight to checkout with one of the seeded tee.
 export async function buyNow(page: Page) {
   await open(page, PRODUCT_PATH);

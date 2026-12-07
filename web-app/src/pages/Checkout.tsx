@@ -20,6 +20,7 @@ import CityAutocomplete from '../components/ui/CityAutocomplete';
 import { addressMetadataService, CountryDetails, PinStateCheck } from '../services/addressMetadataService';
 import { includedGstNote } from '../utils/tax';
 import { formatMoney, formatPaise, paiseToDecimal, toPaise } from '../lib/money';
+import { fillFromPin } from '../lib/pinFill';
 import { addressService, Address } from '../services/addressService';
 import type { RazorpaySuccessResponse } from '../types/razorpay';
 
@@ -135,9 +136,7 @@ export default function Checkout() {
         if (!active || !place || place.status !== 'found') return;
         setShippingInfo((current) => {
           if (current.zipCode.replace(/\s+/g, '') !== pin) return current;
-          const state = current.state || place.state || '';
-          const cityFits = place.city && (!current.state || current.state === place.state);
-          const city = current.city || (cityFits ? place.city : '') || '';
+          const { state, city } = fillFromPin(current, place);
           return state === current.state && city === current.city ? current : { ...current, state, city };
         });
         setFieldErrors((errors) => ({ ...errors, ...(place.state ? { state: '' } : {}), ...(place.city ? { city: '' } : {}) }));

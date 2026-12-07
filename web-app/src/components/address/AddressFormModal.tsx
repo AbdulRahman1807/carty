@@ -1,5 +1,5 @@
 // web-app/src/components/address/AddressFormModal.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Save, AlertCircle } from 'lucide-react';
 import { Address, AddressPayload } from '../../services/addressService';
 import {
@@ -8,6 +8,7 @@ import {
 } from '../../services/addressMetadataService';
 import CountrySelector from '../ui/CountrySelector';
 import CityAutocomplete from '../ui/CityAutocomplete';
+import { fillFromPin } from '../../lib/pinFill';
 
 interface AddressFormModalProps {
   isOpen: boolean;
@@ -77,6 +78,29 @@ export const AddressFormModal: React.FC<AddressFormModalProps> = ({
       mounted = false;
     };
   }, [countryCode]);
+
+  // Fills an empty state and city from the PIN (India Post's directory), as checkout does.
+  const typed = useRef({ state, city });
+  typed.current = { state, city };
+  useEffect(() => {
+    const pin = postalCode.replace(/\s+/g, '');
+    if (!isOpen || countryCode.toUpperCase() !== 'IN' || !/^[1-9]\d{5}$/.test(pin)) return;
+
+    let active = true;
+    const timer = setTimeout(() => {
+      addressMetadataService.lookupPin(countryCode, pin).then((place) => {
+        if (!active || !place || place.status !== 'found') return;
+        const filled = fillFromPin(typed.current, place);
+        setState(filled.state);
+        setCity(filled.city);
+        setErrors((current) => ({ ...current, ...(filled.state ? { state: '' } : {}), ...(filled.city ? { city: '' } : {}) }));
+      });
+    }, 300);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [isOpen, countryCode, postalCode]);
 
   if (!isOpen) return null;
 

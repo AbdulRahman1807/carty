@@ -1,5 +1,5 @@
 
-import { ShoppingCart, Search, Menu, X, User as UserIcon, Heart, Package, LogOut, Settings, ChevronDown } from 'lucide-react';
+import { ShoppingCart, Menu, X, User as UserIcon, Heart, Package, LogOut, Settings, ChevronDown } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { useState, useRef, useEffect } from 'react';
 import { ROUTES } from '../config/routes.constants';
@@ -10,6 +10,7 @@ import { addWishlistListener, getWishlistCount } from '../utils/wishlist';
 import { useStorefront } from '../contexts/useStorefront';
 import { isStoreTeam } from '../utils/roles';
 import ResponsiveImage from './ui/ResponsiveImage';
+import NavbarSearch from './NavbarSearch';
 
 export default function Navbar() {
   const { config: storefront } = useStorefront();
@@ -19,7 +20,6 @@ export default function Navbar() {
   const { user, logout, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [searchQuery, setSearchQuery] = useState("");
   const [wishlistCount, setWishlistCount] = useState(0);
 
   const navLinks = storefront?.navigation && storefront.navigation.length > 0
@@ -107,22 +107,7 @@ export default function Navbar() {
 
           {/* Search Bar - Desktop */}
           <div className="hidden md:flex items-center gap-4 flex-1 max-w-md mx-8">
-            <div className="relative w-full">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
-              <input
-                type="text"
-                placeholder={NAVBAR.searchPlaceholder}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && searchQuery.trim()) {
-                    navigate(`${ROUTES.PRODUCTS}?search=${encodeURIComponent(searchQuery)}`);
-                    setSearchQuery("");
-                  }
-                }}
-                className="w-full pl-10 pr-4 py-2.5 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
-              />
-            </div>
+            <NavbarSearch id="search-desktop" />
           </div>
 
           {/* Right Actions */}
@@ -252,14 +237,7 @@ export default function Navbar() {
 
         {/* Mobile Search */}
         <div className="md:hidden pb-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
-            <input
-              type="text"
-              placeholder={NAVBAR.searchPlaceholder}
-              className="w-full pl-10 pr-4 py-2.5 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            />
-          </div>
+          <NavbarSearch id="search-mobile" />
         </div>
       </div>
 
