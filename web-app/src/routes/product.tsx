@@ -23,8 +23,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     // The first page of approved reviews is part of the page (and its rating is in the structured
     // data), so search engines see what shoppers see. If they can't load, for any reason, the
     // product page still shows without them.
-    const reviews = await apiGetOr<ReviewsPage | null>(request, `/products/${product.id}/reviews`, null).catch(() => null);
-    return { product, reviews };
+    // The same goes for the related products: they are fetched together, and a failure leaves
+    // the page without them.
+    const [reviews, related] = await Promise.all([
+        apiGetOr<ReviewsPage | null>(request, `/products/${product.id}/reviews`, null).catch(() => null),
+        apiGetOr<Product[]>(request, `/products/${product.id}/related`, []).catch(() => [] as Product[]),
+    ]);
+    return { product, reviews, related };
 }
 
 export const meta: Route.MetaFunction = ({ data, matches }) => {
@@ -55,7 +60,7 @@ export const meta: Route.MetaFunction = ({ data, matches }) => {
 export { default as ErrorBoundary } from '../components/RouteErrorBoundary';
 
 export default function ProductRoute() {
-    const { product, reviews } = useLoaderData<typeof loader>();
+    const { product, reviews, related } = useLoaderData<typeof loader>();
     // Keyed so moving between products starts fresh (selected variant, gallery position).
-    return <ProductDetail key={product.id} product={product} reviews={reviews} />;
+    return <ProductDetail key={product.id} product={product} reviews={reviews} related={related} />;
 }

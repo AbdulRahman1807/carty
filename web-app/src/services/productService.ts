@@ -75,7 +75,7 @@ export const productService = {
     apiService.get<ProductSuggestion[]>('/products/autocomplete', { q, limit }),
 
   /** Live products only, unless status asks for others ('all' for the admin product list). */
-  getProducts: (params?: { page?: number; per_page?: number; search?: string; sort?: string; status?: 'all' }) =>
+  getProducts: (params?: { page?: number; per_page?: number; search?: string; sort?: string; status?: 'all'; ids?: string }) =>
     apiService.get<ProductPage>('/products', params),
 
   getProduct: (id: string | number) =>

@@ -4,10 +4,10 @@ module Api
       include Authorization
       include Crudable
 
-      allow_unauthenticated_access only: [:index, :show, :autocomplete]
+      allow_unauthenticated_access only: [:index, :show, :autocomplete, :related]
       # Shown by slug (or id, for old links), so show loads its own record (set_resource).
-      load_and_authorize_resource except: [:autocomplete, :show]
-      before_action :verify_storefront_access_state!, only: [:index, :show, :autocomplete]
+      load_and_authorize_resource except: [:autocomplete, :show, :related]
+      before_action :verify_storefront_access_state!, only: [:index, :show, :autocomplete, :related]
       # Two saves claiming the same SKU at the same moment both pass the model's check; the
       # database's unique index stops the second, which gets the same message as a plain duplicate.
       rescue_from ActiveRecord::RecordNotUnique, with: :render_duplicate_sku
@@ -84,6 +84,24 @@ module Api
         authorize! :read, @resource
         render_success(ProductBlueprint.render_as_json(@resource), success_response_key)
       end
+
+      RELATED_LIMIT = 8
+      MAX_RELATED_LIMIT = 12
+
+      # GET /api/v1/products/:id/related: other products on sale from the same category. Only
+      # what shoppers can buy, even for the store team (who may open drafts by their address).
+      def related
+        # Loaded here, not with a second before_action :set_resource, which would replace the one
+        # Crudable sets for show, update and destroy.
+        set_resource
+        authorize! :read, @resource
+        limit = params[:limit].to_i
+        limit = RELATED_LIMIT unless limit.positive?
+        products = @resource.related_products([limit, MAX_RELATED_LIMIT].min)
+                            .includes(:category, :variants, :product_attributes, images_attachments: :blob)
+        render_success(ProductBlueprint.render_as_json(products), success_response_key)
+      end
+
       def create
         product = model_class.new(resource_params.except(:images))
         product.org_id = current_store.id if product.respond_to?(:org_id)
