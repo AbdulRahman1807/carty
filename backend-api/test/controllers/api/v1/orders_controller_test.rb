@@ -21,6 +21,39 @@ module Api
         }
       end
 
+      test "admin order revenue counts partially refunded orders net of processed refunds, whatever the list filters" do
+        admin_headers = auth_headers_for(@admin)
+        revenue = lambda do |query = ""|
+          get "/api/v1/orders#{query}", headers: admin_headers
+          assert_response :success
+          BigDecimal(response.parsed_body.dig("data", "meta", "total_revenue"))
+        end
+        order_with = lambda do |payment_status, total, status: "confirmed"|
+          Order.create!(organization: @org, user: @user, order_number: "ORD-REV-#{SecureRandom.hex(4)}",
+                        status: status, payment_status: payment_status, total: total)
+        end
+        refund = lambda do |order, amount, status|
+          payment = Payment.create!(order: order, amount: order.total, currency: "INR", status: "completed",
+                                    provider: "razorpay", gateway_payment_id: "pay_rev_#{SecureRandom.hex(4)}")
+          RefundOperation.create!(payment: payment, amount: amount, currency: "INR", status: status,
+                                  gateway_refund_id: "rfnd_rev_#{SecureRandom.hex(4)}", reason: "test",
+                                  idempotency_key: "idem_rev_#{SecureRandom.hex(6)}")
+        end
+
+        before = revenue.call
+
+        order_with.call("paid", 200)
+        order_with.call("unpaid", 300)
+        partial = order_with.call("partially_refunded", 1000)
+        refund.call(partial, 400, "processed")
+        refund.call(partial, 100, "failed") # never reached the customer: not deducted
+        full = order_with.call("refunded", 500, status: "cancelled")
+        refund.call(full, 500, "processed")
+
+        assert_equal before + 200 + 600, revenue.call
+        assert_equal before + 200 + 600, revenue.call("?status=cancelled&search=nomatch&from_date=2000-01-01&to_date=2000-01-02")
+      end
+
       test "placing an order with valid items decrements stock and calculates server-side totals" do
         initial_stock = @variant.stock
 

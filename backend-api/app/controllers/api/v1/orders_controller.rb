@@ -12,10 +12,11 @@ module Api
       before_action :set_order, only: [:show, :timeline, :cancel, :invoice, :credit_note]
 
       def index
-        scope = Order.accessible_by(current_ability).includes(:user, order_items: :product)
+        visible_orders = Order.accessible_by(current_ability)
         # mine=true: only the signed-in user's own orders (the profile's My Orders). Without it the
         # store team gets every order in the store, as the admin order list needs.
-        scope = scope.where(user_id: current_user.id) if ActiveModel::Type::Boolean.new.cast(params[:mine])
+        visible_orders = visible_orders.where(user_id: current_user.id) if ActiveModel::Type::Boolean.new.cast(params[:mine])
+        scope = visible_orders.includes(:user, order_items: :product)
 
         # Filters
         scope = scope.where(status: params[:status]) if params[:status].present?
@@ -52,7 +53,7 @@ module Api
               per_page: orders.per_page,
               total_pages: orders.total_pages,
               total_count: orders.total_entries,
-              total_revenue: scope.where(payment_status: "paid").sum(:total),
+              total_revenue: net_revenue(visible_orders),
               pending_count: scope.where(status: "pending").count,
               completed_count: scope.where(status: "delivered").count,
             },
@@ -425,6 +426,14 @@ module Api
       end
 
       private
+
+      # What the store has kept: every order that took payment, less the refunds that reached
+      # customers. Unlike the other counts it ignores the list's filters.
+      def net_revenue(orders)
+        paid = orders.where(payment_status: %w[paid partially_refunded refunded])
+        refunded = RefundOperation.processed.joins(:payment).where(payments: { order_id: paid.select(:id) }).sum(:amount)
+        paid.sum(:total) - refunded
+      end
 
       # Owner resolution of an order flagged "payment_requires_review" (late capture, amount
       # mismatch, refund discrepancy). Restoring a fulfillment state requires money received.
