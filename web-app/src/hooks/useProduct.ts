@@ -23,6 +23,10 @@ export function useProducts(page = 1, perPage = 10) {
       per_page: number;
       total_pages: number;
       total_count: number;
+      /** Over every product in the result, not just this page (store team only). */
+      active_count?: number;
+      low_stock_count?: number;
+      out_of_stock_count?: number;
     };
   }>({
     queryKey: ['products', page, perPage],

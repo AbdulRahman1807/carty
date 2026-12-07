@@ -25,7 +25,6 @@ import type { ProductPayload } from "../../services/productService";
 import { ProductCsvAPI } from "../../api/productCsv";
 import { apiErrorMessage, apiErrorMessages } from "../../utils/apiError";
 import { saveBlob } from "../../utils/download";
-import { LOW_STOCK_THRESHOLD } from "../../constants";
 
 // The create form's starting values. A constant: the modal resets its draft whenever this
 // object changes, so a fresh literal on every render would wipe what's being typed.
@@ -142,16 +141,6 @@ export default function AdminProducts() {
     setPage(1);
   };
 
-  // Statistics for this page of products
-  const totalStock = (product: Product) => (product.variants ?? []).reduce((sum, v) => sum + (v.stock ?? 0), 0);
-  const activeProducts = products.filter((p) => p.status === "active").length;
-  const lowStockProducts = products.filter((p) => {
-    const stock = totalStock(p);
-    return stock > 0 && stock < LOW_STOCK_THRESHOLD;
-  }).length;
-  // A draft isn't for sale yet, so it isn't "out of stock".
-  const outOfStockProducts = products.filter((p) => p.status !== "draft" && totalStock(p) === 0).length;
-
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -201,7 +190,7 @@ export default function AdminProducts() {
               <div>
                 <p className="text-sm font-medium text-neutral-500 mb-1">Active</p>
                 <p className="text-3xl font-display font-bold text-neutral-900 tracking-tight">
-                  {activeProducts}
+                  {meta.active_count ?? 0}
                 </p>
               </div>
               <div className="p-3 rounded-xl bg-emerald-50 transition-transform duration-300 group-hover:scale-110">
@@ -216,7 +205,7 @@ export default function AdminProducts() {
               <div>
                 <p className="text-sm font-medium text-neutral-500 mb-1">Low Stock</p>
                 <p className="text-3xl font-display font-bold text-neutral-900 tracking-tight">
-                  {lowStockProducts}
+                  {meta.low_stock_count ?? 0}
                 </p>
               </div>
               <div className="p-3 rounded-xl bg-amber-50 transition-transform duration-300 group-hover:scale-110">
@@ -231,7 +220,7 @@ export default function AdminProducts() {
               <div>
                 <p className="text-sm font-medium text-neutral-500 mb-1">Out of Stock</p>
                 <p className="text-3xl font-display font-bold text-neutral-900 tracking-tight">
-                  {outOfStockProducts}
+                  {meta.out_of_stock_count ?? 0}
                 </p>
               </div>
               <div className="p-3 rounded-xl bg-red-50 transition-transform duration-300 group-hover:scale-110">

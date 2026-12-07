@@ -25,16 +25,20 @@ module Api
           per_page: query.per_page
         )
 
+        meta = {
+          current_page: products.current_page,
+          per_page: products.per_page,
+          total_pages: products.total_pages,
+          total_count: products.total_entries,
+        }
+        # The admin summary cards count the whole result, not just this page.
+        if current_user&.store_team?
+          every_match = model_class.where(id: query.call.except(:includes, :order).select(:id))
+          meta.merge!(every_match.stock_summary)
+        end
+
         render_success(
-          {
-            data: ProductBlueprint.render_as_json(products),
-            meta: {
-              current_page: products.current_page,
-              per_page: products.per_page,
-              total_pages: products.total_pages,
-              total_count: products.total_entries,
-            },
-          },
+          { data: ProductBlueprint.render_as_json(products), meta: meta },
           success_response_key
         )
       end
