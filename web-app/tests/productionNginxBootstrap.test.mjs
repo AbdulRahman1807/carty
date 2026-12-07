@@ -198,4 +198,12 @@ fi
       assert.equal(content.match(/proxy_cache images;/g).length, 1, `${file} caches nothing else`);
     }
   });
+
+  it('both nginx configs send the connecting address, never a client-supplied X-Forwarded-For, to the app', () => {
+    for (const file of ['nginx.server.conf', 'web-app/nginx.conf']) {
+      const content = fs.readFileSync(path.join(rootDir, file), 'utf8');
+      assert.doesNotMatch(content, /proxy_add_x_forwarded_for/, `${file} must not append to a client's X-Forwarded-For`);
+      assert.match(content, /proxy_set_header X-Forwarded-For \$remote_addr;/, `${file} sets X-Forwarded-For to the peer address`);
+    }
+  });
 });
