@@ -63,10 +63,26 @@ class Product < ApplicationRecord
   accepts_nested_attributes_for :product_attributes, allow_destroy: true, reject_if: :all_blank
 
   STATUSES = %w[active inactive archived draft].freeze
+  # Fewer units than this across a product's variants, but some, is "low stock" (the admin
+  # Products summary). Keep equal to LOW_STOCK_THRESHOLD in web-app/src/constants.ts.
+  LOW_STOCK_THRESHOLD = 20
   MAX_SPECIFICATIONS = 30
 
   validates :name, presence: true
   validates :status, inclusion: { in: STATUSES, message: "%{value} is not a valid status" }
+
+  # The admin Products summary over this relation: how many are active, low on stock, or out of
+  # stock. Stock is the sum over all of a product's variants; a draft isn't for sale yet, so it
+  # isn't "out of stock".
+  def self.stock_summary
+    stock = "COALESCE((SELECT SUM(stock) FROM product_variants WHERE product_variants.product_id = products.id), 0)"
+    active, low, out = pick(
+      Arel.sql("COUNT(*) FILTER (WHERE products.status = 'active')"),
+      Arel.sql("COUNT(*) FILTER (WHERE #{stock} > 0 AND #{stock} < #{LOW_STOCK_THRESHOLD.to_i})"),
+      Arel.sql("COUNT(*) FILTER (WHERE products.status <> 'draft' AND #{stock} = 0)")
+    )
+    { active_count: active, low_stock_count: low, out_of_stock_count: out }
+  end
   # GST rate as a fraction (0.05 = 5%). nil = use the store default rate. Must be one of the
   # official GST rates; the correct one for a product follows from its HSN classification.
   validate :gst_rate_is_official, if: -> { gst_rate.present? }
