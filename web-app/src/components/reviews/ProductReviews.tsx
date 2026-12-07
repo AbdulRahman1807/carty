@@ -214,7 +214,7 @@ export default function ProductReviews({ productId, initial }: ProductReviewsPro
                         <p className="text-sm text-gray-500">No reviews match.</p>
                     )}
                     {reviews.length > 0 && (
-                        <ul className={`divide-y divide-gray-100 ${relisting ? 'opacity-50' : ''}`}>
+                        <ul aria-label="Published reviews" className={`divide-y divide-gray-100 ${relisting ? 'opacity-50' : ''}`}>
                             {reviews.map((review) => (
                                 <li key={review.id} className="py-6 first:pt-0">
                                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

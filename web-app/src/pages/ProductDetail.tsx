@@ -353,12 +353,12 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
                     return (
                       <button
                         key={variant.id}
-                        disabled={isOOS}
                         onClick={() => setSelectedVariant(variant)}
                         className={`px-4 py-2 rounded-xl border text-sm font-semibold transition-all ${isSelected
                           ? 'border-indigo-500 bg-indigo-50 text-indigo-700 shadow-sm'
                           : isOOS
-                            ? 'border-gray-200 text-gray-300 cursor-not-allowed'
+                            // Still pickable: a sold-out size offers "Email me when it's back".
+                            ? 'border-gray-200 text-gray-400 hover:border-gray-300'
                             : 'border-gray-200 text-gray-700 hover:border-indigo-300 hover:text-indigo-600'
                           }`}
                       >
