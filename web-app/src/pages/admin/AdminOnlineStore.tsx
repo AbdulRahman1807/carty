@@ -1,14 +1,16 @@
 import { useSearchParams } from 'react-router';
-import { ExternalLink, ImageIcon, LayoutTemplate, Megaphone } from 'lucide-react';
+import { ExternalLink, FileText, ImageIcon, LayoutTemplate, Megaphone } from 'lucide-react';
 import HomepageEditor from '../../components/admin/HomepageEditor';
 import BannersManager from '../../components/admin/BannersManager';
 import AnnouncementsManager from '../../components/admin/AnnouncementsManager';
+import StorePagesEditor from '../../components/admin/StorePagesEditor';
 
-type Tab = 'homepage' | 'banners' | 'announcements';
+type Tab = 'homepage' | 'banners' | 'announcements' | 'pages';
 const TABS: { id: Tab; label: string; icon: typeof LayoutTemplate }[] = [
     { id: 'homepage', label: 'Homepage', icon: LayoutTemplate },
     { id: 'banners', label: 'Banners', icon: ImageIcon },
     { id: 'announcements', label: 'Announcement bar', icon: Megaphone },
+    { id: 'pages', label: 'About and FAQ', icon: FileText },
 ];
 
 /** What shoppers see on the storefront (owners and staff). Changes are in the activity log. */
@@ -22,7 +24,7 @@ export default function AdminOnlineStore() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-3xl font-display font-bold text-neutral-900 tracking-tight">Online store</h1>
-                    <p className="text-sm text-neutral-500 mt-1">The homepage, its banners and the announcement bar.</p>
+                    <p className="text-sm text-neutral-500 mt-1">The homepage, its banners, the announcement bar and your About and FAQ pages.</p>
                 </div>
                 <a href="/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-primary-700 hover:text-primary-800">
                     View store <ExternalLink className="w-4 h-4" />
@@ -46,6 +48,7 @@ export default function AdminOnlineStore() {
             {active === 'homepage' && <HomepageEditor />}
             {active === 'banners' && <BannersManager />}
             {active === 'announcements' && <AnnouncementsManager />}
+            {active === 'pages' && <StorePagesEditor />}
         </div>
     );
 }

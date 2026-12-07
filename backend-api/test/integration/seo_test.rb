@@ -107,6 +107,17 @@ class SeoTest < ActionDispatch::IntegrationTest
     assert_match(%r{\Ahttps?://.+/rails/active_storage/}, product.at_xpath("image:image/image:loc", ns).text)
   end
 
+  test "the sitemap lists the About and FAQ pages only once they have content" do
+    get "/sitemap.xml"
+    assert_not_includes response.body, "/about"
+    assert_not_includes response.body, "/faq"
+
+    StorePage.create!(organization: @store, slug: "about", body: "We make shirts.")
+    get "/sitemap.xml"
+    assert_includes response.body, "http://storefront.test/about"
+    assert_not_includes response.body, "/faq"
+  end
+
   test "the sitemap leaves out products that aren't on sale" do
     @tee.update!(status: "draft")
 

@@ -21,6 +21,10 @@ export default [
         route('shipping-policy', 'pages/legal/ShippingPolicy.tsx', { id: 'shipping-policy' }),
         route('contact', 'pages/legal/ContactUs.tsx', { id: 'contact' }),
 
+        // The store's own pages, written in Admin › Online store; a 404 until they have content.
+        route('about', 'routes/about.tsx'),
+        route('faq', 'routes/faq.tsx'),
+
         layout('routes/layouts/client-only.tsx', [
             route('cart', 'pages/Cart.tsx', { id: 'cart' }),
             route('checkout', 'pages/Checkout.tsx', { id: 'checkout' }),

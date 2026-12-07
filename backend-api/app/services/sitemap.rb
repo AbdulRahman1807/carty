@@ -3,7 +3,7 @@
 require "builder"
 
 # The store's sitemap (sitemaps.org protocol, with Google's image extension): the homepage,
-# product listing, policy pages, and every active category, collection and product with when it
+# product listing, policy pages, the store's About and FAQ pages once written, and every active category, collection and product with when it
 # last changed. Empty while the store is a draft, so nothing is indexed before launch.
 class Sitemap
   # The protocol allows 50,000 URLs per file; a single store stays well below that. Past it, the
@@ -39,6 +39,7 @@ class Sitemap
       @store.products.maximum(:updated_at),
       @store.categories.maximum(:updated_at),
       @store.collections.maximum(:updated_at),
+      @store.store_pages.maximum(:updated_at),
     ]
   end
 
@@ -48,6 +49,7 @@ class Sitemap
     return [] unless @store.published? && @store.is_active?
 
     list = STATIC_PATHS.map { |path| { path: path } }
+    list += StorePage.published_for(@store.id).select { |_slug, written| written }.keys.map { |slug| { path: "/#{slug}" } }
     list += @store.categories.where(is_active: true).order(:id).map { |c| { path: "/categories/#{c.slug}", lastmod: c.updated_at } }
     list += @store.collections.active.order(:id).map { |c| { path: "/collections/#{c.slug}", lastmod: c.updated_at } }
     remaining = MAX_URLS - list.size

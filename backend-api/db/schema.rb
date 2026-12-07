@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_08_122000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_08_123000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -826,6 +826,16 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_08_122000) do
     t.index ["user_id"], name: "index_stock_alerts_on_user_id"
   end
 
+  create_table "store_pages", force: :cascade do |t|
+    t.bigint "org_id", null: false
+    t.string "slug", null: false
+    t.text "body"
+    t.jsonb "entries", default: [], null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["org_id", "slug"], name: "index_store_pages_on_org_id_and_slug", unique: true
+  end
+
   create_table "user_sessions", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "access_token_hash"
@@ -956,6 +966,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_08_122000) do
   add_foreign_key "stock_alerts", "product_variants", on_delete: :cascade
   add_foreign_key "stock_alerts", "products", on_delete: :cascade
   add_foreign_key "stock_alerts", "users", on_delete: :cascade
+  add_foreign_key "store_pages", "organizations", column: "org_id"
   add_foreign_key "user_sessions", "users"
   add_foreign_key "users", "organizations", column: "org_id"
   add_foreign_key "wishlist_items", "products"

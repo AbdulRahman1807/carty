@@ -118,6 +118,8 @@ export interface StorefrontConfig {
   navigation: StorefrontNavigationItem[];
   footer: StorefrontFooter;
   policies: StorefrontPolicies;
+  /** Which of the store's own pages have content; a page without any isn't linked. */
+  pages?: { about: boolean; faq: boolean };
 }
 
 export interface StorefrontOrganization {
