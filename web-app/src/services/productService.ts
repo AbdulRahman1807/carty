@@ -1,5 +1,6 @@
 import { apiService } from '../api/apiService';
 import type { Product } from '../types/product';
+import type { Money } from '../lib/money';
 
 /** A page of products (GET /products). */
 export interface ProductPage {
@@ -57,7 +58,22 @@ function buildProductFormData(data: ProductPayload) {
   return fd;
 }
 
+/** One row of the navbar's search suggestions (GET /products/autocomplete). */
+export interface ProductSuggestion {
+  id: number;
+  slug: string;
+  name: string;
+  category_name: string | null;
+  min_price: Money | null;
+  max_price: Money | null;
+  image_url: string | null;
+}
+
 export const productService = {
+  /** Live products matching what the shopper has typed so far (two letters at least). */
+  autocomplete: (q: string, limit: number) =>
+    apiService.get<ProductSuggestion[]>('/products/autocomplete', { q, limit }),
+
   /** Live products only, unless status asks for others ('all' for the admin product list). */
   getProducts: (params?: { page?: number; per_page?: number; search?: string; sort?: string; status?: 'all' }) =>
     apiService.get<ProductPage>('/products', params),

@@ -1,16 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { open, signIn } from './checkout';
+import { openSignedIn, signIn } from './checkout';
 import { PRODUCT_NAME, PRODUCT_PATH } from './constants';
 
 // The wishlist is saved on the server, so it follows a customer to another browser instead of
 // sitting in this one's localStorage.
 const heart = (page: Page) => page.getByRole('button', { name: 'Toggle wishlist' }).first();
-// A page load restores the session from the cookie after hydration; until then the navbar still
-// offers "Login" and a heart tap would send the customer to sign in.
-async function openSignedIn(page: Page, path: string) {
-  await open(page, path);
-  await expect(page.getByRole('link', { name: 'Login' })).toBeHidden();
-}
 const wishlistCall = (page: Page, method: 'PUT' | 'DELETE') =>
   page.waitForResponse((response) => /\/api\/v1\/wishlist\/\d+$/.test(response.url()) && response.request().method() === method);
 
