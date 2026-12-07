@@ -39,6 +39,25 @@ class CustomerReturnsTest < ActionDispatch::IntegrationTest
     assert_in_delta (order.delivered_at + order.return_window).to_f, Time.zone.parse(options["deadline"]).to_f, 1
   end
 
+  test "what can be returned is looked up in one query, not one per item" do
+    order = delivered_order(quantity: 1)
+    # Past checkout the order is locked against new lines, so the second one skips validation
+    other = Product.new(name: "Second item", status: "active", org_id: @store.id, category: categories(:clothing))
+    other.variants.build(name: "Second item M", sku: "RET-#{SecureRandom.hex(3)}", price: 100, stock: 5)
+    other.save!
+    order.order_items.new(product: other, product_variant: other.variants.first, product_name: other.name,
+                          price: 100, quantity: 2, total: 200).save!(validate: false)
+    order = Order.find(order.id)
+    assert_equal 2, order.order_items.size
+
+    queries = []
+    counter = ->(*, payload) { queries << payload[:sql] if payload[:name] != "SCHEMA" && payload[:sql].include?("order_return_items") }
+    options = ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { order.return_options }
+
+    assert_equal 1, queries.size
+    assert_equal [1, 2], options[:items].pluck(:returnable_quantity).sort
+  end
+
   test "an order past its window, or not yet delivered, offers no return" do
     late = delivered_order(delivered_at: 30.days.ago)
     assert_equal false, customer_order(late)["return_options"]["eligible"]

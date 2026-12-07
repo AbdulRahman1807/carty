@@ -2,6 +2,9 @@
 # frozen_string_literal: true
 
 class OrderReturnService
+  # Returns whose units can't be returned again.
+  ACTIVE_RETURN_STATUSES = %w[requested approved completed].freeze
+
   class ReturnError < StandardError
     attr_reader :status_code
 
@@ -330,15 +333,21 @@ class OrderReturnService
     "return_rfnd_#{order_return.id}_#{payment.id}"
   end
 
-  # Units of an order item still free to return (not in a pending or finished return).
-  def self.returnable_quantity(order_item)
-    order_item.quantity - active_return_quantity_for(order_item)
+  # Units of each order item still free to return (not in a pending or finished return), as
+  # { order_item_id => units }, from one query however many items there are.
+  def self.returnable_quantities(order_items)
+    items = order_items.to_a
+    in_returns = OrderReturnItem.joins(:order_return)
+                                .where(order_item_id: items.map(&:id))
+                                .where(order_returns: { status: ACTIVE_RETURN_STATUSES })
+                                .group(:order_item_id).sum(:quantity)
+    items.to_h { |item| [item.id, item.quantity - in_returns.fetch(item.id, 0)] }
   end
 
   private_class_method def self.active_return_quantity_for(order_item)
     OrderReturnItem.joins(:order_return)
                    .where(order_item_id: order_item.id)
-                   .where(order_returns: { status: %w[requested approved completed] })
+                   .where(order_returns: { status: ACTIVE_RETURN_STATUSES })
                    .sum(:quantity)
   end
 
