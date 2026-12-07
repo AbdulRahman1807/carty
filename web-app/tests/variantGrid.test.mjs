@@ -63,6 +63,13 @@ describe('Moving between sizes by clicking a choice', () => {
     assert.equal(variantAfterChoice(grid, 1, 'L', at('Black / M')).name, 'Black / L');
   });
 
+  it('a size click takes the exact pair even when it is sold out, so it can be followed', () => {
+    const grid2 = variantGrid([variant('Navy / M'), variant('Navy / L', 0), variant('Black / L')], ['Colour', 'Size']);
+    assert.equal(variantAfterChoice(grid2, 1, 'L', grid2.find('Navy', 'M')).name, 'Navy / L');
+    // A colour click still moves to something in stock.
+    assert.equal(variantAfterChoice(grid2, 0, 'Navy', grid2.find('Black', 'L')).name, 'Navy / M');
+  });
+
   it('has nowhere to go for a colour with nothing in stock', () => {
     const soldOut = variantGrid([variant('Black / M'), variant('Red / M', 0), variant('Red / L', 0)], ['Colour', 'Size']);
     assert.equal(variantAfterChoice(soldOut, 0, 'Red', soldOut.find('Black', 'M')), null);

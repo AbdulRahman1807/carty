@@ -312,10 +312,12 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
                       {grid.rows[row].map((choice) => {
                         const isSelected = chosen[row]?.toLowerCase() === choice.toLowerCase();
                         // A colour is out when none of its sizes is in stock; a size, when the chosen colour
-                        // doesn't come in it or has none left.
+                        // doesn't come in it. A size the colour has but is sold out stays pickable (struck
+                        // through), to ask to be emailed when it is back.
                         const unavailable = row === 0
                           ? variantAfterChoice(grid, 0, choice, selectedVariant) === null
-                          : !((grid.find(chosen[0] ?? '', choice)?.stock ?? 0) > 0);
+                          : !grid.find(chosen[0] ?? '', choice);
+                        const soldOut = row === 1 && !unavailable && (grid.find(chosen[0] ?? '', choice)?.stock ?? 0) === 0;
                         return (
                           <button
                             key={choice}
@@ -330,6 +332,8 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
                               ? 'border-indigo-500 bg-indigo-50 text-indigo-700 shadow-sm'
                               : unavailable
                                 ? 'border-gray-200 text-gray-300 line-through cursor-not-allowed'
+                                : soldOut
+                                  ? 'border-gray-200 text-gray-400 line-through hover:border-gray-300'
                                 : 'border-gray-200 text-gray-700 hover:border-indigo-300 hover:text-indigo-600'
                               }`}
                           >

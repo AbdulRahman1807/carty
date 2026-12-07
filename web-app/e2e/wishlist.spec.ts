@@ -23,6 +23,8 @@ test('a saved product follows the customer to another browser, and removing it s
   await signIn(other);
   await openSignedIn(other, '/profile?tab=wishlist');
   await expect(other.getByText(PRODUCT_NAME)).toBeVisible();
+  // The list shows before the heart knows it is saved; a tap in between would save, not remove.
+  await expect(heart(other)).toHaveAttribute('aria-pressed', 'true');
 
   // Taking it off the list there leaves it off after a reload.
   const removed = wishlistCall(other, 'DELETE');

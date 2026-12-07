@@ -92,12 +92,14 @@ export function variantGrid(variants: ProductVariant[] | undefined, optionNames:
 
 /**
  * The size to move to when a choice is clicked: the one with the new choice and the other
- * choice kept, if it is in stock; else the first of that choice in stock; else none.
+ * choice kept, if it is in stock; else the first of that choice in stock; else none. A click on
+ * a size (row 1) takes the exact pair even when it is sold out, so the shopper can ask to be
+ * emailed when it is back.
  */
 export function variantAfterChoice(grid: VariantGrid, row: 0 | 1, choice: string, current: ProductVariant | null): ProductVariant | null {
     const keep = optionValues(current?.name)[row === 0 ? 1 : 0] ?? '';
     const candidate = row === 0 ? grid.find(choice, keep) : grid.find(keep, choice);
-    if (candidate && candidate.stock > 0) return candidate;
+    if (candidate && (candidate.stock > 0 || row === 1)) return candidate;
     const others = grid.rows[row === 0 ? 1 : 0];
     for (const other of others) {
         const variant = row === 0 ? grid.find(choice, other) : grid.find(other, choice);
