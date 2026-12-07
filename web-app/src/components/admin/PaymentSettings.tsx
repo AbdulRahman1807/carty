@@ -3,8 +3,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   Copy,
-  CreditCard,
-  RefreshCw,
   Server,
   ShieldCheck,
   Webhook,
@@ -20,7 +18,7 @@ import { apiErrorMessage } from '../../utils/apiError';
  * as environment variables on the store's server by whoever runs the deployment, never typed
  * into or shown by the admin panel, so a stolen admin login cannot redirect customer payments.
  */
-export default function AdminPaymentSettings({ embedded = false }: { embedded?: boolean }) {
+export default function PaymentSettings() {
   const [status, setStatus] = useState<PaymentStatus | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -56,31 +54,7 @@ export default function AdminPaymentSettings({ embedded = false }: { embedded?: 
     : null;
 
   return (
-    <div className={embedded ? 'space-y-8' : 'max-w-4xl mx-auto space-y-8'}>
-      {/* ── Page Header (omitted inside Settings, which has its own) ── */}
-      <div className={`${embedded ? 'hidden' : ''} bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 flex items-start justify-between gap-4`}>
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-indigo-50 border border-indigo-100 rounded-xl flex items-center justify-center text-indigo-600">
-            <CreditCard className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">Payments</h1>
-            <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-              Razorpay connection for this store. Keys are set on the server, not in the admin panel.
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={load}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
-      </div>
-
+    <div className="space-y-8">
       {loading && !status ? (
         <div className="bg-white rounded-2xl p-8 shadow-sm border border-neutral-200/80 text-sm text-neutral-500">
           Loading payment status…
