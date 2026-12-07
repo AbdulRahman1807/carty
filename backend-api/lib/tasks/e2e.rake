@@ -35,6 +35,34 @@ namespace :e2e do
                         { name: "Navy / L", sku: "E2E-JKT-NL", price: 1600, stock: 0, is_active: true },
                       ])
 
+    # A product that is sold out in its only size: "Email me when it's back" is for this. (A sold-out
+    # colour and size pair can't be picked on the page, so it never gets there.)
+    Product.find_by(organization: store, slug: "e2e-cap") ||
+      Product.create!(organization: store, slug: "e2e-cap", name: "E2E Cap", description: "A cotton cap.",
+                      status: "active", category: category,
+                      variants_attributes: [{ name: "One size", sku: "E2E-CAP-OS", price: 300, stock: 0, is_active: true }])
+
+    # Brands for the Brand filter; the jacket's Navy / L is the sold-out size "Email me when it's back" is for.
+    product.product_attributes.find_or_create_by!(key: "Brand", value: "Acme")
+    Product.find_by!(organization: store, slug: "e2e-jacket").product_attributes.find_or_create_by!(key: "Brand", value: "Zed")
+
+    # Two other shoppers' published reviews of the tee, for sorting, reporting and replying.
+    [["e2e.reviewer.one@example.com", "Rhea Verma", 5, "Great fit", "Fits well and the cotton is soft."],
+     ["e2e.reviewer.two@example.com", "Sam Iyer", 2, "Shrank", "Shrank after the first wash."]].each do |email, name, rating, title, body|
+      reviewer = User.find_or_create_by!(organization: store, email_address: email) do |u|
+        u.name = name
+        u.role = :customer
+        u.password = "e2e-password-123"
+        u.email_verified_at = Time.current
+      end
+      Review.find_or_create_by!(product: product, user: reviewer) do |r|
+        r.rating = rating
+        r.title = title
+        r.body = body
+        r.status = "approved"
+      end
+    end
+
     User.find_or_create_by!(organization: store, email_address: "e2e.customer@example.com") do |u|
       u.name = "E2E Customer"
       u.role = :customer
