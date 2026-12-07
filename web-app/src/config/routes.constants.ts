@@ -28,6 +28,8 @@ export const ROUTES = {
     REFUND_POLICY: '/refund-policy',
     SHIPPING_POLICY: '/shipping-policy',
     CONTACT_US: '/contact',
+    ABOUT: '/about',
+    FAQ: '/faq',
 
     // Admin Routes
     ADMIN: '/admin',

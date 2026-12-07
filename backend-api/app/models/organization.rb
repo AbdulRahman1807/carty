@@ -12,6 +12,7 @@ class Organization < ApplicationRecord
   has_many :collections, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
   has_many :banners, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
   has_many :announcements, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
+  has_many :store_pages, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
   has_many :homepage_sections, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
 
   # Uploaded in Settings › Store details (StorefrontsController#attach_branding). Served in
@@ -388,6 +389,8 @@ class Organization < ApplicationRecord
       legal: eff_store["legal"],
       legal_disclosures_configured: legal_disclosures_configured?,
       missing_legal_disclosures: missing_legal_disclosures,
+      # Which of the store's own pages (About, FAQ) have something to show, for links and the sitemap.
+      pages: StorePage.published_for(id),
       announcement: (current = Announcement.current(id)) && AnnouncementBlueprint.render_as_hash(current),
       policies: {
         free_shipping_threshold: decimal_setting(eff_biz["free_shipping_threshold"]),

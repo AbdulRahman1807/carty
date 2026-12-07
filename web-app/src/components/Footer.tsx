@@ -77,6 +77,13 @@ export default function Footer() {
                   {FOOTER.sections.quickLinks.cart}
                 </Link>
               </li>
+              {storefront?.pages?.about && (
+                <li>
+                  <Link to={ROUTES.ABOUT} className="hover:text-primary-400 transition-colors">
+                    About us
+                  </Link>
+                </li>
+              )}
             </ul>
           </div>
 
@@ -94,6 +101,13 @@ export default function Footer() {
                   Track your order
                 </Link>
               </li>
+              {storefront?.pages?.faq && (
+                <li>
+                  <Link to={ROUTES.FAQ} className="hover:text-primary-400 transition-colors">
+                    FAQ
+                  </Link>
+                </li>
+              )}
               <li>
                 <Link to={ROUTES.SHIPPING_POLICY} className="hover:text-primary-400 transition-colors">
                   {FOOTER.sections.customerService.shipping}

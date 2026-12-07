@@ -41,6 +41,7 @@ class ActivityEvent < ApplicationRecord
     "announcement.updated" => "Changed an announcement",
     "announcement.deleted" => "Removed an announcement",
     "homepage.updated" => "Rearranged the homepage",
+    "store_content.updated" => "Changed the About or FAQ page",
     "categories.reordered" => "Reordered categories",
     "products.imported" => "Imported products from a spreadsheet",
     "customer.deleted" => "Deleted a customer account",

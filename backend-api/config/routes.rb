@@ -33,6 +33,9 @@ Rails.application.routes.draw do
       put    "wishlist/:product_id", to: "wishlist#add"
       delete "wishlist/:product_id", to: "wishlist#remove"
 
+      # The store's About and FAQ pages
+      get "store_pages", to: "store_pages#index"
+
       # "Tell me when it's back" for sold-out sizes
       resources :stock_alerts, only: [:index, :create, :destroy]
 
@@ -193,6 +196,7 @@ Rails.application.routes.draw do
         end
         resources :announcements, only: [:index, :create, :update, :destroy]
         resource :homepage, only: [:show, :update], controller: "homepage"
+        resource :store_pages, only: [:show, :update]
         resources :payment_reviews, only: [:index]
         resources :orders, only: [:create]
         resources :couriers, only: [:index]
