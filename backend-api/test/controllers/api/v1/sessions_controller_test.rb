@@ -50,6 +50,17 @@ module Api
         assert_equal @user.id, decoded[:user_id]
       end
 
+      test "a customer's auth cookie outlives the access token so an expired one can still be refreshed" do
+        post api_v1_login_url, params: { email_address: @user.email_address, password: "password123" }, as: :json
+        assert_response :success
+        assert_in_delta UserSession::CUSTOMER_COOKIE_TTL.from_now.to_i, auth_cookie_expiry(response).to_i, 5
+
+        expired_token = session_token_for(@user, exp: 1.hour.ago)
+        post api_v1_refresh_url, headers: { "Authorization" => "Bearer #{expired_token}" }, as: :json
+        assert_response :success
+        assert_in_delta UserSession::CUSTOMER_COOKIE_TTL.from_now.to_i, auth_cookie_expiry(response).to_i, 5
+      end
+
       test "refresh with forged token is strictly rejected as unauthorized" do
         forged_token = JWT.encode({ user_id: @user.id, exp: 1.hour.ago.to_i }, "attacker_bogus_key", "HS256")
 
@@ -400,6 +411,13 @@ module Api
         end
         assert_response :too_many_requests
         assert_equal false, response.parsed_body["success"]
+      end
+
+      private
+
+      def auth_cookie_expiry(response)
+        header = Array(response.headers["Set-Cookie"]).join("\n")
+        Time.httpdate(header[/carty_auth_token=[^;]+;.*?expires=([^;]+)/mi, 1])
       end
     end
   end
