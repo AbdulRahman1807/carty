@@ -33,6 +33,9 @@ Rails.application.routes.draw do
       put    "wishlist/:product_id", to: "wishlist#add"
       delete "wishlist/:product_id", to: "wishlist#remove"
 
+      # "Tell me when it's back" for sold-out sizes
+      resources :stock_alerts, only: [:index, :create, :destroy]
+
       # Address Metadata & International Standards
       resources :address_metadata, only: [:index, :show] do
         collection do

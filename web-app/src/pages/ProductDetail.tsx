@@ -28,6 +28,9 @@ const NO_IMAGE = 'https://placehold.co/600x600?text=No+Image';
 // The full-screen photo viewer downloads only when a shopper opens it.
 const ImageZoom = lazy(() => import('../components/products/ImageZoom'));
 // The shelves of other products sit below the fold; their code (product cards) loads apart from the page's.
+// Only for a sold-out size.
+const NotifyMe = lazy(() => import('../components/products/NotifyMe'));
+
 const ProductShelf = lazy(() => import('../components/products/ProductShelf'));
 // Recently viewed is read from the browser's storage, so it only exists after the page loads.
 const RecentlyViewed = lazy(() => import('../components/products/RecentlyViewed'));
@@ -429,6 +432,12 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
                 </div>
               </div>
             </div>
+
+            {selectedVariant && selectedVariant.id !== undefined && selectedVariant.stock === 0 && (
+              <Suspense fallback={null}>
+                <NotifyMe key={selectedVariant.id} productId={product.id} variantId={selectedVariant.id} />
+              </Suspense>
+            )}
 
             <DeliveryEstimate />
 

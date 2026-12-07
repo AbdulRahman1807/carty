@@ -18,6 +18,7 @@ class User < ApplicationRecord
   has_many :coupon_redemptions, dependent: :destroy
   has_many :reviews, dependent: :destroy
   has_many :wishlist_items, dependent: :delete_all
+  has_many :stock_alerts, dependent: :delete_all
   has_one :cart, dependent: :destroy
   has_many :cart_migrations, dependent: :destroy
 
@@ -180,6 +181,7 @@ class User < ApplicationRecord
       reviews.find_each(&:destroy)
       ReviewReport.where(user_id: id).delete_all
       wishlist_items.delete_all
+      stock_alerts.delete_all
 
       # 2. Revoke active JWT user sessions and scrub identifying telemetry
       UserSession.revoke_all_for!(self, scrub: true)

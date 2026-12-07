@@ -44,6 +44,9 @@ module Notifications
                 build: ->(order, _params) { CustomerMailer.order_delivered(order) }),
       Entry.new(type: "review_request", record_class: "Order", audience: :customer, recipients: order_customer,
                 build: ->(order, _params) { CustomerMailer.review_request(order) }),
+      Entry.new(type: "back_in_stock", record_class: "StockAlert", audience: :customer,
+                recipients: ->(alert) { [alert.user&.email_address] },
+                build: ->(alert, _params) { CustomerMailer.back_in_stock(alert) }),
       Entry.new(type: "order_cancelled", record_class: "Order", audience: :customer, recipients: order_customer,
                 build: lambda { |order, params|
                   CustomerMailer.order_cancelled(order, cancelled_by: params["cancelled_by"], refund_amount: params["refund_amount"],
