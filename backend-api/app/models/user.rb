@@ -157,6 +157,13 @@ class User < ApplicationRecord
       return false
     end
 
+    anonymize_account!
+  end
+
+  # The same removal without asking for the account's password: the owner deleting a customer.
+  def anonymize_account!
+    return true if deleted?
+
     original_email = email_address
     original_phone = phone_number
 

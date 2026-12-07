@@ -174,7 +174,34 @@ module Api
 
         delete api_v1_user_url(@other_customer), headers: auth_headers_for(@admin), as: :json
         assert_response :success
-        assert_not User.exists?(@other_customer.id)
+        assert @other_customer.reload.deleted?
+      end
+
+      test "the owner deleting a customer anonymizes the account, keeps their orders and logs it" do
+        order = Order.create!(organization: organizations(:default), user: @other_customer,
+                              order_number: "ORD-DEL-#{SecureRandom.hex(4)}", status: "delivered",
+                              payment_status: "paid", total: 100)
+        original_email = @other_customer.email_address
+
+        assert_difference -> { ActivityEvent.where(action: "customer.deleted").count }, 1 do
+          delete api_v1_user_url(@other_customer), headers: auth_headers_for(@admin), as: :json
+        end
+
+        assert_response :success
+        @other_customer.reload
+        assert @other_customer.deleted?
+        assert_equal "Deleted User", @other_customer.name
+        assert_nil @other_customer.phone_number
+        assert_not_equal original_email, @other_customer.email_address
+        assert_equal @other_customer.id, order.reload.user_id
+
+        event = ActivityEvent.where(action: "customer.deleted").last
+        assert_equal @admin.id, event.actor_id
+        assert_not_includes event.subject_label.to_s, original_email
+
+        get api_v1_users_url(role: "customer"), headers: auth_headers_for(@admin), as: :json
+        assert_response :success
+        assert_not_includes response.parsed_body.dig("data", "data").pluck("id"), @other_customer.id
       end
 
       test "accounts can't be created through the users endpoint" do
