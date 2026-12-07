@@ -5,7 +5,8 @@ module Api
 
       def create
         email = params[:email].to_s.strip.downcase
-        scope = User.active
+        # The shared guest-checkout account is not a person's: no reset email for it.
+        scope = User.active.without_guest_checkout
         if (user = scope.find_by(email_address: email))
           PasswordsMailer.reset(user).deliver_later
         end
