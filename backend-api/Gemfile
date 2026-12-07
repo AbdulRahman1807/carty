@@ -33,6 +33,8 @@ gem "cancancan"
 gem "jwt"
 gem "rack-attack"
 gem "rack-cors"
+# One JSON line per request in production logs (config/environments/production.rb).
+gem "lograge", "~> 0.16.0"
 # Razorpay REST API client transport (RazorpayGateway calls the API directly)
 gem "aws-sdk-s3", require: false
 gem "httparty", "~> 0.24"
