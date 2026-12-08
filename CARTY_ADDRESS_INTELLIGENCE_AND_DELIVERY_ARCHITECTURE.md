@@ -1,5 +1,7 @@
 # Carty — International Address Intelligence & Delivery Architecture
 
+> **Status (2026-12-08):** implemented. The store ships to India only (`delivery_supported` is true only for `IN` in `config/address_metadata.json`, unless the store lists other `supported_shipping_countries`); the other countries in the dataset are there so addresses are formatted and checked correctly, not because the store delivers there. Section 5.3 and 5.4 describe the PIN code lookup and delivery estimate added after this design.
+
 ## 1. Executive Summary & Core Philosophy
 
 Modern global e-commerce platforms (e.g., Amazon, Flipkart, Shopify) manage addressing through two fundamentally distinct concepts:
@@ -115,10 +117,10 @@ Postal-code centroids are not rooftop coordinates. A 3-digit PIN centroid in Ind
 
 ### 3.4 Provider Failure Semantics & Authoritative Internal Rules
 1. **Accurate Failure Verdict**: When an external API (Google, AWS, OSM) times out, encounters a network error, or is unconfigured, it returns `verdict: :unable_to_verify`. It **never** returns `:confirmed` or claims validation succeeded.
-2. **Authoritative Internal Guards**: External address intelligence is strictly advisory. Carty's internal [`AddressValidator`](file:///Users/abdul/Desktop/JS/ecommerce/e-commerce/backend-api/app/services/address_validator.rb) and [`ShippingCalculator.serviceability`](file:///Users/abdul/Desktop/JS/ecommerce/e-commerce/backend-api/app/services/shipping_calculator.rb) have absolute authority:
+2. **Authoritative Internal Guards**: External address intelligence is strictly advisory. Carty's internal [`AddressValidator`](backend-api/app/services/address_validator.rb) and [`ShippingCalculator.serviceability`](backend-api/app/services/shipping_calculator.rb) have absolute authority:
    - External provider claims cannot override Carty's domestic delivery boundary (`supported_shipping_countries`).
-   - External provider claims cannot override blacklisted or unserviceable PIN codes (e.g., `999999`).
-   - In [`OrdersController#create`](file:///Users/abdul/Desktop/JS/ecommerce/e-commerce/backend-api/app/controllers/api/v1/orders_controller.rb), `ShippingCalculator.serviceability` is executed authoritatively; if it returns `serviceable: false`, the order is halted immediately before payment.
+   - External provider claims cannot override unserviceable PIN codes: the built-in list (`000000`, `999999`) and the store's own list (section 5.3).
+   - In [`OrdersController#create`](backend-api/app/controllers/api/v1/orders_controller.rb), `ShippingCalculator.serviceability` is executed authoritatively; if it returns `serviceable: false`, the order is halted immediately before payment.
 
 ---
 
@@ -175,22 +177,29 @@ Rather than claiming unbacked "1–2 day express delivery" for entire metropolit
    - Configurable transit timeline: `business_settings["remote_delivery_days"]` (defaults to `"5-8 business days"`).
    - Display: *"Remote Area Delivery (estimated 5–8 business days)"*.
 3. **Unserviceable (`:unserviceable`)**:
-   - Non-serviceable blacklist or unsupported international shipping destinations.
+   - A PIN on the unserviceable list, or an unsupported international shipping destination.
    - Blocks order placement before payment authorization.
+
+### 5.3 Unserviceable PIN Codes (Owner-Configurable)
+Besides the built-in invalid PINs, the owner lists the places the store can't deliver to in **Admin › Settings › Shipping & returns** (`business_settings["unserviceable_pincodes"]`, at most 500 entries). An entry is a full 6-digit PIN, or the first 3 to 5 digits to rule out an area (`7440` covers 744000 to 744099). The store delivers everywhere in India except these. `ShippingCalculator.serviceability` applies the list at checkout, and the same check answers the product page's delivery box.
+
+### 5.4 PIN Lookup and Delivery Estimate
+- **`GET /api/v1/address_metadata/pin_lookup`** reads `config/india_pin_states.json`, built from the India Post PIN directory (state and district per PIN prefix and PIN), and fills the state and city of an empty address form, at checkout and in the account's saved-address form. It fills only fields the customer left empty, and a state the customer chose is kept.
+- **`GET /api/v1/address_metadata/delivery_estimate`** returns, for a PIN, whether the store delivers there and the "usually delivered in…" text from the store's `standard_delivery_days` or `remote_delivery_days`. It is an estimate from those settings, not a courier promise; there is no courier API behind it.
 
 ---
 
-## 6. Verification and Regression Summary
+## 6. Verification
 
-| Verification Area | Check / Command | Result |
-| :--- | :--- | :--- |
-| **Address Model Tests** | `bin/rails test test/models/address_test.rb` | **Passed** (6 runs, 45 assertions, 0 failures) |
-| **Address Controller Tests** | `bin/rails test test/controllers/api/v1/addresses_controller_test.rb` | **Passed** (9 runs, 44 assertions, 0 failures) |
-| **Orders Controller Tests** | `bin/rails test test/controllers/api/v1/orders_controller_test.rb` | **Passed** (43 runs, 161 assertions, 0 failures) |
-| **Shipping Calculator Tests** | `bin/rails test test/services/shipping_calculator_test.rb` | **Passed** (6 runs, 28 assertions, 0 failures) |
-| **Pricing Service Tests** | `bin/rails test test/services/pricing_service_test.rb` | **Passed** (8 runs, 34 assertions, 0 failures) |
-| **Frontend Type Safety** | `npm run typecheck` | **Passed** (0 errors) |
-| **Frontend Unit Suites** | `npm test -- --run` | **Passed** (178/178 tests, 46 suites) |
-| **Order Snapshot Immutability** | Database mutation simulation test | **Verified** (`is_snapshot_immutable == true`) |
-| **Mock Geocode Non-Leakage** | `AddressIntelligence.geocode` with mock provider | **Verified** (`geocode == nil`) |
-| **Metadata Hot-Reloading** | `AddressMetadata.dataset` with mtime tracking | **Verified** (Updates reload without deployment) |
+The behaviour above is covered by these tests (run them in the `backend` container with `bin/rails test <path>`):
+
+| Area | Tests |
+| :--- | :--- |
+| Address model and snapshot immutability | `test/models/address_test.rb` |
+| Addresses API | `test/controllers/api/v1/addresses_controller_test.rb` |
+| Order placement and serviceability | `test/controllers/api/v1/orders_controller_test.rb` |
+| Shipping calculator, tiers, unserviceable PINs and delivery estimates | `test/services/shipping_calculator_test.rb` |
+| PIN to state and city lookup | `test/services/pin_state_lookup_test.rb` |
+| Address intelligence providers (mock geocode non-leakage, failure verdicts) | `test/services/address_intelligence_provider_test.rb` |
+
+In a browser, `web-app/e2e/address-form.spec.ts` checks that a PIN fills the state and city of an empty form and that a chosen state is kept. `bin/rails address_metadata:verify` checks the metadata file's completeness.

@@ -34,10 +34,13 @@ Carty is a single-store ecommerce platform for Indian retailers, built with Rail
 **Storefront**
 - Server-rendered product, category and collection pages with readable URLs, structured data and a sitemap.
 - Typo-tolerant search and autocomplete (Typesense), falling back to PostgreSQL full-text search when Typesense is unavailable.
-- Product variants, MRP and discount display, stock levels, and delivery estimates by PIN code.
-- Guest and signed-in carts, saved addresses, coupons, and checkout priced on the server.
+- Filters for price, stock, brand and rating, and a "Top rated" sort.
+- Product pages with specifications, colour and size pickers, MRP and discount display, stock levels, delivery estimates by PIN code, related and recently viewed products, and an "email me when it's back" request for sold-out sizes.
+- Guest and signed-in carts, saved addresses with PIN autofill, coupons, and checkout priced on the server.
 - Payments through Razorpay (cards, UPI, netbanking) and cash on delivery.
-- Order history, guest order tracking, return requests, reviews and a wishlist.
+- Order history, guest order tracking, return requests, and "Buy again".
+- Reviews from verified buyers (sortable, reportable, with store replies), and a wishlist saved on the server.
+- About and FAQ pages written by the store owner.
 - Optional AI shopping assistant using local embeddings (off unless `AI_ENABLED` is set).
 
 **Admin**
@@ -45,15 +48,16 @@ Carty is a single-store ecommerce platform for Indian retailers, built with Rail
 - Product CSV import and export.
 - Orders: fulfilment, shipping, cancellations, returns and refunds (through Razorpay or recorded manually).
 - GST tax invoices and credit notes as PDFs.
-- Coupons, review moderation, customers and a dashboard.
+- Coupons, review moderation (approve, reject, reported reviews, replies), customers and a dashboard.
+- About and FAQ pages, edited under Online store.
 - Team roles (owner, staff) with an activity log of admin changes.
 - Draft and published store states.
 
 **Operations**
-- Transactional email (order, shipping, refund, review request) through any SMTP provider.
-- Background jobs with Solid Queue.
+- Transactional email (order, shipping, return, refund, review request, back in stock) through any SMTP provider.
+- Background jobs with Solid Queue, including the scheduled ones in `config/recurring.yml` (expiring unpaid orders, refund reconciliation, review request and back-in-stock emails, purging old rejected reviews).
 - Encrypted, paired database and file backups with an offsite copy and a restore drill.
-- Error tracking with Sentry (off until a DSN is set).
+- Error tracking with Sentry (off until a DSN is set), and one JSON line per request in production logs (Lograge).
 - nginx in front for TLS, static assets and image caching.
 
 ---
@@ -62,7 +66,7 @@ Carty is a single-store ecommerce platform for Indian retailers, built with Rail
 
 | Area | Technology |
 |------|------------|
-| Backend API | Ruby on Rails 8.0 (API mode), Puma, Solid Queue, CanCanCan, JWT, AASM, friendly_id, Prawn |
+| Backend API | Ruby on Rails 8.0 (API mode), Puma, Solid Queue, CanCanCan, JWT, AASM, friendly_id, Prawn, Lograge |
 | Frontend | React 18, React Router 7 (framework mode, server-side rendering), Vite, TypeScript, Tailwind CSS, TanStack Query |
 | Runtime | Node.js 24 for the storefront server; nginx for TLS, static assets and the reverse proxy |
 | Database | PostgreSQL 15 with pgvector |
@@ -70,7 +74,7 @@ Carty is a single-store ecommerce platform for Indian retailers, built with Rail
 | Payments | Razorpay |
 | Files and images | Active Storage (local disk or S3-compatible storage), libvips |
 | Email in development | Mailpit |
-| Monitoring | Sentry |
+| Monitoring | Sentry, Lograge (JSON request logs) |
 | Containers | Docker and Docker Compose (development and production stacks) |
 | Testing | Minitest, Node.js test runner, Playwright |
 
@@ -83,7 +87,8 @@ Carty is a single-store ecommerce platform for Indian retailers, built with Rail
 ├── backend-api/                   Rails 8 API
 │   ├── app/                       Models, controllers, services, jobs, mailers, blueprints
 │   ├── config/                    Routes, environments, initializers
-│   ├── lib/tasks/                 Rake tasks (store setup, search index, backups, e2e database)
+│   ├── lib/tasks/                 Rake tasks (store setup, search index, storage, e2e database)
+│   ├── script/                    Backup, restore and offsite-transport scripts
 │   ├── test/                      Minitest suite
 │   ├── Dockerfile.dev
 │   └── Dockerfile.prod
@@ -101,7 +106,9 @@ Carty is a single-store ecommerce platform for Indian retailers, built with Rail
 ├── docker-compose.prod.yml        Production stack
 ├── nginx.server.conf              Reverse proxy and TLS configuration
 ├── CLIENT_PROVISIONING_GUIDE.md   Deploying a new client store
-├── DISASTER_RECOVERY_RUNBOOK.md   Restoring a store from backups
+├── DISASTER_RECOVERY_RUNBOOK.md   Backups, offsite copies and restoring a store
+├── CARTY_ADDRESS_INTELLIGENCE_AND_DELIVERY_ARCHITECTURE.md   How addresses, PIN lookup and serviceability work
+├── CARTY_BATCH_2B_REFUND_RECONCILIATION_DESIGN.md            Design of the Razorpay refund reconciliation
 └── Makefile                       Developer shortcuts
 ```
 
@@ -121,7 +128,7 @@ Carty is a single-store ecommerce platform for Indian retailers, built with Rail
 docker compose up --build -d
 ```
 
-This starts PostgreSQL, the Rails API (with Solid Queue running inside Puma), the Vite dev server, Typesense and Mailpit.
+This starts PostgreSQL, the Rails API (with Solid Queue running inside Puma, so scheduled jobs and emails work), the React Router dev server (Vite), Typesense and Mailpit. In production, jobs run in their own `worker` container instead.
 
 ### 2. Set up the database and search index
 
@@ -193,9 +200,9 @@ Then check what shoppers download: no storefront page may load admin code, and e
 docker compose exec frontend npm run check:bundle
 ```
 
-### Checkout in a browser (Playwright)
+### Browser tests (Playwright)
 
-Runs the real storefront and API against a separate, freshly seeded database (`ecommerce_e2e`), with Razorpay replaced by a local fake. Run it from the host with the `db` container up; the API starts in a temporary `backend` container. One-time setup: `npx playwright install chromium`.
+Walks through the real storefront and admin against a separate, freshly seeded database (`ecommerce_e2e`), with Razorpay replaced by a local fake. The specs in `web-app/e2e/` cover checkout (guest, signed in, cash on delivery, online payment, coupons), fulfilment, cancellations, returns and refunds, session renewal, wishlist, search suggestions, reviews, filters, sold-out follow-ups, buy again, product pickers and the About and FAQ pages. They run in file-name order and share one database, so a spec that places an order or saves an address must sort after the checkout specs (hence `reorder.spec.ts`). Run it from the host with the `db` container up; the API starts in a temporary `backend` container. One-time setup: `npx playwright install chromium`.
 
 ```bash
 docker compose up -d db
@@ -213,11 +220,11 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request into `mai
 
 | Job | What it checks |
 |-----|----------------|
-| Backend Tests & Resiliency | The full Rails test suite against PostgreSQL |
+| Backend Tests & Resiliency | The full Rails test suite against PostgreSQL, including the backup and restore drill |
 | Frontend Tests & Production Build | ESLint, unit tests, typecheck, production build, bundle check |
-| Checkout in a Browser (Playwright) | Guest and signed-in checkout in Chromium: cash on delivery, coupons, online payment |
+| Checkout in a Browser (Playwright) | The whole browser suite in Chromium (the job keeps its original name) |
 | Operations & Security Scripts Syntax | Syntax of the backup scripts |
-| Security Quality Gates (Brakeman & RuboCop) | Static security analysis and lint |
+| Security Quality Gates (Brakeman & RuboCop) | Static security analysis, lint, and a scan of Ruby gems and shipped npm packages for known vulnerabilities |
 
 ---
 
@@ -227,7 +234,7 @@ Storefront pages are rendered on the server, so search engines and link previews
 
 - **Readable URLs**: `/products/linen-shirt`, `/categories/shirts`, `/collections/monsoon`. Slugs come from the name, stay the same when a product is renamed, and old addresses (including `/product/:id`) redirect permanently.
 - **Metadata**: title, description, canonical URL, Open Graph and Twitter tags on every page; schema.org JSON-LD for products (price, stock, rating), breadcrumbs, category and collection lists, and the store itself.
-- **Sitemap and robots**: `/sitemap.xml` lists every page, category, collection and product (with images); `/robots.txt` keeps crawlers out of cart, checkout, account and admin pages. Both come from the backend.
+- **Sitemap and robots**: `/sitemap.xml` lists every page (including About and FAQ once they are written), category, collection and product (with images); `/robots.txt` keeps crawlers out of cart, checkout, account and admin pages. Both come from the backend.
 - **What stays out of search**: cart, checkout, account, sign-in and admin pages render in the browser only and are marked `noindex`, as are search results and multi-category filters. Missing pages answer with a real 404.
 - **Draft stores** are not indexed at all: `robots.txt` disallows everything and the sitemap is empty until the store is published.
 
@@ -261,11 +268,12 @@ Every status with a lifecycle is a state machine ([AASM](https://github.com/aasm
 
 - **Store identity**: name, tagline, description, logo and favicon.
 - **Responsive images**: uploads are cleaned (upright, no EXIF/GPS, at most 2400px) and served as AVIF/WebP at several widths with a JPEG/PNG fallback.
-- **Theme and colours**: primary, secondary, accent and neutral colours, applied as CSS variables.
-- **Typography**: body and heading fonts (Inter, Outfit, Playfair and others).
-- **Merchandising**: product grid columns and banner style; hand-picked or rule-based collections; scheduled homepage banners, an announcement bar and an ordered list of homepage sections, all edited in the admin and recorded in the activity log.
-- **Business policies**: free shipping threshold, flat shipping rate, GST rate and return window.
-- **Payments**: Razorpay key ID, key secret and webhook secret, from `.env` or the admin.
+- **Theme and colours**: primary, secondary, accent and neutral colours, applied as CSS variables. Set by the developer in a theme file (`backend-api/config/themes/`, applied with `bin/rails "store:apply_theme[name]"`), not in the admin.
+- **Typography**: body and heading fonts (Inter, Outfit, Playfair and others), also in the theme file.
+- **Merchandising**: product grid columns and banner style (theme file); hand-picked or rule-based collections; scheduled homepage banners, an announcement bar and an ordered list of homepage sections, all edited in the admin and recorded in the activity log.
+- **Business policies**: free shipping threshold, flat shipping rate, GST rate, return window, delivery times, PIN codes you don't deliver to, and review-request emails.
+- **Pages**: About and FAQ.
+- **Payments**: cash on delivery is switched on in the admin. The Razorpay key ID, key secret and webhook secret are deployment configuration: set them in `.env`; the admin only shows their status.
 
 ### Changes that need code
 
