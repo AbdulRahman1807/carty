@@ -8,6 +8,7 @@ import path from 'node:path';
 const { toPaise, fromPaise, paiseToDecimal, sumPaise, lineTotalPaise, formatMoney, formatPaise } = await import('../src/lib/money.ts');
 
 const read = (file) => fs.readFileSync(path.resolve(file), 'utf-8');
+const { checkoutFiles, checkoutSource } = await import('./support/checkoutSources.mjs');
 
 describe('MONEY-01 — reading and adding amounts exactly', () => {
   it('reads API decimal strings and plain numbers into whole paise', () => {
@@ -78,15 +79,14 @@ describe('MONEY-03 — where money is calculated', () => {
     assert.match(cart, /formatMoney\(summary\.free_shipping_remaining\)/);
     assert.doesNotMatch(cart, /toLocaleString|toFixed|Free shipping at ₹1,000|policies|flatRate/);
 
-    const checkout = read('src/pages/Checkout.tsx');
-    assert.match(checkout, /const shown = authoritativeQuote \?\? summary;/);
-    assert.match(checkout, /expected_total: paiseToDecimal\(totalPaise\)/);
-    assert.doesNotMatch(checkout, /toFixed\(|taxRate|flatRatePaise|thresholdPaise/);
+    // The amounts shown are the server's quote, else the cart's estimate; the order is sent with the total shown.
+    assert.match(read('src/hooks/useOrderQuote.ts'), /const shown = authoritativeQuote \?\? summary;/);
+    assert.match(read('src/lib/checkout.ts'), /expected_total: paiseToDecimal\(totalPaise\)/);
+    assert.doesNotMatch(checkoutSource(), /toFixed\(|taxRate|flatRatePaise|thresholdPaise/);
   });
 
   it('a price change at checkout is about the items, not the delivery charge for the address', () => {
-    const checkout = read('src/pages/Checkout.tsx');
-    assert.match(checkout, /if \(summary && quoteSubtotalPaise !== toPaise\(summary\.subtotal\)\)/);
+    assert.match(read('src/lib/checkout.ts'), /if \(summary && quoteSubtotalPaise !== toPaise\(summary\.subtotal\)\)/);
   });
 
   it('the guest cart stores exact decimal strings and computes line totals in paise', () => {
@@ -101,6 +101,7 @@ describe('MONEY-03 — where money is calculated', () => {
       'src/components/ProductCard.tsx', 'src/components/orders/OrderDetailsModal.tsx',
       'src/components/orders/OrderDataGrid.tsx', 'src/components/orders/OrderGstDetails.tsx',
       'src/components/chat/ChatProductCard.tsx', 'src/pages/admin/AdminOrders.tsx',
+      ...checkoutFiles(),
     ];
     for (const file of files) {
       assert.doesNotMatch(read(file), /₹\{|toFixed\(2\)|\$\$\{/, file);

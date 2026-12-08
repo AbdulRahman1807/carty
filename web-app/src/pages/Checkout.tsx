@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useCart } from '../contexts/useCart';
 import { Link, useNavigate } from 'react-router';
-import { orderService, type OrderQuote, type PaymentMethod } from '../services/orderService';
-import { apiErrorMessage } from '../utils/apiError';
 import { useAuth } from '../contexts/useAuth';
 import { useStorefront } from '../contexts/useStorefront';
 import { toast } from 'react-toastify/unstyled';
@@ -11,65 +9,29 @@ import {
   CheckCircle2, ArrowRight, ArrowLeft, Sparkles,
   AlertTriangle, Plus, Banknote, CreditCard
 } from 'lucide-react';
-import { ROUTES, getOrderConfirmationRoute } from '../config/routes.constants';
+import { ROUTES } from '../config/routes.constants';
 import Input from '../components/ui/Input';
-import PaymentAPI, { loadRazorpayScript } from '../api/payment';
 import CountrySelector from '../components/ui/CountrySelector';
 import { getFlagEmoji } from '../utils/flags';
 import CityAutocomplete from '../components/ui/CityAutocomplete';
-import { addressMetadataService, CountryDetails, PinStateCheck } from '../services/addressMetadataService';
 import { includedGstNote } from '../utils/tax';
-import { formatMoney, formatPaise, paiseToDecimal, toPaise } from '../lib/money';
-import { fillFromPin } from '../lib/pinFill';
-import { addressService, Address } from '../services/addressService';
-import type { RazorpaySuccessResponse } from '../types/razorpay';
-
-type CheckoutStep = 'shipping' | 'review';
+import { formatMoney, formatPaise, paiseToDecimal } from '../lib/money';
+import { contactForQuote, summaryLines as summaryLinesOf, type CheckoutStep } from '../lib/checkout';
+import { useShippingForm } from '../hooks/useShippingForm';
+import { useOrderQuote } from '../hooks/useOrderQuote';
+import { usePlaceOrder } from '../hooks/usePlaceOrder';
 
 export default function Checkout() {
   const [currentStep, setCurrentStep] = useState<CheckoutStep>('shipping');
-  const [shippingInfo, setShippingInfo] = useState({
-    fullName: '',
-    email: '',
-    phone: '',
-    country: 'IN',
-    address: '',
-    city: '',
-    state: '',
-    zipCode: '',
-  });
-  const [savedAddresses, setSavedAddresses] = useState<Address[]>([]);
-  const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
-  const [useNewAddress, setUseNewAddress] = useState(false);
-  // Save a newly typed address to the shopper's account when the order is placed.
-  const [saveAddress, setSaveAddress] = useState(true);
-  const [countryDetails, setCountryDetails] = useState<CountryDetails | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [pinStateCheck, setPinStateCheck] = useState<PinStateCheck | null>(null);
-  const [validatingQuote, setValidatingQuote] = useState(false);
-  const [placingOrder, setPlacingOrder] = useState(false);
-  // The server's price for this cart and address. Amounts are exact decimal strings.
-  const [authoritativeQuote, setAuthoritativeQuote] = useState<OrderQuote | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('online');
-  // A discount code the server accepted for this order: sent with every quote and with the order.
-  const [couponCode, setCouponCode] = useState<string | null>(null);
-  const [couponInput, setCouponInput] = useState('');
-  const [couponError, setCouponError] = useState<string | null>(null);
-  const [applyingCoupon, setApplyingCoupon] = useState(false);
-  const [priceChangeNotice, setPriceChangeNotice] = useState<{
-    oldTotalPaise: number;
-    newTotalPaise: number;
-    acknowledged: boolean;
-  } | null>(null);
 
   const steps = [
     { id: 'shipping' as CheckoutStep, label: 'Shipping', icon: Truck },
     { id: 'review' as CheckoutStep, label: 'Review', icon: CheckCircle2 },
   ];
 
-  const { items, summary, removePurchasedItems, cart } = useCart();
+  const { items, cart } = useCart();
   const { user } = useAuth();
-  const { config: storefront, organization } = useStorefront();
+  const { config: storefront } = useStorefront();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -79,74 +41,21 @@ export default function Checkout() {
     }
   }, [items, cart, navigate]);
 
-  // Every amount shown is the server's: the cart's estimate (CartSummary) until the delivery
-  // address is priced, then the quote for that address. The browser adds nothing up.
-  const shown = authoritativeQuote ?? summary;
-  const subtotalShownPaise = toPaise(shown?.subtotal);
-  const shippingPaise = toPaise(shown?.shipping_fee);
-  const taxPaise = toPaise(shown?.tax);
-  const discountPaise = toPaise(authoritativeQuote?.discount);
-  const totalPaise = toPaise(shown?.total);
-  // Indian B2C prices are GST-inclusive by default: GST is contained in prices, not added on top.
-  const taxIsInclusive = shown?.tax_inclusive ?? (storefront?.policies?.prices_include_tax !== false);
+  const shipping = useShippingForm();
+  const {
+    shippingInfo, setShippingInfo, fieldErrors, setFieldErrors, savedAddresses, selectedAddressId, useNewAddress,
+    saveAddress, setSaveAddress, countryDetails, pinStateCheck, handleSelectSavedAddress, handleChooseNewAddress,
+    checkField, validateShipping, handleCountryChange, handleStateChange,
+  } = shipping;
+  const quote = useOrderQuote({ shippingInfo, addressId: shipping.addressId });
+  const {
+    authoritativeQuote, paymentMethod, setPaymentMethod, couponCode, couponInput, setCouponInput, couponError,
+    applyingCoupon, priceChangeNotice, setPriceChangeNotice, validatingQuote, applyCoupon, subtotalShownPaise,
+    shippingPaise, taxPaise, discountPaise, totalPaise, taxIsInclusive,
+  } = quote;
+  const { placingOrder, handlePlaceOrder } = usePlaceOrder({ shipping, quote, onShippingNeeded: () => setCurrentStep('shipping') });
 
-  // Load country details whenever country changes
-  useEffect(() => {
-    let mounted = true;
-    addressMetadataService.getCountryDetails(shippingInfo.country).then((details) => {
-      if (mounted) setCountryDetails(details);
-    });
-    return () => {
-      mounted = false;
-    };
-  }, [shippingInfo.country]);
-
-  // Advisory PIN-to-state check: tells the customer when India Post lists their PIN under a
-  // different state. It never blocks checkout or changes the state they selected (that state is
-  // the GST place of supply on their invoice).
-  useEffect(() => {
-    setPinStateCheck(null);
-    const country = (shippingInfo.country || 'IN').toUpperCase();
-    const pin = shippingInfo.zipCode.replace(/\s+/g, '');
-    const state = shippingInfo.state.trim();
-    if (country !== 'IN' || !/^[1-9]\d{5}$/.test(pin) || !state) return;
-
-    let active = true;
-    const timer = setTimeout(() => {
-      addressMetadataService.checkPinState(country, pin, state).then((result) => {
-        if (active) setPinStateCheck(result);
-      });
-    }, 400);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [shippingInfo.country, shippingInfo.zipCode, shippingInfo.state]);
-
-  // Fills an empty state and city from the PIN (India Post's directory). A state the customer
-  // chose is never changed, and the city is filled only when it belongs to that state.
-  useEffect(() => {
-    const country = (shippingInfo.country || 'IN').toUpperCase();
-    const pin = shippingInfo.zipCode.replace(/\s+/g, '');
-    if (country !== 'IN' || !/^[1-9]\d{5}$/.test(pin)) return;
-
-    let active = true;
-    const timer = setTimeout(() => {
-      addressMetadataService.lookupPin(country, pin).then((place) => {
-        if (!active || !place || place.status !== 'found') return;
-        setShippingInfo((current) => {
-          if (current.zipCode.replace(/\s+/g, '') !== pin) return current;
-          const { state, city } = fillFromPin(current, place);
-          return state === current.state && city === current.city ? current : { ...current, state, city };
-        });
-        setFieldErrors((errors) => ({ ...errors, ...(place.state ? { state: '' } : {}), ...(place.city ? { city: '' } : {}) }));
-      });
-    }, 300);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [shippingInfo.country, shippingInfo.zipCode]);
+  const getCurrentStepIndex = () => steps.findIndex(s => s.id === currentStep);
 
   const pinStateNotice = pinStateCheck?.status === 'mismatch' ? (
     <div
@@ -162,139 +71,6 @@ export default function Checkout() {
       </span>
     </div>
   ) : null;
-
-  // Load saved addresses for authenticated users
-  useEffect(() => {
-    if (!user) return;
-
-    addressService.getAddresses('shipping').then((res) => {
-      if (res.success && res.data && res.data.length > 0) {
-        setSavedAddresses(res.data);
-        const defaultAddr = res.data.find(a => a.is_default) || res.data[0];
-        setSelectedAddressId(defaultAddr.id);
-        setUseNewAddress(false);
-        setShippingInfo({
-          fullName: defaultAddr.full_name || user.name || '',
-          email: user.email || '',
-          phone: defaultAddr.phone_number || user.phone || '',
-          country: (defaultAddr.country || 'IN').toUpperCase(),
-          address: [defaultAddr.address_line_1, defaultAddr.address_line_2].filter(Boolean).join(', '),
-          city: defaultAddr.city || '',
-          state: defaultAddr.state || '',
-          zipCode: defaultAddr.postal_code || '',
-        });
-      } else {
-        setShippingInfo((current) => ({
-          ...current,
-          fullName: current.fullName || user.name || '',
-          email: current.email || user.email || '',
-          phone: current.phone || user.phone || '',
-        }));
-      }
-    });
-  }, [user]);
-
-  const handleSelectSavedAddress = (addr: Address) => {
-    setSelectedAddressId(addr.id);
-    setUseNewAddress(false);
-    setShippingInfo({
-      fullName: addr.full_name,
-      email: user?.email || shippingInfo.email,
-      phone: addr.phone_number,
-      country: (addr.country || 'IN').toUpperCase(),
-      address: [addr.address_line_1, addr.address_line_2].filter(Boolean).join(', '),
-      city: addr.city,
-      state: addr.state || '',
-      zipCode: addr.postal_code || '',
-    });
-    setFieldErrors({});
-  };
-
-  const handleChooseNewAddress = () => {
-    setSelectedAddressId(null);
-    setUseNewAddress(true);
-    setShippingInfo({
-      fullName: user?.name || '',
-      email: user?.email || '',
-      phone: user?.phone || '',
-      country: 'IN',
-      address: '',
-      city: '',
-      state: '',
-      zipCode: '',
-    });
-    setFieldErrors({});
-  };
-
-  const getCurrentStepIndex = () => steps.findIndex(s => s.id === currentStep);
-
-  // Every problem with the shipping form, by field.
-  const shippingErrors = (): Record<string, string> => {
-    const errors: Record<string, string> = {};
-
-    if (!shippingInfo.fullName || shippingInfo.fullName.trim().length < 2) {
-      errors.fullName = 'Full Name must be at least 2 characters.';
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!shippingInfo.email || !emailRegex.test(shippingInfo.email.trim())) {
-      errors.email = 'Please provide a valid email address.';
-    }
-
-    const phoneValidation = addressMetadataService.validatePhone(
-      shippingInfo.country,
-      shippingInfo.phone
-    );
-    if (!phoneValidation.valid) {
-      errors.phone = phoneValidation.error || 'Please provide a valid phone number.';
-    }
-
-    if (!shippingInfo.address || shippingInfo.address.trim().length < 3) {
-      errors.address = 'Street address must be at least 3 characters.';
-    }
-
-    if (countryDetails?.subdivision_required && (!shippingInfo.state || !shippingInfo.state.trim())) {
-      errors.state = `Please select a ${countryDetails.subdivision_label || 'state'}.`;
-    }
-
-    if (!shippingInfo.city || shippingInfo.city.trim().length < 2) {
-      errors.city = 'City is required.';
-    }
-
-    const postalValidation = addressMetadataService.validatePostalCode(
-      shippingInfo.country,
-      shippingInfo.zipCode,
-      countryDetails?.postal_required ?? true
-    );
-    if (!postalValidation.valid) {
-      errors.zipCode = postalValidation.error || 'Please provide a valid postal code.';
-    }
-
-    if (countryDetails && !countryDetails.delivery_supported) {
-      errors.country = `Shipping is currently only available within India. Delivery to ${countryDetails.name} is unavailable.`;
-    }
-
-    return errors;
-  };
-
-  // A field is checked as the shopper leaves it, so mistakes show while typing the address.
-  const checkField = (field: string) => {
-    const message = shippingErrors()[field] ?? '';
-    setFieldErrors(prev => (prev[field] === message ? prev : { ...prev, [field]: message }));
-  };
-
-  const validateShipping = (): boolean => {
-    const errors = shippingErrors();
-    setFieldErrors(errors);
-
-    const firstError = Object.values(errors)[0];
-    if (firstError) {
-      toast.error(firstError);
-      return false;
-    }
-
-    return true;
-  };
 
   const renderStepActions = (sidebar = false) => {
     const wrapperClass = sidebar
@@ -373,51 +149,6 @@ export default function Checkout() {
     );
   };
 
-  // The quote request for this cart and the delivery address on the form, with or without a coupon.
-  const quoteRequest = (zipCode: string, phone: string, coupon: string | null) => ({
-    address_id: selectedAddressId && !useNewAddress ? selectedAddressId : undefined,
-    items: items.map(item => ({
-      product_id: item.product_id,
-      product_variant_id: item.product_variant_id ?? 0,
-      quantity: item.quantity,
-    })),
-    shipping_address: {
-      full_name: shippingInfo.fullName.trim(),
-      email: shippingInfo.email.trim(),
-      phone,
-      address: shippingInfo.address.trim(),
-      city: shippingInfo.city.trim(),
-      state: shippingInfo.state.trim(),
-      zip_code: zipCode,
-      country: shippingInfo.country.trim(),
-    },
-    coupon_code: coupon ?? undefined,
-  });
-
-  // Applies a code (or removes it, with null) by pricing the order again: the server checks the
-  // code and every amount shown comes from it.
-  const applyCoupon = async (code: string | null) => {
-    setApplyingCoupon(true);
-    setCouponError(null);
-    try {
-      const res = await orderService.previewOrder(quoteRequest(shippingInfo.zipCode, shippingInfo.phone, code));
-      const quote = res.data;
-      if (!res.success || !quote) {
-        setCouponError(res.message || "This code couldn't be applied.");
-        return;
-      }
-      setAuthoritativeQuote(quote);
-      if (!quote.cash_on_delivery?.available) setPaymentMethod('online');
-      setPriceChangeNotice((notice) => (notice ? { ...notice, newTotalPaise: toPaise(quote.total) } : notice));
-      setCouponCode(code);
-      setCouponInput('');
-    } catch (err: unknown) {
-      setCouponError(apiErrorMessage(err, "This code couldn't be applied."));
-    } finally {
-      setApplyingCoupon(false);
-    }
-  };
-
   const handleShippingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -431,312 +162,23 @@ export default function Checkout() {
       return;
     }
 
-    const isIndia = shippingInfo.country.toUpperCase() === 'IN';
-    const normalizedZipCode = isIndia ? shippingInfo.zipCode.replace(/\D/g, '') : shippingInfo.zipCode.trim();
-    const normalizedPhone = isIndia ? shippingInfo.phone.replace(/\D/g, '') : shippingInfo.phone.trim();
+    const contact = contactForQuote(shippingInfo);
     setShippingInfo((current) => ({
       ...current,
-      zipCode: normalizedZipCode,
-      phone: normalizedPhone,
+      zipCode: contact.zipCode,
+      phone: contact.phone,
     }));
 
-    setValidatingQuote(true);
-    try {
-      const quoteRes = await orderService.previewOrder(quoteRequest(normalizedZipCode, normalizedPhone, couponCode));
-
-      if (!quoteRes.success || !quoteRes.data) {
-        const errorMsg = quoteRes.message || 'Unable to quote pricing for current items.';
-        toast.error(errorMsg);
-        return;
-      }
-
-      const quote = quoteRes.data;
-
-      // Strictly verify delivery serviceability
-      if (quote.serviceable === false) {
-        const errorMsg = quote.error_message || `Sorry, we don't deliver to PIN code ${normalizedZipCode} yet. Please enter a different delivery address.`;
-        toast.error(errorMsg);
-        setFieldErrors(prev => ({ ...prev, zipCode: errorMsg }));
-        setAuthoritativeQuote(null);
-        setPriceChangeNotice(null);
-        return;
-      }
-
-      const quoteTotalPaise = toPaise(quote.total);
-      const quoteSubtotalPaise = toPaise(quote.subtotal);
-      const quoteDiscountPaise = toPaise(quote.discount);
-
-      // Guard against invalid or 0 total when items have non-zero value
-      if (quoteTotalPaise <= 0 && quoteSubtotalPaise > 0 && quoteDiscountPaise < quoteSubtotalPaise) {
-        toast.error('Store pricing calculation returned an invalid zero total. Please review your cart.');
-        setAuthoritativeQuote(null);
-        setPriceChangeNotice(null);
-        return;
-      }
-
-      setAuthoritativeQuote(quote);
-      // A new address or total can take cash on delivery off the table.
-      if (!quote.cash_on_delivery?.available) setPaymentMethod('online');
-
-      // The cart was priced at the store's prices when it loaded; if the items now cost
-      // something else, the customer confirms the new total. (A different shipping charge for
-      // the address shows in the breakdown and is not a price change.)
-      if (summary && quoteSubtotalPaise !== toPaise(summary.subtotal)) {
-        setPriceChangeNotice({
-          oldTotalPaise: toPaise(summary.total),
-          newTotalPaise: quoteTotalPaise,
-          acknowledged: false,
-        });
-      } else {
-        setPriceChangeNotice(null);
-      }
-
+    const result = await quote.reviewQuote(contact);
+    if (result.status === 'ready') {
       setCurrentStep('review');
-    } catch (err: unknown) {
-      const message = apiErrorMessage(err, 'Failed to verify current store pricing. Please check your cart.');
-      if (couponCode) {
-        // The code may have stopped working (expired, used up); it's removed so the customer can go on.
-        setCouponCode(null);
-        const reason = message.replace(/\.?$/, '.');
-        setCouponError(`${couponCode} was removed: ${reason}`);
-        toast.error(`Coupon ${couponCode} was removed: ${reason} Continue again to see the new total.`);
-      } else {
-        toast.error(message);
-      }
-    } finally {
-      setValidatingQuote(false);
-    }
-  };
-
-  const handleCountryChange = (countryCode: string) => {
-    setShippingInfo((current) => ({
-      ...current,
-      country: countryCode,
-      state: '',
-      city: '',
-      zipCode: '',
-    }));
-    setFieldErrors({});
-  };
-
-  const handleStateChange = (state: string) => {
-    setShippingInfo((current) => ({
-      ...current,
-      state,
-      city: '',
-    }));
-    if (fieldErrors.state) {
-      setFieldErrors(prev => ({ ...prev, state: '' }));
-    }
-  };
-
-  const handlePlaceOrder = async () => {
-    if (items.length === 0) {
-      toast.error('Your cart is empty.');
-      return;
-    }
-
-    if (items.some(i => i.is_available === false) || cart?.has_unavailable_items) {
-      toast.error('One or more items in your cart are no longer available. Please review your cart.');
-      navigate(ROUTES.CART);
-      return;
-    }
-
-    if (countryDetails && !countryDetails.delivery_supported) {
-      toast.error(`Shipping is currently only available within India. Delivery to ${countryDetails.name} is unavailable.`);
-      setCurrentStep('shipping');
-      return;
-    }
-
-    if (!authoritativeQuote || authoritativeQuote.serviceable === false) {
-      toast.error('Delivery is not serviceable for this address. Please update your shipping details.');
-      setCurrentStep('shipping');
-      return;
-    }
-
-    if (totalPaise <= 0 && subtotalShownPaise > 0) {
-      toast.error('Order total cannot be zero when items have a non-zero value. Please review your cart.');
-      return;
-    }
-
-    if (priceChangeNotice && !priceChangeNotice.acknowledged) {
-      toast.error('Please acknowledge the updated order total before placing your order.');
-      return;
-    }
-
-    setPlacingOrder(true);
-    try {
-      const payload = {
-        order: {
-          // The server prices the order itself and refuses it if the total differs from this.
-          expected_total: paiseToDecimal(totalPaise),
-          payment_method: paymentMethod,
-          coupon_code: couponCode ?? undefined,
-          address_id: selectedAddressId && !useNewAddress ? selectedAddressId : undefined,
-          shipping_address: {
-            full_name: shippingInfo.fullName.trim(),
-            email: shippingInfo.email.trim(),
-            phone: shippingInfo.phone.trim(),
-            address: shippingInfo.address.trim(),
-            city: shippingInfo.city.trim(),
-            state: shippingInfo.state.trim(),
-            zip_code: shippingInfo.zipCode.trim(),
-            country: shippingInfo.country.trim(),
-          },
-        },
-        items: items.map(item => ({
-          product_id: item.product_id,
-          product_variant_id: item.product_variant_id ?? 0,
-          quantity: item.quantity,
-        })),
-      };
-
-      const res = await orderService.placeOrder(payload);
-      const createdOrder = res.data;
-
-      if (res.success && createdOrder?.id) {
-        const typedNewAddress = !selectedAddressId || useNewAddress;
-        if (user && saveAddress && typedNewAddress) {
-          // The order is placed either way; a failed save only costs retyping it next time.
-          addressService.createAddress({
-            full_name: shippingInfo.fullName.trim(),
-            phone_number: shippingInfo.phone.trim(),
-            address_line_1: shippingInfo.address.trim(),
-            city: shippingInfo.city.trim(),
-            state: shippingInfo.state.trim() || undefined,
-            postal_code: shippingInfo.zipCode.trim() || undefined,
-            country: shippingInfo.country.trim(),
-            address_type: 'shipping',
-            is_default: savedAddresses.length === 0,
-          }).catch(() => toast.warning("Your order is placed, but the address couldn't be saved to your account."));
-        }
-        const guestToken = createdOrder.guest_token;
-        const targetOrderNumber = createdOrder.order_number || String(createdOrder.id);
-
-        // Store guest token in tab-scoped sessionStorage for page refresh resilience
-        if (guestToken && typeof window !== 'undefined') {
-          try {
-            sessionStorage.setItem(`guest_order_token_${targetOrderNumber}`, guestToken);
-          } catch {
-            // Ignore storage restrictions
-          }
-        }
-
-        // Helper to transition to confirmation page cleanly. The cart is kept unless money was
-        // received: an abandoned, failed or unconfirmed payment must not cost the customer their
-        // cart (they can retry from the receipt, and the receipt removes the items once paid).
-        const purchasedItems = items.map(item => ({
-          product_variant_id: item.product_variant_id ?? null,
-          quantity: item.quantity,
-        }));
-        const goToConfirmation = (stateExtras: Record<string, boolean> = {}) => {
-          // A cash-on-delivery order is confirmed when placed, like a paid one.
-          const orderConfirmed = Boolean(
-            stateExtras.paymentSuccess || stateExtras.paymentProcessing || stateExtras.paymentReview || stateExtras.cashOnDelivery
-          );
-          if (orderConfirmed) {
-            void removePurchasedItems(targetOrderNumber, purchasedItems);
-          }
-          navigate(getOrderConfirmationRoute(targetOrderNumber), {
-            state: {
-              orderId: createdOrder.id,
-              orderNumber: targetOrderNumber,
-              guestToken,
-              ...stateExtras,
-            },
-          });
-        };
-
-        if (createdOrder.payment_method === 'cash_on_delivery') {
-          toast.success('Order confirmed! Pay in cash when it arrives.');
-          goToConfirmation({ cashOnDelivery: true });
-          return;
-        }
-
-        // Step 1: Initiate Razorpay payment order
-        const paymentRes = await PaymentAPI.createOrder(createdOrder.id, guestToken);
-        if (!paymentRes.success || !paymentRes.data) {
-          toast.warning('Order created, but payment gateway could not be initialized. You can complete payment on your receipt.');
-          goToConfirmation({ paymentInitializationFailed: true });
-          return;
-        }
-
-        const paymentData = paymentRes.data;
-
-        // Step 2: Load Razorpay checkout script
-        const isLoaded = await loadRazorpayScript();
-        if (!isLoaded || !window.Razorpay) {
-          toast.warning('Order created, but payment gateway script could not load. You can complete payment on your receipt.');
-          goToConfirmation({ gatewayScriptLoadFailed: true });
-          return;
-        }
-
-        // Step 3: Open Razorpay checkout modal
-        const rzp = new window.Razorpay({
-          key: paymentData.key_id,
-          amount: paymentData.amount,
-          currency: paymentData.currency,
-          name: storefront?.store_name || organization?.name || 'Carty Store',
-          description: `Order #${paymentData.order_number}`,
-          order_id: paymentData.razorpay_order_id,
-          prefill: {
-            name: shippingInfo.fullName,
-            email: shippingInfo.email,
-            contact: shippingInfo.phone,
-          },
-          theme: {
-            color: storefront?.colors?.primary || '#4f46e5',
-          },
-          handler: async (response: RazorpaySuccessResponse) => {
-            try {
-              const verifyRes = await PaymentAPI.verify({
-                order_id: paymentData.order_id,
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature,
-                guest_token: guestToken,
-              });
-
-              if (verifyRes.success && verifyRes.data?.duplicate_payment) {
-                toast.info('This order was already paid. Your extra payment will be refunded to you.');
-                goToConfirmation({ paymentSuccess: true, duplicatePayment: true });
-              } else if (verifyRes.success && verifyRes.data?.processing) {
-                toast.info('Payment received. We are confirming it with the bank. This usually takes a moment.');
-                goToConfirmation({ paymentProcessing: true });
-              } else if (verifyRes.success && !verifyRes.data?.requires_review) {
-                toast.success('🎉 Payment verified and order confirmed!');
-                goToConfirmation({ paymentSuccess: true });
-              } else {
-                toast.warning('Payment requires review. Please check your order status.');
-                goToConfirmation({ paymentReview: true });
-              }
-            } catch {
-              toast.error('Payment verification encountered an issue. Please verify status on your receipt.');
-              goToConfirmation({ paymentVerifyError: true });
-            }
-          },
-          modal: {
-            ondismiss: () => {
-              toast.info('Payment window was dismissed. You can complete payment on your receipt.');
-              goToConfirmation({ paymentDismissed: true });
-            },
-          },
-        });
-
-        rzp.open();
-      }
-    } catch (error: unknown) {
-      // apiService's message already joins the server's errors list.
-      toast.error(apiErrorMessage(error, 'Failed to place order. Please try again.'));
-    } finally {
-      setPlacingOrder(false);
+    } else if (result.status === 'unserviceable') {
+      setFieldErrors(prev => ({ ...prev, zipCode: result.message }));
     }
   };
 
   // The sidebar's lines: the server's priced lines once quoted, else the cart's.
-  const summaryLines = authoritativeQuote?.items
-    ? authoritativeQuote.items.map((line, idx) => ({ key: `quote-${idx}`, product_name: line.product_name, variant_name: line.variant_name, quantity: line.quantity, total: line.total }))
-    : items.map((line) => ({ key: `cart-${line.id}`, product_name: line.product_name, variant_name: line.variant_name, quantity: line.quantity, total: line.total }));
+  const summaryLines = summaryLinesOf(authoritativeQuote, items);
 
   return (
     <div className="min-h-screen bg-gray-50">
