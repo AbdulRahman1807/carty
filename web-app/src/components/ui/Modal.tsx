@@ -31,12 +31,20 @@ export default function Modal({
   const descId = useId();
   const modalRef = useRef<HTMLDivElement>(null);
 
+  // Callers pass `onClose` as an inline function, which is new on every render. The effect below must
+  // not depend on it: restarting it re-focuses the dialog, and that takes the caret out of any field
+  // being typed in, after every key. The Escape handler reads the latest one from here instead.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
   useEffect(() => {
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (closeOnEscape && e.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
       }
     };
 
@@ -44,14 +52,14 @@ export default function Modal({
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    // Focus the modal for keyboard accessibility
-    modalRef.current?.focus();
+    // Focus the modal for keyboard accessibility, unless something inside it (an autofocused field) already has focus.
+    if (!modalRef.current?.contains(document.activeElement)) modalRef.current?.focus();
 
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = originalOverflow;
     };
-  }, [isOpen, onClose, closeOnEscape]);
+  }, [isOpen, closeOnEscape]);
 
   if (!isOpen) return null;
 
