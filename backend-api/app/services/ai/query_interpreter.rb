@@ -20,18 +20,17 @@ module Ai
       keyword_init: true
     )
 
+    # Whole messages only (anchored at both ends): "what can you do? write a sorting function"
+    # is a request, not small talk.
     CONVERSATIONAL_ONLY_PATTERNS = [
-      /\A\s*(?:what\s+was\s+my\s+(?:first|previous|last)\s+question\??)/i,
-      /\A\s*(?:repeat\s+what\s+(?:i|you)\s+said)/i,
-      /\A\s*(?:who\s+are\s+you|what\s+is\s+your\s+name|what\s+can\s+you\s+do)\??/i,
-      /\A\s*(?:hi|hello|hey|good\s+(?:morning|afternoon|evening)|howdy)\b[!.?]?\s*\z/i,
-      /\A\s*(?:thank\s+you|thanks|bye|goodbye|see\s+ya)\b[!.?]?\s*\z/i,
-      /\A\s*(?:yes|no|yep|nope|ok|okay|sure)\b[!.?]?\s*\z/i,
+      /\A\s*(?:what\s+was\s+my\s+(?:first|previous|last)\s+question)\s*[?!.]?\s*\z/i,
+      /\A\s*(?:repeat\s+what\s+(?:i|you)\s+said)\s*[?!.]?\s*\z/i,
+      /\A\s*(?:who\s+are\s+you|what\s+is\s+your\s+name|what\s+can\s+you\s+do)\s*[?!.]?\s*\z/i,
+      /\A\s*(?:hi|hello|hey|good\s+(?:morning|afternoon|evening)|howdy)\b\s*[!.?]?\s*\z/i,
+      /\A\s*(?:thank\s+you|thanks|bye|goodbye|see\s+ya)\b\s*[!.?]?\s*\z/i,
+      /\A\s*(?:yes|no|yep|nope|ok|okay|sure)\b\s*[!.?]?\s*\z/i,
     ].freeze
 
-    # A message continues the conversation only when it points back at something already said:
-    # a pronoun, an ordinal, a comparison. A bare product word ("shirt") is a new topic, however
-    # short, so it is searched on its own and never prefixed with the product mentioned before.
     # Words that only frame a request ("can I get...", "do you have...", "please"), none of them
     # a thing a store sells. Pronouns that point back at an earlier answer ("it", "them") are
     # not here: they are what makes a message a follow-up.

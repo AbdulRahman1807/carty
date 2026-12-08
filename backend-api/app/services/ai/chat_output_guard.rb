@@ -10,9 +10,11 @@ module Ai
   # in the catalogue the store retrieved:
   #
   # - Recommended products must be ones that were retrieved; anything else is dropped.
-  # - A reply that recommends nothing is the store's own wording for "not found", except a
-  #   short greeting or recap, so the assistant cannot be turned into a general chatbot by a
-  #   model that ignores its instructions.
+  # - A reply that recommends nothing is the store's own wording for "not found". The model's
+  #   own words are kept only for a short greeting or recap on a turn the interpreter judged to
+  #   be small talk, and for a follow-up about products already shown (then those products are
+  #   the grounding), so the assistant cannot be turned into a general chatbot by a model that
+  #   ignores its instructions.
   # - A message about anything but shopping, or one about orders, shipping and returns (which
   #   the assistant has no data for), gets a fixed reply and no products.
   # - A reply that is not JSON is never passed on.
@@ -22,6 +24,7 @@ module Ai
     INTENTS = %w[product_search smalltalk order_support off_topic].freeze
     MAX_MESSAGE_LENGTH = 1000
     MAX_SMALLTALK_LENGTH = 300
+    MAX_FOLLOW_UP_PRODUCTS = 3
 
     REFUSAL = "I can only help with shopping in this store: finding products, comparing them and checking " \
               "what's available. What are you looking for?"
@@ -35,13 +38,17 @@ module Ai
 
     Reply = Struct.new(:message, :recommended_ids, :intent, keyword_init: true)
 
-    def self.call(content:, retrieved_ids:)
-      new(content, retrieved_ids).call
+    # conversational: the interpreter judged the message to be small talk, not a search.
+    # referenced_ids: the products a follow-up ("is it in stock?") is about.
+    def self.call(content:, retrieved_ids:, conversational: false, referenced_ids: [])
+      new(content, retrieved_ids, conversational, referenced_ids).call
     end
 
-    def initialize(content, retrieved_ids)
+    def initialize(content, retrieved_ids, conversational, referenced_ids)
       @content = content.to_s
       @retrieved_ids = retrieved_ids
+      @conversational = conversational
+      @referenced_ids = referenced_ids
     end
 
     def call
@@ -62,10 +69,16 @@ module Ai
       ids = recommended_ids(parsed["recommended_product_ids"])
       message = clean(parsed["message"])
 
+      followed_up = @referenced_ids.select { |id| @retrieved_ids.include?(id) }.first(MAX_FOLLOW_UP_PRODUCTS)
+
       if ids.any?
         reply(message || RECOMMENDATION, ids, intent)
-      elsif intent == "smalltalk"
+      elsif @conversational && intent == "smalltalk"
         reply(message && message.length <= MAX_SMALLTALK_LENGTH ? message : GREETING, [], intent)
+      elsif followed_up.any? && message
+        reply(message, followed_up, intent)
+      elsif intent == "smalltalk"
+        reply(GREETING, [], intent)
       else
         reply(NOT_FOUND, [], intent)
       end

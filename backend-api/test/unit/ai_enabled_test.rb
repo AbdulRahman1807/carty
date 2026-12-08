@@ -431,7 +431,7 @@ class AiEnabledTest < ActionDispatch::IntegrationTest
     Ai.with_enabled(true) do
       Ai::LlmProvider.with_provider(fake_llm) do
         Ai::EmbeddingProvider.with_provider(fake_embedding) do
-          post api_v1_chat_url, params: { message: "Show me shoes" }, as: :json
+          post api_v1_chat_url, params: { message: "Hello!" }, as: :json
 
           assert_response :ok
           json = JSON.parse(response.body)

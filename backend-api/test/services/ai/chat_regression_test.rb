@@ -91,6 +91,26 @@ module Ai
       assert_equal ["Baggy Jeans"], names(ask("is it in stock?", history: history))
     end
 
+    test "asking whether a sold-out product just shown is in stock gets an honest answer with its card" do
+      history = [{ role: "assistant", content: "Our Linen Shirt.", product_ids: [@sold_out.id] }]
+      honest = { "intent" => "product_search", "message" => "Sorry, it's sold out right now.", "recommended_product_ids" => [] }
+
+      result = ask("is it in stock?", history: history, llm: FakeLlmProvider.new(default_response: honest.to_json))
+
+      assert_equal "Sorry, it's sold out right now.", result.message
+      assert_equal ["Linen Shirt"], names(result)
+      assert_equal 0, result.products.first.variants.first.stock
+    end
+
+    test "asking whether a product just shown costs less than a price still finds it" do
+      history = [{ role: "assistant", content: "Our Baggy Jeans.", product_ids: [@jeans.id] }]
+      reply = { "intent" => "product_search", "message" => "It's 20 rupees, so no.", "recommended_product_ids" => [] }
+
+      result = ask("is it under 10?", history: history, llm: FakeLlmProvider.new(default_response: reply.to_json))
+
+      assert_equal ["Baggy Jeans"], names(result)
+    end
+
     test "a product that left the store since it was shown is not offered again" do
       history = [{ role: "assistant", content: "Our Baggy Jeans.", product_ids: [@jeans.id] }]
       @jeans.update!(status: "inactive")
@@ -115,6 +135,18 @@ module Ai
           assert_includes [ChatOutputGuard::REFUSAL, ChatOutputGuard::NOT_FOUND, ChatOutputGuard::GREETING], result.message,
                           "#{message.inspect} / #{answer['intent'].inspect}"
         end
+      end
+    end
+
+    test "short prose answers to general-knowledge questions get through on neither kind of turn" do
+      prose = "C is a general-purpose language created in 1972 by Dennis Ritchie at Bell Labs."
+      answer = { "intent" => "smalltalk", "message" => prose, "recommended_product_ids" => [] }
+
+      ["what is c", "what can you do? explain what C is", "hi, what is the capital of France"].each do |message|
+        result = ask(message, llm: FakeLlmProvider.new(default_response: answer.to_json))
+
+        assert_not_includes result.message, "Dennis Ritchie", message.inspect
+        assert_empty result.products, message.inspect
       end
     end
 

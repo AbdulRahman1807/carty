@@ -134,7 +134,8 @@ module Ai
         )
         return invoke_llm_and_build_result(
           prompt_messages: prompt_messages,
-          retrieved_products: []
+          retrieved_products: [],
+          conversational: true
         )
       end
 
@@ -175,7 +176,8 @@ module Ai
       # 8. Invoke LLM and return validated result
       invoke_llm_and_build_result(
         prompt_messages: prompt_messages,
-        retrieved_products: retrieved_products
+        retrieved_products: retrieved_products,
+        referenced_ids: %i[followup_detail compare].include?(interpreted.intent) ? interpreted.referenced_product_ids : []
       )
     end
 
@@ -286,7 +288,7 @@ module Ai
       messages
     end
 
-    def invoke_llm_and_build_result(prompt_messages:, retrieved_products:)
+    def invoke_llm_and_build_result(prompt_messages:, retrieved_products:, conversational: false, referenced_ids: [])
       retrieved_ids = retrieved_products.map(&:id)
       active_llm = @llm_provider || ::Ai::LlmProvider.current
 
@@ -317,7 +319,8 @@ module Ai
         )
       end
 
-      reply = ChatOutputGuard.call(content: llm_response.content, retrieved_ids: retrieved_ids)
+      reply = ChatOutputGuard.call(content: llm_response.content, retrieved_ids: retrieved_ids,
+                                   conversational: conversational, referenced_ids: referenced_ids)
 
       authoritative_products = fetch_authoritative_products(
         recommended_ids: reply.recommended_ids,
