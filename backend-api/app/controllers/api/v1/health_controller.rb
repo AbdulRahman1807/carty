@@ -4,6 +4,8 @@ module Api
     class HealthController < ApplicationController
       allow_unauthenticated_access only: [:show]
 
+      # Answers in the probe format load balancers and monitors read (`status`, `probe`, `services`),
+      # not the render_success envelope.
       def show
         diagnostics_requested = params[:diagnostics].to_s == "true"
 

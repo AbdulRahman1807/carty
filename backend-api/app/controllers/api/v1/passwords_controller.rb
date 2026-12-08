@@ -11,23 +11,23 @@ module Api
           PasswordsMailer.reset(user).deliver_later
         end
         # Always return success to prevent email enumeration
-        handle_response(success: true, message: "Password reset instructions sent (if user with that email address exists).")
+        render_success(nil, nil, "Password reset instructions sent (if user with that email address exists).")
       end
 
       def update
         user = User.find_by_token_for(:password_reset, params[:token])
 
         if user.nil? || user.deleted?
-          return handle_response(success: false, error: "Invalid or expired reset token", status: :unprocessable_entity)
+          return render_error("common.validation_error", "Invalid or expired reset token")
         end
 
         if user.update(params.permit(:password, :password_confirmation).merge(password_changed_at: Time.current))
           UserSession.revoke_all_for!(user)
           # An invited team member who resets their password has proved they read that inbox.
           TeamMembershipService.complete_invitation!(user)
-          handle_response(success: true, message: "Password has been reset successfully.")
+          render_success(nil, nil, "Password has been reset successfully.")
         else
-          handle_response(success: false, error: user.errors.full_messages.join(", "), status: :unprocessable_entity)
+          render_record(user)
         end
       end
     end

@@ -160,12 +160,9 @@ module Api
 
       # A draft store's catalogue is visible to its team only.
       def verify_storefront_open!
-        store = current_store
-        return render_error("common.not_found", "Store not found", :not_found) unless store
-        return unless store.draft?
-        return if current_user&.store_team_of?(store)
+        return render_error("common.not_found", "Store not found", :not_found) unless current_store
 
-        render json: { success: false, error: "Store is currently in draft mode and not open to the public" }, status: :forbidden
+        refuse_draft_store
       end
 
       def find_or_create_cart

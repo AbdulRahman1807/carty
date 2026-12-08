@@ -3,11 +3,11 @@ module Api
     class SessionsController < ApplicationController
       allow_unauthenticated_access only: %i[ create refresh destroy ]
       rate_limit to: 10, within: 3.minutes, only: :create,
-                 with: -> { handle_response(success: false, error: "Too many login attempts. Please try again later.", status: :too_many_requests) }
+                 with: -> { render_error("common.rate_limit", "Too many login attempts. Please try again later.") }
 
       def create
         return unless authenticate_user
-        generate_token_response(start_user_session!(@user))
+        render_session(start_user_session!(@user))
       end
 
       # Revokes the server-side session behind the presented token (even if the access
@@ -17,7 +17,7 @@ module Api
           UserSession.revoke_for_token!(payload)
         end
         clear_auth_cookie
-        handle_response(success: true, message: "Logged out successfully")
+        render_success(nil, nil, "Logged out successfully")
       end
 
       def refresh
@@ -67,7 +67,7 @@ module Api
         end
 
         set_auth_cookie(new_token, expires: @user.store_team? ? nil : UserSession::CUSTOMER_COOKIE_TTL.from_now)
-        generate_token_response(new_token)
+        render_session(new_token)
       end
 
       private
@@ -80,7 +80,7 @@ module Api
         @user = user_for_sign_in(normalized_email, normalized_phone)
 
         if @user.nil? || !@user.authenticate(params[:password])
-          handle_response(success: false, error: "Invalid email or password", status: :unauthorized)
+          render_unauthorized("Invalid email or password")
           return false
         end
 
@@ -98,22 +98,8 @@ module Api
         scope.find_by(email_address: email) || (scope.find_by(phone_number: phone) if phone.present?)
       end
 
-      def render_unauthorized(message = "Authentication required")
-        handle_response(success: false, error: message, status: :unauthorized)
-      end
-
-      def generate_token_response(token)
-        handle_response(success: true, data: {
-          token: token,
-          user: {
-            id: @user.id,
-            email: @user.email_address,
-            name: @user.name,
-            phone_number: @user.phone_number,
-            role: @user.role,
-            email_verified: @user.email_verified?,
-          },
-        })
+      def render_session(token)
+        render_success(session_payload(@user, token))
       end
     end
   end

@@ -50,7 +50,7 @@ describe('Session refresh on 401', () => {
             calls.push({ url: config.url, authorization: config.headers.Authorization });
             if (config.url === '/refresh') {
                 return refreshStatus === 200
-                    ? reply(config, 200, { success: true, token: refreshToken, user: { role: 'customer' } })
+                    ? reply(config, 200, { success: true, data: { token: refreshToken, user: { role: 'customer' } } })
                     : reply(config, refreshStatus, { success: false });
             }
             const bearer = String(config.headers.Authorization ?? '').replace('Bearer ', '');

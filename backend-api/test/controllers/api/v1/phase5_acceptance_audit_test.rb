@@ -123,7 +123,7 @@ class Api::V1::Phase5AcceptanceAuditTest < ActionDispatch::IntegrationTest
     post "/api/v1/login",
          params: { email_address: @user.email_address, password: "newpassword123" },
          as: :json
-    token_after = response.parsed_body["token"] || response.parsed_body.dig("data", "token")
+    token_after = response.parsed_body.dig("data", "token")
     assert token_after.present?
 
     # 1. Token BEFORE must be rejected

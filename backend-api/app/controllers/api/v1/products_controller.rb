@@ -7,7 +7,7 @@ module Api
       allow_unauthenticated_access only: [:index, :show, :autocomplete, :related, :facets]
       # Shown by slug (or id, for old links), so show loads its own record (set_resource).
       load_and_authorize_resource except: [:autocomplete, :show, :related, :facets]
-      before_action :verify_storefront_access_state!, only: [:index, :show, :autocomplete, :related, :facets]
+      before_action :refuse_draft_store, only: [:index, :show, :autocomplete, :related, :facets]
       # Two saves claiming the same SKU at the same moment both pass the model's check; the
       # database's unique index stops the second, which gets the same message as a plain duplicate.
       rescue_from ActiveRecord::RecordNotUnique, with: :render_duplicate_sku
@@ -206,19 +206,6 @@ module Api
         raise error unless error.message.include?("index_product_variants_on_sku")
 
         render_error("common.operation_failed", ["Variants sku has already been taken"], :unprocessable_entity)
-      end
-
-      def verify_storefront_access_state!
-        org = current_store
-        return unless org&.draft?
-
-        is_store_admin = current_user.present? && current_user.store_team_of?(org)
-        unless is_store_admin
-          render json: {
-            success: false,
-            error: "Store is currently in draft mode and not open to the public",
-          }, status: :forbidden
-        end
       end
 
       def model_class

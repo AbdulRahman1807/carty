@@ -7,7 +7,7 @@ class ApplicationController < ActionController::API
   before_action :set_request_context
 
   rescue_from ImageUpload::UnreadableImage do |error|
-    render json: { success: false, error: error.message }, status: :unprocessable_content
+    render_error("common.validation_error", error.message, :unprocessable_content)
   end
 
   # Added to each request's log line (lograge). Only what the request has already worked out: a
@@ -25,14 +25,5 @@ class ApplicationController < ActionController::API
   def set_request_context
     Current.request_ip = request.remote_ip
     Current.request_id = request.request_id
-  end
-
-  def handle_response(success: true, message: nil, error: nil, status: :ok, data: {})
-    response_payload = { success: success }
-    response_payload[:message] = message if message
-    response_payload[:error] = error if error
-    response_payload.merge!(data)
-
-    render json: response_payload, status: status
   end
 end

@@ -19,49 +19,39 @@ module Api
         is_store_admin = current_user.present? && current_user.store_team_of?(org)
         if org.draft? && !is_store_admin
           # Closed to the public: only enough to show a branded "coming soon" page.
-          return render json: {
-            success: false,
-            error: "Store is currently in draft mode and not open to the public",
-            data: {
-              organization: { id: org.id, name: org.name, slug: org.slug, status: org.status },
-              storefront_config: org.coming_soon_storefront_config,
-            },
-          }, status: :forbidden
+          return render_error("storefront.draft", data: {
+            organization: { id: org.id, name: org.name, slug: org.slug, status: org.status },
+            storefront_config: org.coming_soon_storefront_config,
+          })
         end
 
-        render json: {
-          success: true,
-          data: {
-            organization: {
-              id: org.id,
-              name: org.name,
-              slug: org.slug,
-              status: org.status,
-            },
-            storefront_config: org.public_storefront_config,
+        render_success({
+          organization: {
+            id: org.id,
+            name: org.name,
+            slug: org.slug,
+            status: org.status,
           },
-        }, status: :ok
+          storefront_config: org.public_storefront_config,
+        })
       end
 
       # GET /api/v1/admin/storefront/config
       def admin_show
         org = Current.store || Organization.current_store
-        render json: {
-          success: true,
-          data: {
-            organization: {
-              id: org.id,
-              name: org.name,
-              slug: org.slug,
-              status: org.status,
-              is_active: org.is_active,
-            },
-            storefront_config: org.effective_storefront_config,
-            business_settings: org.effective_business_settings,
-            tax_registration: tax_registration_for(org),
-            branding: branding_for(org),
+        render_success({
+          organization: {
+            id: org.id,
+            name: org.name,
+            slug: org.slug,
+            status: org.status,
+            is_active: org.is_active,
           },
-        }, status: :ok
+          storefront_config: org.effective_storefront_config,
+          business_settings: org.effective_business_settings,
+          tax_registration: tax_registration_for(org),
+          branding: branding_for(org),
+        })
       end
 
       # PUT /api/v1/admin/storefront/logo|favicon  (multipart: file)
@@ -80,7 +70,7 @@ module Api
           ActivityEvent.record!(action: "settings.updated", actor: current_user, subject: org, store: org,
                                 changes: { "storefront_config.#{asset}" => { "from" => previous, "to" => upload[:filename] } })
         end
-        render json: { success: true, message: "#{asset.capitalize} updated", data: { branding: branding_for(org.reload) } }, status: :ok
+        render_success({ branding: branding_for(org.reload) }, nil, "#{asset.capitalize} updated")
       end
 
       # DELETE /api/v1/admin/storefront/logo|favicon
@@ -95,7 +85,7 @@ module Api
                                   changes: { "storefront_config.#{params[:asset]}" => { "from" => previous, "to" => nil } })
           end
         end
-        render json: { success: true, message: "#{params[:asset].capitalize} removed", data: { branding: branding_for(org.reload) } }, status: :ok # rubocop:disable Rails/StrongParametersExpect -- a route segment checked above
+        render_success({ branding: branding_for(org.reload) }, nil, "#{params[:asset].capitalize} removed") # rubocop:disable Rails/StrongParametersExpect -- a route segment checked above
       end
 
       # PATCH/PUT /api/v1/admin/storefront/config
@@ -107,10 +97,8 @@ module Api
         # Only the key names are read, to refuse theme changes; nothing here is saved.
         theme_keys = params[:storefront_config].respond_to?(:keys) ? (params[:storefront_config].keys.map(&:to_s) & StoreTheme::KEYS) : [] # rubocop:disable Rails/StrongParametersExpect -- key names only
         if theme_keys.any?
-          return render json: {
-            success: false,
-            error: "The store's theme (#{theme_keys.join(', ')}) is managed by its developer and can't be changed here.",
-          }, status: :unprocessable_content
+          return render_error("common.validation_error",
+                              "The store's theme (#{theme_keys.join(', ')}) is managed by its developer and can't be changed here.")
         end
 
         before = settings_snapshot(org)
@@ -133,10 +121,7 @@ module Api
 
         # Going live has its own endpoints (publish/unpublish), which check the legal disclosures.
         if params.key?(:status)
-          return render json: {
-            success: false,
-            errors: ["The store's status can't be changed here. Use publish or unpublish."],
-          }, status: :unprocessable_content
+          return render_error("common.validation_error", "The store's status can't be changed here. Use publish or unpublish.")
         end
 
         saved = Organization.transaction do
@@ -148,28 +133,21 @@ module Api
         end
 
         if saved
-          render json: {
-            success: true,
-            message: "Storefront configuration updated successfully",
-            data: {
-              organization: {
-                id: org.id,
-                name: org.name,
-                slug: org.slug,
-                status: org.status,
-                is_active: org.is_active,
-              },
-              storefront_config: org.effective_storefront_config,
-              business_settings: org.effective_business_settings,
-              tax_registration: tax_registration_for(org),
-              branding: branding_for(org),
+          render_success({
+            organization: {
+              id: org.id,
+              name: org.name,
+              slug: org.slug,
+              status: org.status,
+              is_active: org.is_active,
             },
-          }, status: :ok
+            storefront_config: org.effective_storefront_config,
+            business_settings: org.effective_business_settings,
+            tax_registration: tax_registration_for(org),
+            branding: branding_for(org),
+          }, nil, "Storefront configuration updated successfully")
         else
-          render json: {
-            success: false,
-            errors: org.errors.full_messages,
-          }, status: :unprocessable_content
+          render_record(org)
         end
       end
 
@@ -179,11 +157,8 @@ module Api
 
         unless org.legal_disclosures_configured?
           missing = org.missing_legal_disclosures
-          return render json: {
-            success: false,
-            error: "Merchant legal disclosures required before publishing storefront. Missing: #{missing.join(', ')}",
-            missing_fields: missing,
-          }, status: :unprocessable_content
+          return render_error("common.validation_error",
+                              "Merchant legal disclosures required before publishing storefront. Missing: #{missing.join(', ')}")
         end
 
         Organization.transaction do
@@ -191,19 +166,15 @@ module Api
           org.publish!
           ActivityEvent.record!(action: "store.published", actor: current_user, subject: org, store: org) unless was_published
         end
-        render json: {
-          success: true,
-          message: "Store '#{org.name}' is now published and live to the public",
-          data: {
-            organization: {
-              id: org.id,
-              name: org.name,
-              slug: org.slug,
-              status: org.status,
-              is_active: org.is_active,
-            },
+        render_success({
+          organization: {
+            id: org.id,
+            name: org.name,
+            slug: org.slug,
+            status: org.status,
+            is_active: org.is_active,
           },
-        }, status: :ok
+        }, nil, "Store '#{org.name}' is now published and live to the public")
       end
 
       # POST /api/v1/admin/storefront/unpublish
@@ -214,19 +185,15 @@ module Api
           org.unpublish!
           ActivityEvent.record!(action: "store.unpublished", actor: current_user, subject: org, store: org) unless was_draft
         end
-        render json: {
-          success: true,
-          message: "Store '#{org.name}' has been unpublished and returned to draft mode",
-          data: {
-            organization: {
-              id: org.id,
-              name: org.name,
-              slug: org.slug,
-              status: org.status,
-              is_active: org.is_active,
-            },
+        render_success({
+          organization: {
+            id: org.id,
+            name: org.name,
+            slug: org.slug,
+            status: org.status,
+            is_active: org.is_active,
           },
-        }, status: :ok
+        }, nil, "Store '#{org.name}' has been unpublished and returned to draft mode")
       end
 
       private
@@ -245,7 +212,7 @@ module Api
       end
 
       def branding_error(message)
-        render json: { success: false, error: message }, status: :unprocessable_content
+        render_error("common.validation_error", message)
       end
 
       # What the activity log compares before and after a settings change: the values the store
@@ -265,16 +232,13 @@ module Api
       def authorize_store_owner!
         # Settings, legal details and going live are the owner's decisions.
         unless store_owner?
-          render json: { success: false, error: "Forbidden: only the store owner can configure this store" }, status: :forbidden
+          render_error("common.forbidden", "Forbidden: only the store owner can configure this store")
           return
         end
 
         # Privileged actions (publishing and unpublishing live store) require verified email ownership
         if action_name.in?(%w[publish unpublish]) && !current_user.email_verified?
-          render json: {
-            success: false,
-            error: "Email verification required before publishing this storefront",
-          }, status: :forbidden
+          render_error("common.forbidden", "Email verification required before publishing this storefront")
           nil
         end
       end

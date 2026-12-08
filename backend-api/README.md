@@ -18,6 +18,18 @@ The Rails 8 API behind the Carty storefront and admin. Setup, local development,
 | `script/` | Backup, restore and offsite scripts (see [DISASTER_RECOVERY_RUNBOOK.md](../DISASTER_RECOVERY_RUNBOOK.md)) |
 | `test/` | Minitest suite |
 
+## Responses
+
+Every controller answers through `ResponseRenderingConcern` (included in `ApplicationController`), so every endpoint has the same envelope:
+
+| Helper | Body |
+|--------|------|
+| `render_success(data, key, message, status)` | `{ success: true, message, data }` |
+| `render_error(key, message, status, data:)` | `{ success: false, error, data }` (`data` only when the client needs more than the message) |
+| `render_record(record)` | a record just saved or looked up: 404 when nil, 422 with the validation errors, else `render_success` |
+
+Message and status come from `responses.<key>` in `config/locales/en.yml` and can be given per call; a key that doesn't exist raises. Sign-in, sign-up and token refresh return `data: { token, user }`. Two endpoints keep a body their caller dictates, and say so in a comment: the Razorpay webhook (bare `{ status }` / `{ error }`) and the health probe.
+
 ## Commands
 
 Run them in the `backend` container, from the repository root:

@@ -16,7 +16,11 @@ module Api
           importer = ProductCsv::Importer.new(store: current_store, actor: current_user, file: file)
           result = preview? ? importer.preview : importer.import!
           # A preview that finds errors still succeeded; an import that finds them saved nothing.
-          render json: { success: result.ok? || preview?, data: result.as_json }, status: result.ok? || preview? ? :ok : :unprocessable_content
+          if result.ok? || preview?
+            render_success(result.as_json)
+          else
+            render_error("common.validation_error", "The file has errors; nothing was imported.", data: result.as_json)
+          end
         end
 
         private

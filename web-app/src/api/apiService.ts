@@ -118,10 +118,12 @@ const NO_REFRESH_URLS = ['/login', '/signup', '/refresh', '/logout'];
 
 type RetryableRequest = InternalAxiosRequestConfig & { _retried?: boolean };
 
-// The API's body: { success, token, user }.
+// The API's body: { success, message, data: { token, user } }.
 interface RefreshResponse {
-    token?: string;
-    user?: { role: UserRole };
+    data?: {
+        token?: string;
+        user?: { role: UserRole };
+    };
 }
 
 // Parallel 401s share one refresh: each rotation retires the previous token.
@@ -131,9 +133,9 @@ const refreshSession = (): Promise<boolean> => {
     refreshPromise ??= (async () => {
         try {
             const response = await apiClient.post<RefreshResponse>('/refresh');
-            const token = response.data?.token;
-            if (!token) return false;
-            await TokenManager.setToken(token, isStoreTeam(response.data.user));
+            const session = response.data?.data;
+            if (!session?.token) return false;
+            await TokenManager.setToken(session.token, isStoreTeam(session.user));
             return true;
         } catch {
             return false;

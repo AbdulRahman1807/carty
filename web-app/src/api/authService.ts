@@ -7,10 +7,7 @@ import { apiErrorMessage } from '../utils/apiError';
 /** POST /login and /signup: a session token and the user it belongs to, or why not. */
 interface SessionResponse {
     token?: string;
-    role?: UserRole;
     user?: { role: UserRole };
-    error?: string;
-    errors?: string[];
 }
 
 /** GET /me: the signed-in user's account. */
@@ -83,7 +80,7 @@ export const authService = {
 
             return {
                 success: false,
-                message: response.data?.error || response.data?.errors?.join(', ') || 'Invalid credentials',
+                message: 'Invalid credentials',
             };
         } catch (error: unknown) {
             return {
@@ -137,13 +134,13 @@ export const authService = {
                     message: 'Registration successful',
                     token: response.data.token,
                     user: userResult.user,
-                    role: response.data.role || 'customer'
+                    role: response.data.user?.role || 'customer'
                 };
             }
 
             return {
                 success: false,
-                message: response.data?.errors?.join(', ') || response.data?.error || 'Registration failed',
+                message: 'Registration failed',
             };
         } catch (error: unknown) {
             return {

@@ -275,6 +275,9 @@ module Api
       # Webhook events are processed atomically: Event claim + Lock Order + Lock Payment + State Transition
       # are encapsulated inside a single database transaction. On unexpected failure, the entire
       # transaction rolls back so Razorpay retry can succeed.
+      #
+      # Answers with bare `{ status: }` / `{ error: }` bodies, not the render_success envelope:
+      # Razorpay only reads the HTTP status, and the bodies are what the webhook logs and tests match.
       def webhook
         raw_body = request.raw_post
         signature = request.headers["X-Razorpay-Signature"]
