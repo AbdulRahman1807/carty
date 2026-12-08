@@ -416,7 +416,6 @@ class AiEnabledTest < ActionDispatch::IntegrationTest
       assert_response :service_unavailable
       json = JSON.parse(response.body)
       assert_equal false, json["success"]
-      assert_equal "ai_disabled", json["code"]
       assert_match(/AI Shopping Assistant is currently disabled/i, json["error"])
     end
   end

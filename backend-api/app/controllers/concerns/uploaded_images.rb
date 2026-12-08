@@ -36,6 +36,6 @@ module UploadedImages
   end
 
   def render_image_error(message)
-    render json: { success: false, error: message }, status: :unprocessable_content
+    render_error("common.validation_error", message, :unprocessable_content)
   end
 end

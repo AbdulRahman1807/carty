@@ -20,15 +20,16 @@ module Api
         assert_response :created
         json = response.parsed_body
         assert_equal true, json["success"]
-        assert_equal "customer", json["role"]
-        assert json["token"].present?
-        decoded = JsonWebToken.decode(json["token"])
+        assert_equal "User registered successfully", json["message"]
+        assert_equal "customer", json.dig("data", "user", "role")
+        assert json.dig("data", "token").present?
+        decoded = JsonWebToken.decode(json.dig("data", "token"))
         assert_not_nil decoded
         assert decoded[:auth_time].present?
         assert_operator decoded[:auth_time], :<=, Time.current.to_i
         assert_operator decoded[:auth_time], :>, 1.minute.ago.to_i
 
-        created_user = User.find_by(email_address: json["email"])
+        created_user = User.find_by(email_address: json.dig("data", "user", "email"))
         assert_equal "customer", created_user.role
       end
 
@@ -49,7 +50,7 @@ module Api
 
         assert_response :created
         json = response.parsed_body
-        assert_equal "customer", json["role"], "Response must report customer role, never owner"
+        assert_equal "customer", json.dig("data", "user", "role"), "Response must report customer role, never owner"
 
         created_user = User.find_by(email_address: email)
         assert_equal "customer", created_user.role, "Database role must be customer, never owner"
@@ -106,7 +107,8 @@ module Api
 
         assert_response :unprocessable_entity
         json = response.parsed_body
-        assert json["errors"].present?
+        assert_equal false, json["success"]
+        assert json["error"].present?
       end
     end
   end

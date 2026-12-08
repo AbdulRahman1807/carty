@@ -34,7 +34,7 @@ export async function placeOrder(page: Page, { pay = 'on delivery' }: { pay?: 'o
 export async function deliverOrder(request: APIRequestContext, orderNumber: string) {
   const login = await request.post('/api/v1/login', { data: { identifier: OWNER.email, password: OWNER.password } });
   expect(login.ok()).toBe(true);
-  const headers = { Authorization: `Bearer ${(await login.json()).token}` };
+  const headers = { Authorization: `Bearer ${(await login.json()).data.token}` };
 
   // The fulfilment endpoints take the order's id, the confirmation page shows its number.
   const found = await request.get(`/api/v1/orders/${orderNumber}`, { headers });

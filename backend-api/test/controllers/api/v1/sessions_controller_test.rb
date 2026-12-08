@@ -16,7 +16,7 @@ module Api
 
         assert_response :success
         json_response = response.parsed_body
-        assert json_response["data"].present? || json_response["token"].present? || json_response["access_token"].present?
+        assert json_response.dig("data", "token").present?
       end
 
       test "login with invalid password returns unauthorized" do
@@ -41,7 +41,7 @@ module Api
         assert_response :success
         json = response.parsed_body
         assert_equal true, json["success"]
-        new_token = json.dig("data", "token") || json["token"]
+        new_token = json.dig("data", "token")
         assert new_token.present?
 
         # Verify new token is valid and not expired
@@ -134,7 +134,7 @@ module Api
         assert_response :success
         json = response.parsed_body
         assert_equal true, json["success"]
-        new_token = json.dig("data", "token") || json["token"]
+        new_token = json.dig("data", "token")
         assert new_token.present?
 
         decoded = JsonWebToken.decode(new_token)
@@ -209,7 +209,7 @@ module Api
         assert_response :success
         json = response.parsed_body
         assert_equal true, json["success"]
-        new_token = json.dig("data", "token") || json["token"]
+        new_token = json.dig("data", "token")
 
         decoded = JsonWebToken.decode(new_token)
         assert_not_nil decoded
@@ -224,7 +224,7 @@ module Api
 
         assert_response :success
         json = response.parsed_body
-        token = json.dig("data", "token") || json["token"] || json["access_token"]
+        token = json.dig("data", "token")
         assert token.present?
 
         decoded = JsonWebToken.decode(token)
@@ -269,9 +269,9 @@ module Api
 
       test "login creates a session and logging out one device leaves other sessions active" do
         post api_v1_login_url, params: { email_address: @user.email_address, password: "password123" }, as: :json
-        token_a = response.parsed_body["token"]
+        token_a = response.parsed_body.dig("data", "token")
         post api_v1_login_url, params: { email_address: @user.email_address, password: "password123" }, as: :json
-        token_b = response.parsed_body["token"]
+        token_b = response.parsed_body.dig("data", "token")
         assert JsonWebToken.decode(token_a)[:jti].present?
 
         delete api_v1_logout_url, headers: { "Authorization" => "Bearer #{token_a}" }, as: :json
@@ -299,7 +299,7 @@ module Api
       # -------------------------------------------------------------
       def refresh_with(token)
         post api_v1_refresh_url, headers: { "Authorization" => "Bearer #{token}" }, as: :json
-        response.parsed_body["token"]
+        response.parsed_body.dig("data", "token")
       end
 
       test "refresh rotates the token; the refreshed token stops working after the grace window" do

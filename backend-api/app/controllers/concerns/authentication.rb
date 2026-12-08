@@ -107,6 +107,21 @@ module Authentication
     token
   end
 
+  # What a sign-in, sign-up or token refresh returns: the access token and who it belongs to.
+  def session_payload(user, token)
+    {
+      token: token,
+      user: {
+        id: user.id,
+        email: user.email_address,
+        name: user.name,
+        phone_number: user.phone_number,
+        role: user.role,
+        email_verified: user.email_verified?,
+      },
+    }
+  end
+
   def current_store
     Current.store ||= Organization.current_store
   end
@@ -114,7 +129,7 @@ module Authentication
 
   # ---- Errors ----
 
-  def render_unauthorized
-    render json: { error: "Authentication required" }, status: :unauthorized
+  def render_unauthorized(message = "Authentication required")
+    render_error("common.unauthorized", message)
   end
 end

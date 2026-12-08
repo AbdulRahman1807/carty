@@ -14,6 +14,14 @@ module StoreTeamAccess
     current_user.present? && current_user.store_team_of?(current_store)
   end
 
+  # Before-action for the public storefront endpoints: a store that isn't published is open to
+  # its own team only.
+  def refuse_draft_store
+    return unless current_store&.draft? && !store_team_member?
+
+    render_error("storefront.draft")
+  end
+
   def store_owner?
     current_user.present? && current_user.owner_of?(current_store)
   end
@@ -21,12 +29,12 @@ module StoreTeamAccess
   def require_store_team!
     return if store_team_member?
 
-    render json: { success: false, error: "Forbidden: store team access required" }, status: :forbidden
+    render_error("common.forbidden", "Forbidden: store team access required")
   end
 
   def require_owner!
     return if store_owner?
 
-    render json: { success: false, error: "Forbidden: only the store owner can do this" }, status: :forbidden
+    render_error("common.forbidden", "Forbidden: only the store owner can do this")
   end
 end

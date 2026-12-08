@@ -4,7 +4,7 @@ module Authorization
 
   included do
     rescue_from CanCan::AccessDenied do |_exception|
-      render json: { error: "Forbidden" }, status: :forbidden
+      render_error("common.forbidden")
     end
   end
 end

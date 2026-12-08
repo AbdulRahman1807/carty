@@ -67,9 +67,9 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
 
     assert_response :created
     json = response.parsed_body
-    assert json["token"].present?
-    assert_equal new_email, json["user"]["email"]
-    assert_equal "customer", json["user"]["role"]
+    assert json.dig("data", "token").present?
+    assert_equal new_email, json.dig("data", "user", "email")
+    assert_equal "customer", json.dig("data", "user", "role")
 
     # Login without tenant header
     post "/api/v1/login",
@@ -78,8 +78,8 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
 
     assert_response :ok
     login_json = response.parsed_body
-    assert login_json["token"].present?
-    assert_equal new_email, login_json["user"]["email"]
+    assert login_json.dig("data", "token").present?
+    assert_equal new_email, login_json.dig("data", "user", "email")
   end
 
   test "administrator login and authorization succeed without tenant headers" do
@@ -89,7 +89,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
 
     assert_response :ok
     json = response.parsed_body
-    assert_equal "owner", json["user"]["role"]
+    assert_equal "owner", json.dig("data", "user", "role")
 
     # Access admin endpoint
     get "/api/v1/admin/storefront/config", headers: token_headers_for(@admin)
@@ -474,7 +474,7 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
     post "/api/v1/admin/storefront/publish", headers: token_headers_for(unverified_admin)
     assert_response :unprocessable_entity
     assert_match(/merchant legal disclosures required/i, response.parsed_body["error"])
-    assert_includes response.parsed_body["missing_fields"], "registered_address"
+    assert_includes response.parsed_body["error"], "registered_address"
 
     # 5. Configuring statutory legal details allows successful publication
     patch "/api/v1/admin/storefront/config",

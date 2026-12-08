@@ -70,6 +70,10 @@ en:
       rate_limit:
         message: "Too many requests. Please try again later."
         status: :too_many_requests
+    storefront:
+      draft:
+        message: "Store is currently in draft mode and not open to the public"
+        status: :forbidden
     payments:
       order_created:
         message: "Payment order created successfully"

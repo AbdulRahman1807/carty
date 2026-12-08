@@ -253,7 +253,7 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     json = response.parsed_body
-    assert_match(/shipping_flat_rate must be a non-negative amount/i, json["errors"].join)
-    assert_match(/return_window_days must be a whole number between 0 and 90/i, json["errors"].join)
+    assert_match(/shipping_flat_rate must be a non-negative amount/i, json["error"])
+    assert_match(/return_window_days must be a whole number between 0 and 90/i, json["error"])
   end
 end

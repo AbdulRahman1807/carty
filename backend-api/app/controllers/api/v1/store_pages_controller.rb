@@ -14,14 +14,6 @@ module Api
         faq = pages["faq"]
         render_success({ about: (about.body if about&.content?), faq: faq&.content? ? faq.entries : [] })
       end
-
-      private
-
-      def refuse_draft_store
-        return unless current_store.draft? && !store_team_member?
-
-        render json: { success: false, error: "Store is currently in draft mode and not open to the public" }, status: :forbidden
-      end
     end
   end
 end
