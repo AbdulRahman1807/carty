@@ -6,7 +6,6 @@ module Api
       # Homepage hero banners, managed by the store team (Admin › Online store › Banners).
       # Created and updated as multipart forms because they carry images.
       class BannersController < ApplicationController
-        include ResponseRenderingConcern
         include UploadedImages
 
         AUDITED = %w[title subtitle button_label link_url starts_at ends_at is_active].freeze
@@ -103,7 +102,7 @@ module Api
           if saved
             render_success(BannerBlueprint.render_as_hash(banner.reload, view: :admin), status == :created ? "common.created" : "common.updated", nil, status)
           else
-            handle_response(banner)
+            render_record(banner)
           end
         end
 

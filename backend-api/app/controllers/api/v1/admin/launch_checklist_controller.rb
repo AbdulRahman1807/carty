@@ -6,7 +6,6 @@ module Api
       # GET /api/v1/admin/launch_checklist: what the store still needs before taking real orders.
       class LaunchChecklistController < ApplicationController
         include Authorization
-        include ResponseRenderingConcern
 
         before_action :require_owner!
 

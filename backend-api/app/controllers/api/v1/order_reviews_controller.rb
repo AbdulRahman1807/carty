@@ -9,8 +9,6 @@ module Api
     # The token only allows reviewing this order's products and reading, editing or withdrawing
     # those reviews. It doesn't open the order. The rules are ReviewEligibilityService.check_order's.
     class OrderReviewsController < ApplicationController
-      include ResponseRenderingConcern
-
       allow_unauthenticated_access
       before_action :set_order
 
@@ -50,7 +48,7 @@ module Api
         if review.save
           render_success(ReviewBlueprint.render_as_json(review), "reviews.created", nil, :created)
         else
-          handle_response(review)
+          render_record(review)
         end
       rescue ActiveRecord::RecordNotUnique
         render_error("reviews.already_reviewed", ReviewEligibilityService::MESSAGES.fetch(:already_reviewed), :unprocessable_entity)
@@ -65,7 +63,7 @@ module Api
         if review.save
           render_success(ReviewBlueprint.render_as_json(review), "reviews.updated")
         else
-          handle_response(review)
+          render_record(review)
         end
       end
 

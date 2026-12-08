@@ -5,8 +5,6 @@ module Api
     module Admin
       # A customer's saved delivery addresses, for the store team creating an order for them.
       class CustomerAddressesController < ApplicationController
-        include ResponseRenderingConcern
-
         before_action :require_store_team!
 
         # GET /api/v1/admin/customers/:customer_id/addresses

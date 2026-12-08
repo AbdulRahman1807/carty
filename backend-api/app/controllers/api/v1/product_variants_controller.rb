@@ -2,7 +2,6 @@ module Api
   module V1
     class ProductVariantsController < ApplicationController
       include Authorization
-      include ResponseRenderingConcern
 
       before_action :set_product
       before_action :set_variant, only: [:show, :update, :destroy]
@@ -24,7 +23,7 @@ module Api
         if variant.save
           render_success(variant, "common.created", nil, :created)
         else
-          handle_response(variant)
+          render_record(variant)
         end
       end
 
@@ -32,7 +31,7 @@ module Api
         if @variant.update(variant_params)
           render_success(@variant, "common.updated")
         else
-          handle_response(@variant)
+          render_record(@variant)
         end
       end
 

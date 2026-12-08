@@ -5,8 +5,6 @@ module Api
     module Admin
       # The store team (owners and staff), managed by owners. See TeamMembershipService.
       class TeamMembersController < ApplicationController
-        include ResponseRenderingConcern
-
         before_action :require_owner!
         before_action :set_member, only: [:update, :destroy, :resend_invitation]
 

@@ -6,8 +6,6 @@ module Api
       # The store's About and FAQ pages (Admin › Online store › Pages), for owners and staff. Saving
       # replaces both pages with what was sent; an empty page is the same as no page.
       class StorePagesController < ApplicationController
-        include ResponseRenderingConcern
-
         before_action :require_store_team!
 
         # GET /api/v1/admin/store_pages

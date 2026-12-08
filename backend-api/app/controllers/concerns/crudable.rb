@@ -2,7 +2,6 @@ module Crudable
   extend ActiveSupport::Concern
 
   included do
-    include ResponseRenderingConcern
     before_action :set_resource, only: [:show, :update, :destroy]
   end
 
@@ -36,7 +35,7 @@ module Crudable
         :created
       )
     else
-      handle_response(record)
+      render_record(record)
     end
   end
 
@@ -48,7 +47,7 @@ module Crudable
         update_response_key
       )
     else
-      handle_response(@resource)
+      render_record(@resource)
     end
   end
 

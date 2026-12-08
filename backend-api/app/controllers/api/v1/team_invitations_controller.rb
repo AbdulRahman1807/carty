@@ -5,8 +5,6 @@ module Api
     # The link in a team invitation email (TeamMailer#invitation): shows who the invitation is
     # for, then lets the invited person choose their password. See TeamMembershipService.
     class TeamInvitationsController < ApplicationController
-      include ResponseRenderingConcern
-
       allow_unauthenticated_access
 
       INVALID_LINK = "This invitation link is invalid or has expired. Ask the store owner to send a new one."

@@ -9,7 +9,6 @@ module Api
       # redirect customer payments to another Razorpay account. Never returns any secret.
       class PaymentStatusController < ApplicationController
         include Authorization
-        include ResponseRenderingConcern
 
         before_action :require_owner!
 

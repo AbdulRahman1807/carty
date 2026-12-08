@@ -12,8 +12,6 @@ module Api
       # - cash on delivery, if the store offers it: the order is confirmed at once and the
       #   customer gets the usual confirmation email.
       class OrdersController < ApplicationController
-        include ResponseRenderingConcern
-
         before_action :require_store_team!
 
         # POST /api/v1/admin/orders
@@ -43,7 +41,7 @@ module Api
             placed_by_store_team: true,
             actor: current_user
           )
-          return handle_response(order, nil, nil, placement.status) unless placement.placed?
+          return render_record(order, nil, nil, placement.status) unless placement.placed?
 
           ActivityEvent.record!(
             action: "order.created_for_customer", actor: current_user, subject: order, store: store,

@@ -5,8 +5,6 @@ module Api
     # A signed-in customer's "tell me when it's back" requests for sold-out sizes. Asking twice
     # leaves one open alert.
     class StockAlertsController < ApplicationController
-      include ResponseRenderingConcern
-
       # GET /api/v1/stock_alerts?product_id=: the sizes of a product the customer is following.
       def index
         alerts = current_user.stock_alerts.open
@@ -27,7 +25,7 @@ module Api
         rescue ActiveRecord::RecordNotUnique
           current_user.stock_alerts.open.find_by!(product_variant: variant) # a parallel request opened it
         end
-        return handle_response(alert) unless alert.persisted?
+        return render_record(alert) unless alert.persisted?
 
         render_success(serialize(alert), nil, "We'll email you when it's back", :created)
       end

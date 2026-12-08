@@ -5,7 +5,6 @@ module Api
   module V1
     class AddressesController < ApplicationController
       include Authorization
-      include ResponseRenderingConcern
 
       before_action :set_address, only: [:show, :update, :destroy, :set_default]
 

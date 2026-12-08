@@ -6,7 +6,6 @@ module Api
     class OrderReturnsController < ApplicationController
       include Paginatable
       include Authorization
-      include ResponseRenderingConcern
 
       before_action :set_order_return, only: [:show, :approve, :reject, :receive]
 

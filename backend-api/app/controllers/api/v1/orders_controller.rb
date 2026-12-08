@@ -4,7 +4,6 @@ module Api
     class OrdersController < ApplicationController
       include Paginatable
       include Authorization
-      include ResponseRenderingConcern
 
       allow_unauthenticated_access only: [:create, :preview, :show, :timeline, :cancel, :invoice, :credit_note, :lookup]
       load_and_authorize_resource
@@ -160,12 +159,12 @@ module Api
 
         unless @order.user && @order.organization
           @order.errors.add(:base, "Unable to determine order owner")
-          return handle_response(@order)
+          return render_record(@order)
         end
 
         if @order.organization.draft?
           @order.errors.add(:base, "This store is currently in draft mode and not accepting orders")
-          return handle_response(@order)
+          return render_record(@order)
         end
 
         shipping_addr = nil
@@ -185,7 +184,7 @@ module Api
           require_contact_email: current_user.nil?,
           actor: current_user
         )
-        return handle_response(@order, nil, nil, placement.status) unless placement.placed?
+        return render_record(@order, nil, nil, placement.status) unless placement.placed?
 
         # The cart is NOT cleared here for an online order: payment may still fail or be
         # abandoned. Purchased items leave the cart when the payment is confirmed

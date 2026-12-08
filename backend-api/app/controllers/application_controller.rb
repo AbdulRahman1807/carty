@@ -2,6 +2,7 @@ class ApplicationController < ActionController::API
   include ActionController::Cookies
   include Authentication
   include StoreTeamAccess
+  include ResponseRenderingConcern
 
   before_action :set_request_context
 

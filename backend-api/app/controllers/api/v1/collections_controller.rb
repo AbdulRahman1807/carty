@@ -4,7 +4,6 @@ module Api
   module V1
     # Collections as shoppers see them: active ones only, with their active products.
     class CollectionsController < ApplicationController
-      include ResponseRenderingConcern
       include Paginatable
 
       allow_unauthenticated_access

@@ -4,8 +4,6 @@
 module Api
   module V1
     class EmailVerificationsController < ApplicationController
-      include ResponseRenderingConcern
-
       allow_unauthenticated_access only: [:verify, :resend]
 
       # POST /api/v1/email_verification/verify

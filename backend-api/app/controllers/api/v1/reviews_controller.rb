@@ -6,7 +6,6 @@ module Api
     class ReviewsController < ApplicationController
       include Paginatable
       include Authorization
-      include ResponseRenderingConcern
 
       allow_unauthenticated_access only: [:index, :eligibility]
       # Why a customer can't review (ReviewEligibilityService) and the status code that goes with it.
@@ -129,7 +128,7 @@ module Api
             :created
           )
         else
-          handle_response(@review)
+          render_record(@review)
         end
       end
 
@@ -148,7 +147,7 @@ module Api
         if @review.save
           render_success(ReviewBlueprint.render_as_json(@review), "reviews.updated")
         else
-          handle_response(@review)
+          render_record(@review)
         end
       end
 
@@ -190,7 +189,7 @@ module Api
         if saved
           render_success(ReviewBlueprint.render_as_json(review, view: :admin), "reviews.moderated")
         else
-          handle_response(review)
+          render_record(review)
         end
       end
 
@@ -211,7 +210,7 @@ module Api
         if report.save
           render_success({ reported: true }, "reviews.reported", nil, :created)
         else
-          handle_response(report)
+          render_record(report)
         end
       end
 
@@ -235,7 +234,7 @@ module Api
         if saved
           render_success(ReviewBlueprint.render_as_json(review, view: :admin), "reviews.replied")
         else
-          handle_response(review)
+          render_record(review)
         end
       end
 

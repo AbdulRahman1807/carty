@@ -5,8 +5,6 @@ module Api
     module Admin
       # The announcement bar above the store header (Admin › Online store › Announcements).
       class AnnouncementsController < ApplicationController
-        include ResponseRenderingConcern
-
         AUDITED = %w[message link_label link_url starts_at ends_at is_active].freeze
 
         before_action :require_store_team!
@@ -69,7 +67,7 @@ module Api
           if saved
             render_success(AnnouncementBlueprint.render_as_hash(announcement, view: :admin), status == :created ? "common.created" : "common.updated", nil, status)
           else
-            handle_response(announcement)
+            render_record(announcement)
           end
         end
 

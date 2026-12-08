@@ -123,7 +123,7 @@ module Api
             :created
           )
         else
-          handle_response(product)
+          render_record(product)
         end
       end
 
