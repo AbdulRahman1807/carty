@@ -187,6 +187,16 @@ jobs:
           ruby -c backend-api/script/backup_crypto.rb
           bash -n backend-api/script/db_backup_restore.sh
 
+      # The production stack must parse with only its required settings, and what an operator writes
+      # in `.env` must reach both the API and the job worker (STORE_NAME stands in for any setting
+      # the compose file does not list).
+      - name: Validate the production compose file
+        run: |
+          printf 'DATABASE_PASSWORD=ci\nAPP_HOST=shop.example.com\nTYPESENSE_API_KEY=ci\nSTORE_NAME=ci-check\n' > .env
+          docker compose -f docker-compose.prod.yml config --quiet
+          test "$(docker compose -f docker-compose.prod.yml config 2>/dev/null | grep -c 'STORE_NAME: ci-check')" -eq 2
+          rm .env
+
   security-audit:
     name: Security Quality Gates (Brakeman & RuboCop)
     runs-on: ubuntu-24.04

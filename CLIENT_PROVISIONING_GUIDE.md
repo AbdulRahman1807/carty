@@ -85,17 +85,14 @@ AI_ENABLED=false
 # When AI_ENABLED=true, the answer model needs credentials:
 # LLM_PROVIDER=openai
 # LLM_API_KEY=sk-live-xxxxxxxxxxxxxx
-# Product search embeddings can run inside the app with the open-source multilingual-e5-small
-# model: no key and no per-request cost. The app's own default is local, but docker-compose.prod.yml
-# passes openai unless you set both of these, so set them explicitly:
-# EMBEDDING_PROVIDER=local
-# EMBEDDING_MODEL=intfloat/multilingual-e5-small
-# The model (~470 MB) downloads from Hugging Face on first use into the embedding_models_prod
-# volume. After the first deploy, embed the catalogue once:
+# Product search embeddings run inside the app (EMBEDDING_PROVIDER=local, the default) with the
+# open-source multilingual-e5-small model: no key and no per-request cost. The model (~470 MB)
+# downloads from Hugging Face on first use into the embedding_models_prod volume. After the first
+# deploy, embed the catalogue once:
 #   docker compose -f docker-compose.prod.yml exec backend bin/rails ai:embeddings:backfill ALL=true
 ```
 
-`docker-compose.prod.yml` passes only the variables listed under `x-backend-environment` to the `backend` and `worker` containers. Anything else you set in `.env`, such as `BACKUP_NOTIFICATION_WEBHOOK`, `ACTIVE_STORAGE_BUCKET` or the `AWS_*` keys, must be added to that list to reach them. `backend-api/.env.example` documents every variable.
+`docker-compose.prod.yml` loads the whole `.env` into the `backend` and `worker` containers, so every setting the app reads works from there: the `STORE_NAME` above, the `RATE_LIMIT_*` throttles, `ACTIVE_STORAGE_BUCKET` and the `AWS_*` keys, `BACKUP_NOTIFICATION_WEBHOOK`. `backend-api/.env.example` documents them all. The `storefront` and `frontend` containers get only what the compose file gives them.
 
 ### Step 3: Launch Containers & Initialize Database
 Start the dedicated Docker Compose stack:
