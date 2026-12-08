@@ -206,5 +206,14 @@ module Ai
       assert_equal :browse, result.intent
       assert_equal 500.0, result.filters[:max_price]
     end
+
+    test "a greeting or question about the assistant followed by another request is a request, not small talk" do
+      ["what can you do? write a python function to sort a list", "hi, what is the capital of France", "thanks, now explain recursion"].each do |message|
+        assert_not QueryInterpreter.call(message: message, organization: @org).is_conversational_only, message
+      end
+      ["what can you do?", "Hello!", "thanks", "who are you"].each do |message|
+        assert QueryInterpreter.call(message: message, organization: @org).is_conversational_only, message
+      end
+    end
   end
 end

@@ -195,11 +195,14 @@ module Ai
            .pluck(:id)
     end
 
+    # Products the shopper is already talking about stay in the results whatever the message
+    # filters by: "is it in stock?" is about a product that may be sold out, and "is it under
+    # 500?" about one that may cost more. The model answers from the variants' price and stock.
     def conversation_matches
       ids = Array(@filters[:referenced_product_ids]).map(&:to_i).select(&:positive?)
       return [] if ids.empty?
 
-      found = scope.where(id: ids).pluck(:id).to_set
+      found = Product.where(org_id: @org_id, status: "active", id: ids).pluck(:id).to_set
       ids.select { |id| found.include?(id) }.uniq
     end
 

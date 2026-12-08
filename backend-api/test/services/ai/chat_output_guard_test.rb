@@ -4,9 +4,9 @@ require "test_helper"
 
 module Ai
   class ChatOutputGuardTest < ActiveSupport::TestCase
-    def guard(reply, retrieved_ids: [1, 2, 3])
+    def guard(reply, retrieved_ids: [1, 2, 3], conversational: false, referenced_ids: [])
       content = reply.is_a?(String) ? reply : reply.to_json
-      ChatOutputGuard.call(content: content, retrieved_ids: retrieved_ids)
+      ChatOutputGuard.call(content: content, retrieved_ids: retrieved_ids, conversational: conversational, referenced_ids: referenced_ids)
     end
 
     test "passes a grounded recommendation through, keeping only retrieved products" do
@@ -46,15 +46,39 @@ module Ai
       assert_empty result.recommended_ids
     end
 
-    test "small talk keeps a short model reply and replaces a long or code-bearing one" do
-      short = guard({ "intent" => "smalltalk", "message" => "Hello! What are you shopping for?" })
+    test "on a greeting or recap the model's short reply is kept, and a long or code-bearing one replaced" do
+      short = guard({ "intent" => "smalltalk", "message" => "Hello! What are you shopping for?" }, conversational: true)
       assert_equal "Hello! What are you shopping for?", short.message
 
-      long = guard({ "intent" => "smalltalk", "message" => "word " * 100 })
+      long = guard({ "intent" => "smalltalk", "message" => "word " * 100 }, conversational: true)
       assert_equal ChatOutputGuard::GREETING, long.message
 
-      code = guard({ "intent" => "smalltalk", "message" => "```puts 1```" })
+      code = guard({ "intent" => "smalltalk", "message" => "```puts 1```" }, conversational: true)
       assert_equal ChatOutputGuard::GREETING, code.message
+    end
+
+    test "on a search turn, calling a general-knowledge answer small talk does not get it through" do
+      answer = "C is a general-purpose programming language created in 1972 by Dennis Ritchie."
+      result = guard({ "intent" => "smalltalk", "message" => answer })
+
+      assert_equal ChatOutputGuard::GREETING, result.message
+    end
+
+    test "when the model recommends nothing on a follow-up about shown products, those products are the grounding" do
+      reply = { "intent" => "product_search", "message" => "No, it is sold out in every size.", "recommended_product_ids" => [] }
+
+      result = guard(reply, referenced_ids: [2, 99])
+
+      assert_equal "No, it is sold out in every size.", result.message
+      assert_equal [2], result.recommended_ids, "only a referenced product that was retrieved"
+    end
+
+    test "referenced products do not rescue an off-topic or order reply" do
+      %w[off_topic order_support].each do |intent|
+        result = guard({ "intent" => intent, "message" => "x" }, referenced_ids: [2])
+
+        assert_empty result.recommended_ids, intent
+      end
     end
 
     test "a recommendation message that holds code is replaced, and the products are kept" do
