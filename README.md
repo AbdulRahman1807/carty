@@ -96,6 +96,10 @@ Carty is a single-store ecommerce platform for Indian retailers, built with Rail
 │   ├── src/root.tsx               Document shell, providers, store settings loader
 │   ├── src/routes.ts              Route table: storefront, browser-only pages, admin
 │   ├── src/routes/                Route modules: loaders, metadata, redirects
+│   ├── src/pages/Checkout.tsx     Checkout page: picks the step and wires the three hooks below to the screens
+│   ├── src/lib/checkout.ts        Checkout rules with no React in them: form fill, validation, API payloads, quote and payment outcomes
+│   ├── src/hooks/                 Data hooks; the checkout's state is useShippingForm (address and form), useOrderQuote (server price, coupon, payment method) and usePlaceOrder (order and Razorpay)
+│   ├── src/components/checkout/   Checkout screens: shipping step, review step, order summary
 │   ├── tests/                     Unit tests (Node.js test runner)
 │   ├── e2e/                       Browser tests (Playwright)
 │   ├── Dockerfile.dev
