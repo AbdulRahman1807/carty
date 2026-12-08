@@ -48,11 +48,15 @@ module Ai
     # conversational: the interpreter judged the message to be small talk, not a search.
     # referenced_ids: the products a follow-up ("is it in stock?") is about.
     # products and price_limits: what ClaimCheck compares the message with.
-    def self.call(content:, retrieved_ids:, conversational: false, referenced_ids: [], products: [], price_limits: [])
-      new(content, retrieved_ids, conversational, referenced_ids, products, price_limits).call
+    # order_question: the shopper's words are about orders, shipping or returns, so a model that
+    # labelled them off topic still gets the pointer to the store, not the refusal.
+    def self.call(content:, retrieved_ids:, conversational: false, referenced_ids: [], products: [], price_limits: [],
+                  order_question: false)
+      new(content, retrieved_ids, conversational, referenced_ids, products, price_limits, order_question).call
     end
 
-    def initialize(content, retrieved_ids, conversational, referenced_ids, products, price_limits)
+    def initialize(content, retrieved_ids, conversational, referenced_ids, products, price_limits, order_question = false)
+      @order_question = order_question
       @content = content.to_s
       @retrieved_ids = retrieved_ids
       @conversational = conversational
@@ -67,7 +71,7 @@ module Ai
 
       intent = parsed["intent"].to_s.strip.downcase
       case intent
-      when "off_topic" then reply(REFUSAL, [], intent)
+      when "off_topic" then @order_question ? reply(ORDER_SUPPORT, [], "order_support") : reply(REFUSAL, [], intent)
       when "order_support" then reply(ORDER_SUPPORT, [], intent)
       else grounded_reply(parsed, intent.presence || "product_search")
       end

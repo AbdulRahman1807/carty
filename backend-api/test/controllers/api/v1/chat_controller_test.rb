@@ -133,10 +133,12 @@ class Api::V1::ChatControllerTest < ActionDispatch::IntegrationTest
     end
 
     json = response.parsed_body["data"]
-    assert Ai::ChatTurnSignature.valid?(json["reply_token"], json["message"])
-    assert_not Ai::ChatTurnSignature.valid?(json["reply_token"], "#{json['message']} and more")
-    assert_not Ai::ChatTurnSignature.valid?(nil, json["message"])
-    assert_not Ai::ChatTurnSignature.valid?({ "a" => 1 }, json["message"])
+    store_id = organizations(:default).id
+    assert Ai::ChatTurnSignature.valid?(json["reply_token"], json["message"], store_id)
+    assert_not Ai::ChatTurnSignature.valid?(json["reply_token"], json["message"], store_id + 1)
+    assert_not Ai::ChatTurnSignature.valid?(json["reply_token"], "#{json['message']} and more", store_id)
+    assert_not Ai::ChatTurnSignature.valid?(nil, json["message"], store_id)
+    assert_not Ai::ChatTurnSignature.valid?({ "a" => 1 }, json["message"], store_id)
   end
 
   test "ignores history entries that are not conversation turns instead of failing" do

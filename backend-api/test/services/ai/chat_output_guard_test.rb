@@ -150,5 +150,14 @@ module Ai
 
       assert_empty result.recommended_ids
     end
+
+    test "an off-topic label on a question about orders or returns still gets the pointer to the store" do
+      content = { intent: "off_topic", message: "x", recommended_product_ids: [] }.to_json
+
+      assert_equal ChatOutputGuard::ORDER_SUPPORT,
+                   ChatOutputGuard.call(content: content, retrieved_ids: [], order_question: true).message
+      assert_equal ChatOutputGuard::REFUSAL,
+                   ChatOutputGuard.call(content: content, retrieved_ids: []).message
+    end
   end
 end
