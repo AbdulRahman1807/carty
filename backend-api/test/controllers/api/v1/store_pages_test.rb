@@ -19,7 +19,7 @@ class Api::V1::StorePagesTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_equal({ "about" => nil, "faq" => [] }, response.parsed_body["data"])
-    assert_equal({ "about" => false, "faq" => false }, @org.reload.public_storefront_config[:pages])
+    assert_equal({ "about" => false, "faq" => false }, PublicStorefrontConfig.new(@org.reload).as_json[:pages])
   end
 
   test "the team writes both pages; shoppers read them, as plain text, and the config says they exist" do
@@ -29,7 +29,7 @@ class Api::V1::StorePagesTest < ActionDispatch::IntegrationTest
     get "/api/v1/store_pages", as: :json
     assert_equal "We make shirts.", response.parsed_body.dig("data", "about")
     assert_equal [{ "question" => "Do you ship abroad?", "answer" => "Not yet." }], response.parsed_body.dig("data", "faq")
-    assert_equal({ "about" => true, "faq" => true }, @org.reload.public_storefront_config[:pages])
+    assert_equal({ "about" => true, "faq" => true }, PublicStorefrontConfig.new(@org.reload).as_json[:pages])
     assert_equal ["store_content.updated"], ActivityEvent.where(org_id: @org.id).pluck(:action).grep(/store_content/)
   end
 

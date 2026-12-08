@@ -3,7 +3,7 @@
 # Everything the storefront homepage shows below the header, in one payload
 # (GET /api/v1/storefront/home): the live banners and the homepage sections with their products
 # or categories filled in. (The announcement bar shows on every page, so it comes with the
-# storefront config: Organization#public_storefront_config.) Sections with nothing to show (an empty or hidden collection, no
+# storefront config: PublicStorefrontConfig.) Sections with nothing to show (an empty or hidden collection, no
 # categories yet) are left out.
 class StorefrontHome
   def initialize(store, at: Time.current)

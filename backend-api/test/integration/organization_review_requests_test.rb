@@ -7,7 +7,7 @@ class OrganizationReviewRequestsTest < ActionDispatch::IntegrationTest
 
   test "review requests are on unless the store turns them off" do
     assert @store.review_requests_enabled?
-    assert_equal true, Organization::DEFAULT_BUSINESS_SETTINGS["review_requests_enabled"]
+    assert_equal true, BusinessSettings::DEFAULTS["review_requests_enabled"]
 
     @store.update!(business_settings: @store.business_settings.merge("review_requests_enabled" => false))
     assert_not @store.review_requests_enabled?

@@ -35,7 +35,7 @@ class StoreTheme
       unknown = data.keys - KEYS
       raise InvalidTheme, "#{path}: unknown keys #{unknown.join(', ')} (allowed: #{KEYS.join(', ')})" if unknown.any?
 
-      layout_keys = Organization::DEFAULT_STOREFRONT_CONFIG["layout"].keys
+      layout_keys = StorefrontConfig::DEFAULTS["layout"].keys
       bad_layout = (data["layout"].is_a?(Hash) ? data["layout"].keys : []) - layout_keys
       raise InvalidTheme, "#{path}: unknown layout keys #{bad_layout.join(', ')}" if bad_layout.any?
 
@@ -53,7 +53,7 @@ class StoreTheme
 
     def export(organization)
       theme = organization.effective_storefront_config.slice(*KEYS)
-      theme["layout"] = theme["layout"].to_h.slice(*Organization::DEFAULT_STOREFRONT_CONFIG["layout"].keys)
+      theme["layout"] = theme["layout"].to_h.slice(*StorefrontConfig::DEFAULTS["layout"].keys)
       theme
     end
   end

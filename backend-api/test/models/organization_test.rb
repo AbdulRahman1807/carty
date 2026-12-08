@@ -47,7 +47,7 @@ class OrganizationTest < ActiveSupport::TestCase
     assert_equal "care@acme.test", effective.dig("contact", "email"), "footer and Contact Us read contact.email"
     assert_equal "+91 90000 00000", effective.dig("contact", "phone")
     assert_equal "1 Legal Lane, Pune", effective.dig("contact", "address")
-    assert_equal "care@acme.test", @org.public_storefront_config[:contact]["email"]
+    assert_equal "care@acme.test", PublicStorefrontConfig.new(@org).as_json[:contact]["email"]
     assert_equal "care@acme.test", @org.support_email
 
     @org.update!(storefront_config: { "contact" => { "email" => "hello@acme.test" }, "legal" => { "customer_support_email" => "care@acme.test" } })
@@ -182,7 +182,7 @@ class OrganizationTest < ActiveSupport::TestCase
     assert_equal "Jane Officer", saved_legal["grievance_officer"]["name"]
   end
 
-  test "public_storefront_config includes legal disclosures and configured flags" do
+  test "the public storefront config includes legal disclosures and configured flags" do
     @org.update!(
       storefront_config: {
         "legal" => {
@@ -204,7 +204,7 @@ class OrganizationTest < ActiveSupport::TestCase
       }
     )
 
-    public_cfg = @org.public_storefront_config
+    public_cfg = PublicStorefrontConfig.new(@org).as_json
     assert_equal true, public_cfg[:legal_disclosures_configured]
     assert_empty public_cfg[:missing_legal_disclosures]
     assert_equal "Acme Retail Private Limited", public_cfg[:legal]["legal_entity_name"]

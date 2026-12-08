@@ -21,7 +21,7 @@ module Api
           # Closed to the public: only enough to show a branded "coming soon" page.
           return render_error("storefront.draft", data: {
             organization: { id: org.id, name: org.name, slug: org.slug, status: org.status },
-            storefront_config: org.coming_soon_storefront_config,
+            storefront_config: PublicStorefrontConfig.new(org).coming_soon,
           })
         end
 
@@ -32,7 +32,7 @@ module Api
             slug: org.slug,
             status: org.status,
           },
-          storefront_config: org.public_storefront_config,
+          storefront_config: PublicStorefrontConfig.new(org).as_json,
         })
       end
 

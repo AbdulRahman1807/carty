@@ -242,7 +242,7 @@ class Order < ApplicationRecord
   # The seller on this order's tax invoice: as saved when it was issued, or the store's current
   # details for an invoice issued before they were saved.
   def invoice_seller_details
-    invoice_seller.presence || organization.invoice_seller_details
+    invoice_seller.presence || InvoiceSeller.details_for(organization)
   end
 
   def cash_on_delivery?
@@ -577,7 +577,7 @@ class Order < ApplicationRecord
 
     self.invoiced_at = Time.current
     self.invoice_number = InvoiceSequence.next_number!(organization, at: invoiced_at)
-    self.invoice_seller = organization.invoice_seller_details
+    self.invoice_seller = InvoiceSeller.details_for(organization)
   end
 
 

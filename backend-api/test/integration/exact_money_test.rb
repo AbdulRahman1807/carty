@@ -114,7 +114,7 @@ class ExactMoneyTest < ActionDispatch::IntegrationTest
 
   test "storefront policies send amounts as decimal strings" do
     @store.update!(business_settings: @store.business_settings.merge("shipping_flat_rate" => 49.5, "free_shipping_threshold" => 999))
-    policies = @store.public_storefront_config.as_json["policies"]
+    policies = PublicStorefrontConfig.new(@store).as_json.as_json["policies"]
 
     assert_equal "49.5", policies["shipping_flat_rate"]
     assert_equal "999.0", policies["free_shipping_threshold"]

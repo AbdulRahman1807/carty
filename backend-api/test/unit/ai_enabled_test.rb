@@ -375,15 +375,15 @@ class AiEnabledTest < ActionDispatch::IntegrationTest
   # 3. Storefront Config & Feature Availability Reporting
   # ============================================================================
 
-  test "Organization#public_storefront_config reports ai_enabled accurately" do
+  test "the public storefront config reports ai_enabled accurately" do
     Ai.with_enabled(false) do
-      config = @org.public_storefront_config
-      assert_equal false, config[:ai_enabled], "public_storefront_config must report ai_enabled: false when disabled"
+      config = PublicStorefrontConfig.new(@org).as_json
+      assert_equal false, config[:ai_enabled], "the public config must report ai_enabled: false when disabled"
     end
 
     Ai.with_enabled(true) do
-      config = @org.public_storefront_config
-      assert_equal true, config[:ai_enabled], "public_storefront_config must report ai_enabled: true when enabled"
+      config = PublicStorefrontConfig.new(@org).as_json
+      assert_equal true, config[:ai_enabled], "the public config must report ai_enabled: true when enabled"
     end
   end
 

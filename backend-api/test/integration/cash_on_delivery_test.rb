@@ -371,8 +371,8 @@ class CashOnDeliveryTest < ActionDispatch::IntegrationTest
   end
 
   test "the storefront tells checkout whether cash on delivery is offered" do
-    assert_equal true, @store.public_storefront_config.dig(:policies, :cash_on_delivery)
+    assert_equal true, PublicStorefrontConfig.new(@store).as_json.dig(:policies, :cash_on_delivery)
     offer_cod!(enabled: false)
-    assert_equal false, @store.reload.public_storefront_config.dig(:policies, :cash_on_delivery)
+    assert_equal false, PublicStorefrontConfig.new(@store.reload).as_json.dig(:policies, :cash_on_delivery)
   end
 end
