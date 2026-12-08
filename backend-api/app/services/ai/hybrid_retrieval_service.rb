@@ -24,6 +24,9 @@ module Ai
   #   which can guess wrong (most of all on Hinglish), stays a keyword-search aid. Independent
   #   retrievers are also what makes rank fusion work.
   # - Conversation: products the shopper is talking about ("is the second one in stock?").
+  # - Browse: a request with nothing to search for ("what do you sell?") gets the store's
+  #   best-rated in-stock products, so a broad question is answered with the catalogue rather
+  #   than with "nothing found".
   #
   # The rankings are merged with Reciprocal Rank Fusion (Cormack, Clarke & Büttcher, 2009):
   # score = sum over retrievers of 1 / (k + rank), k = 60. RRF needs no score calibration
@@ -41,13 +44,14 @@ module Ai
     MAX_LIMIT = 50
     RRF_K = 60
     CANDIDATES_PER_RETRIEVER = 50
+    BROWSE_CANDIDATES = 10
     # minimum_should_match "2<75%"
     ALL_TERMS_REQUIRED_UP_TO = 2
     MINIMUM_SHOULD_MATCH = 0.75
     MAX_QUERY_LENGTH = ProductRetrievalService::MAX_QUERY_LENGTH
 
     # matched_by: the retrievers that found the product (:sku, :keyword, :fuzzy, :semantic,
-    # :conversation). cosine_distance: the semantic distance, when the semantic retriever
+    # :conversation, :browse). cosine_distance: the semantic distance, when the semantic retriever
     # found it.
     Hit = Struct.new(:product, :score, :matched_by, :cosine_distance, keyword_init: true)
     Result = ProductRetrievalService::Result
@@ -85,6 +89,7 @@ module Ai
         rankings[:semantic] = distances.keys
       end
       rankings[:conversation] = conversation_matches
+      rankings[:browse] = browse_matches if @query.blank? && rankings[:conversation].empty?
 
       hits = fuse(rankings, distances)
       Result.new(success: true, products: hits.map(&:product), hits: hits)
@@ -160,6 +165,15 @@ module Ai
       end
 
       result.hits.to_h { |hit| [hit.product.id, hit.cosine_distance] }
+    end
+
+    # The store's in-stock products, best rated first, newest among equals.
+    def browse_matches
+      in_stock = ProductVariant.where(is_active: true).where("product_variants.stock > 0").select(:product_id)
+      scope.where(id: in_stock)
+           .order(average_rating: :desc, reviews_count: :desc, created_at: :desc, id: :asc)
+           .limit(BROWSE_CANDIDATES)
+           .pluck(:id)
     end
 
     def conversation_matches
