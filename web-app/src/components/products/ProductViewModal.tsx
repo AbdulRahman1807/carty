@@ -59,10 +59,12 @@ const variantSchema = z.object({
       message: "Enter the MRP in rupees with at most two decimals, or leave it empty",
     }),
   sku: z.string().min(1, "SKU is required"),
+  // An empty box means none in stock (it is sent as 0).
   stock: z
     .union([z.number(), z.string()])
     .refine(
       (v) => {
+        if (v === "") return true;
         const n = typeof v === "string" ? parseInt(v, 10) : v;
         return !isNaN(n) && n >= 0;
       },
@@ -129,7 +131,7 @@ const productSchema = z.object({
   }
 });
 
-/** A variant row nothing has been typed into (stock 0 is the default). */
+/** A variant row nothing has been typed into (an empty stock box is the default). */
 const isBlankVariant = (v: Variant) =>
   !v.id && !v.name?.trim() && !v.sku.trim() && !v.price.trim() && !v.mrp.trim() && (v.stock === 0 || v.stock === "");
 
@@ -364,7 +366,7 @@ export default function ProductModal({
         price: v.price === "" ? undefined : v.price.trim(),
         // Sent even when empty, so clearing the field clears the MRP.
         mrp: v.mrp.trim(),
-        stock: v.stock,
+        stock: v.stock === "" ? 0 : v.stock,
         _destroy: v._destroy ?? false,
       }));
     }
@@ -413,7 +415,7 @@ export default function ProductModal({
 
   /* ── Variants ── */
   const addVariant = () =>
-    setDraft((p) => p ? { ...p, variants: [...(p.variants ?? []), { price: "", mrp: "", sku: "", stock: 0 }] } : p);
+    setDraft((p) => p ? { ...p, variants: [...(p.variants ?? []), { price: "", mrp: "", sku: "", stock: "" }] } : p);
 
   const updateVariant = <K extends keyof Variant>(idx: number, key: K, val: Variant[K]) => {
     setDraft((p) =>

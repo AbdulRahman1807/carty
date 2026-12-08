@@ -34,7 +34,7 @@ const NEW_PRODUCT: ProductFormValues = {
   description: "",
   status: "active",
   images: [],
-  variants: [{ price: "", mrp: "", sku: "", stock: 0 }],
+  variants: [{ price: "", mrp: "", sku: "", stock: "" }],
 };
 
 export default function AdminProducts() {
