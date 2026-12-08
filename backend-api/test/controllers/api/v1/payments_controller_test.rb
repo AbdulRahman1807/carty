@@ -1123,14 +1123,14 @@ module Api
         assert_equal "ignored_not_pending", last_event_status(payment)
       end
 
-      test "Step 2.4: an event type the webhook doesn't handle is acknowledged and left processing" do
+      test "Step 2.4: an event type the webhook doesn't handle is acknowledged and recorded as ignored" do
         payment = create_pending_payment(@order, "order_test_wh_other")
 
         post_webhook(webhook_payload(event: "payment.dispute.created", order_id: "order_test_wh_other"))
 
         assert_response :ok
         assert_equal "success", response.parsed_body["status"]
-        assert_equal "processing", last_event_status(payment)
+        assert_equal "ignored_event_type", last_event_status(payment)
       end
 
       test "Step 2.4: an event that names no order or payment is ignored" do

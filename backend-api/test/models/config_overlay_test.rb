@@ -47,4 +47,14 @@ class ConfigOverlayTest < ActiveSupport::TestCase
     assert_equal({ "primary" => "red", "accent" => "blue" }, DEFAULTS["colors"])
     assert_equal ["a"], DEFAULTS["links"]
   end
+
+  test "saved values are copied too, so changing the result never changes the saved document" do
+    saved = { "links" => %w[b c], "colors" => { "primary" => "green" }, "count" => { "x" => [1] } }
+    result = ConfigOverlay.apply(DEFAULTS, saved)
+    result["links"] << "z"
+    result["colors"]["primary"] = "pink"
+    result["count"]["x"] << 2
+
+    assert_equal({ "links" => %w[b c], "colors" => { "primary" => "green" }, "count" => { "x" => [1] } }, saved)
+  end
 end
