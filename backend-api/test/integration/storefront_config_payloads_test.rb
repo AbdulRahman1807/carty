@@ -178,6 +178,15 @@ class StorefrontConfigPayloadsTest < ActionDispatch::IntegrationTest
                  response.parsed_body["error"]
   end
 
+  test "a contact email that is a number is refused, and the saved settings stay readable" do
+    patch api_v1_admin_storefront_config_url, headers: @owner_headers, as: :json,
+                                              params: { storefront_config: { contact: { email: 12_345 } } }
+
+    assert_response :unprocessable_content
+    assert_equal "Storefront config contact.email must be a valid email address", response.parsed_body["error"]
+    assert_equal "care@acme.test", @store.reload.support_email
+  end
+
   test "publishing is refused while legal disclosures are missing" do
     @store.update!(status: "draft", storefront_config: {})
 
