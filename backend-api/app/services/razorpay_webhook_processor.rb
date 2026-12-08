@@ -8,7 +8,7 @@
 #
 # Events handled: payment.captured and order.paid (confirm the order, after checking id, amount
 # and currency), payment.authorized (queue a capture), payment.failed, refund.processed and
-# refund.failed. Any other event type is recorded and acknowledged, and left "processing".
+# refund.failed. Any other event type is recorded as "ignored_event_type" and acknowledged.
 #
 # The result is what to tell Razorpay. It only reads the HTTP status, but the body names what
 # was done, for the logs.
@@ -83,7 +83,15 @@ class RazorpayWebhookProcessor
     when "payment.failed" then apply_failure
     when "refund.processed" then apply_refund_processed
     when "refund.failed" then apply_refund_failed
+    else ignore_event_type
     end
+  end
+
+  # An event type this processor has no use for: kept for the record, and acknowledged so
+  # Razorpay doesn't retry it.
+  def ignore_event_type
+    @record.update!(status: "ignored_event_type")
+    nil
   end
 
   def apply_capture(order)
