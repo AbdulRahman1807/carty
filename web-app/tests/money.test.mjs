@@ -9,6 +9,7 @@ const { toPaise, fromPaise, paiseToDecimal, sumPaise, lineTotalPaise, formatMone
 
 const read = (file) => fs.readFileSync(path.resolve(file), 'utf-8');
 const { checkoutFiles, checkoutSource } = await import('./support/checkoutSources.mjs');
+const { profileFiles } = await import('./support/profileSources.mjs');
 
 describe('MONEY-01 — reading and adding amounts exactly', () => {
   it('reads API decimal strings and plain numbers into whole paise', () => {
@@ -97,11 +98,12 @@ describe('MONEY-03 — where money is calculated', () => {
 
   it('no screen formats money by hand', () => {
     const files = [
-      'src/pages/Profile.tsx', 'src/pages/OrderConfirmation.tsx', 'src/pages/ProductDetail.tsx',
+      'src/pages/OrderConfirmation.tsx', 'src/pages/ProductDetail.tsx',
       'src/components/ProductCard.tsx', 'src/components/orders/OrderDetailsModal.tsx',
       'src/components/orders/OrderDataGrid.tsx', 'src/components/orders/OrderGstDetails.tsx',
       'src/components/chat/ChatProductCard.tsx', 'src/pages/admin/AdminOrders.tsx',
       ...checkoutFiles(),
+      ...profileFiles(),
     ];
     for (const file of files) {
       assert.doesNotMatch(read(file), /₹\{|toFixed\(2\)|\$\$\{/, file);

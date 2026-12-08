@@ -99,9 +99,11 @@ Carty is a single-store ecommerce platform for Indian retailers, built with Rail
 │   ├── src/pages/Checkout.tsx     Checkout page: picks the step and wires the three hooks below to the screens
 │   ├── src/lib/checkout.ts        Checkout rules with no React in them: form fill, validation, API payloads, quote and payment outcomes
 │   ├── src/lib/storeSettings.ts   Settings page rules with no React in them: the tabs, saved store to forms, forms to save request, checks before a save
-│   ├── src/hooks/                 Data hooks; the checkout's state is useShippingForm (address and form), useOrderQuote (server price, coupon, payment method) and usePlaceOrder (order and Razorpay); the Settings page's is useStoreSettings
+│   ├── src/lib/account.ts, customerOrders.ts   Account page rules with no React in them: the tabs, the name form, how an order reads and what it offers (pay, cancel, buy again, return)
+│   ├── src/hooks/                 Data hooks; the checkout's state is useShippingForm (address and form), useOrderQuote (server price, coupon, payment method) and usePlaceOrder (order and Razorpay); the Settings page's is useStoreSettings; the account page's are useAccountTab, useProfileEdit, useCustomerOrders (with useCancelOrder, useBuyAgain, useResumePayment), useWishlistProducts and useAddressBook
 │   ├── src/components/checkout/   Checkout screens: shipping step, review step, order summary
 │   ├── src/components/admin/settings/   Settings tabs: store details, legal and tax, shipping, payments, store status
+│   ├── src/components/account/    Account tabs: profile, orders (card, actions, details), wishlist, addresses
 │   ├── tests/                     Unit tests (Node.js test runner)
 │   ├── e2e/                       Browser tests (Playwright)
 │   ├── Dockerfile.dev
