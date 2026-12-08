@@ -230,5 +230,27 @@ module Ai
       assert_includes result.products.map(&:id), @p_headphones.id
       assert_not_includes result.products.map(&:id), @p_competitor.id, "another store's product is never included"
     end
+
+    test "an empty query browses the store's in-stock products, within the filters" do
+      @p_headphones.variants.update_all(stock: 0)
+
+      result = HybridRetrievalService.call(organization: @org_a, query: "", limit: 5)
+
+      assert result.success?
+      assert_equal [:browse], result.hits.flat_map(&:matched_by).uniq
+      assert_includes result.products, @p_shirt
+      assert_not_includes result.products, @p_headphones, "sold out"
+      assert_not_includes result.products, @p_competitor, "another store"
+
+      cheap = HybridRetrievalService.call(organization: @org_a, query: "", filters: { max_price: 30 })
+      assert_includes cheap.products, @p_shirt
+      assert_not_includes cheap.products, @p_unembedded, "over the price limit"
+    end
+
+    test "browsing does not add the store's products to a follow-up about one product" do
+      result = HybridRetrievalService.call(organization: @org_a, query: "", filters: { referenced_product_ids: [@p_shirt.id] })
+
+      assert_equal [@p_shirt.id], result.products.map(&:id)
+    end
   end
 end

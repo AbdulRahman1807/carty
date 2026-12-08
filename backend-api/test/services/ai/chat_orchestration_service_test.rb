@@ -319,5 +319,24 @@ module Ai
       # Fallback gives conservative slice from retrieved products
       assert_equal [@p_jacket.id], result.products.map(&:id)
     end
+
+    test "a new product asked for after a reply that named another product is searched on its own" do
+      history = [
+        { role: "user", content: "pants" },
+        { role: "assistant", content: "We don't carry pants, but our Alpine Down Parka is popular." },
+      ]
+
+      result = ChatOrchestrationService.call(
+        message: "boots",
+        conversation_history: history,
+        organization: @org_a,
+        llm_provider: @fake_llm,
+        embedding_provider: @fake_embedding
+      )
+
+      assert result.success?
+      context = @fake_llm.calls.last[:messages].last[:content]
+      assert_includes context, "Glacier Hiking Boots"
+    end
   end
 end

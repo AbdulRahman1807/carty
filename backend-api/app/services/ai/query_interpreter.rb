@@ -29,8 +29,30 @@ module Ai
       /\A\s*(?:yes|no|yep|nope|ok|okay|sure)\b[!.?]?\s*\z/i,
     ].freeze
 
+    # A message continues the conversation only when it points back at something already said:
+    # a pronoun, an ordinal, a comparison. A bare product word ("shirt") is a new topic, however
+    # short, so it is searched on its own and never prefixed with the product mentioned before.
+    # Words that only frame a request ("can I get...", "do you have...", "please"), none of them
+    # a thing a store sells. Pronouns that point back at an earlier answer ("it", "them") are
+    # not here: they are what makes a message a follow-up.
+    CHATTER_WORDS = %w[
+      can could would will may shall please pls plz kindly thanks thank
+      get got gimme give buy purchase order sell selling sells carry offer
+      show find search look looking see tell about
+      want wanna need like love interested
+      any some something anything everything all
+      thing things item items product products stuff
+      there here you your yours u ur me my mine i we us
+      do does did have has having am is are was were be been
+      what whats which where how much many cost costs price prices priced
+      the a an
+      i'm i'd i'll i've what's where's don't can't
+    ].freeze
+    CHATTER_PATTERN = /(?<![[:alnum:]'])(?:#{CHATTER_WORDS.sort_by { |word| -word.length }.map { |word| Regexp.escape(word) }.join('|')})(?![[:alnum:]'])/i
+    private_constant :CHATTER_WORDS, :CHATTER_PATTERN
+
     PRONOUN_FOLLOWUP_PATTERNS = [
-      /\b(?:it|them|this|that|these|those)\b/i,
+      /\b(?:it|them|these|those|(?:this|that)\s+one)\b/i,
       /\b(?:the\s+first(?:\s+one)?|the\s+second(?:\s+one)?|the\s+third(?:\s+one)?)\b/i,
       /\b(?:the\s+cheaper(?:\s+one)?|the\s+more\s+expensive(?:\s+one)?)\b/i,
       /\b(?:tell\s+me\s+more|more\s+details|does\s+it\s+come\s+in|is\s+it\s+available)\b/i,
@@ -69,8 +91,11 @@ module Ai
       extracted_filters = {}
       cleaned_text = extract_and_strip_constraints(raw, extracted_filters)
 
-      # 3. Resolve conversational references from prior turns
-      referenced_ids = extract_referenced_product_ids
+      # 3. Resolve conversational references from prior turns, only for a message that points
+      # back at them. A message that names something new carries no earlier products into the
+      # search: they would be added to its results and mixed into its query.
+      continues_conversation = is_comparison?(raw) || is_followup?(raw)
+      referenced_ids = continues_conversation ? extract_referenced_product_ids : []
       referenced_prods = fetch_referenced_products(referenced_ids)
 
       # 4. Contextual query rewriting if follow-up reference detected
@@ -81,6 +106,8 @@ module Ai
                  :compare
       elsif referenced_ids.any? && is_followup?(raw)
                  :followup_detail
+      elsif final_search_text.blank?
+                 :browse
       elsif extracted_filters.any?
                  :constrained_search
       else
@@ -147,12 +174,17 @@ module Ai
         filters[:in_stock] = true
       end
 
-      # Strip conversational fluff / search command prefixes ("show me all the items in ...")
-      cleaned = working.gsub(/\b(?:show(?:\s+me)?(?:\s+(?:all|some|any|your))?(?:\s+the)?|find(?:\s+me)?|search\s+for|do\s+you\s+have|i\s+need|i\s+want|looking\s+for|can\s+you\s+show|tell\s+me\s+about)\b/i, "")
-      cleaned = cleaned.gsub(/\A\s*(?:items|products)\s+(?:in|from)\b/i, "")
-      cleaned = cleaned.gsub(/\s+/, " ").strip
+      strip_chatter(working)
+    end
 
-      cleaned.presence || text.strip
+    # What is left once the words that only frame a request are gone: "can I get a shirt" and
+    # "shirt please" both search for "shirt". Left in, each such word is a term a product must
+    # match, so the polite wording could hide the very product the shopper named. A message
+    # of nothing else ("what do you sell") leaves "", which is a request to browse.
+    def strip_chatter(text)
+      cleaned = text.tr("\u2018\u2019", "'").gsub(CHATTER_PATTERN, " ")
+      cleaned = cleaned.gsub(/[?!.,;:]+/, " ").gsub(/\s+/, " ").strip
+      cleaned.sub(/\A(?:(?:in|from|of|for|to|on)\s+)+/i, "").strip
     end
 
     def extract_referenced_product_ids
@@ -224,16 +256,9 @@ module Ai
         # e.g., "compare them" -> "compare Classic Leather Jacket and Running Shoes"
         names = referenced_prods.map(&:name).join(" and ")
         "#{cleaned_text} #{names}".strip
-      elsif is_followup?(cleaned_text) || cleaned_text.length <= 15
-        primary_prod = referenced_prods.first
-        if primary_prod
-          # e.g., "tell me more about it" -> "Classic Leather Jacket tell me more about it"
-          "#{primary_prod.name} #{cleaned_text}".strip
-        else
-          cleaned_text
-        end
       else
-        cleaned_text
+        # e.g., "tell me more about it" -> "Classic Leather Jacket tell me more about it"
+        "#{referenced_prods.first.name} #{cleaned_text}".strip
       end
     end
   end

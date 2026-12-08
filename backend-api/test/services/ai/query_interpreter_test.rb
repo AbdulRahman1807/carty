@@ -147,5 +147,64 @@ module Ai
       assert_includes result.search_text, "Classic Leather Jacket"
       assert_includes result.search_text, "Denim Trucker Jacket"
     end
+
+    test "a new product named in a short message is a new topic, not a follow-up" do
+      history = [
+        { role: "user", content: "pants" },
+        { role: "assistant", content: "We don't carry pants, but the Classic Leather Jacket is popular.", product_ids: [@product.id] },
+      ]
+
+      %w[shirt boots shoes].each do |word|
+        result = QueryInterpreter.call(message: word, conversation_history: history, organization: @org)
+
+        assert_equal word, result.search_text, "#{word.inspect} was rewritten with the previous product"
+        assert_empty result.referenced_product_ids
+        assert_equal :discovery, result.intent
+      end
+    end
+
+    test "keeps the products a message refers to, and drops them when it refers to none" do
+      history = [{ role: "assistant", content: "Try the Classic Leather Jacket.", product_ids: [@product.id] }]
+
+      assert_equal [@product.id],
+                   QueryInterpreter.call(message: "is it in stock?", conversation_history: history, organization: @org).referenced_product_ids
+      assert_equal [@product.id],
+                   QueryInterpreter.call(message: "tell me more about that one", conversation_history: history, organization: @org).referenced_product_ids
+      assert_empty QueryInterpreter.call(message: "I want a jacket that is warm", conversation_history: history, organization: @org).referenced_product_ids
+    end
+
+    test "polite and chatty wording around a product word is not searched for" do
+      {
+        "can I get a shirt" => "shirt",
+        "shirt please" => "shirt",
+        "got any shirts" => "shirts",
+        "do you sell shirts" => "shirts",
+        "i'm looking for a shirt" => "shirt",
+        "I\u2019d like a shirt" => "shirt",
+        "Where can I find jeans" => "jeans",
+        "do u have shirts?" => "shirts",
+        "what shirts do you have" => "shirts",
+        "do you have trousers or pants" => "trousers or pants",
+        "i want to buy a black shirt" => "black shirt",
+      }.each do |message, searched|
+        assert_equal searched, QueryInterpreter.call(message: message, organization: @org).search_text, message
+      end
+    end
+
+    test "a message that is only chatter browses the catalogue" do
+      ["what do you sell", "show me everything", "what products do you have?", "anything you have"].each do |message|
+        result = QueryInterpreter.call(message: message, organization: @org)
+
+        assert_equal :browse, result.intent, message
+        assert_equal "", result.search_text, message
+      end
+    end
+
+    test "a price limit alone is a browse within that limit" do
+      result = QueryInterpreter.call(message: "anything under 500", organization: @org)
+
+      assert_equal :browse, result.intent
+      assert_equal 500.0, result.filters[:max_price]
+    end
   end
 end
