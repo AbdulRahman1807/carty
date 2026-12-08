@@ -52,7 +52,8 @@ export function sanitizeHistoryForApi(history: ChatMessage[] = []): ChatApiReque
       return {
         role: turn.role as 'user' | 'assistant',
         content: turn.content.trim().slice(0, CHAT_MAX_MESSAGE_LENGTH),
-        ...(pIds && pIds.length > 0 ? { product_ids: pIds } : {})
+        ...(pIds && pIds.length > 0 ? { product_ids: pIds } : {}),
+        ...(turn.role === 'assistant' && turn.replyToken ? { token: turn.replyToken } : {})
       };
     });
 }
@@ -112,6 +113,7 @@ export async function sendChatMessage({
           message: responseData.data.message || 'Here are matching recommendations:',
           products: Array.isArray(responseData.data.products) ? responseData.data.products : [],
           has_matches: Boolean(responseData.data.has_matches),
+          reply_token: responseData.data.reply_token,
           request_id: responseData.data.request_id
         }
       };
