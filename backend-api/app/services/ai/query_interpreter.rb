@@ -17,6 +17,7 @@ module Ai
       :referenced_product_ids,
       :is_conversational_only,
       :referenced_products,
+      :search_parts,
       keyword_init: true
     )
 
@@ -37,7 +38,8 @@ module Ai
     CHATTER_WORDS = %w[
       can could would will may shall please pls plz kindly thanks thank
       get got gimme give buy purchase order sell selling sells carry offer
-      show find search look looking see tell about
+      show find search look looking see tell about so just also
+      compare comparing comparison versus vs difference
       want wanna need like love interested
       any some something anything everything all
       thing things item items product products stuff
@@ -49,6 +51,11 @@ module Ai
     ].freeze
     CHATTER_PATTERN = /(?<![[:alnum:]'])(?:#{CHATTER_WORDS.sort_by { |word| -word.length }.map { |word| Regexp.escape(word) }.join('|')})(?![[:alnum:]'])/i
     private_constant :CHATTER_WORDS, :CHATTER_PATTERN
+
+    # "99 rupees", "₹799", "Rs. 1,299": a price the shopper states, not a word of a product's name.
+    # A bare number ("iphone 15") stays.
+    STATED_PRICE = /(?:₹|\brs\.?|\binr)\s?\d[\d,]*(?:\.\d+)?|\b\d[\d,]*(?:\.\d+)?\s?(?:rupees?|rs|inr)\b/i
+    private_constant :STATED_PRICE
 
     PRONOUN_FOLLOWUP_PATTERNS = [
       /\b(?:it|them|these|those|(?:this|that)\s+one)\b/i,
@@ -82,7 +89,8 @@ module Ai
           filters: {},
           referenced_product_ids: [],
           is_conversational_only: true,
-          referenced_products: []
+          referenced_products: [],
+          search_parts: []
         )
       end
 
@@ -98,7 +106,7 @@ module Ai
       referenced_prods = fetch_referenced_products(referenced_ids)
 
       # 4. Contextual query rewriting if follow-up reference detected
-      final_search_text = resolve_contextual_query(cleaned_text, referenced_prods)
+      final_search_text = resolve_contextual_query(cleaned_text, referenced_prods, comparison: is_comparison?(raw))
 
       # Determine intent
       intent = if is_comparison?(raw)
@@ -120,7 +128,8 @@ module Ai
         filters: extracted_filters,
         referenced_product_ids: referenced_ids,
         is_conversational_only: false,
-        referenced_products: referenced_prods
+        referenced_products: referenced_prods,
+        search_parts: comparison_parts(final_search_text, raw, referenced_prods)
       )
     end
 
@@ -181,7 +190,7 @@ module Ai
     # match, so the polite wording could hide the very product the shopper named. A message
     # of nothing else ("what do you sell") leaves "", which is a request to browse.
     def strip_chatter(text)
-      cleaned = text.tr("\u2018\u2019", "'").gsub(CHATTER_PATTERN, " ")
+      cleaned = text.tr("\u2018\u2019", "'").gsub(STATED_PRICE, " ").gsub(CHATTER_PATTERN, " ")
       cleaned = cleaned.gsub(/[?!.,;:]+/, " ").gsub(/\s+/, " ").strip
       cleaned.sub(/\A(?:(?:in|from|of|for|to|on)\s+)+/i, "").strip
     end
@@ -248,10 +257,19 @@ module Ai
              .to_a
     end
 
-    def resolve_contextual_query(cleaned_text, referenced_prods)
+    # "black shirt and baggy jeans": the things being compared, each searched on its own, because
+    # a search for both at once needs most of all the words to match one product.
+    def comparison_parts(search_text, raw, referenced_prods)
+      return [] unless is_comparison?(raw) && referenced_prods.empty?
+
+      parts = search_text.split(/\s+(?:and|vs\.?|versus|or|with)\s+|\s*,\s*/i).map(&:strip).compact_blank
+      parts.size.between?(2, 3) ? parts : []
+    end
+
+    def resolve_contextual_query(cleaned_text, referenced_prods, comparison: false)
       return cleaned_text if referenced_prods.empty?
 
-      if is_comparison?(cleaned_text)
+      if comparison
         # e.g., "compare them" -> "compare Classic Leather Jacket and Running Shoes"
         names = referenced_prods.map(&:name).join(" and ")
         "#{cleaned_text} #{names}".strip

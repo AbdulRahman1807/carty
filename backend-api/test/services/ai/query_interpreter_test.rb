@@ -215,5 +215,16 @@ module Ai
         assert QueryInterpreter.call(message: message, organization: @org).is_conversational_only, message
       end
     end
+
+    test "a price the shopper states is not a word to match" do
+      {
+        "so the black shirt is 99 rupees?" => "black shirt",
+        "is the black shirt \u20b9799" => "black shirt",
+        "black shirt Rs. 1,299" => "black shirt",
+        "iphone 15 case" => "iphone 15 case",
+      }.each do |message, searched|
+        assert_equal searched, QueryInterpreter.call(message: message, organization: @org).search_text, message
+      end
+    end
   end
 end
