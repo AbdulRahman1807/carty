@@ -9,6 +9,7 @@ const { apiService } = await import('../src/api/apiService.ts');
 const { ReturnsAPI, RETURN_REASONS, RETURN_STATUS_LABELS } = await import('../src/api/returns.ts');
 
 const read = (file) => fs.readFileSync(path.resolve(file), 'utf-8');
+const { profileSource } = await import('./support/profileSources.mjs');
 
 describe('RETURNS-01 — return API calls', () => {
   const original = { post: apiService.post, patch: apiService.patch };
@@ -46,7 +47,7 @@ describe('RETURNS-01 — return API calls', () => {
 
 describe('RETURNS-02 — where returns appear', () => {
   it('the account offers "Request return" only on eligible orders and lists the customer\'s returns', () => {
-    const profile = read('src/pages/Profile.tsx');
+    const profile = profileSource();
     assert.match(profile, /order\.return_options\?\.eligible && \(/);
     assert.match(profile, /Request return/);
     assert.match(profile, /<OrderReturnSummary returns=\{order\.order_returns \|\| \[\]\} \/>/);
