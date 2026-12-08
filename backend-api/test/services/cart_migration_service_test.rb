@@ -232,6 +232,46 @@ class CartMigrationServiceTest < ActiveSupport::TestCase
     assert_equal 0, @cart.cart_items.count
   end
 
+  test "a product that is no longer on sale is not merged, whatever its status" do
+    %w[inactive archived draft].each do |status|
+      @product.update_columns(status: status)
+
+      result = CartMigrationService.migrate_guest_cart(
+        cart: @cart,
+        items: [
+          { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 },
+        ],
+        migration_id: "mig_test_status_#{status}"
+      )
+
+      assert result.success, status
+      assert_equal 0, result.merged_items.size, status
+      assert_equal "Product is not available for purchase", result.rejected_items.first[:reason], status
+      assert_equal @product.name, result.rejected_items.first[:product_name], status
+      assert_equal 0, @cart.cart_items.count, status
+    end
+  end
+
+  test "a size that is switched off is not merged, and the other sizes still are" do
+    @variant.update_columns(is_active: false)
+
+    result = CartMigrationService.migrate_guest_cart(
+      cart: @cart,
+      items: [
+        { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 },
+        { product_id: @product.id, product_variant_id: @variant_2.id, quantity: 2 },
+      ],
+      migration_id: "mig_test_inactive_variant"
+    )
+
+    assert result.success
+    assert_equal [@variant_2.id], result.merged_items.pluck(:product_variant_id)
+    assert_equal 1, result.rejected_items.size
+    assert_equal "Variant is not available for purchase", result.rejected_items.first[:reason]
+    assert_equal @variant.name, result.rejected_items.first[:variant_name]
+    assert_equal [@variant_2.id], @cart.cart_items.pluck(:product_variant_id)
+  end
+
   test "rejects zero or negative quantities safely" do
     result = CartMigrationService.migrate_guest_cart(
       cart: @cart,
