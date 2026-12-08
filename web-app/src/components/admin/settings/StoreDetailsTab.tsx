@@ -46,8 +46,9 @@ export default function StoreDetailsTab({ settings }: Props) {
           </div>
 
           <div className="md:col-span-2 flex flex-col gap-1.5">
-            <label className="text-xs sm:text-sm font-medium text-neutral-700">Store Description</label>
+            <label htmlFor="store-description" className="text-xs sm:text-sm font-medium text-neutral-700">Store Description</label>
             <textarea
+              id="store-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={3}

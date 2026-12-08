@@ -84,8 +84,9 @@ export default function GstInvoicingCard({ settings }: Props) {
           )}
         </div>
         <div>
-          <label className="block text-sm font-medium text-neutral-800 mb-1">GST on shipping (mixed-rate carts)</label>
+          <label className="block text-sm font-medium text-neutral-800 mb-1" htmlFor="shipping-tax-method">GST on shipping (mixed-rate carts)</label>
           <select
+            id="shipping-tax-method"
             value={businessSettings.shipping_tax_method}
             onChange={(e) =>
               setBusinessSettings({ ...businessSettings, shipping_tax_method: e.target.value })

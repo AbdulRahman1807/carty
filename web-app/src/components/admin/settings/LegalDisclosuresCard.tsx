@@ -35,10 +35,11 @@ export default function LegalDisclosuresCard({ legal, setLegal, contact }: Props
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
-            <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+            <label htmlFor="entity-structure" className="block text-xs font-semibold text-neutral-700 mb-1.5">
               Legal Entity Structure <span className="text-red-500">*</span>
             </label>
             <select
+              id="entity-structure"
               value={legal.entity_structure || 'sole_proprietorship'}
               onChange={(e) => setLegal({ ...legal, entity_structure: e.target.value as EntityStructure })}
               className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-300 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
