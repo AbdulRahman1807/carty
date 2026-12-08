@@ -430,5 +430,19 @@ module Ai
       ActiveSupport::Notifications.unsubscribe(subscriber)
       assert_equal expected_count, count, "Expected #{expected_count} SQL queries, but #{count} were executed"
     end
+
+    test "asks the vector index to keep scanning until the store's filters are satisfied" do
+      statements = []
+      subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, payload| statements << payload[:sql] }
+
+      ProductRetrievalService.call(org_id: @org_a.id, query: "winter jacket", provider: @fake_provider)
+
+      iterative = statements.index { |sql| sql.include?("SET LOCAL hnsw.iterative_scan = strict_order") }
+      nearest = statements.index { |sql| sql.include?("<=>") }
+      assert iterative, "iterative scan was not enabled"
+      assert_operator iterative, :<, nearest
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscriber)
+    end
   end
 end

@@ -110,7 +110,7 @@ module Ai
         scope = build_scope(vector, active_model)
 
         # 4. Fetch records and post-verify staleness if requested
-        records = scope.to_a
+        records = fetch_nearest(scope)
 
         if @exclude_stale
           records = records.reject { |p| p.embedding_stale?(active_model) }
@@ -194,6 +194,18 @@ module Ai
         VectorResult.new(false, nil, "Embedding provider failed: #{e.message}", :provider_error)
       rescue StandardError => e
         VectorResult.new(false, nil, "Unexpected error generating embedding: #{e.message}", :provider_error)
+      end
+    end
+
+    # The HNSW index returns the nearest rows first and the store, status, model and price
+    # conditions are applied to them afterwards, so a filtered search can come back with fewer rows
+    # than exist (all of one store's products can be farther than the index's first 40 candidates).
+    # pgvector 0.8's iterative scan keeps reading the index until enough rows pass the filters;
+    # strict_order keeps the results in distance order. SET LOCAL lasts for this transaction only.
+    def fetch_nearest(scope)
+      Product.transaction do
+        Product.connection.execute("SET LOCAL hnsw.iterative_scan = strict_order")
+        scope.to_a
       end
     end
 
