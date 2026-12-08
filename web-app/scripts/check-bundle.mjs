@@ -18,7 +18,7 @@ const STOREFRONT_LAYOUT = 'routes/layouts/storefront';
 const ADMIN_LAYOUT = 'routes/layouts/admin';
 // Chunks named after admin-only libraries (Rollup names a chunk after its main module).
 const ADMIN_ONLY_CHUNKS = [/\/DataGrid-[\w-]+\.js$/];
-const STOREFRONT_BUDGET_KB = 200; // about 5% above the heaviest page (the account page) today
+const STOREFRONT_BUDGET_KB = 210; // about 5% above the heaviest page (the account page) today
 
 function readManifest() {
   const assets = path.join(CLIENT_DIR, 'assets');

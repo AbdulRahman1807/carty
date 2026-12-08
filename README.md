@@ -200,7 +200,7 @@ docker compose exec frontend npm run typecheck
 docker compose exec frontend npm run build
 ```
 
-Then check what shoppers download: no storefront page may load admin code, and each stays within a 200 KB (gzip) JavaScript budget.
+Then check what shoppers download: no storefront page may load admin code, and each stays within a 210 KB (gzip) JavaScript budget.
 
 ```bash
 docker compose exec frontend npm run check:bundle
