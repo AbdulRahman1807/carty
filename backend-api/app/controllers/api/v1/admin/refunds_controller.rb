@@ -6,7 +6,6 @@ module Api
     module Admin
       class RefundsController < ApplicationController
         include Authorization
-        include ResponseRenderingConcern
         include Paginatable
 
         before_action :require_owner!

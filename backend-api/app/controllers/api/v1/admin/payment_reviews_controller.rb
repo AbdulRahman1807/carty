@@ -9,7 +9,6 @@ module Api
       # duplicate drops off this list automatically.
       class PaymentReviewsController < ApplicationController
         include Authorization
-        include ResponseRenderingConcern
         include Paginatable
 
         before_action :require_owner!

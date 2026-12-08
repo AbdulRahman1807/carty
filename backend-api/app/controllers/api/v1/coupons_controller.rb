@@ -4,8 +4,6 @@
 module Api
   module V1
     class CouponsController < ApplicationController
-      include ResponseRenderingConcern
-
       allow_unauthenticated_access only: [:validate]
 
       # POST /api/v1/coupons/validate

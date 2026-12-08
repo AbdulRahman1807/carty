@@ -6,7 +6,6 @@ module Api
       # GET /api/v1/admin/activity_events?category=settings|store|team|money|content&actor_id=
       # The store's activity log (ActivityEvent), newest first. Owners only.
       class ActivityEventsController < ApplicationController
-        include ResponseRenderingConcern
         include Paginatable
 
         CATEGORIES = {

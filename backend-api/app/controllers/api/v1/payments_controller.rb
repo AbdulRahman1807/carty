@@ -2,8 +2,6 @@
 module Api
   module V1
     class PaymentsController < ApplicationController
-      include ResponseRenderingConcern
-
       allow_unauthenticated_access only: [:create_order, :verify, :webhook]
 
       # POST /api/v1/payments/create_order

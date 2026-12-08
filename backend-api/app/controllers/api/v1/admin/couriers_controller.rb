@@ -6,8 +6,6 @@ module Api
       # The couriers offered when marking an order shipped (config/couriers.yml). Choosing one
       # fills in the customer's tracking link from the tracking number.
       class CouriersController < ApplicationController
-        include ResponseRenderingConcern
-
         before_action :require_store_team!
 
         # GET /api/v1/admin/couriers

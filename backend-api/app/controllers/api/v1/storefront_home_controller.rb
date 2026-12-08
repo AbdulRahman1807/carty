@@ -4,8 +4,6 @@ module Api
   module V1
     # GET /api/v1/storefront/home: the announcement, banners and homepage sections (StorefrontHome).
     class StorefrontHomeController < ApplicationController
-      include ResponseRenderingConcern
-
       allow_unauthenticated_access
 
       def show

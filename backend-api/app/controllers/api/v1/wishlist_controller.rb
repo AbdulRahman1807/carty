@@ -5,8 +5,6 @@ module Api
     # The signed-in customer's saved products. Adding and removing are idempotent, so a repeated
     # tap or a retried request leaves the list as asked.
     class WishlistController < ApplicationController
-      include ResponseRenderingConcern
-
       # GET /api/v1/wishlist: the products on sale, the most recently saved first.
       def index
         products = Product

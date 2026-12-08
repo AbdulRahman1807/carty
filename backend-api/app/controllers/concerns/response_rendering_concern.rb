@@ -17,7 +17,7 @@ module ResponseRenderingConcern
     render json: { success: true, message: message, data: data }, status: status
   end
 
-  def handle_response(data, response_key = nil, custom_message = nil, custom_status = nil)
+  def render_record(data, response_key = nil, custom_message = nil, custom_status = nil)
     response_key = "common.success" if response_key.blank?
     if data.is_a?(Hash) && data[:error]
       render_error("common.operation_failed", data[:error], custom_status || :unprocessable_entity)

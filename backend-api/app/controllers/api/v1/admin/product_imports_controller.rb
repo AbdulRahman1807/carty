@@ -6,8 +6,6 @@ module Api
       # Imports a product spreadsheet (ProductCsv::Importer). The admin sends the file twice: first
       # with preview=true to see the errors and what would change, then to import it.
       class ProductImportsController < ApplicationController
-        include ResponseRenderingConcern
-
         before_action :require_store_team!
 
         # POST /api/v1/admin/product_import (multipart: file, preview)

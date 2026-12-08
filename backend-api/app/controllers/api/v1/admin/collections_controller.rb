@@ -6,7 +6,6 @@ module Api
       # Collections, managed by the store team (Admin › Collections). A manual collection's
       # products are sent as an ordered product_ids list; an automatic one's as rules.
       class CollectionsController < ApplicationController
-        include ResponseRenderingConcern
         include UploadedImages
 
         AUDITED = %w[name slug description kind sort_order is_active rules].freeze
@@ -114,7 +113,7 @@ module Api
           if saved
             render_success(collection_payload(collection.reload), status == :created ? "common.created" : "common.updated", nil, status)
           else
-            handle_response(collection)
+            render_record(collection)
           end
         end
 

@@ -4,7 +4,6 @@
 module Api
   module V1
     class AddressMetadataController < ApplicationController
-      include ResponseRenderingConcern
       allow_unauthenticated_access
 
       # GET /api/v1/address_metadata

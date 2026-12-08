@@ -5,7 +5,6 @@ module Api
   module V1
     class AccountsController < ApplicationController
       include Authorization
-      include ResponseRenderingConcern
 
       # GET /api/v1/account
       def show

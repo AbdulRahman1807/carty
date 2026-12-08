@@ -4,8 +4,6 @@ module Api
   module V1
     # The store's About and FAQ pages as shoppers read them: only what has been written.
     class StorePagesController < ApplicationController
-      include ResponseRenderingConcern
-
       allow_unauthenticated_access
       before_action :refuse_draft_store
 

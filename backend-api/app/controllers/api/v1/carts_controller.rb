@@ -1,8 +1,6 @@
 module Api
   module V1
     class CartsController < ApplicationController
-      include ResponseRenderingConcern
-
       # Guests keep their cart in the browser; the server still prices it for them.
       allow_unauthenticated_access only: [:summary]
       before_action :verify_storefront_open!, only: [:summary]

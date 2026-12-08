@@ -6,8 +6,6 @@ module Api
       # The homepage sections below the banners, edited as one ordered list
       # (Admin › Online store › Homepage). Saving replaces the whole list.
       class HomepageController < ApplicationController
-        include ResponseRenderingConcern
-
         MAX_SECTIONS = 12
 
         before_action :require_store_team!

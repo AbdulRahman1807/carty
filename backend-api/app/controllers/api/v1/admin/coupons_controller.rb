@@ -7,8 +7,6 @@ module Api
       # Customers apply a code at checkout (PricingService, CouponValidator); it must be signed
       # in, as each code is limited per customer.
       class CouponsController < ApplicationController
-        include ResponseRenderingConcern
-
         AUDITED = %w[code description discount_type discount_value min_subtotal max_discount starts_at expires_at
                      max_redemptions max_redemptions_per_user is_active category_id].freeze
 
@@ -77,7 +75,7 @@ module Api
             uses = coupon.active_redemptions_count
             render_success(coupon_payload(coupon.reload, uses), status == :created ? "common.created" : "common.updated", nil, status)
           else
-            handle_response(coupon)
+            render_record(coupon)
           end
         end
 
