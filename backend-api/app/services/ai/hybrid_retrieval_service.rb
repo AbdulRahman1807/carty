@@ -23,6 +23,9 @@ module Ai
   #   embeds the query as typed: the model copes with typos itself, and spelling correction,
   #   which can guess wrong (most of all on Hinglish), stays a keyword-search aid. Independent
   #   retrievers are also what makes rank fusion work.
+  # - Collection: the products of an active collection the query names ("summer edit"), read
+  #   when asked so hand-picked and rule-based collections are always current. A collection
+  #   matches when the query holds every word of its name or every word of the query is in the name.
   # - Conversation: products the shopper is talking about ("is the second one in stock?").
   # - Browse: a request with nothing to search for ("what do you sell?") gets the store's
   #   best-rated in-stock products, so a broad question is answered with the catalogue rather
@@ -45,13 +48,14 @@ module Ai
     RRF_K = 60
     CANDIDATES_PER_RETRIEVER = 50
     BROWSE_CANDIDATES = 10
+    MAX_COLLECTIONS = 3
     # minimum_should_match "2<75%"
     ALL_TERMS_REQUIRED_UP_TO = 2
     MINIMUM_SHOULD_MATCH = 0.75
     MAX_QUERY_LENGTH = ProductRetrievalService::MAX_QUERY_LENGTH
 
     # matched_by: the retrievers that found the product (:sku, :keyword, :fuzzy, :semantic,
-    # :conversation, :browse). cosine_distance: the semantic distance, when the semantic retriever
+    # :collection, :conversation, :browse). cosine_distance: the semantic distance, when the semantic retriever
     # found it.
     Hit = Struct.new(:product, :score, :matched_by, :cosine_distance, keyword_init: true)
     Result = ProductRetrievalService::Result
@@ -85,6 +89,7 @@ module Ai
         rankings[:sku] = sku_matches
         rankings[:keyword] = keyword_matches(spelling)
         rankings[:fuzzy] = fuzzy_matches(spelling.text)
+        rankings[:collection] = collection_matches
         distances = semantic_matches(@query)
         rankings[:semantic] = distances.keys
       end
@@ -165,6 +170,20 @@ module Ai
       end
 
       result.hits.to_h { |hit| [hit.product.id, hit.cosine_distance] }
+    end
+
+    # The products of the active collections the query names, in each collection's own order.
+    def collection_matches
+      collections = Collection.active.where(org_id: @org_id)
+                              .where("to_tsvector('english', :query) @@ plainto_tsquery('english', collections.name) " \
+                                     "OR to_tsvector('english', collections.name) @@ plainto_tsquery('english', :query)",
+                                     query: @query)
+                              .order(:id).limit(MAX_COLLECTIONS)
+      ids = collections.flat_map { |collection| collection.products_scope.limit(CANDIDATES_PER_RETRIEVER).pluck("products.id") }.uniq
+      return [] if ids.empty?
+
+      allowed = scope.where(id: ids).pluck(:id).to_set
+      ids.select { |id| allowed.include?(id) }
     end
 
     # The store's in-stock products, best rated first, newest among equals.

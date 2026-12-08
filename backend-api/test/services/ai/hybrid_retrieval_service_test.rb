@@ -252,5 +252,40 @@ module Ai
 
       assert_equal [@p_shirt.id], result.products.map(&:id)
     end
+
+    test "finds the products of a collection named in the query, though no product text says so" do
+      collection = Collection.create!(name: "Summer Edit", organization: @org_a, kind: "manual")
+      collection.replace_products!([@p_shirt.id, @p_headphones.id])
+      Collection.create!(name: "Summer Edit Hidden", organization: @org_a, kind: "manual", is_active: false)
+                .replace_products!([@p_unembedded.id])
+      Collection.create!(name: "Summer Edit", organization: @org_b, kind: "manual")
+                .replace_products!([@p_competitor.id])
+
+      result = HybridRetrievalService.call(organization: @org_a, query: "summer edit")
+
+      assert_equal [@p_shirt.id, @p_headphones.id], result.products.map(&:id)
+      assert(result.hits.all? { |hit| hit.matched_by.include?(:collection) })
+    end
+
+    test "a rule-based collection follows its rules at query time" do
+      collection = Collection.create!(name: "Everything Electronic", organization: @org_a, kind: "automatic",
+                                      sort_order: "newest", rules: { "category_ids" => [@cat_electronics.id] })
+
+      assert_equal [@p_headphones.id], HybridRetrievalService.call(organization: @org_a, query: "everything electronic").products.map(&:id)
+
+      collection.update!(rules: { "category_ids" => [@cat_clothing.id] })
+
+      result = HybridRetrievalService.call(organization: @org_a, query: "everything electronic")
+      assert_not_includes result.products, @p_headphones
+      assert_includes result.products, @p_shirt
+    end
+
+    test "a query that merely shares a word with a collection name does not pull its products in" do
+      Collection.create!(name: "Summer Edit", organization: @org_a, kind: "manual").replace_products!([@p_headphones.id])
+
+      result = HybridRetrievalService.call(organization: @org_a, query: "summer shorts")
+
+      assert_not_includes result.products, @p_headphones
+    end
   end
 end
