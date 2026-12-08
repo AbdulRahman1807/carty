@@ -14,6 +14,10 @@ class RefundOperation < ApplicationRecord
   # later observation (a webhook, the reconciliation poller, the refund audit) may move it on.
   UNSETTLED = %i[requested submitted rate_limited reconciliation_needed failed].freeze
 
+  # What a caller's idempotency key may look like: it is sent to Razorpay and stored, so it is
+  # bounded and plain.
+  IDEMPOTENCY_KEY_FORMAT = /\A[a-zA-Z0-9_\-.:]{10,128}\z/
+
   include AASM
   include StatusLifecycle
 
@@ -66,8 +70,21 @@ class RefundOperation < ApplicationRecord
   scope :requiring_manual_review, -> { where(requires_manual_review: true) }
   scope :with_financial_discrepancy, -> { where(financial_discrepancy: true) }
 
+  def self.valid_idempotency_key?(key)
+    key.is_a?(String) && key.match?(IDEMPOTENCY_KEY_FORMAT)
+  end
+
   def manual?
     refund_method != "razorpay"
+  end
+
+  # The gateway reported on this refund. Counted, so the reconciler can tell whether anything
+  # new arrived while it was looking.
+  def record_gateway_observation!(gateway_status)
+    self.observation_generation += 1
+    self.last_gateway_observed_at = Time.current
+    self.last_gateway_status = gateway_status
+    save! if changed?
   end
 
   def mark_submitted!
