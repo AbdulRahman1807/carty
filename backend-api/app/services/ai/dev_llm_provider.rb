@@ -55,6 +55,7 @@ module Ai
       end
 
       response_payload = {
+        "intent" => "product_search",
         "message" => text,
         "recommended_product_ids" => recommended_ids,
       }
