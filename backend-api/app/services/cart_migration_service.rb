@@ -156,6 +156,20 @@ class CartMigrationService
             next
           end
 
+          # Only what the shop can sell today, as when an item is added to the cart by hand.
+          if product.status != "active"
+            rejected_items << {
+              product_id: product.id,
+              product_name: product.name,
+              product_variant_id: variant_id,
+              variant_name: nil,
+              requested_quantity: requested_qty,
+              unfulfilled_quantity: requested_qty,
+              reason: "Product is not available for purchase",
+            }
+            next
+          end
+
           variant = product.variants.find_by(id: variant_id)
           if variant.nil?
             rejected_items << {
@@ -166,6 +180,19 @@ class CartMigrationService
               requested_quantity: requested_qty,
               unfulfilled_quantity: requested_qty,
               reason: "Product variant not found",
+            }
+            next
+          end
+
+          unless variant.is_active?
+            rejected_items << {
+              product_id: product.id,
+              product_name: product.name,
+              product_variant_id: variant.id,
+              variant_name: variant.name,
+              requested_quantity: requested_qty,
+              unfulfilled_quantity: requested_qty,
+              reason: "Variant is not available for purchase",
             }
             next
           end
