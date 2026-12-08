@@ -8,8 +8,9 @@
 #   validates_with StorefrontConfigValidator
 #
 # A value of the wrong type is an error where the storefront could not use it (colors, typography,
-# legal, grievance_officer) and is ignored where it simply would not be shown (layout,
-# social_links, navigation). Values are checked as StorefrontConfig.sanitize! left them.
+# contact, legal, grievance_officer, and any text field given a number or object) and is ignored
+# where it simply would not be shown (layout, social_links, navigation). Values are checked as
+# StorefrontConfig.sanitize! left them.
 class StorefrontConfigValidator < ActiveModel::Validator
   HEX_COLOR_REGEX = /\A#(?:[0-9a-fA-F]{3}){1,2}\z/
   SAFE_URL_REGEX = %r{\A(?:https?://|/)[^\s"'>]+\z}i
@@ -36,6 +37,12 @@ class StorefrontConfigValidator < ActiveModel::Validator
   COLOR_KEYS = %w[primary accent secondary neutral].freeze
   ASSET_URL_KEYS = %w[logo_url favicon_url].freeze
 
+  # Fields that hold plain text. Emails are not listed: they have their own, stricter check.
+  TEXT_FIELDS = %w[store_name tagline description].freeze
+  CONTACT_TEXT_FIELDS = %w[phone address].freeze
+  LEGAL_TEXT_FIELDS = %w[legal_entity_name registered_address customer_support_phone].freeze
+  OFFICER_TEXT_FIELDS = %w[name designation phone address].freeze
+
   def validate(record)
     config = record.storefront_config
     return if config.blank?
@@ -48,6 +55,7 @@ class StorefrontConfigValidator < ActiveModel::Validator
 
   def problems_in(config)
     [
+      text_problems(nil, config, TEXT_FIELDS),
       theme_problems(config["theme"]),
       color_problems(config["colors"]),
       typography_problems(config["typography"]),
@@ -55,8 +63,19 @@ class StorefrontConfigValidator < ActiveModel::Validator
       asset_url_problems(config),
       social_link_problems(config["social_links"]),
       navigation_problems(config["navigation"]),
+      contact_problems(config["contact"]),
       legal_problems(config["legal"]),
     ].flatten
+  end
+
+  # Each of the fields that is present must be a string. path: the section's name, nil at the top.
+  def text_problems(path, section, fields)
+    fields.filter_map do |field|
+      value = section[field]
+      next if value.nil? || value.is_a?(String)
+
+      "#{[path, field].compact.join('.')} must be text"
+    end
   end
 
   def theme_problems(theme)
@@ -134,6 +153,13 @@ class StorefrontConfigValidator < ActiveModel::Validator
     end
   end
 
+  def contact_problems(contact)
+    return [] if contact.blank?
+    return ["contact must be an object"] unless contact.is_a?(Hash)
+
+    [email_problems("contact.email", contact["email"]), text_problems("contact", contact, CONTACT_TEXT_FIELDS)].flatten
+  end
+
   def legal_problems(legal)
     return [] if legal.blank?
     return ["legal must be an object"] unless legal.is_a?(Hash)
@@ -142,7 +168,8 @@ class StorefrontConfigValidator < ActiveModel::Validator
       entity_structure_problems(legal["entity_structure"]),
       registration_number_problems(legal["entity_structure"].to_s, legal["registration_number"].to_s.strip),
       gstin_problems(legal["gstin"].to_s.strip),
-      support_email_problems(legal["customer_support_email"]),
+      text_problems("legal", legal, LEGAL_TEXT_FIELDS),
+      email_problems("legal.customer_support_email", legal["customer_support_email"]),
       grievance_officer_problems(legal["grievance_officer"]),
     ].flatten
   end
@@ -181,17 +208,16 @@ class StorefrontConfigValidator < ActiveModel::Validator
     end
   end
 
-  def support_email_problems(email)
+  def email_problems(path, email)
     return [] if email.blank? || email.to_s.match?(URI::MailTo::EMAIL_REGEXP)
 
-    ["legal.customer_support_email must be a valid email address"]
+    ["#{path} must be a valid email address"]
   end
 
   def grievance_officer_problems(officer)
     return [] if officer.blank?
     return ["legal.grievance_officer must be an object"] unless officer.is_a?(Hash)
-    return [] if officer["email"].blank? || officer["email"].to_s.match?(URI::MailTo::EMAIL_REGEXP)
 
-    ["legal.grievance_officer.email must be a valid email address"]
+    [email_problems("legal.grievance_officer.email", officer["email"]), text_problems("legal.grievance_officer", officer, OFFICER_TEXT_FIELDS)].flatten
   end
 end

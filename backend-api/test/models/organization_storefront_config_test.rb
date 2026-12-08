@@ -418,6 +418,33 @@ class OrganizationStorefrontConfigTest < ActiveSupport::TestCase
     assert_equal ["legal.grievance_officer must be an object"], config_errors("legal" => { "grievance_officer" => "Jane" })
   end
 
+  test "the contact section must be an object, and its email a valid address" do
+    assert_empty config_errors("contact" => { "email" => "care@acme.test", "phone" => "1800", "address" => "1 Main Road" })
+    assert_empty config_errors("contact" => { "email" => "", "phone" => nil })
+    assert_equal ["contact must be an object"], config_errors("contact" => "care@acme.test")
+    assert_equal ["contact.email must be a valid email address"], config_errors("contact" => { "email" => "care" })
+    assert_equal ["contact.email must be a valid email address"], config_errors("contact" => { "email" => 12_345 }),
+                 "a number is not an address; it used to be saved and then break Organization#support_email"
+  end
+
+  test "text fields must hold text, not numbers or other values" do
+    assert_equal ["store_name must be text", "tagline must be text", "description must be text"],
+                 config_errors("store_name" => 1, "tagline" => true, "description" => ["x"])
+    assert_equal ["contact.phone must be text", "contact.address must be text"],
+                 config_errors("contact" => { "phone" => 1_800, "address" => { "line" => "1 Main Road" } })
+    assert_equal ["legal.legal_entity_name must be text", "legal.registered_address must be text", "legal.customer_support_phone must be text"],
+                 config_errors("legal" => { "legal_entity_name" => 7, "registered_address" => 8, "customer_support_phone" => 9 })
+    assert_equal ["legal.grievance_officer.name must be text", "legal.grievance_officer.designation must be text",
+                  "legal.grievance_officer.phone must be text", "legal.grievance_officer.address must be text",],
+                 config_errors("legal" => { "grievance_officer" => { "name" => 1, "designation" => 2, "phone" => 3, "address" => 4 } })
+    assert_empty config_errors("store_name" => nil, "tagline" => "", "contact" => { "phone" => nil })
+  end
+
+  test "a number where an email belongs is refused with the email message, once" do
+    assert_equal ["legal.customer_support_email must be a valid email address"], config_errors("legal" => { "customer_support_email" => 5 })
+    assert_equal ["legal.grievance_officer.email must be a valid email address"], config_errors("legal" => { "grievance_officer" => { "email" => 6 } })
+  end
+
   test "every problem is reported, section by section in a fixed order" do
     errors = config_errors(
       "theme" => "neon",
