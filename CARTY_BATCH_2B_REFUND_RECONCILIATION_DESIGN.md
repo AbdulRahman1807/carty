@@ -1,4 +1,12 @@
 # CARTY — Batch 2B: Automated Razorpay Refund Reconciliation
+
+> **Status (2026-12-08): implemented.** This is the design the code was built from, kept as the record of why it works the way it does. All four phases of section 7 are in the code:
+> - Schema, anomaly table with its append-only trigger, resolutions and `audit_rate_limits`: migration `20261107120000_add_reconciliation_lease_discrepancy_and_audit_fields.rb`.
+> - Services: `RefundReconciliationService`, `PaymentRefundAuditService`, `AuditRateLimiter`, `ReconciliationAnomalyRecorder`, and `RazorpayGateway#fetch_refund` / `#fetch_all_payment_refunds`.
+> - Jobs: `RefundReconciliationJob` (every 5 minutes) and `PaymentRefundAuditJob` (hourly), registered in `config/recurring.yml`.
+> - Admin: `GET /api/v1/admin/refunds` and `POST /api/v1/admin/refunds/:id/reconcile` (owner only), and the refund ledger and manual-review flags in the order details modal.
+>
+> The text below is the original design and still says "proposed", "baseline" and "ready for implementation" (written against Rails 8.0.1; the app now runs Rails 8.0.5). Where it and the code differ, the code is right. Day-to-day operation is covered in [README.md](README.md) (lifecycles) and [DISASTER_RECOVERY_RUNBOOK.md](DISASTER_RECOVERY_RUNBOOK.md).
 ## Phase 1: Read-Only Engineering Investigation & System Architecture Design (Revision 6: Implementation-Ready)
 
 - **Document Version:** 6.0.0 (Final Implementation-Ready Architecture)

@@ -9,7 +9,7 @@ This guide details the repeatable, production-ready workflow for onboarding, dep
 - **Single Store per Deployment:** Each client deployment runs its own application instance, connected to its own isolated PostgreSQL database, Active Storage volume, Razorpay credentials, and custom domain.
 - **Unified Reusable Codebase:** A single core codebase powers all deployments. Routine branding, layout styling, payment keys, catalog products, and business policies are configuration-driven. Core bug fixes and feature enhancements are applied to the shared repository and pulled by each client deployment.
 - **Zero Shared Runtime State:** No client instance shares database records, customer identities, payment webhooks, or encryption keys with another client.
-- **Services in Each Deployment:** `db` (PostgreSQL), `backend` (Rails API and background jobs), `storefront` (Node.js 24 server that renders the shop's pages for search engines and fast first loads; not exposed publicly) and `frontend` (nginx: TLS, security headers, static assets, and the reverse proxy to `storefront` and `backend`).
+- **Services in Each Deployment:** `db` (PostgreSQL), `backend` (Rails API), `worker` (Solid Queue: emails, refunds, image versions and the scheduled jobs in `config/recurring.yml`), `typesense` (product search; not exposed publicly), `storefront` (Node.js 24 server that renders the shop's pages for search engines and fast first loads; not exposed publicly) and `frontend` (nginx: TLS, security headers, static assets, image caching, and the reverse proxy to `storefront` and `backend`).
 
 ---
 
@@ -61,16 +61,19 @@ BACKUP_ENCRYPTION_KEY=<generated-backup-key>
 # Product search server (Typesense, runs in the stack). Any long random string: openssl rand -hex 32
 TYPESENSE_API_KEY=<generated-typesense-key>
 
-# Dedicated Database
-DATABASE_URL=postgresql://client_user:client_pass@db:5432/client_store_production
+# Dedicated Database (the db container creates ecommerce_production for this user)
+DATABASE_USER=client_user
+DATABASE_PASSWORD=<generated-database-password>
 
 # Payment Gateway (Razorpay)
 RAZORPAY_KEY_ID=rzp_live_xxxxxxxxxxxxxx
 RAZORPAY_KEY_SECRET=yyyyyyyyyyyyyyyyyyyyyyyy
 RAZORPAY_WEBHOOK_SECRET=zzzzzzzzzzzzzzzzzzzz
 
-# Outbound Email (Resend or SMTP)
+# Outbound Email: required. The API will not boot in production without Resend or SMTP.
 RESEND_API_KEY=re_xxxxxxxxxxxxxx
+# or any SMTP provider: SMTP_ADDRESS, SMTP_PORT (587), SMTP_USERNAME, SMTP_PASSWORD
+# MAILER_SENDER="Client Brand <orders@clientdomain.com>"
 
 # Error reporting (optional; blank = off). Two projects in sentry.io or a self-hosted GlitchTip:
 # a Ruby/Rails one for the API and job worker, a JavaScript one for the storefront and browsers.
@@ -82,12 +85,17 @@ AI_ENABLED=false
 # When AI_ENABLED=true, the answer model needs credentials:
 # LLM_PROVIDER=openai
 # LLM_API_KEY=sk-live-xxxxxxxxxxxxxx
-# Product search embeddings run inside the app (EMBEDDING_PROVIDER=local, the default) with the
-# open-source multilingual-e5-small model: no key and no per-request cost. The model (~470 MB)
-# downloads from Hugging Face on first use into the embedding_models_prod volume. After the first
-# deploy, embed the catalogue once:
+# Product search embeddings can run inside the app with the open-source multilingual-e5-small
+# model: no key and no per-request cost. The app's own default is local, but docker-compose.prod.yml
+# passes openai unless you set both of these, so set them explicitly:
+# EMBEDDING_PROVIDER=local
+# EMBEDDING_MODEL=intfloat/multilingual-e5-small
+# The model (~470 MB) downloads from Hugging Face on first use into the embedding_models_prod
+# volume. After the first deploy, embed the catalogue once:
 #   docker compose -f docker-compose.prod.yml exec backend bin/rails ai:embeddings:backfill ALL=true
 ```
+
+`docker-compose.prod.yml` passes only the variables listed under `x-backend-environment` to the `backend` and `worker` containers. Anything else you set in `.env`, such as `BACKUP_NOTIFICATION_WEBHOOK`, `ACTIVE_STORAGE_BUCKET` or the `AWS_*` keys, must be added to that list to reach them. `backend-api/.env.example` documents every variable.
 
 ### Step 3: Launch Containers & Initialize Database
 Start the dedicated Docker Compose stack:
@@ -125,12 +133,12 @@ docker compose -f docker-compose.prod.yml exec -e ADMIN_EMAIL="admin@clientdomai
 The store team has two roles:
 
 - **Owner**: everything, including Settings (store details, legal and tax, shipping, payments, publishing), the team, the activity log, refunds issued by hand and resolving payment reviews.
-- **Staff**: products, categories, collections, the Online store (homepage, banners, announcement bar), orders, shipping, cancellations, returns and reviews. Cancellations and received returns refund the customer automatically; staff can't refund more than the returned items' value.
+- **Staff**: products, categories, collections, the Online store (homepage, banners, announcement bar, About and FAQ), orders, shipping, cancellations, returns and reviews (moderation and replies). Cancellations and received returns refund the customer automatically; staff can't refund more than the returned items' value.
 
 The owner invites people from **Admin › Settings › Team**; each invitee sets their own password from the emailed link (valid for 7 days). The store always keeps at least one owner. Sensitive changes are recorded in **Admin › Settings › Activity** with who made them and the old and new values.
 
 ### Step 5: Store Identity, Theme & Settings
-**Theme (you, in the repo).** Colours, fonts and visual layout (grid columns, banner style) are maintained by the developer, not the client. What the homepage shows is the client's: they arrange it in **Admin › Online store** (banners, announcement bar, homepage sections) and group products in **Admin › Collections**. Each client has a theme file in `backend-api/config/themes/<client>.json` (copy `carty.json` as a starting point), committed to the repo and applied to the store with:
+**Theme (you, in the repo).** Colours, fonts and visual layout (grid columns, banner style) are maintained by the developer, not the client. What the homepage shows is the client's: they arrange it in **Admin › Online store** (banners, announcement bar, homepage sections, About and FAQ pages) and group products in **Admin › Collections**. Each client has a theme file in `backend-api/config/themes/<client>.json` (copy `carty.json` as a starting point), committed to the repo and applied to the store with:
 
 ```bash
 bin/rails "store:apply_theme[acme]"      # applies config/themes/acme.json
@@ -140,9 +148,9 @@ bin/rails "store:export_theme[acme]"     # writes the store's current theme to t
 A theme file may contain only `theme`, `colors`, `typography` and `layout`; invalid colours or fonts are rejected without changing the store. The admin API refuses theme changes.
 
 **Settings (the client, in the admin).** **Admin › Settings** has tabs for:
-- **Store details:** name, tagline, description, public contact details, and uploads for the logo (shown in the store header) and favicon (browser tab and phone home-screen icon; a square 512 × 512 PNG works best). The support email set here is used in every customer email (and is where customer replies go). **Order notification emails** (up to 5) receive the staff emails: new paid orders, payments that need review, duplicate payments and return requests. If left empty, they go to the support email.
+- **Store details:** name, tagline, description, public contact details, the switch for review-request emails, and uploads for the logo (shown in the store header) and favicon (browser tab and phone home-screen icon; a square 512 × 512 PNG works best). The support email set here is used in every customer email (and is where customer replies go). **Order notification emails** (up to 5) receive the staff emails: new paid orders, payments that need review, duplicate payments and return requests. If left empty, they go to the support email.
 - **Legal & tax:** legal entity, GSTIN, grievance officer, GST state (shown read-only when the GSTIN decides it), default GST rate, and invoice and credit-note prefixes (locked once that financial year's series has started).
-- **Shipping & returns:** flat rate, free-shipping threshold and return window.
+- **Shipping & returns:** flat rate, free-shipping threshold, return window, the "usually delivered in…" texts for standard and remote areas, and the PIN codes (or 3 to 5 digit prefixes) you don't deliver to. Product pages estimate delivery from these.
 - **Payments:** cash on delivery (off by default; an optional largest order total sent cash on delivery) and the read-only Razorpay status (see Step 7). With cash on delivery on, checkout offers it for deliveries in India with a phone number; the order is confirmed when placed, its GST invoice is issued when it ships, and it is marked paid when the team marks it delivered. A parcel the courier brings back is recorded with **Returned by courier** on the order (cancelled, restocked, invoice reversed by a credit note). Returns of cash-paid orders are refunded by the team (UPI, bank transfer or cash), who record how and the reference.
 - **Couriers:** shipping an order offers Delhivery, Blue Dart, Xpressbees, Ekart, DTDC, India Post and Shadowfax (`backend-api/config/couriers.yml`); the customer's tracking link is made from the tracking number (DTDC, India Post and Shadowfax link to their tracking page). Any other courier can be typed in with its own link.
 - **Store status:** publish or return to draft, plus the launch checklist.
@@ -165,11 +173,11 @@ A theme file may contain only `theme`, `colors`, `typography` and `layout`; inva
 4. Optional: `bin/rails razorpay:smoke` exercises the gateway against Razorpay test mode (it refuses live keys).
 
 ### Emails the store sends
-All are sent once per event, in the store's own name, by a background job after the change is saved (failed sends are retried every 5 minutes). Preview them in development at `/rails/mailers`.
+All are sent once per event, in the store's own name, by a background job after the change is saved (failed sends are retried every 5 minutes). Preview them in development at `/rails/mailers`, or read what a running development stack sent in Mailpit (`http://localhost:8025`). The review-request and back-in-stock emails come from the `worker`'s scheduled jobs, so the `worker` must be running.
 
 | To | When |
 |---|---|
-| Customer | Order confirmed (paid, or cash on delivery with the amount to keep ready); payment failed; payment under review; order shipped (courier and tracking); delivered (with the return deadline); cancelled (confirmed orders only, with any refund; also when the courier brings it back); return requested, approved (with the return address), rejected, received; refund processed |
+| Customer | Order confirmed (paid, or cash on delivery with the amount to keep ready); payment link for an order the team created; payment failed; payment under review; order shipped (courier and tracking); delivered (with the return deadline); a week later, a request to review what they bought (can be switched off in Settings › Store details); cancelled (confirmed orders only, with any refund; also when the courier brings it back); return requested, approved (with the return address), rejected, received; refund processed; a sold-out size they asked about is back in stock |
 | Staff | New order (paid, or cash on delivery); payment needs review; duplicate payment; return requested |
 
 ### Step 8: Pre-Launch Smoke Testing
@@ -285,13 +293,13 @@ Schedule daily encrypted backups via cron:
        3. Inspect the failure logs (`/var/log/carty_backup.log` or container stdout) to diagnose the underlying error before re-attempting the maintenance procedure.
   4. **Atomic Promotion & Failure Traps:** Archives are generated in temporary staging files (`.staging_*`). If either `pg_dump`, storage archiving, AEAD encryption, or offsite replication fails, an exit trap deletes all staging fragments and terminates the exporter session. Partial archives are never published or marked complete.
 - **Offsite Transport & Disaster Recovery Architecture (OPS-05):**
-  - **Status:** `IMPLEMENTED & VERIFIED LOCALLY (Phase A & B Passed; Phase C Real Provider Drill Pending Client Authorization)`.
+  - **Status:** `IMPLEMENTED & VERIFIED LOCALLY (Phase A & B Passed; Phase C Real Provider Drill Pending Client Authorization)`. No backup has been replicated to a real cloud bucket yet; set `BACKUP_OFFSITE_REQUIRED=true` once one exists.
   - **Implemented Components:**
     1. **AWS S3 Provider (`script/s3_storage_provider.rb`):** Built with official `aws-sdk-s3` gem. Provides streaming upload/download, automatic multipart chunking (>15MB) with chunk retry, interrupted multipart cleanup (`cleanup_multiparts`), and custom endpoints (MinIO, Cloudflare R2, LocalStack).
     2. **Cryptographic Manifest (`script/backup_manifest.rb`):** Generates `carty_manifest_<timestamp>.json.enc` recording AES-256-GCM key fingerprints, ciphertext SHA-256, and plaintext SHA-256 for all artifacts. Validates that database, storage, and manifest belongs to the exact same point-in-time, strictly rejecting swapped, mutated, or truncated archives before touching databases.
     3. **Incident Notifications (`script/backup_notifier.rb`):** Structured webhook alerts via `BACKUP_NOTIFICATION_WEBHOOK` on backup success or failure, with recursive secret redaction and fail-closed options (`BACKUP_NOTIFICATION_REQUIRED=true`).
     4. **Remote Retrieval & Restore:** Commands `download <timestamp|latest>` and `restore_remote <timestamp|latest>` for one-step remote recovery.
-  - **Comprehensive Runbook:** See [DISASTER_RECOVERY_RUNBOOK.md](file:///Users/abdul/Desktop/JS/ecommerce/e-commerce/DISASTER_RECOVERY_RUNBOOK.md) for full cold-start restore instructions, least-privilege IAM policies, RPO/RTO metrics, and cloud onboarding checklists.
+  - **Comprehensive Runbook:** See [DISASTER_RECOVERY_RUNBOOK.md](DISASTER_RECOVERY_RUNBOOK.md) for full cold-start restore instructions, least-privilege IAM policies, RPO/RTO metrics, and cloud onboarding checklists.
   - **Configuration Parameters:**
     - `BACKUP_OFFSITE_DESTINATION`: S3 bucket URI (e.g. `s3://carty-backups-client-store/production/`) or mounted directory.
     - `BACKUP_NOTIFICATION_WEBHOOK`: HTTPS endpoint for operational alerts.
@@ -397,12 +405,14 @@ When bug fixes or new reusable features are merged into the core Carty repositor
 | Feature | Customization Mechanism | Requires Code Change? |
 |---------|-------------------------|-----------------------|
 | Store Name & Tagline | Admin Dashboard / `.env` | No |
-| Brand Colors & Typography | Design Tokens (`storefront_config`) | No |
+| Brand Colors & Typography | Theme file in `backend-api/config/themes/`, applied with `store:apply_theme` (by the developer) | No |
 | Logo, Favicon, Banner | Admin Dashboard / Media Upload | No |
-| Shipping & Tax Rules | `storefront_config.policies` | No |
-| Payment Gateway Keys | `.env` or Admin Payments UI | No |
-| Product Catalog & Categories | Admin Dashboard UI | No |
-| Coupons & Discounts | Admin Dashboard UI | No |
+| Homepage, Collections, About & FAQ | Admin › Online store, Collections | No |
+| Shipping, Delivery Times, Unserviceable PINs, GST & Return Window | Admin › Settings | No |
+| Payment Gateway Keys | `.env` only (the admin shows status, never the keys) | No |
+| Cash on Delivery | Admin › Settings › Payments | No |
+| Product Catalog & Categories | Admin Dashboard UI or CSV import | No |
+| Coupons & Discounts | Admin Dashboard UI (owner only) | No |
 | AI Shopping Assistant & RAG | Environment (`AI_ENABLED`, `LLM_API_KEY`) | No |
 | Custom 3rd-Party ERP Integration | Isolated Backend Service Extension | Yes |
 | Bespoke Interactive 3D Canvas / AR | Custom React Component Module | Yes |

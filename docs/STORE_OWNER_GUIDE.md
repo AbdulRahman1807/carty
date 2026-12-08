@@ -9,7 +9,8 @@ There are two kinds of admin account.
 | Task | Owner | Staff |
 |---|---|---|
 | Orders, shipping, returns | Yes | Yes |
-| Products, categories, collections, online store | Yes | Yes |
+| Products, categories, collections, online store (including the About and FAQ pages) | Yes | Yes |
+| Reviews: publish, reject, reply | Yes | Yes |
 | Customers | Yes | Yes |
 | Settings, team, activity log | Yes | No |
 | Publish or unpublish the store, launch checklist | Yes | No |
@@ -79,6 +80,17 @@ Each variant has an optional **MRP**. Enter the maximum retail price printed on 
 
 The MRP includes all taxes, so it is only shown while **Product prices include GST** (Settings → Legal & tax) is ticked.
 
+### Specifications, sizes and colours
+
+- **Specifications** tab: facts shown as a table on the product page, for example `Material: Cotton`. Up to 30 per product. A specification named **Brand** puts the product under the **Brand** filter in the shop, with a count for each brand. Spell each brand the same way everywhere.
+- **Variants** tab → **Options**: if a product is chosen by two things, name them (for example `Colour` and `Size`) and name each variant like `Black / M`. Shoppers then pick a colour, then a size, and only combinations you have are offered. Leave Options empty for a plain list of variants.
+- A size or colour with no stock can still be picked. It is crossed out, **Add to Cart** stays off, and a signed-in shopper can ask to be emailed when it is back (see below).
+- To hide a size from shoppers without deleting it, set **Variant active** to `FALSE` in the spreadsheet (see below) and import. Shoppers no longer see it; you still do, and you can switch it back on the same way.
+
+### Back-in-stock emails
+
+On a sold-out size, signed-in shoppers see **Email me when it's back**. A few minutes after the size is in stock again (a restock, a cancelled order, a size switched back on or an import all count), each of them gets one email, and the request is closed. Guests can't sign up for this. Nothing to set up. Requests made while the store is a draft are held until it is published.
+
 Group products into **Categories** for the shop menu, and into **Collections** for curated lists (for example "New arrivals" or "Under ₹999").
 
 ### Many products at once (spreadsheet)
@@ -89,6 +101,9 @@ On **Products**, **Export** downloads every product as a CSV file, one row per v
 - Variants are matched by **Variant SKU**. A new SKU adds a variant. Products and variants not in the file are left as they are.
 - **Variant MRP** is optional. An empty cell removes the MRP; leaving the column out of the file keeps it.
 - **Variant stock** replaces the current stock. Export just before you edit, so stock sold in the meantime isn't put back.
+- **Variant active**: `TRUE` or `FALSE`. `FALSE` hides that size from shoppers. An empty cell keeps what the variant has now.
+- **Specifications**: one `Name: Value` per line in the cell. They replace the product's current list; an empty cell clears it.
+- **Status**, **GST rate (%)** and **HSN code** are in the file too. An empty Status keeps the current one.
 - A category written as `Clothing > Shirts` is created if you don't have it yet.
 - **Check file** lists every problem by row and saves nothing. **Import** saves the whole file, or nothing if any row has a problem.
 - Images aren't imported. Add them in the product form.
@@ -110,6 +125,25 @@ A new review waits for you. A count appears next to **Reviews** in the sidebar. 
 - **The star rating is worked out from published reviews only.** You can't change it.
 - Each decision is in the **Activity log** under Store content, with who made it.
 
+### Reported reviews
+
+A signed-in shopper can report someone else's published review from the product page, once, giving a reason (spam or fake, abusive, not about the product, personal information, or something else). Reporting never hides a review. Reported reviews show in the **Reported** tab, with the reasons.
+
+- **Keep published** closes the reports and leaves the review up.
+- **Reject** removes it, with a reason like any other rejection, and closes the reports.
+
+### Replying to a review
+
+On a published review, click **Reply** to answer in public (up to 1,000 characters). The reply shows under the review, and you can edit or remove it. You can reply to negative reviews too; stay polite and about the product.
+
+### Removed reviews
+
+A rejected review is kept for 180 days, so the customer can see why and edit it, and is then deleted for good. This runs by itself every night.
+
+### Sorting and filtering
+
+Shoppers can sort a product's reviews by newest, highest or lowest rating and show only 4 stars and up. Product listings have a **Top rated** sort and a "4 stars and up" filter. Nothing to set up.
+
 The product page has a "How reviews work" note that tells customers these rules.
 
 ## Coupons
@@ -130,6 +164,18 @@ Shoppers enter the code at checkout once their delivery address is filled in, an
 - Banners, with optional phone images and a button link
 - Announcements (the strip at the top of every page), with optional start and end dates
 - Homepage sections (for example a row of products from a collection). Click **Save homepage** after changes.
+- **About and FAQ**: your About page (plain text, up to 10,000 characters) and up to 30 questions with answers, which can be reordered. Click **Save**. A page with nothing in it isn't published and isn't linked from the footer; once it has text, the footer links to it and it appears in the sitemap for search engines. Only plain text is kept.
+
+## What shoppers can do
+
+Useful when someone calls with a question:
+
+- **Wishlist**: signed-in shoppers save products with the heart; the list follows them to any device.
+- **Move to wishlist**: in the cart, a line can be moved to the wishlist instead of removed.
+- **Buy again**: on a delivered order in their account, one click puts the items that are still on sale back in the cart. Items no longer sold or out of stock are left out, and the shopper is told.
+- **Check delivery**: the product page estimates delivery for a PIN code (see Settings below).
+- **Search**: suggestions appear as the shopper types, and typos are forgiven.
+- **Recently viewed** and **related products** on the product page.
 
 ## Settings
 

@@ -9,7 +9,7 @@ This runbook establishes the official operational standard for backup lifecycle 
 | Metric | Target | Verified Capability / Tested Scope | Operational Definition |
 | :--- | :--- | :--- | :--- |
 | **RPO (Recovery Point Objective)** | < 24 hours (Daily) / < 1 hour (Hourly) | **Point-in-Time Consistent Snapshot:** Database snapshot exported inside `REPEATABLE READ` transaction paired with Active Storage file snapshot. | Target maximum acceptable data loss age. Determined by backup schedule frequency, upload latency, and time since last successful offsite replication. |
-| **RTO (Recovery Time Objective)** | < 30 minutes (Cold Start Target) | **Test Suite Drill Measurement:** **1.6s - 2.6s** (Containerized test environment with synthetic seed schema and test storage blobs). | Target maximum duration to restore full service from cold start. Production RTO is constrained by network transfer bandwidth, database size, and disk I/O. |
+| **RTO (Recovery Time Objective)** | < 30 minutes (Cold Start Target) | **Test Suite Drill Measurement:** a few seconds (containerized test environment with a synthetic seed schema and test storage blobs). The drill fails above 30 s locally (`BACKUP_DRILL_RTO_SECONDS`, 90 s on the slower GitHub runners). | Target maximum duration to restore full service from cold start. Production RTO is constrained by network transfer bandwidth, database size, and disk I/O. |
 | **Cipher Suite** | AES-256-GCM | Authenticated Encryption with Associated Data (AEAD) with unique 96-bit random IV and 128-bit authentication tag prepended per archive. | Cryptographic confidentiality and tamper resistance. Any modification or truncation causes immediate failure before restore. |
 | **Integrity Gate** | Cryptographic Manifest | Encrypted manifest (`carty_manifest_<timestamp>.json.enc`) recording key fingerprint, ciphertext SHA-256, and plaintext SHA-256 for all artifacts. | Pre-flight authentication gate. Guarantees database and storage artifacts belong to the same point-in-time run and prevents archive substitution. |
 | **Offsite Transport** | Amazon S3 / S3-Compatible | Native AWS SDK for Ruby (`aws-sdk-s3`), supporting chunked streaming, automatic multipart uploads (>15MB), retries, and custom endpoints (MinIO/R2). | Provider-isolated offsite replication preserving credential least-privilege. |
@@ -27,7 +27,7 @@ To avoid operational confusion during incidents, the following recovery concepts
 4. **Actual Recoverable Data Age ($T_{\text{disaster}} - T_{\text{backup}}$):**
    The true quantity of unrecoverable data at the moment of failure. If the backup runs once daily at 02:00 UTC and disaster strikes at 23:00 UTC, the recoverable data age is **21 hours**, regardless of how quickly the database snapshot was captured.
 5. **Verified versus Unverified RTO/RPO Expectations:**
-   - **Verified Capabilities (Automated Test Suite Drills):** RTO has been verified in containerized local test environments at **1.6s – 4.4s** for database restoration, Active Storage extraction, schema migration validation, and exhaustive disk blob verification across hundreds of synthetic assets. RPO is mathematically synchronous at the instant the point-in-time snapshot transaction commits.
+   - **Verified Capabilities (Automated Test Suite Drills):** RTO has been verified in containerized local test environments at a few seconds (the test fails above 30 s locally and 90 s in CI) for database restoration, Active Storage extraction, schema migration validation, and exhaustive disk blob verification across hundreds of synthetic assets. RPO is mathematically synchronous at the instant the point-in-time snapshot transaction commits.
    - **Unverified Production Factors:** Test drill timings do **not** represent production RTO. Production RTO is constrained by:
      - Remote network egress/ingress bandwidth (downloading multi-gigabyte S3 archives).
      - Storage volume disk I/O throughput.
@@ -118,10 +118,11 @@ If migrating from an earlier Carty deployment where archives were saved inside `
    docker compose -f docker-compose.prod.yml exec backend bash -c 'cp -p /rails/storage/backups/* /rails/backups/ 2>/dev/null || true'
    ```
 4. **Verify Archives in the New Location:**
-   Verify that all archive files exist and manifest verification passes:
+   Compare the checksums of the two copies. It prints `all archives match`, or names the file that differs:
    ```bash
-   docker compose -f docker-compose.prod.yml exec -e BACKUP_DIR=/rails/backups backend /rails/script/db_backup_restore.sh verify-manifest /rails/backups/carty_manifest_<timestamp>.json.enc
+   docker compose -f docker-compose.prod.yml exec backend bash -c 'cd /rails/storage/backups && sha256sum * > /tmp/legacy.sha && cd /rails/backups && sha256sum -c --quiet /tmp/legacy.sha && echo "all archives match"'
    ```
+   Then run the non-destructive pipeline check (`db_backup_restore.sh verify`, section 9) to confirm the tooling still works with the new location.
 5. **Safely Remove Legacy Copy Only After Verification:**
    Only after verifying that the archives in `/rails/backups/` are intact and operational, remove the legacy directory to reclaim storage:
    ```bash
@@ -355,7 +356,7 @@ docker compose -f docker-compose.prod.yml run --rm \
        1. Confirm target database OID matches the intended generation (`ROLLBACK_DB_OID` for rollback, or `STAGING_DB_OID` for cutover).
        2. Check table record counts and latest timestamps (`SELECT max(created_at) FROM active_storage_blobs;`).
        3. Ensure storage files in `TARGET_STORAGE_DIR` match blob keys in the target database so no storage/database generation split-brain exists.
-       4. Run readiness health check (`curl -f http://localhost:3000/api/v1/health?probe=readiness`).
+       4. Run readiness health check (`docker compose -f docker-compose.prod.yml exec -T backend curl -f "http://localhost:3000/api/v1/health?probe=readiness"`).
    - **Status Inspection (`status-cutover` / `--status`):** Non-mutating mode to inspect recorded state and reconcile against actual database/filesystem reality:
      ```bash
      docker compose -f docker-compose.prod.yml run --rm backend \
@@ -381,8 +382,8 @@ docker compose -f docker-compose.prod.yml up -d
 ### Step 6: Post-Restoration Verification & Health Check
 Run the internal health and smoke check:
 ```bash
-# 1. Verify health endpoint
-curl -f http://localhost:3000/api/v1/health?probe=readiness
+# 1. Verify health endpoint (the API's port is not published, so ask from inside the container)
+docker compose -f docker-compose.prod.yml exec -T backend curl -f "http://localhost:3000/api/v1/health?probe=readiness"
 
 # 2. Check table records in database
 docker compose -f docker-compose.prod.yml exec -T db psql -U postgres -d ecommerce_production \
@@ -658,7 +659,7 @@ Follow this checklist when provisioning real Amazon S3 offsite storage. **Stop b
   - Trigger backup: `docker compose exec backend /rails/script/db_backup_restore.sh backup`
   - Verify webhook notification delivered.
   - Execute test restoration into disposable database `ecommerce_drill_verify`:
-    `TARGET_DB=ecommerce_drill_verify CONFIRM_DESTRUCTIVE_RESTORE=yes docker compose exec backend /rails/script/db_backup_restore.sh restore_remote latest`
+    `docker compose exec -e TARGET_DB=ecommerce_drill_verify -e CONFIRM_DESTRUCTIVE_RESTORE=yes backend /rails/script/db_backup_restore.sh restore_remote latest`
 - [ ] **9. Phase C Sign-off:** Sign off on Disaster Recovery Operational Status.
 
 ### 8.1 Post-Drill Verification: Confirming Backups Remain Intact
@@ -669,11 +670,11 @@ Whenever executing a recovery drill or restoration verification test, verify tha
    ```
 2. **Confirm Artifact Trio Integrity:**
    Ensure that the `.sql.gz.enc`, `.tar.gz.enc`, and `.json.enc` files from earlier backup runs are still present with unmodified timestamps and file sizes.
-3. **Execute Manifest Self-Check:**
+3. **Run the Non-Destructive Pipeline Check:**
    ```bash
-   docker compose exec backend /rails/script/db_backup_restore.sh verify-manifest /rails/backups/carty_manifest_<timestamp>.json.enc
+   docker compose exec -T backend /rails/script/db_backup_restore.sh verify
    ```
-   *Pass Condition:* All ciphertext and plaintext SHA-256 digests match the manifest specification, confirming that quarantine cleanup, staging promotion, and rollback did not touch any backup vault files.
+   *Pass Condition:* The check works in its own temporary directory (`/tmp/carty_verify_*`) and a disposable database, so it never touches `/rails/backups`. Run `ls -la /rails/backups/` again afterwards: file names, sizes and timestamps must match step 2, confirming that quarantine cleanup, staging promotion, and rollback left every backup vault file alone. A restore always checks the manifest's ciphertext and plaintext SHA-256 digests before it changes anything.
 
 ---
 
@@ -689,14 +690,17 @@ The following table documents all environment variables used by the backup, encr
 | `DB_NAME` | Backup & Restore | Optional | Explicit `DB_NAME`, else URI database, else `POSTGRES_DB`, else `ecommerce_production` (prod) / `ecommerce_development` (dev) | Logical database name to backup or target. Explicit `DB_NAME` takes precedence over ambient `POSTGRES_DB`. |
 | `DB_HOST` | Backup & Restore | Optional | URI host, else ambient `DB_HOST`, else `db` | Database server hostname or IP. |
 | `DB_PORT` | Backup & Restore | Optional | URI port, else ambient `DB_PORT`, else `5432` | Database server port. |
-| `DB_USER` | Backup & Restore | Optional | URI user, else `POSTGRES_USER`, else `postgres` | Database superuser/owner name. |
-| `DB_PASSWORD` | Backup & Restore | Optional | URI password, else `POSTGRES_PASSWORD`, else `password` | Database user password. Exported as `PGPASSWORD`. |
+| `DB_USER` | Backup & Restore | Optional | URI user, else `POSTGRES_USER`, else `DATABASE_USER` (as set in the production `.env`), else `postgres` | Database superuser/owner name. |
+| `DB_PASSWORD` | Backup & Restore | Optional | URI password, else `POSTGRES_PASSWORD`, else `DATABASE_PASSWORD` (as set in the production `.env`), else `password` | Database user password. Exported as `PGPASSWORD`. |
 | `STORAGE_DIR` | Backup & Restore | Optional | `/rails/storage` if present, else `${SCRIPT_DIR}/../storage` | Path to live Active Storage root containing attachment blobs. |
 | `BACKUP_DIR` | Backup & Restore | Optional | `/rails/backups` if container, else `${SCRIPT_DIR}/../backups` | Destination directory for encrypted backup archives and cutover state files. Strictly isolated from `STORAGE_DIR`. Mode is hardened to `chmod 700`. |
 | `RETENTION_DAYS` | Backup | Optional | `7` | Retention window for local archives. Prunes sets older than N days, while guaranteeing preservation of the newest valid backup set. |
 | `BACKUP_MODE` | Backup | Optional | `online` | Snapshot consistency mode: `online` (hardlink freezing under `REPEATABLE READ`) or `quiesced` (paused ingress). |
 | `BACKUP_OFFSITE_DESTINATION` | Backup Transport | Optional | `""` | Offsite S3 bucket URI (e.g. `s3://carty-backups-client-store/production/`). If empty and no offsite command is provided, offsite sync is skipped. |
 | `BACKUP_OFFSITE_COMMAND` | Backup Transport | Optional | `""` | Custom command for replicating backup archives (e.g. `rsync`, custom script, or `true` in test fixtures). |
+| `BACKUP_OFFSITE_REQUIRED` | Backup Transport | Optional | `false` | If `true`, a backup fails closed when neither `BACKUP_OFFSITE_DESTINATION` nor `BACKUP_OFFSITE_COMMAND` is configured, instead of silently keeping archives on the host only. Set it once offsite storage exists. |
+| `AWS_S3_BUCKET` | Backup Transport | Optional | `""` | Bucket name; setting it (as an alternative to an `s3://` `BACKUP_OFFSITE_DESTINATION`) selects the S3 provider. Credentials come from `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` and, for non-AWS providers (R2, MinIO), `AWS_S3_ENDPOINT`. |
+| `STORE_SLUG` | Backup | Optional | `carty` | Recorded in the encrypted manifest so an archive can be matched to its store. |
 | `BACKUP_NOTIFICATION_WEBHOOK` | Observability | Optional | `""` | Webhook URL for structured success and failure incident notifications. |
 | `BACKUP_NOTIFICATION_REQUIRED` | Observability | Optional | `false` | If set to `true`, failure to deliver notification webhook causes backup to fail closed. |
 | `TARGET_DB` | Restore | Required for restore | None | Explicit target database name for restoration cutover. System databases (`postgres`, `template0`, `template1`) are rejected. |
