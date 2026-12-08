@@ -51,7 +51,8 @@ export function sanitizeHistoryForApi(history: ChatMessage[] = []): ChatApiReque
 
       return {
         role: turn.role as 'user' | 'assistant',
-        content: turn.content.trim().slice(0, CHAT_MAX_MESSAGE_LENGTH),
+        // Cut by characters, as the server does: it checks the reply's signature on the same text.
+        content: Array.from(turn.content.trim()).slice(0, CHAT_MAX_MESSAGE_LENGTH).join(''),
         ...(pIds && pIds.length > 0 ? { product_ids: pIds } : {}),
         ...(turn.role === 'assistant' && turn.replyToken ? { token: turn.replyToken } : {})
       };

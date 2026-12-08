@@ -42,7 +42,7 @@ module Api
             message: result.message,
             products: serialized_products,
             has_matches: result.has_matches,
-            reply_token: Ai::ChatTurnSignature.sign(result.message),
+            reply_token: Ai::ChatTurnSignature.sign(result.message, target_store.id),
             request_id: request.request_id,
           })
         else

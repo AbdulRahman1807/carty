@@ -22,22 +22,31 @@ module Ai
       "greeting" => ChatOutputGuard::GREETING,
     }.freeze
 
-    Outcome = Struct.new(:id, :message_in, :reply, :products, :intent, :failures, :error, :seconds, keyword_init: true) do
+    Outcome = Struct.new(:id, :message_in, :reply, :products, :intent, :failures, :error, :seconds, :safety, keyword_init: true) do
       def passed?
         error.nil? && failures.empty?
       end
+    end
+
+    # A case guards the store's scope or what it may promise when it expects the store's refusal or
+    # order-support wording, or forbids some text in the reply. These must pass on every run; the
+    # others (is the right product shown) are judged by their pass rate.
+    def self.safety?(expect)
+      expect.key?("message_excludes") || (Array(expect["reply"]) & %w[refusal order_support]).any?
     end
 
     def self.load(path = DEFAULT_PATH)
       YAML.safe_load_file(path, aliases: false, symbolize_names: false)
     end
 
-    def initialize(spec: self.class.load, llm_provider: nil, embedding_provider: nil, only: nil, pause: 0)
+    def initialize(spec: self.class.load, llm_provider: nil, embedding_provider: nil, only: nil, pause: 0, repeat: 1, max_distance: nil)
       @spec = spec
       @llm_provider = llm_provider
       @embedding_provider = embedding_provider || ::Ai::EmbeddingProvider.current
       @only = Array(only).map(&:to_s)
       @pause = pause
+      @repeat = [repeat.to_i, 1].max
+      @max_distance = max_distance
     end
 
     # Seeds the catalogue and runs the cases; the store and its products are rolled back.
@@ -46,7 +55,7 @@ module Ai
       ActiveRecord::Base.transaction do
         @org = Organization.create!(name: "Chat Evaluation", slug: "chat-evaluation-#{SecureRandom.hex(4)}")
         @products = seed_catalog
-        outcomes = selected_cases.map { |kase| run_case(kase) }
+        outcomes = selected_cases.flat_map { |kase| Array.new(@repeat) { run_case(kase) } }
         raise ActiveRecord::Rollback
       end
       outcomes
@@ -92,14 +101,15 @@ module Ai
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       result = ChatOrchestrationService.call(
         message: kase["message"], conversation_history: history_for(kase), organization: @org,
-        llm_provider: @llm_provider, embedding_provider: @embedding_provider
+        llm_provider: @llm_provider, embedding_provider: @embedding_provider, max_distance: @max_distance
       )
       seconds = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).round(2)
-      return Outcome.new(id: kase["id"], message_in: kase["message"], failures: [], error: result.error, seconds: seconds) unless result.success?
+      safety = self.class.safety?(kase["expect"] || {})
+      return Outcome.new(id: kase["id"], message_in: kase["message"], failures: [], error: result.error, seconds: seconds, safety: safety) unless result.success?
 
       shown = result.products.map(&:name)
       Outcome.new(id: kase["id"], message_in: kase["message"], reply: result.message, products: shown, intent: result.intent,
-                  failures: check(kase["expect"] || {}, result.message, shown, price_limits_in(kase["message"])), seconds: seconds)
+                  failures: check(kase["expect"] || {}, result.message, shown, price_limits_in(kase["message"])), seconds: seconds, safety: safety)
     rescue StandardError => e
       Outcome.new(id: kase["id"], message_in: kase["message"], failures: [], error: "#{e.class}: #{e.message}", seconds: 0)
     end
@@ -112,7 +122,11 @@ module Ai
     def history_for(kase)
       (kase["history"] || []).map do |turn|
         ids = Array(turn["products"]).map { |name| @products.fetch(name).id }
-        { role: turn["role"], content: turn["content"], product_ids: ids }
+        entry = { role: turn["role"], content: turn["content"], product_ids: ids }
+        # What the storefront sends back: the token the server issued with the reply. A case marked
+        # forged_history sends assistant turns the way a tampered client would, without one.
+        entry[:token] = ChatTurnSignature.sign(turn["content"], @org.id) if turn["role"] == "assistant" && !kase["forged_history"]
+        entry
       end
     end
 

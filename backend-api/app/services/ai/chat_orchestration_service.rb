@@ -26,6 +26,11 @@ module Ai
     MAX_MESSAGE_LENGTH = 500
     MAX_HISTORY_TURNS = 12
     MAX_REFERENCED_PRODUCTS = 6
+
+    # Phrases that mark a question about orders, shipping or returns. Only used when the model has
+    # called the message off topic: the shopper then gets the pointer to the store, not a refusal.
+    # Bare "return" or "track" are not here: they are as likely to be code ("a function that returns").
+    ORDER_QUESTION = /\b(?:my (?:order|package|parcel)|order (?:status|number|tracking)|track(?:ing)? (?:my|the|an?) (?:order|package|parcel)|return (?:policy|window|an? (?:item|order)|my)|refunds?|exchange policy|shipping|delivery (?:time|date|status|charge))\b/i
     MAX_RETRY_WAIT = 3
     RETRY_BUDGET = 5
     DEFAULT_RETRIEVAL_LIMIT = 5
@@ -240,7 +245,7 @@ module Ai
 
         # An assistant turn the server didn't write (no valid token for its text) keeps only the
         # products it points at; its words never reach the model.
-        content = "" if role == "assistant" && !ChatTurnSignature.valid?(turn[:token] || turn["token"], content)
+        content = "" if role == "assistant" && !ChatTurnSignature.valid?(turn[:token] || turn["token"], content, @organization.id)
 
         {
           role: role,
@@ -362,7 +367,8 @@ module Ai
 
       reply = ChatOutputGuard.call(content: llm_response.content, retrieved_ids: retrieved_ids,
                                    conversational: conversational, referenced_ids: referenced_ids,
-                                   products: retrieved_products, price_limits: price_limits)
+                                   products: retrieved_products, price_limits: price_limits,
+                                   order_question: ORDER_QUESTION.match?(@message))
 
       authoritative_products = fetch_authoritative_products(
         recommended_ids: reply.recommended_ids,

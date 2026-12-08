@@ -18,21 +18,23 @@ module Ai
 
     module_function
 
-    def sign(content)
-      verifier.generate(digest(content), purpose: PURPOSE, expires_in: TTL)
+    # store_id: a reply is only trusted in the store that wrote it.
+    def sign(content, store_id)
+      verifier.generate(digest(content, store_id), purpose: PURPOSE, expires_in: TTL)
     end
 
-    def valid?(token, content)
+    def valid?(token, content, store_id)
       return false if token.blank? || !token.is_a?(String) || token.length > 1000
 
-      verifier.verified(token, purpose: PURPOSE) == digest(content)
+      verifier.verified(token, purpose: PURPOSE) == digest(content, store_id)
     rescue StandardError
       false
     end
 
-    # The text as the next request will carry it: trimmed and cut to the length the history keeps.
-    def digest(content)
-      Digest::SHA256.hexdigest(content.to_s.strip.slice(0, MAX_LENGTH))
+    # The text as the next request will carry it: trimmed, cut to the length the history keeps (the
+    # storefront cuts at the same number of characters) and trimmed again, since the cut can end in a space.
+    def digest(content, store_id)
+      Digest::SHA256.hexdigest("#{store_id}:#{content.to_s.strip.slice(0, MAX_LENGTH).strip}")
     end
 
     def verifier
