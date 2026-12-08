@@ -643,6 +643,15 @@ module Api
         assert_equal "Valid guest order authorization token is required", json["error"]
       end
 
+      test "unauthenticated caller cannot view a registered customer's order and is told to sign in" do
+        order = Order.create!(organization: @org, user: @user, status: "pending", payment_status: "unpaid", shipping_address: "{}")
+
+        get api_v1_order_url(order.order_number), as: :json
+
+        assert_response :unauthorized
+        assert_equal "Authentication required for this order", response.parsed_body["error"]
+      end
+
       test "unauthenticated caller with invalid or tampered guest token cannot view guest order" do
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
