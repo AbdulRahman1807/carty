@@ -186,4 +186,4 @@ export function useShippingForm() {
 }
 
 /** What useShippingForm returns: the shipping step's state and what can be done to it. */
-export type ShippingForm = ReturnType<typeof useShippingForm>;
+export type ShippingFormState = ReturnType<typeof useShippingForm>;

@@ -36,6 +36,10 @@ export function useOrderQuote({ shippingInfo, addressId }: { shippingInfo: Shipp
   const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [priceChangeNotice, setPriceChangeNotice] = useState<PriceChangeNotice | null>(null);
 
+  // The customer accepts the changed total, or leaves it behind by going back to the address.
+  const acceptPriceChange = () => setPriceChangeNotice(prev => prev ? { ...prev, acknowledged: true } : null);
+  const clearPriceChange = () => setPriceChangeNotice(null);
+
   // Every amount shown is the server's: the cart's estimate (CartSummary) until the delivery
   // address is priced, then the quote for that address. The browser adds nothing up.
   const shown = authoritativeQuote ?? summary;
@@ -133,7 +137,8 @@ export function useOrderQuote({ shippingInfo, addressId }: { shippingInfo: Shipp
     couponError,
     applyingCoupon,
     priceChangeNotice,
-    setPriceChangeNotice,
+    acceptPriceChange,
+    clearPriceChange,
     validatingQuote,
     applyCoupon,
     reviewQuote,

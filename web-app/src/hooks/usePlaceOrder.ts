@@ -12,7 +12,7 @@ import { orderService, type PlacedOrder } from '../services/orderService';
 import type { RazorpaySuccessResponse } from '../types/razorpay';
 import { apiErrorMessage } from '../utils/apiError';
 import type { OrderQuoteState } from './useOrderQuote';
-import type { ShippingForm } from './useShippingForm';
+import type { ShippingFormState } from './useShippingForm';
 
 /**
  * Placing the order and, for an online payment, taking it: the order is created, the address is
@@ -22,7 +22,7 @@ import type { ShippingForm } from './useShippingForm';
  * useOrderQuote); they are only read. onShippingNeeded takes the customer back to the shipping step.
  */
 export function usePlaceOrder({ shipping, quote, onShippingNeeded }: {
-  shipping: ShippingForm;
+  shipping: ShippingFormState;
   quote: OrderQuoteState;
   onShippingNeeded: () => void;
 }) {

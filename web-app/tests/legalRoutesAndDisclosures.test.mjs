@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { checkoutSource } from './support/checkoutSources.mjs';
 
 describe('LEGAL-01 — Legal & Consumer Policy Routes & Navigation', () => {
   it('routes.constants.ts exports all required legal and consumer policy routes', async () => {
@@ -74,8 +75,8 @@ describe('LEGAL-01 — Legal & Consumer Policy Routes & Navigation', () => {
     assert.doesNotMatch(registerContent, /<Link\s+to="#"[^>]*>Privacy Policy<\/Link>/);
   });
 
-  it('Checkout.tsx includes material disclosures and links to Terms, Privacy, Shipping, and Refund policies before order placement', () => {
-    const checkoutContent = fs.readFileSync(path.resolve('src/pages/Checkout.tsx'), 'utf-8');
+  it('the checkout includes material disclosures and links to Terms, Privacy, Shipping, and Refund policies before order placement', () => {
+    const checkoutContent = checkoutSource();
 
     assert.match(checkoutContent, /<Link\s+to=\{ROUTES\.TERMS\}/);
     assert.match(checkoutContent, /<Link\s+to=\{ROUTES\.PRIVACY\}/);
