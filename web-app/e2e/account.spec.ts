@@ -282,6 +282,28 @@ test('an order the store will not cancel is reported and the question closes', a
   await expect(orderCard(page, 'ORD-E2E-A').getByRole('button', { name: 'Cancel Order' })).toBeVisible();
 });
 
+test('a cancellation that fails is reported, the question closes, and cancelling can be tried again', async ({ page }) => {
+  const orders = await mockOrders(page, [order({ id: 7, order_number: 'ORD-E2E-A', status: 'pending', payment_status: 'unpaid', expires_at: FUTURE })]);
+  let attempts = 0;
+  await page.route('**/api/v1/orders/*/cancel', (route) => {
+    attempts += 1;
+    return route.fulfill({ status: 422, json: { success: false, message: 'It has already shipped' } });
+  });
+  await openAccount(page, '/profile?tab=orders');
+
+  await orderCard(page, 'ORD-E2E-A').getByRole('button', { name: 'Cancel Order' }).click();
+  await confirmCancel(page).click();
+  await expect(page.getByText('It has already shipped')).toBeVisible();
+  await expect(page.getByText('Are you sure you want to cancel this order?')).toBeHidden();
+
+  // Asking again works: the question is not left holding the order it failed on.
+  await mockCancel(page, orders);
+  await orderCard(page, 'ORD-E2E-A').getByRole('button', { name: 'Cancel Order' }).click();
+  await confirmCancel(page).click();
+  await expect(page.getByText('Order cancelled successfully')).toBeVisible();
+  expect(attempts).toBe(1);
+});
+
 test('Buy again reports what went into the cart', async ({ page }) => {
   await mockOrders(page, [order({ id: 4, order_number: 'ORD-E2E-A' })]);
   const asked: unknown[] = [];

@@ -32,15 +32,15 @@ export function useCancelOrder(reloadOrders: () => Promise<void>) {
 
       if (res.success) {
         toast.success('Order cancelled successfully');
-        setIsQuestionOpen(false);
         reloadOrders();
       } else {
         toast.error(res.message || 'Failed to cancel order');
-        setIsQuestionOpen(false);
       }
     } catch (error: unknown) {
       toast.error(apiErrorMessage(error, 'Failed to cancel order'));
     } finally {
+      // However it ended, the question is answered: left open it would hold no order to cancel.
+      setIsQuestionOpen(false);
       setCancellingId(null);
       setOrderToCancel(null);
     }
