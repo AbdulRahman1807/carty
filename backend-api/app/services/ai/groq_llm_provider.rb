@@ -106,7 +106,7 @@ module Ai
         retry_after = response["retry-after"]
         msg = "Groq rate limit exceeded (HTTP 429)"
         msg += " - Retry after #{retry_after}s" if retry_after.present?
-        raise RateLimitError, msg
+        raise RateLimitError.new(msg, retry_after: retry_after.to_f.positive? ? retry_after.to_f : nil)
       when Net::HTTPServerError
         raise TransientError, "Groq API server error (HTTP #{response.code}): #{response.body&.slice(0, 300)}"
       else

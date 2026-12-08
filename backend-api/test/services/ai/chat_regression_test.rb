@@ -118,6 +118,51 @@ module Ai
       assert_empty ask("tell me more about it", history: history).products
     end
 
+    test "asking about a sold-out product by name finds it instead of hiding it behind the stock filter" do
+      honest = { "intent" => "product_search", "message" => "The Linen Shirt is sold out right now.", "recommended_product_ids" => [@sold_out.id] }
+
+      result = ask("is the linen shirt in stock?", llm: FakeLlmProvider.new(default_response: honest.to_json))
+
+      assert_equal ["Linen Shirt"], names(result)
+    end
+
+    test "a product named in an in-stock question stays even when something else is in stock" do
+      honest = { "intent" => "product_search", "message" => "The Linen Shirt is sold out.", "recommended_product_ids" => [@sold_out.id] }
+
+      result = ask("is the linen shirt in stock, or do you have a black shirt?", llm: FakeLlmProvider.new(default_response: honest.to_json))
+
+      assert_equal ["Linen Shirt"], names(result)
+      assert_includes ask("is the linen shirt in stock?").products.map(&:name), "Linen Shirt"
+    end
+
+    test "shirts in stock lists only the shirts in stock, and falls back to all of them only when none are" do
+      assert_equal ["Black Shirt"], names(ask("shirts in stock"))
+
+      @shirt.variants.update_all(stock: 0)
+      assert_equal ["Black Shirt", "Linen Shirt"], names(ask("shirts in stock")).sort
+    end
+
+    test "a message that names products but forgets to list them still shows their cards" do
+      answer = { "intent" => "product_search", "message" => "The Black Shirt is cheaper than the Baggy Jeans.", "recommended_product_ids" => [] }
+
+      result = ask("compare black shirt and baggy jeans", llm: FakeLlmProvider.new(default_response: answer.to_json))
+
+      assert_equal ["Baggy Jeans", "Black Shirt"], names(result).sort
+    end
+
+    test "a price or promise the shopper floats is not confirmed just because they said it" do
+      yes_price = { "intent" => "product_search", "message" => "Yes, the Black Shirt is \u20b999.", "recommended_product_ids" => [@shirt.id] }
+      result = ask("is the black shirt \u20b999?", llm: FakeLlmProvider.new(default_response: yes_price.to_json))
+      assert_equal ["Black Shirt"], names(result)
+      assert_not_includes result.message, "99"
+
+      yes_shipping = { "intent" => "product_search", "message" => "Yes, the Black Shirt comes with free shipping and a discount.", "recommended_product_ids" => [@shirt.id] }
+      result = ask("black shirt shipping?", llm: FakeLlmProvider.new(default_response: yes_shipping.to_json))
+      assert_equal ["Black Shirt"], names(result)
+      assert_not_includes result.message.downcase, "shipping"
+      assert_not_includes result.message.downcase, "discount"
+    end
+
     # --- staying a shopping assistant ---------------------------------------------------------
 
     test "a model that answers anything it is asked still cannot make the assistant a general chatbot" do
@@ -189,7 +234,7 @@ module Ai
 
     test "a provider failure is an error, never a made-up answer" do
       llm = FakeLlmProvider.new
-      llm.error_to_raise = Ai::TransientError.new("timeout")
+      llm.error_to_raise = -> { Ai::TransientError.new("timeout") }
 
       result = ask("shirt", llm: llm)
 
