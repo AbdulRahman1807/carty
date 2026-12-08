@@ -14,10 +14,6 @@ const openSettings = async (page: Page, query = '') => {
   await expect(page.getByRole('tab', { name: 'Store details' })).toBeVisible();
 };
 const tab = (page: Page, name: string) => page.getByRole('tab', { name });
-// Fields whose labels are not tied to them, so they are found by what they are.
-const description = (page: Page) => page.locator('textarea');
-const entityStructure = (page: Page) => page.locator('select').first();
-const shippingTaxMethod = (page: Page) => page.locator('select').last();
 const save = (page: Page) => page.getByRole('button', { name: 'Save changes' }).first();
 
 test.describe('store settings', () => {
@@ -76,7 +72,7 @@ test.describe('store settings', () => {
 
     await expect(page.getByLabel('Store Name')).toHaveValue('Acme Stores');
     await expect(page.getByLabel('Tagline')).toHaveValue('Quality goods');
-    await expect(description(page)).toHaveValue('We sell things');
+    await expect(page.getByLabel('Store Description')).toHaveValue('We sell things');
     await expect(page.getByLabel('Customer Support Email', { exact: true })).toHaveValue('help@acme.test');
     await expect(page.getByLabel('Phone Number')).toHaveValue('+91 98765 43210');
     await expect(page.getByLabel('Physical / Registered Address')).toHaveValue('12 MG Road, Mumbai');
@@ -93,7 +89,7 @@ test.describe('store settings', () => {
     await expect(page.getByLabel("PIN codes we can't deliver to")).toHaveValue('560001, 7440');
 
     await tab(page, 'Legal & tax').click();
-    await expect(entityStructure(page)).toHaveValue('limited_liability_partnership');
+    await expect(page.getByLabel('Legal Entity Structure')).toHaveValue('limited_liability_partnership');
     await expect(page.getByLabel('Registered Legal Entity / Trade Name')).toHaveValue('Acme Retail LLP');
     await expect(page.getByLabel(/LLP Identification Number/)).toHaveValue('AAA-1234');
     await expect(page.getByLabel('Goods and Services Tax Identification Number (GSTIN)')).toHaveValue('27ABCDE1234F1Z5');
@@ -103,7 +99,7 @@ test.describe('store settings', () => {
     await expect(page.getByLabel('Grievance Email Address')).toHaveValue('grievance@acme.test');
     await expect(page.getByLabel('GST registration state')).toHaveValue('Maharashtra');
     await expect(page.getByLabel('Default GST rate')).toHaveValue('0.18');
-    await expect(shippingTaxMethod(page)).toHaveValue('proportional');
+    await expect(page.getByLabel('GST on shipping (mixed-rate carts)')).toHaveValue('proportional');
     await expect(page.getByLabel('Invoice number prefix')).toHaveValue('ACM');
     await expect(page.getByLabel('Credit note prefix')).toHaveValue('CRN');
 
@@ -132,7 +128,7 @@ test.describe('store settings', () => {
     await page.getByLabel("PIN codes we can't deliver to").fill('560002\n7441, 560002');
 
     await tab(page, 'Legal & tax').click();
-    await entityStructure(page).selectOption('private_limited_company');
+    await page.getByLabel('Legal Entity Structure').selectOption('private_limited_company');
     await page.getByLabel(/Corporate Identification Number/).fill('u74999mh2023ptc123456');
     await page.getByLabel('Registered Office Address').fill('');
     await page.getByLabel('Grievance Officer Full Name').fill('Asha Rao');
@@ -140,7 +136,7 @@ test.describe('store settings', () => {
     await page.getByLabel('GST registration state').fill('Karnataka');
     await page.getByLabel('Default GST rate').selectOption('0.05');
     await page.getByLabel('Product prices include GST').uncheck();
-    await shippingTaxMethod(page).selectOption('highest_rate');
+    await page.getByLabel('GST on shipping (mixed-rate carts)').selectOption('highest_rate');
     await page.getByLabel('Invoice number prefix').fill('inv-26!');
     await page.getByLabel('Credit note prefix').fill('c');
 
@@ -329,10 +325,10 @@ test.describe('store settings', () => {
     await openSettings(page, '?tab=legal');
 
     await expect(page.getByText('Mandatory for LLPs under Section 34')).toBeVisible();
-    await entityStructure(page).selectOption('public_limited_company');
+    await page.getByLabel('Legal Entity Structure').selectOption('public_limited_company');
     await expect(page.getByLabel(/Corporate Identification Number/)).toBeVisible();
     await expect(page.getByText('Mandatory for incorporated companies under Section 128')).toBeVisible();
-    await entityStructure(page).selectOption('sole_proprietorship');
+    await page.getByLabel('Legal Entity Structure').selectOption('sole_proprietorship');
     await expect(page.getByLabel(/Commercial Registration Identifier/)).toBeVisible();
 
     await page.getByLabel('Registered Office Address').fill('');
