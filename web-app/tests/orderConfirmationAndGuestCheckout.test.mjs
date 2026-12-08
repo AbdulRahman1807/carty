@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
+const { checkoutSource, read } = await import('./support/checkoutSources.mjs');
+
 describe('UX-01 — Order Confirmation & Guest Checkout Receipt Architecture', () => {
   it('routes.constants.ts exports ORDER_CONFIRMATION route and getOrderConfirmationRoute helper', async () => {
     const { ROUTES, getOrderConfirmationRoute } = await import('../src/config/routes.constants.ts');
@@ -33,25 +35,27 @@ describe('UX-01 — Order Confirmation & Guest Checkout Receipt Architecture', (
     assert.deepEqual(route.ancestors, [STOREFRONT_LAYOUT, CLIENT_ONLY_LAYOUT]);
   });
 
-  it('Checkout.tsx transitions to getOrderConfirmationRoute across successful, review, failed, and dismissed states', () => {
-    const checkoutContent = fs.readFileSync(path.resolve('src/pages/Checkout.tsx'), 'utf-8');
-
+  it('checkout transitions to getOrderConfirmationRoute across successful, review, failed, and dismissed states', () => {
     // Guest checkout must NOT blindly navigate guests to HOME
     assert.doesNotMatch(
-      checkoutContent,
+      checkoutSource(),
       /navigate\(isAuthenticated\s*\?\s*ROUTES\.ORDERS\s*:\s*ROUTES\.HOME\)/,
       'Checkout must not redirect guest orders to HOME without confirmation'
     );
 
-    // Verifies transition to dedicated confirmation route
-    assert.match(checkoutContent, /getOrderConfirmationRoute\(targetOrderNumber\)/);
-    assert.match(checkoutContent, /goToConfirmation\(\{ paymentSuccess: true \}\)/);
-    assert.match(checkoutContent, /goToConfirmation\(\{ paymentReview: true \}\)/);
-    assert.match(checkoutContent, /goToConfirmation\(\{ paymentDismissed: true \}\)/);
+    // Every ending of an order goes to the dedicated confirmation route, with what happened
+    const placing = read('src/hooks/usePlaceOrder.ts');
+    assert.match(placing, /getOrderConfirmationRoute\(targetOrderNumber\)/);
+    assert.match(placing, /goToConfirmation\(outcome\.confirmation\)/, 'a verified payment, a payment under review');
+    assert.match(placing, /goToConfirmation\(\{ paymentDismissed: true \}\)/);
+    assert.match(placing, /goToConfirmation\(\{ paymentVerifyError: true \}\)/);
+    // ...and what a verified or reviewed payment tells it is decided in one place (tests/checkoutRules.test.mjs)
+    assert.match(read('src/lib/checkout.ts'), /confirmation: \{ paymentSuccess: true \}/);
+    assert.match(read('src/lib/checkout.ts'), /confirmation: \{ paymentReview: true \}/);
   });
 
-  it('Checkout.tsx and OrderConfirmation.tsx enforce security invariants for guest tokens', () => {
-    const checkoutContent = fs.readFileSync(path.resolve('src/pages/Checkout.tsx'), 'utf-8');
+  it('checkout and OrderConfirmation.tsx enforce security invariants for guest tokens', () => {
+    const checkoutContent = checkoutSource();
     const confirmationContent = fs.readFileSync(path.resolve('src/pages/OrderConfirmation.tsx'), 'utf-8');
 
     // Never store guest order bearer tokens in persistent browser storage (localStorage)
@@ -67,7 +71,7 @@ describe('UX-01 — Order Confirmation & Guest Checkout Receipt Architecture', (
     );
 
     // Uses ephemeral tab-scoped sessionStorage or router location state
-    assert.match(checkoutContent, /sessionStorage\.setItem\(`guest_order_token_\$\{targetOrderNumber\}`,\s*guestToken\)/);
+    assert.match(read('src/hooks/usePlaceOrder.ts'), /sessionStorage\.setItem\(`guest_order_token_\$\{targetOrderNumber\}`,\s*guestToken\)/);
     assert.match(confirmationContent, /sessionStorage\.getItem\(`guest_order_token_\$\{orderNumber\}`\)/);
 
     // Never appends raw guest tokens to URL query strings
