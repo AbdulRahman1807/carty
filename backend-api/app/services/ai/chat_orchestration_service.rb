@@ -324,6 +324,8 @@ module Ai
         retrieved_products: retrieved_products
       )
 
+      log_outcome(reply, retrieved_products, authoritative_products, llm_response)
+
       Result.new(
         success?: true,
         message: reply.message,
@@ -359,6 +361,16 @@ module Ai
           Attributes: #{plain_text(attributes_summary).presence || 'None'}
         PROD
       end.join("\n---\n")
+    end
+
+    # One line per answer for monitoring: how many products were retrieved and recommended, what
+    # the message was classed as (a rising off_topic or failed share shows abuse or a broken
+    # model) and the token use. Never the shopper's words or the reply.
+    def log_outcome(reply, retrieved, recommended, llm_response)
+      Rails.logger.info(
+        "[Ai::Chat] org=#{@org_id} intent=#{reply.intent} retrieved=#{retrieved.length} " \
+        "recommended=#{recommended.length} tokens=#{llm_response.usage&.dig('total_tokens')}"
+      )
     end
 
     # Store-written text (names, descriptions, attributes) placed in the prompt as data. Tags
