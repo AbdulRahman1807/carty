@@ -192,6 +192,7 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
             timestamp: Date.now(),
             products: result.data.products || [],
             hasMatches: result.data.has_matches,
+            replyToken: result.data.reply_token,
             requestId: result.data.request_id
           };
 

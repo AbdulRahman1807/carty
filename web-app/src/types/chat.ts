@@ -53,12 +53,15 @@ export interface ChatMessage {
   errorType?: ChatErrorType;
   retryAfterSeconds?: number;
   requestId?: string;
+  /** Signed by the server for an assistant reply; sent back with the turn so it is trusted as history. */
+  replyToken?: string;
 }
 
 export interface ChatApiRequestTurn {
   role: 'user' | 'assistant';
   content: string;
   product_ids?: number[];
+  token?: string;
 }
 
 export interface ChatApiRequestPayload {
@@ -70,6 +73,7 @@ export interface ChatApiResponseData {
   message: string;
   products: ChatProductRecommendation[];
   has_matches: boolean;
+  reply_token?: string;
   request_id?: string;
 }
 

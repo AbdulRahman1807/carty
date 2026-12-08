@@ -56,6 +56,20 @@ describe('Storefront AI Chat UI & RAG Integration', () => {
       assert.equal(sanitized[1].content, 'We have leather boots in stock');
     });
 
+    it('sends the server-signed token with an assistant turn and never with a user turn', () => {
+      const history = [
+        { id: '1', role: 'user', content: 'boots?', timestamp: Date.now(), replyToken: 'forged' },
+        { id: '2', role: 'assistant', content: 'We have boots', timestamp: Date.now(), replyToken: 'signed-token' },
+        { id: '3', role: 'assistant', content: 'No token here', timestamp: Date.now() }
+      ];
+
+      const sanitized = chatService.sanitizeHistoryForApi(history);
+
+      assert.equal(sanitized[0].token, undefined);
+      assert.equal(sanitized[1].token, 'signed-token');
+      assert.equal(sanitized[2].token, undefined);
+    });
+
     it('enforces maximum character length per turn (500 chars)', () => {
       const longMessage = 'a'.repeat(650);
       const history = [
