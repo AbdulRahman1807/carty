@@ -75,6 +75,18 @@ module Api
         }
       end
 
+      # The status the webhook recorded on the payment's latest event.
+      def last_event_status(payment)
+        payment.payment_events.order(:id).last.status
+      end
+
+      def post_webhook(payload)
+        raw_body = payload.to_json
+        post api_v1_payments_webhook_url,
+             params: raw_body,
+             headers: { "X-Razorpay-Signature" => webhook_signature(raw_body), "CONTENT_TYPE" => "application/json" }
+      end
+
       # =============================================================
       # Step 2.1: Razorpay Configuration & Credentials
       # =============================================================
@@ -863,6 +875,7 @@ module Api
         assert_equal "confirmed", @order.reload.status
         assert_equal "paid", @order.payment_status
         assert_equal "completed", payment.reload.status
+        assert_equal "completed", last_event_status(payment)
       end
 
       test "Step 2.4: invalid webhook signature is rejected with unauthorized" do
@@ -929,6 +942,7 @@ module Api
         json = response.parsed_body
         assert_equal "already_completed", json["status"]
         assert_equal "confirmed", @order.reload.status
+        assert_equal "already_completed", last_event_status(payment)
       end
 
       test "Step 2.4: out-of-order failure event does not downgrade an already completed payment" do
@@ -956,6 +970,7 @@ module Api
         assert_equal "completed", payment.reload.status
         assert_equal "confirmed", @order.reload.status
         assert_equal "paid", @order.payment_status
+        assert_equal "preserved_completed_state", last_event_status(payment)
       end
 
       test "Step 2.4: payment failure while pending records failure without releasing inventory prematurely" do
@@ -973,6 +988,7 @@ module Api
 
         assert_response :ok
         assert_equal "failed", payment.reload.status
+        assert_equal "failed", last_event_status(payment)
         # Order remains pending so customer can retry before expiration
         assert_equal "pending", @order.reload.status
         assert_not @order.inventory_released?
@@ -1021,6 +1037,7 @@ module Api
 
         assert_equal "payment_requires_review", @order.reload.status
         assert_equal "pending", payment.reload.status
+        assert_equal "amount_mismatch", last_event_status(payment)
       end
 
       test "Step 2.4: webhook currency mismatch flags payment_requires_review and refuses confirmation" do
@@ -1041,6 +1058,7 @@ module Api
 
         assert_equal "payment_requires_review", @order.reload.status
         assert_equal "pending", payment.reload.status
+        assert_equal "currency_mismatch", last_event_status(payment)
       end
 
       test "Step 2.4: database error in webhook rolls back and returns 500 for gateway retry" do
@@ -1079,6 +1097,56 @@ module Api
           json = response.parsed_body
           assert_equal "already_processed", json["status"]
         end
+      end
+
+      test "Step 2.4: payment.authorized queues a capture and records capture_enqueued" do
+        payment = create_pending_payment(@order, "order_test_wh_auth")
+
+        assert_enqueued_with(job: CapturePaymentJob, args: [payment.id, "pay_test_999"]) do
+          post_webhook(webhook_payload(event: "payment.authorized", order_id: "order_test_wh_auth"))
+        end
+
+        assert_response :ok
+        assert_equal "success", response.parsed_body["status"]
+        assert_equal "capture_enqueued", last_event_status(payment)
+        assert_equal "pending", payment.reload.status
+      end
+
+      test "Step 2.4: payment.authorized for a payment that is no longer pending is ignored" do
+        payment = create_pending_payment(@order, "order_test_wh_auth2")
+        payment.update!(status: "failed")
+
+        assert_no_enqueued_jobs(only: CapturePaymentJob) do
+          post_webhook(webhook_payload(event: "payment.authorized", order_id: "order_test_wh_auth2"))
+        end
+
+        assert_equal "ignored_not_pending", last_event_status(payment)
+      end
+
+      test "Step 2.4: an event type the webhook doesn't handle is acknowledged and left processing" do
+        payment = create_pending_payment(@order, "order_test_wh_other")
+
+        post_webhook(webhook_payload(event: "payment.dispute.created", order_id: "order_test_wh_other"))
+
+        assert_response :ok
+        assert_equal "success", response.parsed_body["status"]
+        assert_equal "processing", last_event_status(payment)
+      end
+
+      test "Step 2.4: an event that names no order or payment is ignored" do
+        post_webhook({ "event" => "ping", "event_id" => "evt_ping_1", "payload" => {} })
+
+        assert_response :ok
+        assert_equal({ "status" => "ignored" }, response.parsed_body)
+        assert_not PaymentEvent.exists?(event_id: "evt_ping_1")
+      end
+
+      test "Step 2.4: an event for an unknown gateway order is acknowledged without a record" do
+        post_webhook(webhook_payload(event: "payment.captured", order_id: "order_nobody_knows", event_id: "evt_unknown_1"))
+
+        assert_response :ok
+        assert_equal({ "status" => "order_not_found" }, response.parsed_body)
+        assert_not PaymentEvent.exists?(event_id: "evt_unknown_1")
       end
 
       test "Step 2.4: error responses never include Razorpay key secret or webhook secret" do
