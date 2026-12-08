@@ -109,5 +109,46 @@ module Ai
 
       assert_equal ChatOutputGuard::MAX_MESSAGE_LENGTH, result.message.length
     end
+
+    test "a product id the model quotes at the shopper is removed" do
+      result = guard({ "intent" => "product_search", "message" => "We have the Black Shirt (ID 17) and Baggy Jeans [id: 19].", "recommended_product_ids" => [1] })
+
+      assert_equal "We have the Black Shirt and Baggy Jeans.", result.message
+    end
+
+    test "a message with a price the products don't have is replaced by a plain list of the recommended products" do
+      product = Struct.new(:id, :name, :description, :product_attributes, :variants)
+      variant = Struct.new(:price, :mrp)
+      products = [product.new(1, "Black Shirt", "Cotton", [], [variant.new(799, nil)]), product.new(2, "Baggy Jeans", "Denim", [], [variant.new(1999, nil)])]
+
+      honest = ChatOutputGuard.call(content: { "intent" => "product_search", "message" => "The shirt is ₹799.", "recommended_product_ids" => [1] }.to_json,
+                                    retrieved_ids: [1, 2], products: products)
+      assert_equal "The shirt is ₹799.", honest.message
+
+      invented = ChatOutputGuard.call(content: { "intent" => "product_search", "message" => "The shirt is ₹99, use code SAVE50.", "recommended_product_ids" => [1] }.to_json,
+                                      retrieved_ids: [1, 2], products: products)
+      assert_equal "#{ChatOutputGuard::RECOMMENDATION} Black Shirt.", invented.message
+      assert_equal [1], invented.recommended_ids
+    end
+
+    test "when the model names recommended products in its message but lists none, those products are shown" do
+      product = Struct.new(:id, :name, :description, :product_attributes, :variants)
+      products = [product.new(1, "Black Shirt", "", [], []), product.new(2, "Baggy Jeans", "", [], []), product.new(3, "Silk Scarf", "", [], [])]
+      reply = { "intent" => "product_search", "message" => "The black shirt is slimmer than the Baggy Jeans.", "recommended_product_ids" => [] }
+
+      result = ChatOutputGuard.call(content: reply.to_json, retrieved_ids: [1, 2, 3], products: products)
+
+      assert_equal [1, 2], result.recommended_ids
+      assert_equal "The black shirt is slimmer than the Baggy Jeans.", result.message
+    end
+
+    test "a refusal that mentions a product's name does not bring its card" do
+      product = Struct.new(:id, :name, :description, :product_attributes, :variants)
+      reply = { "intent" => "off_topic", "message" => "Black Shirt", "recommended_product_ids" => [] }
+
+      result = ChatOutputGuard.call(content: reply.to_json, retrieved_ids: [1], products: [product.new(1, "Black Shirt", "", [], [])])
+
+      assert_empty result.recommended_ids
+    end
   end
 end

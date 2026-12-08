@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require_relative "claim_check"
 
 module Ai
   # Decides what a shopper is shown of the model's reply.
@@ -18,6 +19,9 @@ module Ai
   # - A message about anything but shopping, or one about orders, shipping and returns (which
   #   the assistant has no data for), gets a fixed reply and no products.
   # - A reply that is not JSON is never passed on.
+  # - What the message claims is checked against the store's data (ClaimCheck): a price that is
+  #   no product's, or a discount, delivery time, warranty or refund no product text mentions,
+  #   replaces the message with a plain list of the recommended products.
   #
   # The prompt tells the model the same rules; this is what holds when it doesn't follow them.
   class ChatOutputGuard
@@ -36,19 +40,25 @@ module Ai
     FAILED = "Sorry, I couldn't put an answer together. Please try asking again."
     RECOMMENDATION = "Here are the best matches from our store:"
 
+    # "(ID 17)", "[id: 17]": the model quoting the catalogue's numbers at the shopper.
+    PRODUCT_ID_MENTION = /\s*[(\[]\s*(?:product\s+)?id\s*[:#]?\s*\d+\s*[)\]]/i
+
     Reply = Struct.new(:message, :recommended_ids, :intent, keyword_init: true)
 
     # conversational: the interpreter judged the message to be small talk, not a search.
     # referenced_ids: the products a follow-up ("is it in stock?") is about.
-    def self.call(content:, retrieved_ids:, conversational: false, referenced_ids: [])
-      new(content, retrieved_ids, conversational, referenced_ids).call
+    # products and price_limits: what ClaimCheck compares the message with.
+    def self.call(content:, retrieved_ids:, conversational: false, referenced_ids: [], products: [], price_limits: [])
+      new(content, retrieved_ids, conversational, referenced_ids, products, price_limits).call
     end
 
-    def initialize(content, retrieved_ids, conversational, referenced_ids)
+    def initialize(content, retrieved_ids, conversational, referenced_ids, products, price_limits)
       @content = content.to_s
       @retrieved_ids = retrieved_ids
       @conversational = conversational
       @referenced_ids = referenced_ids
+      @products = products
+      @price_limits = price_limits
     end
 
     def call
@@ -70,18 +80,28 @@ module Ai
       message = clean(parsed["message"])
 
       followed_up = @referenced_ids.select { |id| @retrieved_ids.include?(id) }.first(MAX_FOLLOW_UP_PRODUCTS)
+      ids = named_in(message) if ids.empty? && %w[product_search].include?(intent)
 
       if ids.any?
-        reply(message || RECOMMENDATION, ids, intent)
+        reply(checked(message, ids) || RECOMMENDATION, ids, intent)
       elsif @conversational && intent == "smalltalk"
-        reply(message && message.length <= MAX_SMALLTALK_LENGTH ? message : GREETING, [], intent)
+        reply(message && message.length <= MAX_SMALLTALK_LENGTH ? checked(message, []) || GREETING : GREETING, [], intent)
       elsif followed_up.any? && message
-        reply(message, followed_up, intent)
+        reply(checked(message, followed_up) || RECOMMENDATION, followed_up, intent)
       elsif intent == "smalltalk"
         reply(GREETING, [], intent)
       else
         reply(NOT_FOUND, [], intent)
       end
+    end
+
+    # Retrieved products the message names, for a model that wrote about them and forgot to list
+    # them. A message naming no product brings no card.
+    def named_in(message)
+      return [] if message.nil?
+
+      text = message.downcase
+      @products.select { |product| product.name.present? && text.include?(product.name.downcase) }.map(&:id).first(MAX_FOLLOW_UP_PRODUCTS)
     end
 
     def reply(message, ids, intent)
@@ -106,10 +126,22 @@ module Ai
 
     # The model's message as plain text, or nil when it is empty or holds code.
     def clean(raw)
-      text = raw.to_s.strip
+      text = raw.to_s.gsub(PRODUCT_ID_MENTION, "").strip
       return nil if text.blank? || text.include?("```")
 
       text.slice(0, MAX_MESSAGE_LENGTH)
+    end
+
+    # The message, or nil when it claims something the store's data doesn't back.
+    def checked(message, ids)
+      return nil if message.nil?
+
+      shown = @products.select { |product| ids.include?(product.id) }
+      claims = ClaimCheck.call(message: message, products: @products, price_limits: @price_limits)
+      return message if claims.empty?
+
+      Rails.logger.warn("[Ai::ChatOutputGuard] message dropped, unsupported claims: #{claims.join(', ')}")
+      shown.any? ? "#{RECOMMENDATION} #{shown.map(&:name).to_sentence}." : nil
     end
   end
 end
