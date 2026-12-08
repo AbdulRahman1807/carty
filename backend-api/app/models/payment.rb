@@ -101,6 +101,13 @@ class Payment < ApplicationRecord
       .distinct
   }
 
+  # The refund a gateway event is about: found by the gateway's refund id, or else by the
+  # idempotency key the refund was requested with.
+  def find_refund_operation(gateway_refund_id:, idempotency_key:)
+    operation = refund_operations.find_by(gateway_refund_id: gateway_refund_id) if gateway_refund_id.present?
+    operation || (refund_operations.find_by(idempotency_key: idempotency_key) if idempotency_key.present?)
+  end
+
   def total_refunded_amount
     refund_operations.processed.sum(:amount)
   end

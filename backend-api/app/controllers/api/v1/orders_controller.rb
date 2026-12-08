@@ -4,6 +4,7 @@ module Api
     class OrdersController < ApplicationController
       include Paginatable
       include Authorization
+      include OrderAccessControl
 
       allow_unauthenticated_access only: [:create, :preview, :show, :timeline, :cancel, :invoice, :credit_note, :lookup]
       load_and_authorize_resource
@@ -61,7 +62,7 @@ module Api
       end
 
       def show
-        return unless authorize_order_access!
+        return unless authorize_order_access!(@order)
 
         # Read-only: an order past its payment window is reported via `is_expired`; releasing its
         # stock is ExpireUnpaidOrdersJob's job (and payments#create_order's, before any payment).
@@ -344,7 +345,7 @@ module Api
       # The GST tax invoice as a PDF (TaxInvoicePdf), for whoever may see the order: its customer,
       # a guest with the order's token, or the store team.
       def invoice
-        return unless authorize_order_access!
+        return unless authorize_order_access!(@order)
         if @order.invoice_number.blank?
           return render_error("common.not_found", "The tax invoice is issued once the order is paid, or shipped for cash on delivery.", :not_found)
         end
@@ -355,7 +356,7 @@ module Api
       # GET /api/v1/orders/:id/credit_notes/:credit_note_id
       # One of the order's GST credit notes as a PDF (CreditNotePdf), for whoever may see the order.
       def credit_note
-        return unless authorize_order_access!
+        return unless authorize_order_access!(@order)
 
         note = @order.credit_notes.find_by(id: params[:credit_note_id])
         return render_error("common.not_found", "Credit note not found", :not_found) unless note
@@ -365,7 +366,7 @@ module Api
 
       # GET /api/v1/orders/:id/timeline
       def timeline
-        return unless authorize_order_access!
+        return unless authorize_order_access!(@order)
 
         events = @order.order_fulfillment_events.chronological
         view_mode = current_user&.store_team? ? :admin : :customer
@@ -409,7 +410,7 @@ module Api
 
       # PATCH /api/v1/orders/:id/cancel
       def cancel
-        return unless authorize_order_access!
+        return unless authorize_order_access!(@order)
 
         reason = params[:reason].presence || params.dig(:order, :reason)
         actor = current_user || @order.user
@@ -484,39 +485,6 @@ module Api
             scope.find_by(order_number: id_param)
           end
         render_error("common.not_found", "Order not found", :not_found) unless @order
-      end
-
-      def authorize_order_access!
-        target_org = current_user&.organization || Current.store || Organization.current_store
-        unless target_org && @order.org_id == target_org.id
-          render_error("common.forbidden", "Not authorized to access this order", :forbidden)
-          return false
-        end
-
-        if current_user.present?
-          return true if current_user.store_team? && @order.org_id == current_user.org_id
-          return true if @order.user_id == current_user.id
-
-          render_error("common.forbidden", "Not authorized to access this order", :forbidden)
-          false
-        else
-          token = extract_guest_token
-          if @order.guest? && @order.valid_guest_token?(token)
-            true
-          else
-            render_error("common.unauthorized", "Valid guest order authorization token is required", :unauthorized)
-            false
-          end
-        end
-      end
-
-      def extract_guest_token
-        token = request.headers["X-Guest-Order-Token"].presence
-        token = token.sub(/\ABearer\s+/i, "") if token.present?
-        if token.blank? && (request.post? || request.patch? || request.put?)
-          token = params[:guest_token].presence || params.dig(:order, :guest_token).presence
-        end
-        token&.strip
       end
 
       def order_params

@@ -306,6 +306,18 @@ class RefundService
     end
   end
 
+  # Refunds a payment the way it was paid: one collected in cash on delivery is refunded by the
+  # owner, who records how (refund_method, reference); any other goes back through Razorpay.
+  def self.issue(payment:, amount:, idempotency_key:, actor:, reason: nil, refund_method: nil, reference: nil, log_activity: false)
+    if payment.cash?
+      record_manual_refund(payment: payment, amount: amount, refund_method: refund_method, reference: reference, reason: reason,
+                           actor: actor, idempotency_key: idempotency_key, log_activity: log_activity)
+    else
+      process_refund(payment: payment, amount: amount, reason: reason, actor: actor,
+                     idempotency_key: idempotency_key, log_activity: log_activity)
+    end
+  end
+
   # Records a refund the store paid the customer itself, for a payment collected in cash on
   # delivery (Razorpay never had the money). The store sends it by UPI, bank transfer or cash
   # and records how, with the transfer's reference. The refund is settled at once, with the same
