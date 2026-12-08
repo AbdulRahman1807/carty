@@ -395,5 +395,22 @@ module Ai
 
       assert_includes @fake_llm.calls.last[:messages].last[:content], "Product ID: #{@p_jacket.id}"
     end
+
+    test "logs what happened without the shopper's words or the reply" do
+      output = StringIO.new
+      original = Rails.logger
+      Rails.logger = ActiveSupport::Logger.new(output)
+      @fake_llm.default_response = { "intent" => "off_topic", "message" => "SECRET REPLY" }.to_json
+
+      ChatOrchestrationService.call(
+        message: "my phone number is 5551234567", organization: @org_a, llm_provider: @fake_llm, embedding_provider: @fake_embedding
+      )
+
+      assert_match(/\[Ai::Chat\] org=#{@org_a.id} intent=off_topic retrieved=\d+ recommended=0 tokens=80/, output.string)
+      assert_not_includes output.string, "5551234567"
+      assert_not_includes output.string, "SECRET REPLY"
+    ensure
+      Rails.logger = original
+    end
   end
 end
