@@ -423,6 +423,7 @@ class AiEnabledTest < ActionDispatch::IntegrationTest
   test "POST /api/v1/chat processes normally when AI is enabled" do
     fake_embedding = Ai::FakeEmbeddingProvider.new
     fake_llm = Ai::FakeLlmProvider.new(default_response: {
+      "intent" => "smalltalk",
       "message" => "Here are some recommendations.",
       "recommended_product_ids" => [],
     }.to_json)
