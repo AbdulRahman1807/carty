@@ -21,9 +21,10 @@ namespace :ai do
 
       if ENV["COMPARE"].present?
         before = JSON.parse(File.read(ENV["COMPARE"])).map { |h| Ai::RetrievalBenchmark::Row.new(**h.symbolize_keys) }
-        puts "\n== paired change against #{ENV['COMPARE']} (after minus before, same queries, #{modes.last}, answerable only)"
+        baseline_mode = ENV.fetch("BASELINE_MODE", modes.last)
+        puts "\n== paired change against #{ENV['COMPARE']} (after #{modes.last} minus before #{baseline_mode}, same queries, answerable only)"
         %w[dev held_out].each do |split|
-          Ai::RetrievalReport.compare(before, rows, mode: modes.last, split: split).each do |measure, result|
+          Ai::RetrievalReport.compare(before, rows, mode: modes.last, split: split, before_mode: baseline_mode).each do |measure, result|
             low, high = result[:ci] || [nil, nil]
             puts format("  %-8s %-7s n=%-3d change %+.3f  95%% CI [%+.3f, %+.3f]%s", split, measure, result[:n], result[:delta].to_f, low.to_f, high.to_f,
                         low && low > 0 ? "  (improvement)" : (high && high < 0 ? "  (regression)" : "  (not distinguishable from no change)"))

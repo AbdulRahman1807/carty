@@ -20,6 +20,11 @@ module Ai
   class RetrievalBenchmark
     DATASET_DIR = Rails.root.join("lib/ai_eval/retrieval")
     MODES = { "keyword" => %i[sku keyword fuzzy collection], "dense" => %i[semantic], "hybrid" => nil }.freeze
+    # Typesense, the storefront's search engine, as a keyword retriever: its ids in its own order,
+    # then the store's filters applied in Postgres, as the storefront does. "typesense" is the
+    # shipped storefront search (ProductSearchIndex.search_ids); "typesense_all" is a proposed
+    # strict variant that additionally requires every query word.
+    TYPESENSE_MODES = { "typesense" => nil, "typesense_all" => { drop_tokens_threshold: 0 } }.freeze
     LIMIT = 10
     NO_CUTOFF = 2.0
 
@@ -54,10 +59,50 @@ module Ai
         org = Organization.create!(name: "Benchmark #{spec['name']}", slug: "bench-#{spec['name'].tr('_', '-')}-#{SecureRandom.hex(3)}")
         EvalCatalog.seed(org, spec.fetch("catalog"), @provider)
         warm_up(org, spec)
+        @typesense_collection = index_in_typesense(org) if @modes.any? { |mode| mode.split("+").any? { |part| TYPESENSE_MODES.key?(part) } }
         spec.fetch("queries").each { |query| rows.concat(run_query(spec["name"], org, query)) }
         raise ActiveRecord::Rollback
       end
       rows
+    ensure
+      drop_typesense_collection
+    end
+
+    def index_in_typesense(org)
+      name = "bench_#{SecureRandom.hex(4)}"
+      ProductSearchIndex.collection_name = name
+      ProductSearchIndex.client.collections.create(ProductSearchIndex.schema.merge(name: name))
+      docs = Product.where(org_id: org.id).map { |product| ProductSearchIndex.document_for(product) }
+      failed = ProductSearchIndex.client.collections[name].documents.import(docs, action: "upsert").reject { |r| r["success"] }
+      raise "Typesense rejected #{failed.size} products" if failed.any?
+
+      name
+    end
+
+    def drop_typesense_collection
+      ProductSearchIndex.collection_name = nil
+      ProductSearchIndex.client.collections[@typesense_collection].delete if @typesense_collection
+    rescue Typesense::Error::ObjectNotFound
+      nil
+    ensure
+      @typesense_collection = nil
+    end
+
+    # Typesense's ranking of the store's products, filtered the way the storefront does.
+    def typesense_names(org, text, filters, options)
+      ids = options ? strict_typesense_ids(org, text, options) : ProductSearchIndex.search_ids(text, org_id: org.id, statuses: ["active"])
+      raise "Typesense search failed" if ids.nil?
+
+      allowed = ProductFilters.apply(Product.where(org_id: org.id, status: "active", id: ids), filters, org_id: org.id).index_by(&:id)
+      ids.filter_map { |id| allowed[id]&.name }.first(@limit)
+    end
+
+    def strict_typesense_ids(org, text, options)
+      hits = ProductSearchIndex.client.collections[@typesense_collection].documents.search(
+        { q: text, query_by: "name,search_terms,description", query_by_weights: "4,2,1", filter_by: "org_id:=#{org.id} && status:=[`active`]",
+          include_fields: "id", per_page: 250, }.merge(options)
+      )["hits"]
+      hits.map { |hit| hit.dig("document", "id").to_i }
     end
 
     # The first embedding loads the model; keep that out of the latencies.
@@ -73,12 +118,30 @@ module Ai
 
       @modes.map do |mode|
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        result = HybridRetrievalService.call(organization: org, query: text, filters: filters, limit: @limit,
-                                             max_distance: @max_distance, provider: @provider, retrievers: MODES.fetch(mode))
+        ranked = ranked_names(mode, org, text, filters)
         ms = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000
         Row.new(dataset: dataset, id: query["id"], text: query["text"], type: query["type"], split: query["split"], mode: mode,
-                ranked: result.success? ? result.products.map(&:name) : [], relevant: query["relevant"] || {}, ms: ms, nearest: nearest)
+                ranked: ranked, relevant: query["relevant"] || {}, ms: ms, nearest: nearest)
       end
+    end
+
+    # A mode is one retrieval or several joined with "+" (Reciprocal Rank Fusion, as the shop does).
+    def ranked_names(mode, org, text, filters)
+      parts = mode.split("+")
+      lists = parts.map { |part| single_mode_names(part, org, text, filters) }
+      return lists.first if lists.one?
+
+      scores = Hash.new(0.0)
+      lists.each { |names| names.each_with_index { |name, i| scores[name] += 1.0 / (HybridRetrievalService::RRF_K + i + 1) } }
+      scores.keys.sort_by { |name| [-scores[name], name] }.first(@limit)
+    end
+
+    def single_mode_names(mode, org, text, filters)
+      return typesense_names(org, text, filters, TYPESENSE_MODES.fetch(mode)) if TYPESENSE_MODES.key?(mode)
+
+      result = HybridRetrievalService.call(organization: org, query: text, filters: filters, limit: @limit,
+                                           max_distance: @max_distance, provider: @provider, retrievers: MODES.fetch(mode))
+      result.success? ? result.products.map(&:name) : []
     end
 
     # The distance to the store's nearest product: what a "is anything close enough?" gate sees.

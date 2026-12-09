@@ -51,8 +51,8 @@ module Ai
 
     # What a change did to the SAME queries: the mean per-query difference in Hit@3 and nDCG@5
     # (after minus before) with a bootstrap interval. before_rows come from a saved earlier run.
-    def self.compare(before_rows, after_rows, mode:, split: nil)
-      before = before_rows.select { |r| r.mode == mode && (split.nil? || r.split == split) && r.answerable? }.index_by { |r| [r.dataset, r.id] }
+    def self.compare(before_rows, after_rows, mode:, split: nil, before_mode: mode)
+      before = before_rows.select { |r| r.mode == before_mode && (split.nil? || r.split == split) && r.answerable? }.index_by { |r| [r.dataset, r.id] }
       pairs = after_rows.select { |r| r.mode == mode && (split.nil? || r.split == split) && r.answerable? }.filter_map do |after|
         old = before[[after.dataset, after.id]]
         old && [old, after]
