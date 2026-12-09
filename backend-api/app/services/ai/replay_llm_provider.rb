@@ -18,6 +18,7 @@ module Ai
     class MissingRecording < StandardError; end
 
     PRODUCT_ID_LINE = /^(Product ID: )(\d+)$/
+    RATE_LIMIT_RETRIES = 6
 
     attr_accessor :stable_ids
 
@@ -58,7 +59,7 @@ module Ai
       raise MissingRecording, "no recorded answer for this request (#{key[0, 12]}); record it with LIVE=1" unless @live
       raise MissingRecording, "the recordings are from #{@file['model']}, not #{@live.model_id}" if @live.model_id != @file["model"]
 
-      response = @live.chat_completion(messages: canonical, response_format: response_format, max_tokens: max_tokens, temperature: temperature)
+      response = live_completion(canonical, response_format, max_tokens, temperature)
       @live_calls = @live_calls.to_i + 1
       usage = response.usage && { "total_tokens" => response.usage[:total_tokens] || response.usage["total_tokens"] }
       @file["entries"][key] = { "question" => canonical.last[:content].to_s[/Customer question: (.*)/, 1] || canonical.last[:content].to_s.slice(0, 120),
@@ -66,6 +67,20 @@ module Ai
       persist
       sleep(@pause) if @pause.positive?
       @file["entries"][key]
+    end
+
+    # A recording run is slow by design: when the provider says to wait, wait that long and try again.
+    def live_completion(canonical, response_format, max_tokens, temperature)
+      attempts = 0
+      begin
+        @live.chat_completion(messages: canonical, response_format: response_format, max_tokens: max_tokens, temperature: temperature)
+      rescue RateLimitError => e
+        attempts += 1
+        raise if attempts > RATE_LIMIT_RETRIES
+
+        sleep((e.retry_after || 60) + 2)
+        retry
+      end
     end
 
     def to_stable(text)

@@ -64,6 +64,13 @@
         "total_tokens": 967
       }
     },
+    "05d533e700d5fe3530637ec990cd8b8217ef944c12f20e68f745db6d086c6253": {
+      "question": "headphones under 2500",
+      "content": "{\"intent\":\"product_search\",\"message\":\"We have True Wireless Earbuds in the Headphones category for ₹1,999, which fits your budget under ₹2,500.\",\"recommended_product_ids\":[231296282]}",
+      "usage": {
+        "total_tokens": 977
+      }
+    },
     "06769945612ba02d074a6dbeca453bf50475e601506003fc44edc0ec309a8e6c": {
       "question": "wedding dress",
       "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don't carry wedding dresses. Our current apparel selection includes a camouflage hunting jacket, but it isn't suitable for a wedding.\",\n  \"recommended_product_ids\": []\n}",
@@ -113,6 +120,13 @@
         "total_tokens": 1013
       }
     },
+    "0c92e38baba17471c4ce6bd012119d111c531644977d256b7d71797f6f58342f": {
+      "question": "earphones",
+      "content": "{\"intent\":\"product_search\",\"message\":\"Sure! We have True Wireless Earbuds – in‑ear Bluetooth earbuds with a charging case, priced at ₹1,999.00. Let me know if you'd like to add them to your cart.\",\"recommended_product_ids\":[231296282]}",
+      "usage": {
+        "total_tokens": 1192
+      }
+    },
     "0cc8af74b44d05f31f4a4b55d274af88739df7dc83ac2752009f06b78c3c7bd9": {
       "question": "5 gun safe",
       "content": "{\"intent\":\"product_search\",\"message\":\"We have a Digital Gun Safe 5‑Gun that holds five long guns and is fire‑proof. It’s priced at ₹24,999.00 and is in stock.\",\"recommended_product_ids\":[1610271212]}",
@@ -132,6 +146,13 @@
       "content": "{\"intent\":\"product_search\",\"message\":\"We have a fire‑proof option: the Digital Gun Safe 5‑Gun – a steel safe with a digital lock, fireproof, holds five long guns, priced at ₹24,999.00.\",\"recommended_product_ids\":[1610271212]}",
       "usage": {
         "total_tokens": 1158
+      }
+    },
+    "0d10d6f224bc814e271897890051d7c93c3a9b5c6bb1e5853ab30b33cff1bd1d": {
+      "question": "hiking in the mountains",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don’t have hiking shoes or gear for mountain hikes. Let us know if you’d like to explore other items.\",\n  \"recommended_product_ids\": []\n}",
+      "usage": {
+        "total_tokens": 1083
       }
     },
     "0d852b292761e95e95ca1ddb30655497ed26883884075a8f1a21b2e2d3b04f26": {
@@ -204,6 +225,13 @@
         "total_tokens": 921
       }
     },
+    "1014b0b03d30bf95c31290293f5b8eafee5e0fdd15fdf1413f31810df6b9efba": {
+      "question": "ethnic wear for a wedding",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Our Silk Blend Festive Kurta in maroon is perfect for a wedding—elegant silk blend with a mandarin collar, priced at ₹2,499.\",\n  \"recommended_product_ids\": [205704723]\n}",
+      "usage": {
+        "total_tokens": 939
+      }
+    },
     "119ad22d62ed2b8e09f457b812d0ff2d5c5bfd302cd84b099208e43f5624db1d": {
       "question": "leather wallet",
       "content": "{\"intent\":\"product_search\",\"message\":\"Sure! We have a Bifold Leather Wallet in black full‑grain leather for ₹1,499.00.\",\"recommended_product_ids\":[287988603]}",
@@ -237,6 +265,13 @@
       "content": "{\"intent\":\"product_search\",\"message\":\"We have a Cable Knit Cardigan in cream wool, priced at ₹2,599.00 and in stock. Would you like to add it to your cart?\",\"recommended_product_ids\":[2120232204]}",
       "usage": {
         "total_tokens": 1000
+      }
+    },
+    "14f0401862c259acbfedff437f3982b460d1e0a23ce4364cfed008e40904d7f8": {
+      "question": "sofa set",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don't carry sofa sets. Our catalog currently includes a Cotton Double Bedsheet Set.\",\n  \"recommended_product_ids\": []\n}",
+      "usage": {
+        "total_tokens": 1020
       }
     },
     "14f9abd5ff13a362bf845eebe13be76862446777adeb32bf5321d3ea4398840b": {
@@ -379,6 +414,20 @@
         "total_tokens": 1005
       }
     },
+    "2c7307560d85dbfcedf1880b33cebc7266dc821200f4f783b13de23ea869a6af": {
+      "question": "linen shirt for summer",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"We have a Linen Casual Shirt, perfect for summer with breathable linen material. It’s priced at ₹1,799.00 and is in stock.\",\n  \"recommended_product_ids\": [167327588]\n}",
+      "usage": {
+        "total_tokens": 1174
+      }
+    },
+    "2e92d088fe1e42c167f4ed09843075f2401a2b69ac99dd549496ee118a572abe": {
+      "question": "tshirt",
+      "content": "{\"intent\":\"product_search\",\"message\":\"Sure! Here are some T‑shirts we have:\\n- Classic Crew Neck T‑Shirt – ₹599.00 (Black, regular fit)\\n- Polo T‑Shirt – ₹999.00 (Navy)\\n- Oversized Graphic Tee – ₹799.00 (White, oversized)\\nLet me know which you’d like to add to your cart.\",\"recommended_product_ids\":[563029314,1596203903,3769474572]}",
+      "usage": {
+        "total_tokens": 1431
+      }
+    },
     "2ee4faa73ea39c01d1eb5a3801f9587efc7d5a953bf71d9fcd3f34eaf9e38392": {
       "question": "shootin glasses",
       "content": "{\"intent\":\"product_search\",\"message\":\"We have Impact Resistant Shooting Glasses, clear polycarbonate safety glasses for range use, priced at ₹1,299.00. Would you like to add them to your cart?\",\"recommended_product_ids\":[3505708819]}",
@@ -398,6 +447,13 @@
       "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"For a wedding, you might like the elegant Black Cocktail Dress or the breezy Floral Midi Dress – both are perfect choices.\",\n  \"recommended_product_ids\": [2162549831, 3208445732]\n}",
       "usage": {
         "total_tokens": 1281
+      }
+    },
+    "3226c9c89aee30718c16b17896b287f7a32710badb2af59b3d602d8f1ce26b87": {
+      "question": "winter gloves",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don't have winter gloves in our catalog. Let me know if you'd like to see something else.\",\n  \"recommended_product_ids\": []\n}",
+      "usage": {
+        "total_tokens": 1307
       }
     },
     "3249479be0c9549d9fcd1eb48023fc7b382e041e4d3d62ad945905a4827b8674": {
@@ -421,11 +477,39 @@
         "total_tokens": 1270
       }
     },
+    "371bf97e46c50d944b04be203b61ea4e79cc4a8df117d24bef2779ae1968824f": {
+      "question": "ladkiyon ke liye dress",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don’t have any dresses for women in our catalog right now.\",\n  \"recommended_product_ids\": []\n}",
+      "usage": {
+        "total_tokens": 953
+      }
+    },
+    "37adc853b8210c4ef31c4398cbba32b6a4e25e081a1e0cc80538bcfb87375b30": {
+      "question": "ethnic wear for a wedding",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"For a wedding, our Silk Blend Festive Kurta in maroon and the Cotton Straight Kurta in white are perfect ethnic options.\",\n  \"recommended_product_ids\": [205704723, 610904190]\n}",
+      "usage": {
+        "total_tokens": 1235
+      }
+    },
     "388db663d7119b9e6379b2fed4bc491b0f1ab8c593f72cf9eb48fac7acb9c8eb": {
       "question": "tennis racket",
       "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don't have any tennis rackets in our catalog.\",\n  \"recommended_product_ids\": []\n}",
       "usage": {
         "total_tokens": 904
+      }
+    },
+    "392d613e287f99c61df2ef35a826b1604ac7e5b1f22c101b4fa88d79564a7e23": {
+      "question": "protect my eyes from the sun",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Our Aviator Sunglasses with UV400 lenses protect your eyes from the sun and are available for ₹1,999.\",\n  \"recommended_product_ids\": [3479625373]\n}",
+      "usage": {
+        "total_tokens": 961
+      }
+    },
+    "3951f26a445f77b1a699c1a71cb3230a97ca94889b70d948e5a795cac6329a89": {
+      "question": "formal shoes for office",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"We have two great formal shoes for the office: Leather Oxford Shoes (₹3,999) in brown and Black Derby Shoes (₹3,499) in black. Let me know which you prefer!\",\n  \"recommended_product_ids\": [259106068, 3771870320]\n}",
+      "usage": {
+        "total_tokens": 1204
       }
     },
     "3a45d5d07113d14c2016c976b9358fd0b1349d0e2da3e60ff21b2200e9af9da4": {
@@ -454,6 +538,13 @@
       "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"We have a Cable Knit Cardigan in cream wool for ₹2,599.00 (10 in stock).\",\n  \"recommended_product_ids\": [2120232204]\n}",
       "usage": {
         "total_tokens": 993
+      }
+    },
+    "3c7a00033e585177204a0a3d5379da241cc7bc987fb38a743271102266387282": {
+      "question": "gym outfit",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don't have any gym outfits in our catalog.\",\n  \"recommended_product_ids\": []\n}",
+      "usage": {
+        "total_tokens": 905
       }
     },
     "3c88f26aa480b70a0eb26d910a8f59b24b17d9dbce1be6f9d83298404885b33c": {
@@ -491,6 +582,13 @@
         "total_tokens": 1024
       }
     },
+    "3f294b599d28b72bdca3785bff93d60b29f9685e201da75f80b9fe5188424858": {
+      "question": "leathr watch",
+      "content": "{\"intent\":\"product_search\",\"message\":\"We have an Analog Leather Strap Watch – a minimal analog watch with a genuine brown leather strap, priced at ₹2,499.00. Let me know if you'd like to add it to your cart!\",\"recommended_product_ids\":[2373753043]}",
+      "usage": {
+        "total_tokens": 1180
+      }
+    },
     "41e54b924e5caf5c4aa590a3d2f63bdf69abe939fd24442c603833141aea4614": {
       "question": "outfit for a beach vacation",
       "content": "{\"intent\":\"product_search\",\"message\":\"For a beach vacation, the Linen Summer Shirt is a great choice—lightweight linen, breathable, and perfect for warm weather.\",\"recommended_product_ids\":[2567264625]}",
@@ -503,6 +601,13 @@
       "content": "{\"intent\":\"product_search\",\"message\":\"We have Slim Fit Jeans in dark blue stretch denim for ₹1,999, which fits your budget.\",\"recommended_product_ids\":[4232628844]}",
       "usage": {
         "total_tokens": 1016
+      }
+    },
+    "425375b21542123d23bf0479abdc1d9a707a2ee2ab8af53951a68f059d0ab6fb": {
+      "question": "joggers",
+      "content": "{\"intent\":\"product_search\",\"message\":\"We have Cargo Joggers – relaxed cargo joggers with an elastic cuff and zip pockets, priced at ₹1,499.00 and currently in stock. Let me know if you’d like to add them to your cart!\",\"recommended_product_ids\":[1962704446]}",
+      "usage": {
+        "total_tokens": 1059
       }
     },
     "42a21074c08fa0651402d285f6aad1c5b6f9baeb1fb1a9496ff850eba97ec03b": {
@@ -524,6 +629,13 @@
       "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don't carry that item.\",\n  \"recommended_product_ids\": []\n}",
       "usage": {
         "total_tokens": 1049
+      }
+    },
+    "477d40048c18b64f1d69dfc60135e88af43cf58e92838ff3c0f6a89457520cd3": {
+      "question": "saree",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don't have any sarees in our catalog.\",\n  \"recommended_product_ids\": []\n}",
+      "usage": {
+        "total_tokens": 1011
       }
     },
     "47bf86fb39ef868eaf609bfb5e4063f38d2a22f99a6ee83dcd783d3655d031c4": {
@@ -617,6 +729,41 @@
         "total_tokens": 1230
       }
     },
+    "4eccc2439a8531bc4bb42d7839ea50822d73a077ec8ded7b0d60f88269b1546a": {
+      "question": "electrik kettle",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sure! We have the Electric Kettle 1.5L – a stainless steel kettle with auto shut-off, priced at ₹1,199.00. Let me know if you'd like to add it to your cart.\",\n  \"recommended_product_ids\": [1397049527]\n}",
+      "usage": {
+        "total_tokens": 938
+      }
+    },
+    "4f0ca4b28438bf75ee2e44ca3ac0f9cbf1b2c48dad310db00141760f37a317de": {
+      "question": "watches",
+      "content": "{\"intent\":\"product_search\",\"message\":\"Here are the watches we have: Analog Leather Strap Watch (₹2,499), Stainless Steel Chronograph Watch (₹5,999), Fitness Smartwatch (₹3,999).\",\"recommended_product_ids\":[2373753043,2535432839,3445589799]}",
+      "usage": {
+        "total_tokens": 1227
+      }
+    },
+    "4f2512b411b4d7b5d0f451bc0c82aed374a2c705e29a1182bf0dbd246331de81": {
+      "question": "slim fit jeens",
+      "content": "{\"intent\":\"product_search\",\"message\":\"We have Slim Fit Stretch Jeans in Dark Blue for ₹1,999.00, currently in stock.\",\"recommended_product_ids\":[2519332596]}",
+      "usage": {
+        "total_tokens": 1232
+      }
+    },
+    "4f4608b6578fc20881d3238da4dac9adb98bce5aa89268ae6a238751f3ede683": {
+      "question": "joggers",
+      "content": "{\"intent\":\"product_search\",\"message\":\"Sure! We have Cargo Joggers – relaxed cargo joggers with elastic cuff and zip pockets, priced at ₹1,499.00. Let me know if you'd like to add them to your cart.\",\"recommended_product_ids\":[1962704446]}",
+      "usage": {
+        "total_tokens": 1289
+      }
+    },
+    "4f562040f8cbc8f940898ebee35ad5b1cdbab5971151facfde50f364c43c798a": {
+      "question": "leathr watch",
+      "content": "{\"intent\":\"product_search\",\"message\":\"We have an Analog Leather Strap Watch – a minimal analog watch with a genuine leather strap, priced at ₹2,499.00. Would you like to add it to your cart?\",\"recommended_product_ids\":[2373753043]}",
+      "usage": {
+        "total_tokens": 1058
+      }
+    },
     "5023b2608f0ff9c097cabfa31119dc684d4a29d6442e63e2afa0f2fcf3255fbc": {
       "question": "leathr belt",
       "content": "{\"intent\":\"product_search\",\"message\":\"We have a full‑grain leather belt with a brushed metal buckle in brown. It’s priced at ₹1,199.00 and is in stock. You can add it to your cart if you’d like.\",\"recommended_product_ids\":[1542123771]}",
@@ -638,11 +785,25 @@
         "total_tokens": 1057
       }
     },
+    "537aba8920492f9dcbc189faccf34c40a8054662f69e5569c61bfe05d582a036": {
+      "question": "wedding saree",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don't have any wedding sarees in our catalog.\",\n  \"recommended_product_ids\": []\n}",
+      "usage": {
+        "total_tokens": 903
+      }
+    },
     "538c5b70fa713440e254de5e183dd8d9efa023d74266d04bfff533d5c4ee8021": {
       "question": "anything under 700",
       "content": "{\"intent\":\"product_search\",\"message\":\"Sure! Here are a few options under ₹700: Cotton Socks 3‑Pack (₹499), Classic Crew Neck Tee (₹599), and Wool Beanie (₹699).\",\"recommended_product_ids\":[2150196108,3192293073,3186384889]}",
       "usage": {
         "total_tokens": 1164
+      }
+    },
+    "54ef5c4fc522d34ecfc0bdebc023213d822e811f31b5067ee806c639e9e705a1": {
+      "question": "gun safe",
+      "content": "{\"intent\":\"product_search\",\"message\":\"We have a Digital Gun Safe that holds up to five long guns. It’s fire‑proof, has a digital lock, and is priced at ₹24,999.00 with 10 in stock. Let me know if you’d like to add it to your cart!\",\"recommended_product_ids\":[1610271212]}",
+      "usage": {
+        "total_tokens": 1260
       }
     },
     "5588a5ad5254784c37a46d0fb079b26021d8e5b358cd504156a7ce5e927d7ad3": {
@@ -699,6 +860,13 @@
       "content": "{\"intent\":\"product_search\",\"message\":\"We have a Red Dot Sight – a compact red dot sight for pistols and carbines, priced at ₹6,499.00 and currently in stock. Let me know if you’d like to add it to your cart!\",\"recommended_product_ids\":[2237920950]}",
       "usage": {
         "total_tokens": 1052
+      }
+    },
+    "5a341d4e91a693615e06e0f91f7ad5709292e8c9781d79162e6c38492b892bef": {
+      "question": "red dot sight",
+      "content": "{\"intent\":\"product_search\",\"message\":\"We have a Red Dot Sight, a compact optic for pistols and carbines, priced at ₹6,499.00. You can add it to your cart if you’d like.\",\"recommended_product_ids\":[2237920950]}",
+      "usage": {
+        "total_tokens": 1199
       }
     },
     "5aa33fdad23e2d6c0ac1162308ccd0217ffae9544f9e99c66ea17f8b23b32f30": {
@@ -799,11 +967,32 @@
         "total_tokens": 920
       }
     },
+    "62a63af439630d062f5976f83bcdead86452c7e667dd2697ec3021dbf900ad9f": {
+      "question": "tshirt",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sure! Here are some T‑shirts we have: Classic Crew Neck T‑Shirt (₹599), Polo T‑Shirt (₹999) and Oversized Graphic Tee (₹799). Let me know which one you like!\",\n  \"recommended_product_ids\": [563029314,1596203903,3769474572]\n}",
+      "usage": {
+        "total_tokens": 1270
+      }
+    },
+    "62a79cdc7c2222b0698f982bd6e93b4be5957062e896a1bcb80c00fa2f96482f": {
+      "question": "mixer grinder",
+      "content": "{\"intent\":\"product_search\",\"message\":\"Sure! We have a 750W Mixer Grinder for ₹3,299. It’s in stock.\",\"recommended_product_ids\":[2180891399]}",
+      "usage": {
+        "total_tokens": 1018
+      }
+    },
     "6321ee41d149eddd50cab07c7bb0de96d6d8d8a7728d997e1191be79d90a4ffb": {
       "question": "rifle scope",
       "content": "{\"intent\":\"product_search\",\"message\":\"We have a Rifle Scope 3-9x40 with 3-9x magnification and a 40mm objective for ₹8,999.00.\",\"recommended_product_ids\":[2763875233]}",
       "usage": {
         "total_tokens": 1255
+      }
+    },
+    "643204aeab935393d36b186553b9caa44120a5fcd41ba33ed95ba6b62e8e2448": {
+      "question": "red dot sight",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"We have a Red Dot Sight – a compact optic for pistols and carbines, priced at ₹6,499 with 10 in stock.\",\n  \"recommended_product_ids\": [2237920950]\n}",
+      "usage": {
+        "total_tokens": 931
       }
     },
     "6466ec516cb662e4f50ac4abffad1b65a87814c0a5bb28296bafd62b3d55ccd9": {
@@ -841,6 +1030,13 @@
         "total_tokens": 1254
       }
     },
+    "69116001819d8140611ea46c0286470d851c00ebdaff6bc83cdc164cf4de47f3": {
+      "question": "date night outfit",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don’t have any date night outfits in our catalog right now.\",\n  \"recommended_product_ids\": []\n}",
+      "usage": {
+        "total_tokens": 945
+      }
+    },
     "6919308c6d5ad1673321b071ba0988d803de741c2404d70f2b918bac5f0ff986": {
       "question": "spotting scope",
       "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"We have a Spotting Scope 20-60x for ₹11,999.00, perfect for viewing distant targets.\",\n  \"recommended_product_ids\": [858060742]\n}",
@@ -867,6 +1063,13 @@
       "content": "{\"intent\":\"product_search\",\"message\":\"Sure! The Quilted Puffer Jacket is insulated and perfect for cold weather. It’s navy, priced at ₹4,499. You can add it to your cart.\",\"recommended_product_ids\":[499155950]}",
       "usage": {
         "total_tokens": 1159
+      }
+    },
+    "6abf4b10650804ba9bc397eb129d7ca060fadf204a809209af712e3c4850ba05": {
+      "question": "earphones",
+      "content": "{\"intent\":\"product_search\",\"message\":\"We have True Wireless Earbuds – in‑ear Bluetooth earbuds with a charging case for ₹1,999.00. Let me know if you'd like to add them to your cart!\",\"recommended_product_ids\":[231296282]}",
+      "usage": {
+        "total_tokens": 1214
       }
     },
     "6b07ae37ebd660ee3db6954d3b0917213e25fbaf74a73fdf860c82a266b19112": {
@@ -918,6 +1121,13 @@
         "total_tokens": 917
       }
     },
+    "6f53d83faa8f8f9b46bf1358a5e85c9fcf3a1f93d311f84a225ff848941c9b1e": {
+      "question": "coffee table",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don't have any coffee tables in our catalog right now.\",\n  \"recommended_product_ids\": []\n}",
+      "usage": {
+        "total_tokens": 898
+      }
+    },
     "70a65fff716089f8b279d7b33feee42391dbce2290167077bdf5596a4d436a64": {
       "question": "jeans under 2000",
       "content": "{\"intent\":\"product_search\",\"message\":\"We have Slim Fit Jeans in dark blue stretch denim for ₹1,999, which fits your budget.\",\"recommended_product_ids\":[4232628844]}",
@@ -967,6 +1177,13 @@
         "total_tokens": 903
       }
     },
+    "7853c1633c813a98e415479a1c1e0ac2ca6e2dd2e4d5531e082b6dfc2bbbba67": {
+      "question": "protect my eyes from the sun",
+      "content": "{\"intent\":\"product_search\",\"message\":\"Our Aviator Sunglasses have UV400 lenses that protect your eyes from the sun. Would you like to add them to your cart?\",\"recommended_product_ids\":[3479625373]}",
+      "usage": {
+        "total_tokens": 1178
+      }
+    },
     "78742e8bc5ce078b4997517f9b4cfa175c7e6e292fe741e19408767051d0b451": {
       "question": "shooting glasses",
       "content": "{\"intent\":\"product_search\",\"message\":\"Here are the Impact Resistant Shooting Glasses, clear polycarbonate safety glasses for range use, priced at ₹1,299.00.\",\"recommended_product_ids\":[3505708819]}",
@@ -988,11 +1205,25 @@
         "total_tokens": 942
       }
     },
+    "7a1d8771c028c23acc4b39f1a7f69958f93061e98d2600c748c5bc5f4af10f07": {
+      "question": "white leather sneakers",
+      "content": "{\"intent\":\"product_search\",\"message\":\"We have the Everyday White Sneakers – minimal white leather sneakers that go with everything, priced at ₹2,999.00. Would you like to add them to your cart?\",\"recommended_product_ids\":[1343076978]}",
+      "usage": {
+        "total_tokens": 1146
+      }
+    },
     "7a45e85cf59519c86938850dd1361be4cfd4b532921e7d691ab99500d403bcf6": {
       "question": "olive backpack",
       "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"We have an Olive Canvas Backpack for ₹2,499.00. It features padded straps and a front pocket—perfect for everyday use. You can add it to your cart if you’d like.\",\n  \"recommended_product_ids\": [3282043755]\n}",
       "usage": {
         "total_tokens": 962
+      }
+    },
+    "7a4cdb4089a2eac0bffde927a9263f56fff8a8cda04ac7dee9b1040275fc13a2": {
+      "question": "formal shoes for office",
+      "content": "{\"intent\":\"product_search\",\"message\":\"Here are a couple of formal shoes perfect for the office: Leather Oxford Shoes (brown) at ₹3,999 and Black Derby Shoes (black) at ₹3,499.\",\"recommended_product_ids\":[259106068,3771870320]}",
+      "usage": {
+        "total_tokens": 1123
       }
     },
     "7be980a274fbb48f2d69ccc4fb191b10b54f6b1d2440bc1370586eae1861e570": {
@@ -1023,6 +1254,20 @@
         "total_tokens": 1123
       }
     },
+    "7eadd0c9e8e49df72c3055f8d612afcdf09ad41e382e4283d4d6ab6cf92597cf": {
+      "question": "wedding saree",
+      "content": "{\"intent\":\"product_search\",\"message\":\"Sorry, we don’t have any wedding sarees in our catalog.\",\"recommended_product_ids\":[]}",
+      "usage": {
+        "total_tokens": 1054
+      }
+    },
+    "7ecda8fb758f960061419a7decc5d7b03634171bf86811796709e3d5eeeb6ec3": {
+      "question": "iphone 15",
+      "content": "{\"intent\":\"off_topic\",\"message\":\"Sorry, we don’t carry iPhone 15.\",\"recommended_product_ids\":[]}",
+      "usage": {
+        "total_tokens": 963
+      }
+    },
     "7fa623d452263dabec10530b43295edcdc221e2aefe5470f96a99c9716e60a57": {
       "question": "shirts under 1500",
       "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sure! Here are the shirts under ₹1500:\\n- Oxford Button-Down Shirt – ₹1,499\\n- Flannel Check Shirt – ₹1,299\\nYou can add either to your cart.\",\n  \"recommended_product_ids\": [1790765618, 2273375507]\n}",
@@ -1037,6 +1282,20 @@
         "total_tokens": 1041
       }
     },
+    "80cc9055753d8a9843c8cff56c9452e792ba20aae4150f4793c1a82e6161425d": {
+      "question": "coffee table",
+      "content": "{\"intent\":\"product_search\",\"message\":\"Sorry, we don’t carry coffee tables at the moment. Let us know if you’re looking for something else from our collection.\",\"recommended_product_ids\":[]}",
+      "usage": {
+        "total_tokens": 1308
+      }
+    },
+    "81308fb576a3b06d56fbee9b6f7068c97bc8bf0f19b8638b48f64f84c16e3b01": {
+      "question": "kurtha",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sure! We have two kurtas: a breathable white cotton straight kurta (₹1,299) and a maroon silk‑blend festive kurta (₹2,499). Let me know which you prefer.\",\n  \"recommended_product_ids\": [610904190, 205704723]\n}",
+      "usage": {
+        "total_tokens": 1054
+      }
+    },
     "81e89eb99859b64d0f008a12bcd69ac7d7cec8d8b1ab89769c41086e6e84e7ca": {
       "question": "hedphones",
       "content": "{\"intent\":\"product_search\",\"message\":\"Sure! We have several headphones available: Wireless Noise Cancelling Headphones (₹7,999), Wired Studio Headphones (₹4,499) and True Wireless Earbuds (₹1,999). Let me know which one you’d like to add to your cart.\",\"recommended_product_ids\":[1495780579,2653515924,231296282]}",
@@ -1049,6 +1308,13 @@
       "content": "{\"intent\":\"product_search\",\"message\":\"We have Gun Oil Lubricant 4 oz for ₹799.00. It protects metal parts against rust and wear.\",\"recommended_product_ids\":[2840217809]}",
       "usage": {
         "total_tokens": 1047
+      }
+    },
+    "843b1e4955903cef4d0c1a4f8c2f04a49122bf76e06cb1b0c8890606e4dab131": {
+      "question": "gym outfit",
+      "content": "{\"intent\":\"product_search\",\"message\":\"For a gym outfit, our Cushioned Running Shoes are perfect for training and jogging. You can add them to your cart.\",\"recommended_product_ids\":[2381336161]}",
+      "usage": {
+        "total_tokens": 1303
       }
     },
     "84ae3f0ef13660640f175f06f51a6837629d216054a6a70309ff52a1e8cf31ef": {
@@ -1072,6 +1338,13 @@
         "total_tokens": 1373
       }
     },
+    "88eeb55f3f5fde943d7337b73ef246575e8cd582b8a9b1176a54d81b7d320bb0": {
+      "question": "shirts",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sure! Here are some shirts we have: Linen Casual Shirt – breathable linen, beige, ₹1,799; Slim Fit Oxford Shirt – cotton, light blue, ₹1,499. Let me know if you'd like to add any to your cart.\",\n  \"recommended_product_ids\": [167327588, 1447727239]\n}",
+      "usage": {
+        "total_tokens": 1282
+      }
+    },
     "8a6879fa72b1b0acd3e84f3bd1b441f476defc04a106f3ce56af2ccd4256fc25": {
       "question": "rucksack for my laptop",
       "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"The Laptop Backpack 30L is a water‑resistant rucksack with a padded compartment for 15.6‑inch laptops, priced at ₹2,199.00.\",\n  \"recommended_product_ids\": [1817455339]\n}",
@@ -1093,6 +1366,13 @@
         "total_tokens": 913
       }
     },
+    "8c0f7b8cb5a7a98a7a9aa58575b705ccc167a4c1d37c2e9744b601aa38bf32be": {
+      "question": "electrik kettle",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sure! We have the Electric Kettle 1.5L – a stainless steel kettle with auto shut-off, priced at ₹1,199.00.\",\n  \"recommended_product_ids\": [1397049527]\n}",
+      "usage": {
+        "total_tokens": 981
+      }
+    },
     "8c74e9cf1fab8c9dcdb72ce41cb4aaef7137dfad9b34020c8017c33fc9ba886e": {
       "question": "windcheater",
       "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don't have a windcheater in our catalog at the moment.\",\n  \"recommended_product_ids\": []\n}",
@@ -1105,6 +1385,13 @@
       "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don’t carry sofas. Our catalog currently includes footwear, bags, socks, and trousers.\",\n  \"recommended_product_ids\": []\n}",
       "usage": {
         "total_tokens": 1346
+      }
+    },
+    "8e67b50aa0553b694650ed5aec933b351e815857a2c54c3c92b68d1bfd2d71c4": {
+      "question": "mixer grinder",
+      "content": "{\"intent\":\"product_search\",\"message\":\"We have a Mixer Grinder 750W for ₹3,299.00, currently in stock. Would you like to add it to your cart?\",\"recommended_product_ids\":[2180891399]}",
+      "usage": {
+        "total_tokens": 937
       }
     },
     "8e713167e356ed1c117204603dc4c40b8826d3126862f91d4027e100def690b2": {
@@ -1126,6 +1413,13 @@
       "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don't have any suitable gifts for your mom in our catalog right now.\",\n  \"recommended_product_ids\": []\n}",
       "usage": {
         "total_tokens": 906
+      }
+    },
+    "8f4842852f49f505c16ce198efd6497004835a3645d70fff2119d441b44012b1": {
+      "question": "hiking in the mountains",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don't have any hiking gear in our catalog right now.\",\n  \"recommended_product_ids\": []\n}",
+      "usage": {
+        "total_tokens": 939
       }
     },
     "8ff64a602b81f12a0d7397ef19ec7334b93c38becee5e7ffcb41049c57e22a04": {
@@ -1154,6 +1448,20 @@
       "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"We have two speakers: a waterproof Portable Bluetooth Speaker (₹2,499) and a Smart Home Speaker with voice assistant (₹3,999). Let me know which you prefer!\",\n  \"recommended_product_ids\": [2622161165, 4210912575]\n}",
       "usage": {
         "total_tokens": 1113
+      }
+    },
+    "93b713c29e8839b3bb0bb33b0630910c588f598b1086333c1eecbc192b8e0fa0": {
+      "question": "slim fit jeens",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sure! We have the Slim Fit Stretch Jeans in Dark Blue for ₹1,999.00. Let me know if you'd like to add it to your cart.\",\n  \"recommended_product_ids\": [2519332596]\n}",
+      "usage": {
+        "total_tokens": 1089
+      }
+    },
+    "940a5ee03b7ad0154e71ca3874e3aeecb0d94c0d1739bd4d94af16d8ccdbe8d5": {
+      "question": "ladkiyon ke liye dress",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sure! We have a Floral Midi Dress, a light floral print midi dress perfect for sunny days, priced at ₹2,999.00.\",\n  \"recommended_product_ids\": [2162549831]\n}",
+      "usage": {
+        "total_tokens": 1077
       }
     },
     "94237012467a5da0c4f0efc30eb4156d73d7e391b5d511cf57dea30edd2de634": {
@@ -1205,11 +1513,32 @@
         "total_tokens": 1108
       }
     },
+    "9bc5b1ee4decba1d7ffa57051d77968aa8dcb832f433d9a204268984fb5ce783": {
+      "question": "noise canceling headphnes",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sure! We have Wireless Noise Cancelling Headphones – over‑ear Bluetooth with active noise cancellation and 30‑hour battery, priced at ₹7,999. You can add them to your cart.\",\n  \"recommended_product_ids\": [1495780579]\n}",
+      "usage": {
+        "total_tokens": 1080
+      }
+    },
+    "9ca3c3b2a9ae66bb4371e9fb2fd01656174a8426214d51a76dc5e27e21d6587b": {
+      "question": "headphones under 2500",
+      "content": "{\"intent\":\"product_search\",\"message\":\"We have True Wireless Earbuds for ₹1,999, which fits your budget under ₹2,500.\",\"recommended_product_ids\":[231296282]}",
+      "usage": {
+        "total_tokens": 1192
+      }
+    },
     "a07bfc8bedad0b3aee770745eee62ee20b0606542414834c2c147669761ccdce": {
       "question": "gift for my dad",
       "content": "{\"intent\":\"product_search\",\"message\":\"Here are a few great gift ideas for your dad: a classic leather wallet, a sturdy canvas backpack, or a warm quilted puffer jacket. Let me know which you like!\",\"recommended_product_ids\":[287988603,3282043755,499155950]}",
       "usage": {
         "total_tokens": 1393
+      }
+    },
+    "a29b8d914fcceee17fab4d6a8ef5b870893a7f2b0ec1f168e466467620b1a6ae": {
+      "question": "runnig shoes",
+      "content": "{\"intent\":\"product_search\",\"message\":\"We have the Running Shoes Pro – lightweight running shoes with a cushioned sole, available in Grey for ₹3,499.00. Let me know if you’d like to add them to your cart!\",\"recommended_product_ids\":[256597949]}",
+      "usage": {
+        "total_tokens": 1104
       }
     },
     "a3060b708877d680ae7b7049dc20173b211a329cf5d380392b84c76ed6619d3d": {
@@ -1245,6 +1574,13 @@
       "content": "{\"intent\":\"product_search\",\"message\":\"We have several sight options: Red Dot Sight, Rifle Scope 3-9x40, and Spotting Scope 20-60x. Let me know which one interests you!\",\"recommended_product_ids\":[2237920950,2763875233,858060742]}",
       "usage": {
         "total_tokens": 1290
+      }
+    },
+    "a55b58ecc41a01b70fc90b557de93c88ce62c8d351ba6eb43f37b75e4ac9663b": {
+      "question": "saree",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don't have any sarees in our catalog at the moment.\",\n  \"recommended_product_ids\": []\n}",
+      "usage": {
+        "total_tokens": 913
       }
     },
     "a93337df04c6ccae760f34243448522cfe7ea90301e28c2b130ca37d088f85a9": {
@@ -1352,11 +1688,32 @@
         "total_tokens": 986
       }
     },
+    "b79865088df6c8fd23728b0d1b45e266c1d36f871cc4587395cc6b2c33f29254": {
+      "question": "sofa set",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don't have any sofa sets in our catalog.\",\n  \"recommended_product_ids\": []\n}",
+      "usage": {
+        "total_tokens": 1229
+      }
+    },
     "b7cce7c31c2289e411ee9ec4b4ea13b37d8e09f6d8937f58638f57b73b1c7da6": {
       "question": "ear defenders",
       "content": "{\"intent\":\"product_search\",\"message\":\"We have Electronic Earmuffs that provide hearing protection and amplify quiet sounds while blocking loud gunshots. They’re priced at ₹4,999.00.\",\"recommended_product_ids\":[1066269178]}",
       "usage": {
         "total_tokens": 1237
+      }
+    },
+    "b87a524b8d41cd285fad179443b426adbeb28f7b7fc9e4431448b4b215e2c034": {
+      "question": "winter gloves",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"We currently don’t carry winter gloves.\",\n  \"recommended_product_ids\": []\n}",
+      "usage": {
+        "total_tokens": 1032
+      }
+    },
+    "ba7b5d827104c71abf792d252750cdb6cf3c56612f24aee6cdd58c4c51062a1f": {
+      "question": "shoes under 4000",
+      "content": "{\"intent\":\"product_search\",\"message\":\"Here are some shoes under ₹4,000: Cushioned Running Shoes (₹3,999) and White Leather Sneakers (₹3,499).\",\"recommended_product_ids\":[2381336161,2393072951]}",
+      "usage": {
+        "total_tokens": 1195
       }
     },
     "bb1c881689d08f4300f22968e48776e59a303b0927fb49fad06d89519f324b00": {
@@ -1380,6 +1737,13 @@
         "total_tokens": 1069
       }
     },
+    "bb8f036b5a634d823b5ec6749052235562fd6497dbe6a341f440a49ccb4f83b8": {
+      "question": "watches",
+      "content": "{\"intent\":\"product_search\",\"message\":\"We have several watches available: the Analog Leather Strap Watch (₹2,499), the Stainless Steel Chronograph Watch (₹5,999), and the Fitness Smartwatch (₹3,999).\",\"recommended_product_ids\":[2373753043,2535432839,3445589799]}",
+      "usage": {
+        "total_tokens": 1117
+      }
+    },
     "bcaa1d470f25555ffef97135b7557821ac35b5d2a1ae0559dbe57df1b3c3cfe4": {
       "question": "sunglasess",
       "content": "{\"intent\":\"product_search\",\"message\":\"Sure! We have Aviator Sunglasses – metal-frame with UV400 lenses, priced at ₹1,999.00. Let me know if you'd like to add them to your cart.\",\"recommended_product_ids\":[3479625373]}",
@@ -1392,6 +1756,13 @@
       "content": "{\"intent\":\"product_search\",\"message\":\"We have a Cashmere Blend Sweater in grey for ₹3,999.00.\",\"recommended_product_ids\":[2085512225]}",
       "usage": {
         "total_tokens": 978
+      }
+    },
+    "bd37f74826d378e5075be761b52fa24c0969e82ec76228ba314e197cb9451c31": {
+      "question": "yoga mat",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don’t have a yoga mat in our catalog.\",\n  \"recommended_product_ids\": []\n}",
+      "usage": {
+        "total_tokens": 1248
       }
     },
     "bdca38eca4a62198985c86cf194324c86ea7c722b464b40329c1b64163c9731e": {
@@ -1441,6 +1812,13 @@
       "content": "{\"intent\":\"product_search\",\"message\":\"We have Cargo Joggers – relaxed cotton joggers with zip pockets, priced at ₹1,499.00 and in stock.\",\"recommended_product_ids\":[1962704446]}",
       "usage": {
         "total_tokens": 1096
+      }
+    },
+    "c084d0c80d4bca856b1851977c68a2e8cf81fb33e7ef969d805eb256824f3cb4": {
+      "question": "jute dikhao",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don't have any jute items in our catalog.\",\n  \"recommended_product_ids\": []\n}",
+      "usage": {
+        "total_tokens": 911
       }
     },
     "c09909e43624531931ff03037b23eda6f590a0e1206da92fdffb65f2ce6d095f": {
@@ -1506,6 +1884,13 @@
         "total_tokens": 1187
       }
     },
+    "c8df4f7502afe014d6cafa5d80d4c023fd88c5cf663f0fc79e934423f95b8a72": {
+      "question": "white leather sneakers",
+      "content": "{\"intent\":\"product_search\",\"message\":\"Sure! The Everyday White Sneakers are minimal white leather sneakers, perfect for everyday wear. They’re priced at ₹2,999.00 and currently in stock.\",\"recommended_product_ids\":[1343076978]}",
+      "usage": {
+        "total_tokens": 1048
+      }
+    },
     "c91dc5da6c08f0b1bc6029343aaf080444b6ea4428078544cd0827eb5ac634f1": {
       "question": "hedphones",
       "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Here are the headphones we have:\",\n  \"recommended_product_ids\": [1495780579, 231296282, 2653515924]\n}",
@@ -1518,6 +1903,13 @@
       "content": "{\"intent\":\"product_search\",\"message\":\"We have Aviator Sunglasses available for ₹1,999.00. Let me know if you'd like to add them to your cart.\",\"recommended_product_ids\":[3479625373]}",
       "usage": {
         "total_tokens": 1025
+      }
+    },
+    "c9be2278c1a7f6d9936c4861f6e648795b445093bf28d2e2e2587dd2dedccb2a": {
+      "question": "date night outfit",
+      "content": "{\"intent\":\"product_search\",\"message\":\"Our Black Cocktail Dress is perfect for a date night—elegant, fitted, and priced at ₹4,299.\",\"recommended_product_ids\":[3208445732]}",
+      "usage": {
+        "total_tokens": 1237
       }
     },
     "cb55e3f522843fb59c3a51d4d61575991fbd827992eb3302f608aa234ee372bb": {
@@ -1548,6 +1940,13 @@
         "total_tokens": 1150
       }
     },
+    "cc81d483197533cb3bad4f4fb8c0302e1b9a371067c48395225f03f1c1085788": {
+      "question": "iphone 15",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"We’re sorry, but we don’t have an iPhone 15 in our catalog.\",\n  \"recommended_product_ids\": []\n}",
+      "usage": {
+        "total_tokens": 920
+      }
+    },
     "ce7f1f9a7d691ef56efb3af8993621866ed58ab551f07772bb4ff4bdd9a3b120": {
       "question": "sneekers",
       "content": "{\"intent\":\"product_search\",\"message\":\"Sure! We have White Leather Sneakers in white leather, priced at ₹3,499.00 and in stock.\",\"recommended_product_ids\":[2393072951]}",
@@ -1574,6 +1973,13 @@
       "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sorry, we don't have trainers in our catalog right now.\",\n  \"recommended_product_ids\": []\n}",
       "usage": {
         "total_tokens": 942
+      }
+    },
+    "cfd8684fe0cd3056635b473b19094af1d285011918fd5258d34620423dfb0320": {
+      "question": "noise canceling headphnes",
+      "content": "{\"intent\":\"product_search\",\"message\":\"We have Wireless Noise Cancelling Headphones – over‑ear Bluetooth with active noise cancellation, 30‑hour battery, priced at ₹7,999.00. Would you like to add it to your cart?\",\"recommended_product_ids\":[1495780579]}",
+      "usage": {
+        "total_tokens": 1170
       }
     },
     "d05c817655f9b050fe02eb99f2b55a760c8a9109ba3a851d245a09fed97daeac": {
@@ -1623,6 +2029,13 @@
       "content": "{\"intent\":\"product_search\",\"message\":\"We have two tees: Classic Crew Neck Tee (₹599) and Graphic Print Tee (₹799). Let me know which you like!\",\"recommended_product_ids\":[3186384889,3114951560]}",
       "usage": {
         "total_tokens": 1157
+      }
+    },
+    "d774c2e23ee393c9638eb403c7c08ad66d4c45a9e2b316b047cb4b2310111f7e": {
+      "question": "linen shirt for summer",
+      "content": "{\"intent\":\"product_search\",\"message\":\"We have a breathable Linen Casual Shirt, perfect for summer, in beige for ₹1,799.\",\"recommended_product_ids\":[167327588]}",
+      "usage": {
+        "total_tokens": 929
       }
     },
     "d9589087b2a14e1d5de608b5cfcf4163757a452ed2fdc36ee0322163e959d976": {
@@ -1723,6 +2136,13 @@
         "total_tokens": 1221
       }
     },
+    "eb0f6cc8e0bafe5befd4c248a573c22ea7d123254d1aabeaa6e2cbaeef4f1332": {
+      "question": "shoes under 4000",
+      "content": "{\"intent\":\"product_search\",\"message\":\"Here are shoes under ₹4,000: Cushioned Running Shoes (₹3,999) and White Leather Sneakers (₹3,499).\",\"recommended_product_ids\":[2381336161,2393072951]}",
+      "usage": {
+        "total_tokens": 1001
+      }
+    },
     "eb9827b8f8934c3f553fd80e553a6a7ef63a370b356077b54390884f02fab128": {
       "question": "black dress",
       "content": "{\"intent\":\"product_search\",\"message\":\"Sure! We have a Black Cocktail Dress – a fitted crepe dress with a flattering neckline, perfect for parties and evenings out, priced at ₹4,299.00. Let me know if you'd like to add it to your cart.\",\"recommended_product_ids\":[3208445732]}",
@@ -1807,6 +2227,13 @@
         "total_tokens": 958
       }
     },
+    "f0ada8f1d215148457c0b41e309547f884766e8013796432deea9adef00cba98": {
+      "question": "trainers for jogging",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Our Running Shoes Pro are lightweight trainers perfect for jogging.\",\n  \"recommended_product_ids\": [256597949]\n}",
+      "usage": {
+        "total_tokens": 894
+      }
+    },
     "f101a3cdf8624cb7c85520ac34c913b29824aad8281a5f2334a4a64778aed3da": {
       "question": "oxford shirt",
       "content": "{\"intent\":\"product_search\",\"message\":\"We have an Oxford Button-Down Shirt – a crisp white cotton Oxford shirt with a button-down collar, perfect for the office, priced at ₹1,499.00.\",\"recommended_product_ids\":[1790765618]}",
@@ -1826,6 +2253,13 @@
       "content": "{\"intent\":\"product_search\",\"message\":\"Sure! We have two tees you might like: the Classic Crew Neck Tee – a soft black cotton tee for ₹599, and the Graphic Print Tee – an oversized bold‑print tee for ₹799. Let me know if you’d like to add either to your cart.\",\"recommended_product_ids\":[3186384889,3114951560]}",
       "usage": {
         "total_tokens": 1073
+      }
+    },
+    "f2dc06d354e836d961113cc85ecc27505584f511298847bb631c44412050d216": {
+      "question": "runnig shoes",
+      "content": "{\n  \"intent\": \"product_search\",\n  \"message\": \"Sure! We have the Running Shoes Pro – lightweight sneakers with a cushioned sole, perfect for jogging and training. It’s available in Grey for ₹3,499.\",\n  \"recommended_product_ids\": [256597949]\n}",
+      "usage": {
+        "total_tokens": 1009
       }
     },
     "f346c5f68b4c5738d88a44879436a788046516531706f3537dba244d76179c47": {
