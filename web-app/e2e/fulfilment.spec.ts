@@ -55,3 +55,32 @@ test('the store cancels an order and the customer sees it cancelled', async ({ p
   await customerSees(page, orderNumber);
   await expect(page.getByText('Cancelled', { exact: true }).first()).toBeVisible();
 });
+
+test('a courier brings a cash order back undelivered: it is cancelled, tax-reversed and nothing was paid', async ({ page, browser, baseURL }) => {
+  const orderNumber = await placeOrder(page);
+  const { admin, context } = await openOrderAsOwner(browser, baseURL, orderNumber);
+
+  await admin.getByRole('button', { name: 'Mark processing' }).click();
+  await expect(orderStatus(admin, 'Processing')).toBeVisible();
+  await admin.getByRole('button', { name: 'Mark shipped' }).click();
+  await admin.getByLabel('Courier', { exact: true }).selectOption('Other courier');
+  await admin.getByLabel('Courier name').fill('E2E Couriers');
+  await admin.getByLabel('Tracking number').fill('E2E654321');
+  await admin.getByRole('button', { name: 'Mark shipped' }).last().click();
+  await expect(orderStatus(admin, 'Shipped')).toBeVisible();
+
+  // Only a shipped order can come back; the store records why, and the items go back in stock.
+  await admin.getByRole('button', { name: 'Returned by courier' }).click();
+  await expect(admin.getByText(/there's nothing to refund; its tax invoice is reversed with a credit note/)).toBeVisible();
+  await admin.getByLabel("Why it couldn't be delivered").fill('Customer was not reachable');
+  await admin.getByRole('button', { name: 'Mark returned' }).click();
+  await expect(orderStatus(admin, 'Cancelled')).toBeVisible();
+  await expect(admin.getByText('This order is cancelled.')).toBeVisible();
+  // It was never paid, so no cash payment is recorded.
+  await expect(admin.getByText(/Payment: Paid/i)).toHaveCount(0);
+  await context.close();
+
+  await customerSees(page, orderNumber);
+  await expect(page.getByText('Cancelled', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/Credit note /).first()).toBeVisible();
+});
