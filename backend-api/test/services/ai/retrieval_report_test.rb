@@ -49,6 +49,16 @@ module Ai
       assert_in_delta 1.0, result[:hit_3][:delta], 1e-9
     end
 
+    test "a paired comparison of not-sold queries counts the ones that now get nothing back" do
+      before = [row("n1", "not_sold", %w[x], {}), row("n2", "not_sold", [], {}), row("n3", "not_sold", %w[x], {})]
+      after = [row("n1", "not_sold", [], {}, mode: "other"), row("n2", "not_sold", [], {}, mode: "other"), row("n3", "not_sold", %w[x], {}, mode: "other")]
+
+      result = RetrievalReport.compare_abstention(before, after, mode: "other", split: "held_out", before_mode: "hybrid")
+
+      assert_equal 3, result[:n]
+      assert_in_delta 1.0 / 3, result[:delta], 1e-9
+    end
+
     test "renders a table for every mode" do
       rows = [row("a", "direct", %w[x], { "x" => 1 }, nearest: 0.1), row("a", "direct", %w[x], { "x" => 1 }, mode: "dense", nearest: 0.1),
               row("n", "not_sold", [], {}, nearest: 0.3), row("n", "not_sold", [], {}, mode: "dense", nearest: 0.3),]

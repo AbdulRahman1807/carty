@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "yaml"
+require "zlib"
 
 module Ai
   # Measures the retrieval stage on labelled datasets (lib/ai_eval/retrieval/*.yml), with no
@@ -25,6 +26,9 @@ module Ai
     # shipped storefront search (ProductSearchIndex.search_ids); "typesense_all" is a proposed
     # strict variant that additionally requires every query word.
     TYPESENSE_MODES = { "typesense" => nil, "typesense_all" => { drop_tokens_threshold: 0 } }.freeze
+    # "chat" (or "chat@0.21", with that semantic cut-off) runs the question through the whole
+    # assistant, answer model and ChatOutputGuard included, and ranks the products it recommends.
+    CHAT_MODE = /\Achat(?:@(\d*\.?\d+))?\z/
     LIMIT = 10
     NO_CUTOFF = 2.0
 
@@ -38,12 +42,16 @@ module Ai
       Dir[DATASET_DIR.join("*.yml")].map { |path| File.basename(path, ".yml") }.sort
     end
 
-    def initialize(datasets: nil, modes: MODES.keys, max_distance: nil, provider: nil, limit: LIMIT)
+    # splits: only these queries ("dev", "held_out"), or all. llm_provider: the answer model for
+    # the "chat" modes (a ReplayLlmProvider, so runs are repeatable and cost nothing once recorded).
+    def initialize(datasets: nil, modes: MODES.keys, max_distance: nil, provider: nil, limit: LIMIT, splits: nil, llm_provider: nil)
       @datasets = Array(datasets).presence || self.class.dataset_names
       @modes = modes
       @max_distance = max_distance
       @provider = provider || EmbeddingProvider.current
       @limit = limit
+      @splits = Array(splits).map(&:to_s).presence
+      @llm_provider = llm_provider
     end
 
     # All rows, one per dataset x query x mode.
@@ -60,7 +68,12 @@ module Ai
         EvalCatalog.seed(org, spec.fetch("catalog"), @provider)
         warm_up(org, spec)
         @typesense_collection = index_in_typesense(org) if @modes.any? { |mode| mode.split("+").any? { |part| TYPESENSE_MODES.key?(part) } }
-        spec.fetch("queries").each { |query| rows.concat(run_query(spec["name"], org, query)) }
+        if @llm_provider.respond_to?(:stable_ids=)
+          @llm_provider.stable_ids = Product.where(org_id: org.id).pluck(:id, :name).to_h { |id, name| [id, Zlib.crc32("#{spec['name']}|#{name}")] }
+        end
+        queries = spec.fetch("queries")
+        queries = queries.select { |query| @splits.include?(query["split"]) } if @splits
+        queries.each { |query| rows.concat(run_query(spec["name"], org, query)) }
         raise ActiveRecord::Rollback
       end
       rows
@@ -118,11 +131,22 @@ module Ai
 
       @modes.map do |mode|
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        ranked = ranked_names(mode, org, text, filters)
+        ranked = mode.match?(CHAT_MODE) ? chat_names(mode, org, query) : ranked_names(mode, org, text, filters)
         ms = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000
         Row.new(dataset: dataset, id: query["id"], text: query["text"], type: query["type"], split: query["split"], mode: mode,
                 ranked: ranked, relevant: query["relevant"] || {}, ms: ms, nearest: nearest)
       end
+    end
+
+    # What the shopper would be shown: the products the assistant recommends for the question as
+    # asked, with the question's own filters.
+    def chat_names(mode, org, query)
+      cutoff = mode[CHAT_MODE, 1]&.to_f || @max_distance
+      result = ChatOrchestrationService.call(message: query["text"], organization: org, filters: query["filters"] || {}, max_distance: cutoff,
+                                             llm_provider: @llm_provider, embedding_provider: @provider)
+      raise "assistant failed on #{query['text'].inspect}: #{result.error}" unless result.success?
+
+      result.products.map(&:name)
     end
 
     # A mode is one retrieval or several joined with "+" (Reciprocal Rank Fusion, as the shop does).
