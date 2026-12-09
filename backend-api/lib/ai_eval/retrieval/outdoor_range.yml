@@ -494,3 +494,272 @@ queries:
   type: not_sold
   split: dev
   relevant: {}
+- id: o35
+  text: bipod
+  type: direct
+  split: held_out
+  relevant:
+    Adjustable Bipod: 2
+- id: o36
+  text: spotting scope
+  type: direct
+  split: dev
+  relevant:
+    Spotting Scope 20-60x: 2
+- id: o37
+  text: trigger lock
+  type: direct
+  split: held_out
+  relevant:
+    Keyed Trigger Lock: 2
+- id: o38
+  text: gun oil
+  type: direct
+  split: dev
+  relevant:
+    Gun Oil Lubricant 4oz: 2
+- id: o39
+  text: shooting gloves
+  type: direct
+  split: held_out
+  relevant:
+    Leather Shooting Gloves: 2
+- id: o40
+  text: paper targets
+  type: direct
+  split: dev
+  relevant:
+    Paper Targets 100-Pack: 2
+- id: o41
+  text: 30mm scope rings
+  type: attribute
+  split: dev
+  relevant:
+    Scope Mount Rings 30mm: 2
+- id: o42
+  text: biometric lockbox
+  type: attribute
+  split: held_out
+  relevant:
+    Biometric Pistol Lockbox: 2
+- id: o43
+  text: 5 gun safe
+  type: attribute
+  split: dev
+  relevant:
+    Digital Gun Safe 5-Gun: 2
+- id: o44
+  text: foam earplugs
+  type: attribute
+  split: held_out
+  relevant:
+    Foam Earplugs 50-Pair: 2
+- id: o45
+  text: nylon pistol case
+  type: attribute
+  split: dev
+  relevant:
+    Padded Pistol Case: 2
+- id: o46
+  text: bipood
+  type: typo
+  split: held_out
+  relevant:
+    Adjustable Bipod: 2
+- id: o47
+  text: gun safee
+  type: typo
+  split: dev
+  relevant:
+    Digital Gun Safe 5-Gun: 2
+- id: o48
+  text: cleaning solvnt
+  type: typo
+  split: held_out
+  relevant:
+    Gun Cleaning Solvent 8oz: 2
+- id: o49
+  text: shootin glasses
+  type: typo
+  split: dev
+  relevant:
+    Impact Resistant Shooting Glasses: 2
+- id: o50
+  text: spoting scope
+  type: typo
+  split: held_out
+  relevant:
+    Spotting Scope 20-60x: 2
+- id: o51
+  text: gun lock
+  type: synonym
+  split: held_out
+  relevant:
+    Keyed Trigger Lock: 2
+    Biometric Pistol Lockbox: 1
+- id: o52
+  text: sights
+  type: synonym
+  split: dev
+  relevant:
+    Red Dot Sight: 2
+    Rifle Scope 3-9x40: 1
+- id: o53
+  text: protective eyewear
+  type: synonym
+  split: held_out
+  relevant:
+    Impact Resistant Shooting Glasses: 2
+- id: o54
+  text: ear defenders
+  type: synonym
+  split: dev
+  relevant:
+    Electronic Earmuffs: 2
+    Foam Earplugs 50-Pair: 1
+- id: o55
+  text: rifle strap
+  type: synonym
+  split: held_out
+  relevant:
+    Two-Point Rifle Sling: 2
+- id: o56
+  text: gun case
+  type: synonym
+  split: dev
+  relevant:
+    Hard Rifle Case 46 Inch: 2
+    Padded Pistol Case: 2
+- id: o57
+  text: clean up after a day at the range
+  type: use_case
+  split: dev
+  relevant:
+    Universal Gun Cleaning Kit: 2
+    Gun Cleaning Solvent 8oz: 2
+    Cleaning Patches 500-Pack: 1
+    Neoprene Rifle Cleaning Mat: 1
+    Bore Snake .223: 1
+- id: o58
+  text: mount a scope on my rifle
+  type: use_case
+  split: held_out
+  relevant:
+    Scope Mount Rings 30mm: 2
+    Rifle Scope 3-9x40: 1
+- id: o59
+  text: prevent moisture damage inside my safe
+  type: use_case
+  split: dev
+  relevant:
+    Safe Dehumidifier Rod: 2
+    Gun Oil Lubricant 4oz: 1
+- id: o60
+  text: carry two spare magazines
+  type: use_case
+  split: held_out
+  relevant:
+    Magazine Pouch: 2
+- id: o61
+  text: winter hunting trip
+  type: use_case
+  split: dev
+  relevant:
+    Camouflage Hunting Jacket: 2
+    Leather Shooting Gloves: 1
+- id: o62
+  text: sight in my rifle
+  type: use_case
+  split: held_out
+  relevant:
+    Shooting Rest Bags: 2
+    Adjustable Bipod: 1
+    Paper Targets 100-Pack: 1
+    Rifle Scope 3-9x40: 1
+- id: o63
+  text: gift for a new gun owner
+  type: use_case
+  split: dev
+  relevant:
+    Universal Gun Cleaning Kit: 2
+    Biometric Pistol Lockbox: 1
+    Electronic Earmuffs: 1
+    Impact Resistant Shooting Glasses: 1
+    Digital Gun Safe 5-Gun: 1
+- id: o64
+  text: carry shotgun shells
+  type: use_case
+  split: held_out
+  relevant:
+    Shotgun Shell Holder: 2
+- id: o65
+  text: keep children away from my firearm
+  type: use_case
+  split: dev
+  relevant:
+    Keyed Trigger Lock: 2
+    Biometric Pistol Lockbox: 2
+    Digital Gun Safe 5-Gun: 1
+- id: o66
+  text: anything under 900
+  type: price
+  split: dev
+  relevant:
+    Gun Oil Lubricant 4oz: 2
+    Cleaning Patches 500-Pack: 2
+    Keyed Trigger Lock: 2
+    Paper Targets 100-Pack: 2
+    Foam Earplugs 50-Pair: 2
+    Bore Snake .223: 2
+    Bore Snake 12 Gauge: 2
+  filters:
+    max_price: 900
+- id: o67
+  text: protection under 1500
+  type: price
+  split: held_out
+  relevant:
+    Foam Earplugs 50-Pair: 2
+    Impact Resistant Shooting Glasses: 2
+  filters:
+    max_price: 1500
+- id: o68
+  text: fishing rod
+  type: not_sold
+  split: held_out
+  relevant: {}
+- id: o69
+  text: camping stove
+  type: not_sold
+  split: dev
+  relevant: {}
+- id: o70
+  text: running shoes
+  type: not_sold
+  split: held_out
+  relevant: {}
+- id: o71
+  text: laptop bag
+  type: not_sold
+  split: dev
+  relevant: {}
+- id: o72
+  text: baby stroller
+  type: not_sold
+  split: held_out
+  relevant: {}
+- id: o73
+  text: acoustic guitar
+  type: not_sold
+  split: dev
+  relevant: {}
+- id: o74
+  text: wireless headphones
+  type: not_sold
+  split: held_out
+  relevant: {}
+- id: o75
+  text: kitchen knife set
+  type: not_sold
+  split: dev
+  relevant: {}

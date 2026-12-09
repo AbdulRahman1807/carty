@@ -44,5 +44,35 @@ module Ai
       assert_equal 5, M.percentile([5, 1, 3, 2, 4], 0.95)
       assert_equal 3, M.percentile([5, 1, 3, 2, 4], 0.5)
     end
+
+    test "wilson interval for 10 of 15 is wide, and stays inside 0 to 1 at the extremes" do
+      low, high = M.wilson(10, 15)
+      assert_in_delta 0.417, low, 0.005
+      assert_in_delta 0.848, high, 0.005
+
+      assert_equal 0.0, M.wilson(0, 10).first
+      assert_equal 1.0, M.wilson(10, 10).last
+      assert_nil M.wilson(0, 0)
+    end
+
+    test "bootstrap interval contains the mean, is repeatable and narrows with more data" do
+      small = [1.0, 0.0, 1.0, 1.0, 0.0, 1.0]
+      low, high = M.bootstrap_mean_ci(small)
+      assert_operator low, :<=, small.sum / 6
+      assert_operator high, :>=, small.sum / 6
+      assert_equal [low, high], M.bootstrap_mean_ci(small)
+
+      big_low, big_high = M.bootstrap_mean_ci(small * 20)
+      assert_operator big_high - big_low, :<, high - low
+    end
+
+    test "paired difference interval is above zero when every query improved" do
+      low, = M.paired_difference_ci([[0.0, 1.0], [0.5, 1.0], [0.2, 0.9], [0.0, 0.6]])
+      assert_operator low, :>, 0.0
+
+      low, high = M.paired_difference_ci([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [0.0, 0.0]])
+      assert_operator low, :<, 0.0
+      assert_operator high, :>, 0.0
+    end
   end
 end

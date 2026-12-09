@@ -12,8 +12,8 @@ module Ai
     end
 
     # Metrics for one mode over the rows that match the filters (split: "dev" / "held_out" / nil for both).
-    def metrics(mode:, split: nil, type: nil, dataset: nil)
-      rows = select(mode: mode, split: split, type: type, dataset: dataset)
+    def metrics(mode:, split: nil, type: nil, dataset: nil, clean: false)
+      rows = select(mode: mode, split: split, type: type, dataset: dataset, clean: clean)
       answerable, unanswerable = rows.partition(&:answerable?)
       abstained = rows.select { |row| row.ranked.empty? }
       {
@@ -30,6 +30,40 @@ module Ai
         false_abstain: answerable.empty? ? nil : answerable.count { |r| r.ranked.empty? }.fdiv(answerable.size),
         p50_ms: M.percentile(rows.map(&:ms), 0.5), p95_ms: M.percentile(rows.map(&:ms), 0.95),
       }
+    end
+
+    # 95% intervals with the sample sizes behind them. Proportions use the Wilson interval; the
+    # graded measures use a bootstrap over queries. clean: leave out the dataset the settings were chosen on.
+    def intervals(mode:, split: nil, dataset: nil, clean: false)
+      rows = select(mode: mode, split: split, dataset: dataset, clean: clean)
+      answerable, unanswerable = rows.partition(&:answerable?)
+      hits = answerable.count { |r| (r.ranked.first(3) & r.relevant.keys).any? }
+      rejected = unanswerable.count { |r| r.ranked.empty? }
+      empty_answerable = answerable.count { |r| r.ranked.empty? }
+      {
+        n_answerable: answerable.size, n_unanswerable: unanswerable.size,
+        hit_3: [answerable.empty? ? nil : hits.fdiv(answerable.size), M.wilson(hits, answerable.size)],
+        ndcg_5: [M.mean(answerable.map { |r| M.ndcg(r.ranked, r.relevant, 5) }), M.bootstrap_mean_ci(answerable.map { |r| M.ndcg(r.ranked, r.relevant, 5) })],
+        correct_abstain: [unanswerable.empty? ? nil : rejected.fdiv(unanswerable.size), M.wilson(rejected, unanswerable.size)],
+        false_abstain: [answerable.empty? ? nil : empty_answerable.fdiv(answerable.size), M.wilson(empty_answerable, answerable.size)],
+      }
+    end
+
+    # What a change did to the SAME queries: the mean per-query difference in Hit@3 and nDCG@5
+    # (after minus before) with a bootstrap interval. before_rows come from a saved earlier run.
+    def self.compare(before_rows, after_rows, mode:, split: nil)
+      before = before_rows.select { |r| r.mode == mode && (split.nil? || r.split == split) && r.answerable? }.index_by { |r| [r.dataset, r.id] }
+      pairs = after_rows.select { |r| r.mode == mode && (split.nil? || r.split == split) && r.answerable? }.filter_map do |after|
+        old = before[[after.dataset, after.id]]
+        old && [old, after]
+      end
+      %i[hit_3 ndcg_5].to_h do |measure|
+        value = lambda do |row|
+          measure == :hit_3 ? M.hit_at(row.ranked, row.relevant, 3) : M.ndcg(row.ranked, row.relevant, 5)
+        end
+        deltas = pairs.map { |old, new| [value.call(old), value.call(new)] }
+        [measure, { n: pairs.size, delta: M.mean(deltas.map { |a, b| b - a }), ci: M.paired_difference_ci(deltas) }]
+      end
     end
 
     # How well the distance to the nearest product separates queries the store can answer from
@@ -62,6 +96,8 @@ module Ai
         lines << format("   gate: nearest-product distance AUROC %s (1.0 perfect, 0.5 chance)", gate ? format("%.3f", gate) : "n/a")
         lines << ""
       end
+      lines << interval_section
+      lines << ""
       lines << "== held-out, by dataset (#{modes.last}); a dataset marked * was used to choose the current settings, so only the others are clean"
       lines << header("dataset")
       datasets.each do |dataset|
@@ -79,19 +115,41 @@ module Ai
         cells = modes.map { |m| fmt(metrics(mode: m, split: "held_out", type: type)[:hit_3]).ljust(9) }
         lines << format("%-10s %s", type, cells.join)
       end
+      lines << ""
+      lines << "* ms columns are timings on 30-product stores, not a latency measurement; see rake ai:retrieval:latency for store-size latency."
       lines.join("\n")
     end
 
     private
 
-    def select(mode:, split: nil, type: nil, dataset: nil)
+    def interval_section
+      lines = ["== held-out #{modes.last}, with sample sizes and 95% intervals (answerable n / not-sold n; Wilson for proportions, bootstrap for nDCG)"]
+      lines << format("%-14s %9s  %-22s %-22s %-22s %-22s", "scope", "n", "hit@3", "ndcg@5", "not-sold rejected", "answerable got nothing")
+      scopes = datasets.map { |d| [d, { dataset: d }] } + [["clean (pooled)", { clean: true }]]
+      scopes.each do |label, options|
+        iv = intervals(mode: modes.last, split: "held_out", **options)
+        cell = ->(key) { interval_cell(*iv[key]) }
+        lines << format("%-14s %9s  %-22s %-22s %-22s %-22s", "#{label}#{'*' if TUNED_ON.include?(label)}".slice(0, 14),
+                        "#{iv[:n_answerable]}/#{iv[:n_unanswerable]}", cell.call(:hit_3), cell.call(:ndcg_5), cell.call(:correct_abstain), cell.call(:false_abstain))
+      end
+      lines.join("\n")
+    end
+
+    def interval_cell(value, interval)
+      return "-" if value.nil? || interval.nil?
+
+      format("%.2f [%.2f-%.2f]", value, interval[0], interval[1])
+    end
+
+    def select(mode:, split: nil, type: nil, dataset: nil, clean: false)
       @rows.select do |r|
-        r.mode == mode && (split.nil? || r.split == split) && (type.nil? || r.type == type) && (dataset.nil? || r.dataset == dataset)
+        r.mode == mode && (split.nil? || r.split == split) && (type.nil? || r.type == type) && (dataset.nil? || r.dataset == dataset) &&
+          !(clean && TUNED_ON.include?(r.dataset))
       end
     end
 
     def header(label = "mode")
-      format("%-10s %5s %7s %6s %6s %6s %9s %8s %9s %7s %7s", label, "n", "recall", "hit@3", "mrr", "ndcg5", "abstain✓", "abst.pr", "false-abs", "p50ms", "p95ms")
+      format("%-10s %5s %7s %6s %6s %6s %9s %8s %9s %7s %7s", label, "n", "recall", "hit@3", "mrr", "ndcg5", "abstain✓", "abst.pr", "false-abs", "p50ms*", "p95ms*")
     end
 
     def row(label, stats)

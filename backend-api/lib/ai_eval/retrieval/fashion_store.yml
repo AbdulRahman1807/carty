@@ -552,3 +552,308 @@ queries:
   type: not_sold
   split: dev
   relevant: {}
+- id: f39
+  text: denim jacket
+  type: direct
+  split: held_out
+  relevant:
+    Denim Jacket: 2
+- id: f40
+  text: floral dress
+  type: direct
+  split: dev
+  relevant:
+    Floral Midi Dress: 2
+- id: f41
+  text: canvas backpack
+  type: direct
+  split: held_out
+  relevant:
+    Canvas Backpack: 2
+- id: f42
+  text: silk scarf
+  type: direct
+  split: dev
+  relevant:
+    Silk Scarf: 2
+- id: f43
+  text: chelsea boots
+  type: direct
+  split: held_out
+  relevant:
+    Leather Chelsea Boots: 2
+- id: f44
+  text: cargo joggers
+  type: direct
+  split: dev
+  relevant:
+    Cargo Joggers: 2
+- id: f45
+  text: red flannel shirt
+  type: attribute
+  split: dev
+  relevant:
+    Flannel Check Shirt: 2
+- id: f46
+  text: grey sweater
+  type: attribute
+  split: held_out
+  relevant:
+    Cashmere Blend Sweater: 2
+- id: f47
+  text: brown leather belt
+  type: attribute
+  split: dev
+  relevant:
+    Leather Belt: 2
+- id: f48
+  text: cream cardigan
+  type: attribute
+  split: held_out
+  relevant:
+    Cable Knit Cardigan: 2
+- id: f49
+  text: olive backpack
+  type: attribute
+  split: dev
+  relevant:
+    Canvas Backpack: 2
+- id: f50
+  text: denim jaket
+  type: typo
+  split: held_out
+  relevant:
+    Denim Jacket: 2
+- id: f51
+  text: wallett
+  type: typo
+  split: dev
+  relevant:
+    Bifold Leather Wallet: 2
+- id: f52
+  text: necklce
+  type: typo
+  split: held_out
+  relevant:
+    Sterling Silver Pendant Necklace: 2
+- id: f53
+  text: sweter
+  type: typo
+  split: dev
+  relevant:
+    Cashmere Blend Sweater: 2
+    Cable Knit Cardigan: 1
+- id: f54
+  text: sunglasess
+  type: typo
+  split: held_out
+  relevant:
+    Aviator Sunglasses: 2
+- id: f55
+  text: tee
+  type: synonym
+  split: dev
+  relevant:
+    Classic Crew Neck Tee: 2
+    Graphic Print Tee: 2
+- id: f56
+  text: denims
+  type: synonym
+  split: held_out
+  relevant:
+    Slim Fit Jeans: 2
+    Baggy Wide-Leg Jeans: 2
+- id: f57
+  text: windcheater
+  type: synonym
+  split: dev
+  relevant:
+    Waterproof Rain Jacket: 2
+    Quilted Puffer Jacket: 1
+- id: f58
+  text: knitwear
+  type: synonym
+  split: held_out
+  relevant:
+    Cashmere Blend Sweater: 2
+    Cable Knit Cardigan: 2
+    Wool Beanie: 1
+- id: f59
+  text: kicks
+  type: synonym
+  split: dev
+  relevant:
+    White Leather Sneakers: 2
+    Cushioned Running Shoes: 1
+- id: f60
+  text: joggers
+  type: synonym
+  split: held_out
+  relevant:
+    Cargo Joggers: 2
+- id: f61
+  text: what to wear to a wedding
+  type: use_case
+  split: dev
+  relevant:
+    Black Cocktail Dress: 2
+    Pleated Formal Trousers: 1
+    Oxford Button-Down Shirt: 1
+    Leather Chelsea Boots: 1
+- id: f62
+  text: gym outfit
+  type: use_case
+  split: held_out
+  relevant:
+    Cushioned Running Shoes: 2
+    Cargo Joggers: 1
+    Classic Crew Neck Tee: 1
+    Cotton Socks 3-Pack: 1
+- id: f63
+  text: first day at the office
+  type: use_case
+  split: dev
+  relevant:
+    Oxford Button-Down Shirt: 2
+    Pleated Formal Trousers: 2
+    Leather Belt: 1
+    Leather Tote Bag: 1
+    Leather Chelsea Boots: 1
+- id: f64
+  text: date night outfit
+  type: use_case
+  split: held_out
+  relevant:
+    Black Cocktail Dress: 2
+    Leather Chelsea Boots: 1
+    Sterling Silver Pendant Necklace: 1
+- id: f65
+  text: weekend casual look
+  type: use_case
+  split: dev
+  relevant:
+    Graphic Print Tee: 2
+    Denim Jacket: 1
+    Slim Fit Jeans: 1
+    White Leather Sneakers: 1
+- id: f66
+  text: protect my eyes from the sun
+  type: use_case
+  split: held_out
+  relevant:
+    Aviator Sunglasses: 2
+- id: f67
+  text: present for my mom
+  type: use_case
+  split: dev
+  relevant:
+    Silk Scarf: 2
+    Sterling Silver Pendant Necklace: 2
+    Cable Knit Cardigan: 1
+- id: f68
+  text: hiking in the mountains
+  type: use_case
+  split: held_out
+  relevant:
+    Waterproof Rain Jacket: 2
+    Canvas Backpack: 2
+    Quilted Puffer Jacket: 1
+    Cushioned Running Shoes: 1
+    Cotton Socks 3-Pack: 1
+- id: f69
+  text: shirts under 1500
+  type: price
+  split: dev
+  relevant:
+    Oxford Button-Down Shirt: 2
+    Flannel Check Shirt: 2
+  filters:
+    max_price: 1500
+- id: f70
+  text: shoes under 4000
+  type: price
+  split: held_out
+  relevant:
+    White Leather Sneakers: 2
+    Cushioned Running Shoes: 2
+  filters:
+    max_price: 4000
+- id: f71
+  text: anything under 700
+  type: price
+  split: dev
+  relevant:
+    Classic Crew Neck Tee: 2
+    Wool Beanie: 2
+    Cotton Socks 3-Pack: 2
+  filters:
+    max_price: 700
+- id: f72
+  text: ladkiyon ke liye dress
+  type: hinglish
+  split: held_out
+  relevant:
+    Floral Midi Dress: 2
+    Black Cocktail Dress: 2
+- id: f73
+  text: sasta tshirt
+  type: hinglish
+  split: dev
+  relevant:
+    Classic Crew Neck Tee: 2
+    Graphic Print Tee: 1
+- id: f74
+  text: jute dikhao
+  type: hinglish
+  split: held_out
+  relevant:
+    White Leather Sneakers: 2
+    Cushioned Running Shoes: 2
+    Leather Chelsea Boots: 2
+- id: f75
+  text: garmi ke liye kapde
+  type: hinglish
+  split: dev
+  relevant:
+    Linen Summer Shirt: 2
+    Floral Midi Dress: 1
+- id: f76
+  text: yoga mat
+  type: not_sold
+  split: held_out
+  relevant: {}
+- id: f77
+  text: perfume
+  type: not_sold
+  split: dev
+  relevant: {}
+- id: f78
+  text: wedding saree
+  type: not_sold
+  split: held_out
+  relevant: {}
+- id: f79
+  text: bluetooth speaker
+  type: not_sold
+  split: dev
+  relevant: {}
+- id: f80
+  text: winter gloves
+  type: not_sold
+  split: held_out
+  relevant: {}
+- id: f81
+  text: tennis racket
+  type: not_sold
+  split: dev
+  relevant: {}
+- id: f82
+  text: coffee table
+  type: not_sold
+  split: held_out
+  relevant: {}
+- id: f83
+  text: cricket bat
+  type: not_sold
+  split: dev
+  relevant: {}
