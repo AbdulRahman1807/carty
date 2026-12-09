@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Eye, EyeOff, LayoutTemplate, Plus, Trash2 } from 'l
 import { toast } from 'react-toastify/unstyled';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
+import { useNumberDraft } from '../../hooks/useNumberDraft';
 import { adminContentApi, AdminHomepage, FeatureItem, HomepageSectionKind, HomepageSectionSettings } from '../../api/content';
 import { apiErrorMessage } from '../../utils/apiError';
 
@@ -47,6 +48,8 @@ function SectionFields({ section, homepage, onChange }: {
     onChange: (patch: Partial<DraftSection>) => void;
 }) {
     const setSettings = (patch: HomepageSectionSettings) => onChange({ settings: { ...section.settings, ...patch } });
+    const limit = useNumberDraft(section.settings.limit ?? 8, (value) => setSettings({ limit: value }),
+        { min: homepage.product_limits.min, max: homepage.product_limits.max, integer: true });
     const items = section.settings.items ?? [];
     const setItem = (index: number, patch: Partial<FeatureItem>) =>
         setSettings({ items: items.map((item, i) => (i === index ? { ...item, ...patch } : item)) });
@@ -78,7 +81,7 @@ function SectionFields({ section, homepage, onChange }: {
 
             {(section.kind === 'collection' || section.kind === 'new_arrivals') && (
                 <Input label="Products to show" type="number" min={homepage.product_limits.min} max={homepage.product_limits.max}
-                    value={section.settings.limit ?? 8} onChange={(e) => setSettings({ limit: Number(e.target.value) })} />
+                    {...limit} />
             )}
 
             {section.kind === 'promo' && (

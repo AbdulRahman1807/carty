@@ -9,6 +9,7 @@ import { productService } from "../../services/productService";
 import { orderService } from "../../services/orderService";
 import { addressMetadataService } from "../../services/addressMetadataService";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
+import { useNumberDraft } from "../../hooks/useNumberDraft";
 import { formatMoney, toPaise, type Money } from "../../lib/money";
 import { includedGstNote } from "../../utils/tax";
 import type { Product } from "../../types/product";
@@ -27,6 +28,12 @@ interface SellableVariant {
     name: string;
     price: Money;
     stock: number;
+}
+
+/** A line's quantity: it can be cleared and retyped, and settles between 1 and what is in stock when left. */
+function QuantityInput({ quantity, max, onChange, className }: { quantity: number; max: number; onChange: (quantity: number) => void; className: string }) {
+    const draft = useNumberDraft(quantity, onChange, { min: 1, max, integer: true });
+    return <input type="number" min={1} max={max} aria-label="Quantity" className={className} {...draft} />;
 }
 
 interface Line {
@@ -363,14 +370,11 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
                                                     {line.variants.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
                                                 </select>
                                             )}
-                                            <input
-                                                type="number"
-                                                min={1}
-                                                max={maxQty}
-                                                aria-label="Quantity"
+                                            <QuantityInput
                                                 className={`${inputCls} w-20`}
-                                                value={line.quantity}
-                                                onChange={(e) => updateLine(index, { quantity: Math.max(1, Math.min(maxQty, Math.trunc(Number(e.target.value)) || 1)) })}
+                                                quantity={line.quantity}
+                                                max={maxQty}
+                                                onChange={(quantity) => updateLine(index, { quantity })}
                                             />
                                             <span className="w-24 text-right text-slate-600">{formatMoney(variant.price)} each</span>
                                             <button type="button" onClick={() => removeLine(index)} aria-label={`Remove ${line.productName}`} className="text-slate-400 hover:text-rose-500">
