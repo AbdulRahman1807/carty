@@ -56,6 +56,35 @@ module Ai
       sorted[[(fraction * sorted.size).ceil - 1, 0].max]
     end
 
+    # Wilson score interval for a proportion (better than the normal interval at small n or near 0 and 1).
+    def wilson(successes, total, z_score: 1.96)
+      return nil if total.zero?
+
+      p_hat = successes.fdiv(total)
+      denominator = 1 + ((z_score**2) / total)
+      centre = (p_hat + ((z_score**2) / (2 * total))) / denominator
+      margin = z_score * Math.sqrt(((p_hat * (1 - p_hat)) + ((z_score**2) / (4 * total))) / total) / denominator
+      [[centre - margin, 0.0].max, [centre + margin, 1.0].min]
+    end
+
+    # Percentile bootstrap interval for the mean of per-query values (seeded, so a report is repeatable).
+    def bootstrap_mean_ci(values, iterations: 2000, seed: 42)
+      values = values.compact
+      return nil if values.empty?
+
+      random = Random.new(seed)
+      means = Array.new(iterations) { Array.new(values.size) { values[random.rand(values.size)] }.sum.fdiv(values.size) }.sort
+      [means[(0.025 * iterations).floor], means[(0.975 * iterations).ceil - 1]]
+    end
+
+    # Interval for the mean of (after - before) on the SAME queries: whether a change helped, not
+    # just whether two numbers differ. Pairs are [before, after].
+    def paired_difference_ci(pairs, iterations: 2000, seed: 42)
+      return nil if pairs.empty?
+
+      bootstrap_mean_ci(pairs.map { |before, after| after - before }, iterations: iterations, seed: seed)
+    end
+
     def mean(values)
       values = values.compact
       values.empty? ? nil : values.sum.fdiv(values.size)

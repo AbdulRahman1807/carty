@@ -14,6 +14,23 @@ namespace :ai do
       report = Ai::RetrievalReport.new(rows)
       puts report
 
+      if ENV["OUT"].present?
+        File.write(ENV["OUT"], JSON.pretty_generate(rows.map(&:to_h)))
+        puts "\nSaved #{rows.size} rows to #{ENV['OUT']}"
+      end
+
+      if ENV["COMPARE"].present?
+        before = JSON.parse(File.read(ENV["COMPARE"])).map { |h| Ai::RetrievalBenchmark::Row.new(**h.symbolize_keys) }
+        puts "\n== paired change against #{ENV['COMPARE']} (after minus before, same queries, #{modes.last}, answerable only)"
+        %w[dev held_out].each do |split|
+          Ai::RetrievalReport.compare(before, rows, mode: modes.last, split: split).each do |measure, result|
+            low, high = result[:ci] || [nil, nil]
+            puts format("  %-8s %-7s n=%-3d change %+.3f  95%% CI [%+.3f, %+.3f]%s", split, measure, result[:n], result[:delta].to_f, low.to_f, high.to_f,
+                        low && low > 0 ? "  (improvement)" : (high && high < 0 ? "  (regression)" : "  (not distinguishable from no change)"))
+          end
+        end
+      end
+
       if ENV["MISSES"] == "1"
         puts "\n== held-out misses (hybrid): answerable queries without a labelled product in the top 3, and not-sold queries that returned something"
         rows.select { |r| r.mode == modes.last && r.split == "held_out" }.each do |r|
