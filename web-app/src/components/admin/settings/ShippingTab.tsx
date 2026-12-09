@@ -1,4 +1,5 @@
 import Input from '../../ui/Input';
+import { useNumberDraft } from '../../../hooks/useNumberDraft';
 import { MAX_UNSERVICEABLE_PINCODES, pinListError } from '../../../utils/pinList';
 import type { StoreSettingsState } from '../../../hooks/useStoreSettings';
 
@@ -9,6 +10,9 @@ interface Props {
 /** Shipping & returns: the rates, the return window, delivery times and the PIN codes we don't deliver to. */
 export default function ShippingTab({ settings }: Props) {
   const { businessSettings, setBusinessSettings, blockedPins, setBlockedPins } = settings;
+  const flatRate = useNumberDraft(businessSettings.shipping_flat_rate, (value) => setBusinessSettings({ ...businessSettings, shipping_flat_rate: value }), { min: 0 });
+  const freeAbove = useNumberDraft(businessSettings.free_shipping_threshold, (value) => setBusinessSettings({ ...businessSettings, free_shipping_threshold: value }), { min: 0 });
+  const returnWindow = useNumberDraft(businessSettings.return_window_days, (value) => setBusinessSettings({ ...businessSettings, return_window_days: value }), { min: 0, max: 90, integer: true });
   return (
     <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 space-y-6">
       <h2 className="text-lg font-bold text-neutral-900 border-b pb-3">Shipping & returns</h2>
@@ -17,10 +21,7 @@ export default function ShippingTab({ settings }: Props) {
           <Input
             type="number"
             label="Shipping flat rate (₹)"
-            value={businessSettings.shipping_flat_rate}
-            onChange={(e) =>
-              setBusinessSettings({ ...businessSettings, shipping_flat_rate: parseFloat(e.target.value) || 0 })
-            }
+            {...flatRate}
             min={0}
             step={1}
           />
@@ -29,10 +30,7 @@ export default function ShippingTab({ settings }: Props) {
           <Input
             type="number"
             label="Free shipping above (₹)"
-            value={businessSettings.free_shipping_threshold}
-            onChange={(e) =>
-              setBusinessSettings({ ...businessSettings, free_shipping_threshold: parseFloat(e.target.value) || 0 })
-            }
+            {...freeAbove}
             min={0}
             step={1}
           />
@@ -41,10 +39,7 @@ export default function ShippingTab({ settings }: Props) {
           <Input
             type="number"
             label="Return window (days)"
-            value={businessSettings.return_window_days}
-            onChange={(e) =>
-              setBusinessSettings({ ...businessSettings, return_window_days: parseInt(e.target.value, 10) || 0 })
-            }
+            {...returnWindow}
             min={0}
             max={90}
             step={1}

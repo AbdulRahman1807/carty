@@ -246,6 +246,37 @@ test.describe('store settings', () => {
     expect(saves).toHaveLength(0);
   });
 
+  test('the shipping and return numbers can be cleared and retyped, and settle when left', async ({ page }) => {
+    const saves = await mockSettings(page);
+    await openSettings(page, '?tab=shipping');
+    const rate = page.getByLabel('Shipping flat rate (₹)');
+    const days = page.getByLabel('Return window (days)');
+
+    // Clearing a box leaves it empty so the new number can be typed; it does not turn into 0.
+    await rate.fill('');
+    await expect(rate).toHaveValue('');
+    await rate.pressSequentially('45');
+    await expect(rate).toHaveValue('45');
+
+    // Leaving an empty box puts back the number it had; leaving a number above the limit uses the limit.
+    await days.fill('');
+    await expect(days).toHaveValue('');
+    await rate.focus();
+    await expect(days).toHaveValue('10');
+    await days.fill('200');
+    await rate.focus();
+    await expect(days).toHaveValue('90');
+
+    // Zero is a real answer (free shipping, no returns), and is kept.
+    await days.fill('0');
+    await rate.focus();
+    await expect(days).toHaveValue('0');
+
+    await save(page).click();
+    await expect.poll(() => saves.length).toBe(1);
+    expect(saves[0]).toMatchObject({ business_settings: { shipping_flat_rate: 45, return_window_days: 0 } });
+  });
+
   test('a save the server refuses shows its sentence and keeps what was typed', async ({ page }) => {
     await mockSettings(page);
     await failRequest(page, '/admin/storefront/config', 422, 'Contact email must be a valid email address', 'PATCH');
