@@ -39,6 +39,16 @@ module Ai
       assert_in_delta 0.75, RetrievalReport.new(rows).gate_auroc(split: "held_out"), 1e-9
     end
 
+    test "a paired comparison can set a different mode's rows against a stored baseline" do
+      before = [row("a", "direct", %w[p q r s], { "s" => 1 }), row("b", "direct", %w[p q r s], { "s" => 1 })]
+      after = [row("a", "direct", %w[s], { "s" => 1 }, mode: "other"), row("b", "direct", %w[s], { "s" => 1 }, mode: "other")]
+
+      result = RetrievalReport.compare(before, after, mode: "other", split: "held_out", before_mode: "hybrid")
+
+      assert_equal 2, result[:hit_3][:n]
+      assert_in_delta 1.0, result[:hit_3][:delta], 1e-9
+    end
+
     test "renders a table for every mode" do
       rows = [row("a", "direct", %w[x], { "x" => 1 }, nearest: 0.1), row("a", "direct", %w[x], { "x" => 1 }, mode: "dense", nearest: 0.1),
               row("n", "not_sold", [], {}, nearest: 0.3), row("n", "not_sold", [], {}, mode: "dense", nearest: 0.3),]

@@ -17,7 +17,7 @@ module ProductSearchIndex
   RETRY_AFTER = 30.seconds
 
   class << self
-    attr_writer :client, :unavailable_until
+    attr_writer :client, :unavailable_until, :collection_name
 
     # Off in tests unless TYPESENSE_ENABLED_IN_TEST is set, so the suite never needs the server.
     def enabled?
@@ -44,7 +44,7 @@ module ProductSearchIndex
     end
 
     def collection_name
-      "products_#{Rails.env}"
+      @collection_name || "products_#{Rails.env}"
     end
 
     def schema
