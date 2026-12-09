@@ -12,7 +12,9 @@ namespace :ai do
 
       repeat = [ENV.fetch("REPEAT", 1).to_i, 1].max
       max_distance = ENV["MAX_DISTANCE"]&.to_f
+      # A rate limit makes the run wait for the time the provider names, instead of failing the case.
       outcomes = Ai::ChatEvaluation.new(
+        llm_provider: Ai::RateLimitRetryingLlmProvider.new(Ai::LlmProvider.current),
         only: ENV["ONLY"].to_s.split(","), pause: ENV.fetch("PAUSE", 0).to_f, repeat: repeat, max_distance: max_distance
       ).call
       puts "Model: #{Ai.configuration.llm_model} (#{Ai.configuration.llm_provider}); embeddings: #{Ai.configuration.embedding_model}; " \
