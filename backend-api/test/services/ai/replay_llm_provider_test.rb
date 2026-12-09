@@ -52,6 +52,25 @@ module Ai
       assert_raises(ReplayLlmProvider::MissingRecording) { replay.chat_completion(messages: messages(11), temperature: 0.7) }
     end
 
+    test "a recording run waits out a rate limit and tries again, and gives up after the retries" do
+      failures = 1
+      @live.define_singleton_method(:chat_completion) do |**kwargs|
+        raise RateLimitError.new("429", retry_after: 7) if (failures -= 1) >= 0
+
+        super(**kwargs)
+      end
+      provider = ReplayLlmProvider.new(path: @path, live: @live)
+      waits = []
+      provider.stub(:sleep, ->(seconds) { waits << seconds }) { provider.chat_completion(messages: messages(11)) }
+
+      assert_equal [9], waits
+
+      failures = 100
+      assert_raises(RateLimitError) do
+        provider.stub(:sleep, ->(_seconds) { nil }) { provider.chat_completion(messages: messages(12)) }
+      end
+    end
+
     test "without a live model, a request not in the file is an error" do
       assert_raises(ReplayLlmProvider::MissingRecording) { ReplayLlmProvider.new(path: @path).chat_completion(messages: messages(11)) }
     end
