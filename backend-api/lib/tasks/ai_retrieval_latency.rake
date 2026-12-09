@@ -13,7 +13,8 @@
 # a little noise (marked "synthetic vectors" in the output).
 namespace :ai do
   namespace :retrieval do
-    desc "Measure full retrieval latency at store sizes (a database whose name ends in _bench only)"
+    desc "Measure full retrieval latency at store sizes (a database whose name ends in _bench only). " \
+         "SKIP_LOAD=1 reuses the stores already loaded; VOCABULARY=scan measures spell correction without the word list"
     task latency: :environment do
       connection = ActiveRecord::Base.connection
       abort "Run this on a throwaway database whose name ends in _bench (now: #{connection.current_database})." unless connection.current_database.end_with?("_bench")
@@ -22,6 +23,8 @@ namespace :ai do
       real_max = ENV.fetch("REAL_MAX", 20_000).to_i
       query_count = ENV.fetch("QUERIES", 200).to_i
       thread_counts = ENV.fetch("THREADS", "1,4").split(",").map(&:to_i)
+      skip_load = ENV["SKIP_LOAD"] == "1"
+      vocabulary = ENV.fetch("VOCABULARY", "table")
       provider = Ai::EmbeddingProvider.current
       rng = Random.new(7)
       now = Time.current
@@ -59,84 +62,95 @@ namespace :ai do
       base_specs = Array.new(real_count) { |i| make_spec.call(i) }
       specs = base_specs + Array.new([sizes.max - real_count, 0].max) { |j| make_spec.call(real_count + j, base: base_specs[rng.rand(real_count)]) }
 
-      puts "Resetting #{connection.current_database} and loading stores of #{sizes.join(', ')} products..."
-      connection.execute("TRUNCATE products, product_variants, product_attributes, categories, organizations RESTART IDENTITY CASCADE")
-      connection.execute("DROP INDEX IF EXISTS index_products_on_embedding_cosine")
-      vectors = {}
+      if skip_load
+        orgs = Organization.order(:id).index_by { |org| Product.where(org_id: org.id).count }.slice(*sizes)
+        abort "No loaded store has each of #{sizes.join(', ')} products; run without SKIP_LOAD first." if orgs.size != sizes.size
+      else
+        puts "Resetting #{connection.current_database} and loading stores of #{sizes.join(', ')} products..."
+        connection.execute("TRUNCATE products, product_variants, product_attributes, categories, organizations RESTART IDENTITY CASCADE")
+        connection.execute("DROP INDEX IF EXISTS index_products_on_embedding_cosine")
+        vectors = {}
 
-      load_store = lambda do |size|
-        org = Organization.create!(name: "Bench #{size}", slug: "bench-#{size}", status: "published")
-        categories = types.keys.index_with { |name| Category.create!(name: name, organization: org).id }
-        specs.first(size).each_slice(2000) do |slice|
-          rows = slice.map do |spec|
-            { org_id: org.id, category_id: categories[spec[:category]], name: name_of.call(spec), slug: "p-#{spec[:idx]}", description: description_of.call(spec),
-              status: "active", created_at: now, updated_at: now, }
+        load_store = lambda do |size|
+          org = Organization.create!(name: "Bench #{size}", slug: "bench-#{size}", status: "published")
+          categories = types.keys.index_with { |name| Category.create!(name: name, organization: org).id }
+          specs.first(size).each_slice(2000) do |slice|
+            rows = slice.map do |spec|
+              { org_id: org.id, category_id: categories[spec[:category]], name: name_of.call(spec), slug: "p-#{spec[:idx]}", description: description_of.call(spec),
+                status: "active", created_at: now, updated_at: now, }
+            end
+            ids = Product.insert_all!(rows, returning: %w[id]).rows.flatten # rubocop:disable Rails/SkipsModelValidations -- synthetic rows
+            ProductVariant.insert_all!(ids.each_with_index.map { |id, k| { product_id: id, sku: "B#{org.id}-#{id}", name: "Standard", price: slice[k][:price], stock: rng.rand(0..20), is_active: true, created_at: now, updated_at: now } }) # rubocop:disable Rails/SkipsModelValidations -- synthetic rows
+            ProductAttribute.insert_all!(ids.each_with_index.flat_map { |id, k| [["Material", slice[k][:material]], ["Colour", slice[k][:colour]]].map { |key, value| { product_id: id, key: key, value: value, created_at: now, updated_at: now } } }) # rubocop:disable Rails/SkipsModelValidations -- synthetic rows
+            Product.refresh_search_terms(ids)
+            slice.each_with_index { |spec, k| vectors[[org.id, spec[:idx]]] = ids[k] }
           end
-          ids = Product.insert_all!(rows, returning: %w[id]).rows.flatten # rubocop:disable Rails/SkipsModelValidations -- synthetic rows
-          ProductVariant.insert_all!(ids.each_with_index.map { |id, k| { product_id: id, sku: "B#{org.id}-#{id}", name: "Standard", price: slice[k][:price], stock: rng.rand(0..20), is_active: true, created_at: now, updated_at: now } }) # rubocop:disable Rails/SkipsModelValidations -- synthetic rows
-          ProductAttribute.insert_all!(ids.each_with_index.flat_map { |id, k| [["Material", slice[k][:material]], ["Colour", slice[k][:colour]]].map { |key, value| { product_id: id, key: key, value: value, created_at: now, updated_at: now } } }) # rubocop:disable Rails/SkipsModelValidations -- synthetic rows
-          Product.refresh_search_terms(ids)
-          slice.each_with_index { |spec, k| vectors[[org.id, spec[:idx]]] = ids[k] }
+          org
         end
-        org
-      end
 
-      orgs = sizes.sort.index_with { |size| load_store.call(size) }
+        orgs = sizes.sort.index_with { |size| load_store.call(size) }
 
-      # Embed the real products once, in the largest store that holds them, then copy the vectors.
-      source_size = sizes.select { |s| s <= real_count }.max
-      embed_org = orgs[source_size]
-      puts "Embedding #{source_size} products with #{provider.model_id} ..."
-      by_idx = {}
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      Ai::ProductDocumentBuilder.batch_scope(Product.where(org_id: embed_org.id)).find_in_batches(batch_size: 500) do |batch|
-        batch.each do |product|
-          document = Ai::ProductDocumentBuilder.build(product)
-          by_idx[product.slug.delete_prefix("p-").to_i] = [provider.generate_embedding(document, input_type: :document), Ai::ProductDocumentBuilder.source_hash_for_text(document)]
-        end
-        puts format("  %d / %d  (%.0fs)", by_idx.size, source_size, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
-      end
-      noise = lambda do |vector|
-        jittered = vector.map { |x| x + ((rng.rand - 0.5) * 0.02) }
-        norm = Math.sqrt(jittered.sum { |x| x * x })
-        jittered.map { |x| x / norm }
-      end
-      orgs.each_value do |org|
-        Product.where(org_id: org.id).in_batches(of: 2000) do |batch|
-          rows = batch.pluck(:id, :slug).filter_map do |id, slug|
-            idx = slug.delete_prefix("p-").to_i
-            spec = specs[idx]
-            vector, hash = by_idx[spec[:base_idx] || idx]
-            next unless vector
-
-            { id: id, embedding: spec[:base_idx] ? noise.call(vector) : vector, embedding_source_hash: hash, embedding_model: provider.model_id, embedded_at: now }
+        # Embed the real products once, in the largest store that holds them, then copy the vectors.
+        source_size = sizes.select { |s| s <= real_count }.max
+        embed_org = orgs[source_size]
+        puts "Embedding #{source_size} products with #{provider.model_id} ..."
+        by_idx = {}
+        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        Ai::ProductDocumentBuilder.batch_scope(Product.where(org_id: embed_org.id)).find_in_batches(batch_size: 500) do |batch|
+          batch.each do |product|
+            document = Ai::ProductDocumentBuilder.build(product)
+            by_idx[product.slug.delete_prefix("p-").to_i] = [provider.generate_embedding(document, input_type: :document), Ai::ProductDocumentBuilder.source_hash_for_text(document)]
           end
-          rows.each { |row| Product.where(id: row[:id]).update_all(row.except(:id)) } # rubocop:disable Rails/SkipsModelValidations -- synthetic vectors
+          puts format("  %d / %d  (%.0fs)", by_idx.size, source_size, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
         end
-      end
-      connection.execute("SET max_parallel_maintenance_workers = 0")
-      puts "Building the HNSW index ..."
-      connection.execute("CREATE INDEX index_products_on_embedding_cosine ON products USING hnsw (embedding vector_cosine_ops)")
-      connection.execute("ANALYZE products")
+        noise = lambda do |vector|
+          jittered = vector.map { |x| x + ((rng.rand - 0.5) * 0.02) }
+          norm = Math.sqrt(jittered.sum { |x| x * x })
+          jittered.map { |x| x / norm }
+        end
+        orgs.each_value do |org|
+          Product.where(org_id: org.id).in_batches(of: 2000) do |batch|
+            rows = batch.pluck(:id, :slug).filter_map do |id, slug|
+              idx = slug.delete_prefix("p-").to_i
+              spec = specs[idx]
+              vector, hash = by_idx[spec[:base_idx] || idx]
+              next unless vector
 
+              { id: id, embedding: spec[:base_idx] ? noise.call(vector) : vector, embedding_source_hash: hash, embedding_model: provider.model_id, embedded_at: now }
+            end
+            rows.each { |row| Product.where(id: row[:id]).update_all(row.except(:id)) } # rubocop:disable Rails/SkipsModelValidations -- synthetic vectors
+          end
+        end
+        connection.execute("SET max_parallel_maintenance_workers = 0")
+        puts "Building the HNSW index ..."
+        connection.execute("CREATE INDEX index_products_on_embedding_cosine ON products USING hnsw (embedding vector_cosine_ops)")
+        connection.execute("ANALYZE products")
+      end
+
+      # The spell corrector reads the stores' word list, or their products until it has been built.
+      CatalogWord.delete_all
+      orgs.each_value { |org| Ai::CatalogVocabulary.refresh(org.id) } if vocabulary == "table"
+      puts "Spell correction reads: #{vocabulary == 'table' ? 'the refreshed word list' : 'the products (no word list)'}"
+
+      query_rng = Random.new(8) # apart from the load's, so every run gets the same queries
       typo = lambda do |word|
         next word if word.length < 4
 
-        i = rng.rand(1..(word.length - 3))
+        i = query_rng.rand(1..(word.length - 3))
         word.dup.tap { |w| w[i], w[i + 1] = w[i + 1], w[i] }
       end
       make_query = lambda do
-        spec = base_specs[rng.rand(base_specs.size)]
+        spec = base_specs[query_rng.rand(base_specs.size)]
         word = display.call(spec)
-        case rng.rand(100)
+        case query_rng.rand(100)
         when 0...25 then word
         when 25...45 then "#{spec[:colour].downcase} #{word}"
         when 45...55 then "#{spec[:material].downcase} #{word}"
         when 55...65 then "#{word} under #{(spec[:price] + 500).round(-2)}"
         when 65...75 then typo.call(word)
         when 75...85 then "#{word} #{spec[:use]}"
-        when 85...90 then "gift for my #{%w[mother father sister brother friend].sample(random: rng)}"
-        else unsold.sample(random: rng)
+        when 85...90 then "gift for my #{%w[mother father sister brother friend].sample(random: query_rng)}"
+        else unsold.sample(random: query_rng)
         end
       end
       queries = Array.new(query_count) { make_query.call }

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_08_123000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_09_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -168,6 +168,14 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_08_123000) do
     t.index ["org_id"], name: "index_carts_on_org_id"
     t.index ["user_id", "org_id"], name: "index_carts_on_user_id_and_org_id", unique: true
     t.index ["user_id"], name: "index_carts_on_user_id"
+  end
+
+  create_table "catalog_words", force: :cascade do |t|
+    t.bigint "org_id", null: false
+    t.text "word", null: false
+    t.integer "nentry", null: false
+    t.index ["org_id", "word"], name: "index_catalog_words_on_org_id_and_word", unique: true
+    t.index ["word"], name: "index_catalog_words_on_word", opclass: :gin_trgm_ops, using: :gin
   end
 
   create_table "categories", force: :cascade do |t|
@@ -909,6 +917,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_08_123000) do
   add_foreign_key "cart_migrations", "users"
   add_foreign_key "carts", "organizations", column: "org_id"
   add_foreign_key "carts", "users"
+  add_foreign_key "catalog_words", "organizations", column: "org_id", on_delete: :cascade
   add_foreign_key "categories", "organizations", column: "org_id"
   add_foreign_key "collection_products", "collections", on_delete: :cascade
   add_foreign_key "collection_products", "products", on_delete: :cascade

@@ -24,6 +24,9 @@ default: &default
   embedding_freshness:
     class: EmbeddingFreshnessJob
     schedule: "every 1 hour"
+  catalog_words_refresh:
+    class: RefreshCatalogWordsJob
+    schedule: "every 1 hour"
 
 production:
   <<: *default
