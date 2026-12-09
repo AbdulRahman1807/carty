@@ -1,0 +1,546 @@
+---
+name: mixed_retail
+description: Clothing, shoes, watches, audio, bags and home appliances; ported from
+  the earlier holdout benchmark (binary relevance).
+catalog:
+- name: Classic Crew Neck T-Shirt
+  category: T-Shirts
+  description: Soft 100% cotton crew neck tee for everyday wear.
+  attributes:
+    Material: Cotton
+    Fit: Regular
+    Colour: Black
+  variants:
+  - name: Standard
+    price: 599
+    stock: 10
+- name: Oversized Graphic Tee
+  category: T-Shirts
+  description: Relaxed oversized t-shirt with a bold front print.
+  attributes:
+    Material: Cotton
+    Fit: Oversized
+    Colour: White
+  variants:
+  - name: Standard
+    price: 799
+    stock: 10
+- name: Polo T-Shirt
+  category: T-Shirts
+  description: Pique cotton polo with a ribbed collar.
+  attributes:
+    Material: Cotton
+    Colour: Navy
+  variants:
+  - name: Standard
+    price: 999
+    stock: 10
+- name: Slim Fit Oxford Shirt
+  category: Shirts
+  description: Button-down Oxford cotton shirt, slim fit, ideal for office.
+  attributes:
+    Material: Cotton
+    Fit: Slim
+    Colour: Light Blue
+  variants:
+  - name: Standard
+    price: 1499
+    stock: 10
+- name: Linen Casual Shirt
+  category: Shirts
+  description: Breathable linen shirt for summer.
+  attributes:
+    Material: Linen
+    Colour: Beige
+  variants:
+  - name: Standard
+    price: 1799
+    stock: 10
+- name: Slim Fit Stretch Jeans
+  category: Jeans
+  description: Mid-rise denim jeans with a touch of stretch.
+  attributes:
+    Material: Denim
+    Fit: Slim
+    Colour: Dark Blue
+  variants:
+  - name: Standard
+    price: 1999
+    stock: 10
+- name: Relaxed Fit Jeans
+  category: Jeans
+  description: Comfortable straight-leg denim.
+  attributes:
+    Material: Denim
+    Fit: Relaxed
+    Colour: Light Blue
+  variants:
+  - name: Standard
+    price: 1799
+    stock: 10
+- name: Cotton Straight Kurta
+  category: Kurtas
+  description: Men's straight kurta in breathable cotton for festive and daily wear.
+  attributes:
+    Material: Cotton
+    Colour: White
+  variants:
+  - name: Standard
+    price: 1299
+    stock: 10
+- name: Silk Blend Festive Kurta
+  category: Kurtas
+  description: Silk blend kurta with mandarin collar for weddings.
+  attributes:
+    Material: Silk Blend
+    Colour: Maroon
+  variants:
+  - name: Standard
+    price: 2499
+    stock: 10
+- name: Everyday White Sneakers
+  category: Sneakers
+  description: Minimal white leather sneakers that go with everything.
+  attributes:
+    Material: Leather
+    Colour: White
+  variants:
+  - name: Standard
+    price: 2999
+    stock: 10
+- name: Running Shoes Pro
+  category: Sneakers
+  description: Lightweight running shoes with cushioned sole for jogging and training.
+  attributes:
+    Colour: Grey
+  variants:
+  - name: Standard
+    price: 3499
+    stock: 10
+- name: Canvas Low-Top Sneakers
+  category: Sneakers
+  description: Casual canvas sneakers with rubber sole.
+  attributes:
+    Material: Canvas
+    Colour: Black
+  variants:
+  - name: Standard
+    price: 1499
+    stock: 10
+- name: Leather Oxford Shoes
+  category: Formal Shoes
+  description: Polished leather lace-up oxfords for office and formal occasions.
+  attributes:
+    Material: Leather
+    Colour: Brown
+  variants:
+  - name: Standard
+    price: 3999
+    stock: 10
+- name: Black Derby Shoes
+  category: Formal Shoes
+  description: Classic black derby formal shoes.
+  attributes:
+    Material: Leather
+    Colour: Black
+  variants:
+  - name: Standard
+    price: 3499
+    stock: 10
+- name: Analog Leather Strap Watch
+  category: Watches
+  description: Minimal analog watch with genuine leather strap.
+  attributes:
+    Strap: Leather
+    Colour: Brown
+  variants:
+  - name: Standard
+    price: 2499
+    stock: 10
+- name: Stainless Steel Chronograph Watch
+  category: Watches
+  description: Chronograph wristwatch with steel bracelet, water resistant.
+  attributes:
+    Strap: Steel
+  variants:
+  - name: Standard
+    price: 5999
+    stock: 10
+- name: Fitness Smartwatch
+  category: Watches
+  description: Smartwatch with heart rate, step tracking and notifications.
+  attributes:
+    Display: AMOLED
+  variants:
+  - name: Standard
+    price: 3999
+    stock: 10
+- name: Wireless Noise Cancelling Headphones
+  category: Headphones
+  description: Over-ear Bluetooth headphones with active noise cancellation and 30-hour
+    battery.
+  attributes:
+    Type: Over-ear
+    Connectivity: Bluetooth
+  variants:
+  - name: Standard
+    price: 7999
+    stock: 10
+- name: True Wireless Earbuds
+  category: Headphones
+  description: In-ear Bluetooth earbuds with charging case.
+  attributes:
+    Type: In-ear
+    Connectivity: Bluetooth
+  variants:
+  - name: Standard
+    price: 1999
+    stock: 10
+- name: Wired Studio Headphones
+  category: Headphones
+  description: Closed-back wired headphones for studio monitoring.
+  attributes:
+    Type: Over-ear
+    Connectivity: Wired
+  variants:
+  - name: Standard
+    price: 4499
+    stock: 10
+- name: Portable Bluetooth Speaker
+  category: Speakers
+  description: Waterproof portable speaker with deep bass.
+  attributes:
+    Connectivity: Bluetooth
+  variants:
+  - name: Standard
+    price: 2499
+    stock: 10
+- name: Smart Home Speaker
+  category: Speakers
+  description: Voice assistant smart speaker for your living room.
+  attributes:
+    Connectivity: Wi-Fi
+  variants:
+  - name: Standard
+    price: 3999
+    stock: 10
+- name: Laptop Backpack 30L
+  category: Backpacks
+  description: Water-resistant backpack with padded laptop compartment for 15.6 inch
+    laptops.
+  attributes:
+    Capacity: 30L
+  variants:
+  - name: Standard
+    price: 2199
+    stock: 10
+- name: Leather Travel Backpack
+  category: Backpacks
+  description: Full-grain leather backpack for weekend travel.
+  attributes:
+    Material: Leather
+  variants:
+  - name: Standard
+    price: 4999
+    stock: 10
+- name: Mixer Grinder 750W
+  category: Kitchen Appliances
+  description: 750 watt mixer grinder with three stainless steel jars.
+  attributes:
+    Power: 750W
+  variants:
+  - name: Standard
+    price: 3299
+    stock: 10
+- name: Electric Kettle 1.5L
+  category: Kitchen Appliances
+  description: Stainless steel electric kettle with auto shut-off.
+  attributes:
+    Capacity: 1.5L
+  variants:
+  - name: Standard
+    price: 1199
+    stock: 10
+- name: Air Fryer 4L
+  category: Kitchen Appliances
+  description: Oil-free air fryer with digital controls.
+  attributes:
+    Capacity: 4L
+  variants:
+  - name: Standard
+    price: 5499
+    stock: 10
+- name: Cotton Double Bedsheet Set
+  category: Bedsheets
+  description: King size 100% cotton double bedsheet with two pillow covers.
+  attributes:
+    Material: Cotton
+    Size: Double
+  variants:
+  - name: Standard
+    price: 1499
+    stock: 10
+- name: Microfibre Single Bedsheet
+  category: Bedsheets
+  description: Soft microfibre single bedsheet.
+  attributes:
+    Size: Single
+  variants:
+  - name: Standard
+    price: 699
+    stock: 10
+queries:
+- id: m1
+  text: Classic Crew Neck T-Shirt
+  type: direct
+  split: dev
+  relevant:
+    Classic Crew Neck T-Shirt: 1
+- id: m2
+  text: mixer grinder
+  type: direct
+  split: held_out
+  relevant:
+    Mixer Grinder 750W: 1
+- id: m3
+  text: air fryer
+  type: direct
+  split: dev
+  relevant:
+    Air Fryer 4L: 1
+- id: m4
+  text: tshirt
+  type: typo
+  split: held_out
+  relevant:
+    Classic Crew Neck T-Shirt: 1
+    Oversized Graphic Tee: 1
+    Polo T-Shirt: 1
+- id: m5
+  text: sneekers
+  type: typo
+  split: dev
+  relevant:
+    Everyday White Sneakers: 1
+    Canvas Low-Top Sneakers: 1
+    Running Shoes Pro: 1
+- id: m6
+  text: runnig shoes
+  type: typo
+  split: held_out
+  relevant:
+    Running Shoes Pro: 1
+- id: m7
+  text: hedphones
+  type: typo
+  split: dev
+  relevant:
+    Wireless Noise Cancelling Headphones: 1
+    Wired Studio Headphones: 1
+    True Wireless Earbuds: 1
+- id: m8
+  text: noise canceling headphnes
+  type: typo
+  split: held_out
+  relevant:
+    Wireless Noise Cancelling Headphones: 1
+- id: m9
+  text: blutooth speaker
+  type: typo
+  split: dev
+  relevant:
+    Portable Bluetooth Speaker: 1
+- id: m10
+  text: slim fit jeens
+  type: typo
+  split: held_out
+  relevant:
+    Slim Fit Stretch Jeans: 1
+- id: m11
+  text: laptop bakpack
+  type: typo
+  split: dev
+  relevant:
+    Laptop Backpack 30L: 1
+- id: m12
+  text: kurtha
+  type: typo
+  split: held_out
+  relevant:
+    Cotton Straight Kurta: 1
+    Silk Blend Festive Kurta: 1
+- id: m13
+  text: mixer grindr
+  type: typo
+  split: dev
+  relevant:
+    Mixer Grinder 750W: 1
+- id: m14
+  text: electrik kettle
+  type: typo
+  split: held_out
+  relevant:
+    Electric Kettle 1.5L: 1
+- id: m15
+  text: double bedshet
+  type: typo
+  split: dev
+  relevant:
+    Cotton Double Bedsheet Set: 1
+- id: m16
+  text: leathr watch
+  type: typo
+  split: held_out
+  relevant:
+    Analog Leather Strap Watch: 1
+- id: m17
+  text: smart wach
+  type: typo
+  split: dev
+  relevant:
+    Fitness Smartwatch: 1
+- id: m18
+  text: trainers for jogging
+  type: use_case
+  split: held_out
+  relevant:
+    Running Shoes Pro: 1
+- id: m19
+  text: rucksack for my laptop
+  type: use_case
+  split: dev
+  relevant:
+    Laptop Backpack 30L: 1
+- id: m20
+  text: earphones
+  type: synonym
+  split: held_out
+  relevant:
+    True Wireless Earbuds: 1
+- id: m21
+  text: wristwatch
+  type: synonym
+  split: dev
+  relevant:
+    Analog Leather Strap Watch: 1
+    Stainless Steel Chronograph Watch: 1
+    Fitness Smartwatch: 1
+- id: m22
+  text: formal shoes for office
+  type: use_case
+  split: held_out
+  relevant:
+    Leather Oxford Shoes: 1
+    Black Derby Shoes: 1
+- id: m23
+  text: something to make tea water hot
+  type: use_case
+  split: dev
+  relevant:
+    Electric Kettle 1.5L: 1
+- id: m24
+  text: ethnic wear for a wedding
+  type: use_case
+  split: held_out
+  relevant:
+    Silk Blend Festive Kurta: 1
+- id: m25
+  text: fitness tracker
+  type: synonym
+  split: dev
+  relevant:
+    Fitness Smartwatch: 1
+- id: m26
+  text: watches
+  type: direct
+  split: held_out
+  relevant:
+    Analog Leather Strap Watch: 1
+    Stainless Steel Chronograph Watch: 1
+    Fitness Smartwatch: 1
+- id: m27
+  text: jean
+  type: direct
+  split: dev
+  relevant:
+    Slim Fit Stretch Jeans: 1
+    Relaxed Fit Jeans: 1
+- id: m28
+  text: shirts
+  type: direct
+  split: held_out
+  relevant:
+    Slim Fit Oxford Shirt: 1
+    Linen Casual Shirt: 1
+- id: m29
+  text: speakers
+  type: direct
+  split: dev
+  relevant:
+    Portable Bluetooth Speaker: 1
+    Smart Home Speaker: 1
+- id: m30
+  text: white leather sneakers
+  type: attribute
+  split: held_out
+  relevant:
+    Everyday White Sneakers: 1
+- id: m31
+  text: cotton kurta
+  type: attribute
+  split: dev
+  relevant:
+    Cotton Straight Kurta: 1
+- id: m32
+  text: linen shirt for summer
+  type: use_case
+  split: held_out
+  relevant:
+    Linen Casual Shirt: 1
+- id: m33
+  text: wired headphones
+  type: attribute
+  split: dev
+  relevant:
+    Wired Studio Headphones: 1
+- id: m34
+  text: headphones under 2500
+  type: price
+  split: held_out
+  relevant:
+    True Wireless Earbuds: 1
+  filters:
+    max_price: 2500
+- id: m35
+  text: sneakers under 2000
+  type: price
+  split: dev
+  relevant:
+    Canvas Low-Top Sneakers: 1
+  filters:
+    max_price: 2000
+- id: m36
+  text: iphone 15
+  type: not_sold
+  split: held_out
+  relevant: {}
+- id: m37
+  text: refrigerator
+  type: not_sold
+  split: dev
+  relevant: {}
+- id: m38
+  text: sofa set
+  type: not_sold
+  split: held_out
+  relevant: {}
+- id: m39
+  text: gaming laptop
+  type: not_sold
+  split: dev
+  relevant: {}
+- id: m40
+  text: saree
+  type: not_sold
+  split: held_out
+  relevant: {}

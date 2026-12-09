@@ -287,5 +287,14 @@ module Ai
 
       assert_not_includes result.products, @p_headphones
     end
+
+    test "retrievers: runs only the named retrievers, for the benchmark's ablations" do
+      result = HybridRetrievalService.call(organization: @org_a, query: "vintage cotton", retrievers: [:keyword],
+                                           provider: FakeEmbeddingProvider.new)
+
+      assert result.success?
+      assert_includes result.products.map(&:id), @p_shirt.id
+      assert(result.hits.all? { |hit| hit.matched_by == [:keyword] })
+    end
   end
 end

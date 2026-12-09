@@ -1,0 +1,496 @@
+name: outdoor_range
+description: 'A shooting-sports accessories shop: cleaning, cases, safes, optics, protection and apparel, with use-case and
+  gift queries.'
+catalog:
+- name: Universal Gun Cleaning Kit
+  category: Cleaning
+  description: Complete kit with bore brushes, cleaning rods, jags and patches for rifles, pistols and shotguns.
+  attributes:
+    Fits: Rifle, Pistol, Shotgun
+  variants:
+  - name: Standard
+    price: 1999
+    stock: 10
+- name: Bore Snake .223
+  category: Cleaning
+  description: Pull-through bore cleaner for .223 and 5.56 rifles, no rod needed.
+  attributes:
+    Caliber: .223 / 5.56
+  variants:
+  - name: Standard
+    price: 899
+    stock: 10
+- name: Bore Snake 12 Gauge
+  category: Cleaning
+  description: Pull-through bore cleaner for 12 gauge shotguns.
+  attributes:
+    Gauge: '12'
+  variants:
+  - name: Standard
+    price: 899
+    stock: 10
+- name: Gun Cleaning Solvent 8oz
+  category: Cleaning
+  description: Solvent that dissolves powder fouling, copper and carbon from barrels and actions.
+  attributes:
+    Volume: 8 oz
+  variants:
+  - name: Standard
+    price: 1299
+    stock: 10
+- name: Gun Oil Lubricant 4oz
+  category: Cleaning
+  description: Lubricating oil that protects metal parts against rust and wear.
+  attributes:
+    Volume: 4 oz
+  variants:
+  - name: Standard
+    price: 799
+    stock: 10
+- name: Cleaning Patches 500-Pack
+  category: Cleaning
+  description: Cotton cleaning patches for bore swabbing, 500 count.
+  attributes:
+    Count: '500'
+  variants:
+  - name: Standard
+    price: 599
+    stock: 10
+- name: Neoprene Rifle Cleaning Mat
+  category: Cleaning
+  description: Padded mat that protects the bench and holds small parts while you work on a firearm.
+  attributes:
+    Material: Neoprene
+  variants:
+  - name: Standard
+    price: 1099
+    stock: 10
+- name: Hard Rifle Case 46 Inch
+  category: Cases
+  description: Waterproof hard case with foam padding and lockable latches for transporting a rifle or taking one on a flight.
+  attributes:
+    Length: 46 in
+    Waterproof: 'Yes'
+  variants:
+  - name: Standard
+    price: 5999
+    stock: 10
+- name: Padded Pistol Case
+  category: Cases
+  description: Soft zippered case with padding for a handgun and magazines.
+  attributes:
+    Material: Nylon
+  variants:
+  - name: Standard
+    price: 1499
+    stock: 10
+- name: Tactical Range Bag
+  category: Cases
+  description: Large bag with pockets and dividers for carrying gear, ammo boxes and ear protection to the range.
+  attributes:
+    Material: Nylon
+  variants:
+  - name: Standard
+    price: 3499
+    stock: 10
+- name: Digital Gun Safe 5-Gun
+  category: Storage
+  description: Fireproof steel safe with a digital lock, holds five long guns.
+  attributes:
+    Fireproof: 'Yes'
+    Capacity: '5'
+  variants:
+  - name: Standard
+    price: 24999
+    stock: 10
+- name: Biometric Pistol Lockbox
+  category: Storage
+  description: Compact lockbox with a fingerprint reader for keeping a handgun secure at home.
+  attributes:
+    Lock: Biometric
+  variants:
+  - name: Standard
+    price: 6999
+    stock: 10
+- name: Keyed Trigger Lock
+  category: Storage
+  description: Cable-style trigger lock with a key that makes a firearm inoperable.
+  attributes:
+    Lock: Keyed
+  variants:
+  - name: Standard
+    price: 799
+    stock: 10
+- name: Safe Dehumidifier Rod
+  category: Storage
+  description: Electric rod that keeps the air in a gun safe dry and stops rust.
+  attributes:
+    Power: Electric
+  variants:
+  - name: Standard
+    price: 999
+    stock: 10
+- name: Electronic Earmuffs
+  category: Protection
+  description: Hearing protection that amplifies quiet sounds and blocks loud gunshots.
+  attributes:
+    NRR: 23 dB
+  variants:
+  - name: Standard
+    price: 4999
+    stock: 10
+- name: Foam Earplugs 50-Pair
+  category: Protection
+  description: Disposable foam earplugs for shooting, 50 pairs.
+  attributes:
+    Count: '50'
+  variants:
+  - name: Standard
+    price: 899
+    stock: 10
+- name: Impact Resistant Shooting Glasses
+  category: Protection
+  description: Clear polycarbonate safety glasses that guard your eyes at the range.
+  attributes:
+    Lens: Polycarbonate
+  variants:
+  - name: Standard
+    price: 1299
+    stock: 10
+- name: Rifle Scope 3-9x40
+  category: Optics
+  description: Variable magnification rifle scope with a duplex reticle and 40mm objective.
+  attributes:
+    Magnification: 3-9x
+  variants:
+  - name: Standard
+    price: 8999
+    stock: 10
+- name: Red Dot Sight
+  category: Optics
+  description: Compact red dot sight for fast target acquisition on pistols and carbines.
+  attributes:
+    Reticle: 3 MOA
+  variants:
+  - name: Standard
+    price: 6499
+    stock: 10
+- name: Scope Mount Rings 30mm
+  category: Optics
+  description: Aluminium rings that mount a 30mm scope tube onto a rifle.
+  attributes:
+    Diameter: 30 mm
+  variants:
+  - name: Standard
+    price: 1999
+    stock: 10
+- name: Adjustable Bipod
+  category: Accessories
+  description: Folding bipod that steadies a rifle for a stable shot from the ground.
+  attributes:
+    Height: 6-9 in
+  variants:
+  - name: Standard
+    price: 3999
+    stock: 10
+- name: Shooting Rest Bags
+  category: Accessories
+  description: Front and rear sandbags that support a rifle for steady aim and sighting in.
+  attributes:
+    Filled: 'No'
+  variants:
+  - name: Standard
+    price: 2499
+    stock: 10
+- name: Two-Point Rifle Sling
+  category: Accessories
+  description: Padded adjustable sling for carrying a rifle on the shoulder.
+  attributes:
+    Material: Nylon
+  variants:
+  - name: Standard
+    price: 1299
+    stock: 10
+- name: Paper Targets 100-Pack
+  category: Range
+  description: Paper shooting targets with a bullseye, 100 sheets.
+  attributes:
+    Count: '100'
+  variants:
+  - name: Standard
+    price: 799
+    stock: 10
+- name: Spotting Scope 20-60x
+  category: Optics
+  description: Spotting scope for seeing bullet holes and distant targets from the firing line.
+  attributes:
+    Magnification: 20-60x
+  variants:
+  - name: Standard
+    price: 11999
+    stock: 10
+- name: Shotgun Shell Holder
+  category: Accessories
+  description: Belt-mounted holder for twelve shotgun shells.
+  attributes:
+    Capacity: '12'
+  variants:
+  - name: Standard
+    price: 1099
+    stock: 10
+- name: Camouflage Hunting Jacket
+  category: Apparel
+  description: Insulated camouflage jacket for hunting in cold weather.
+  attributes:
+    Pattern: Woodland
+  variants:
+  - name: Standard
+    price: 4299
+    stock: 10
+- name: Leather Shooting Gloves
+  category: Apparel
+  description: Thin leather gloves that protect your hands while keeping a feel for the trigger.
+  attributes:
+    Material: Leather
+  variants:
+  - name: Standard
+    price: 1799
+    stock: 10
+- name: Magazine Pouch
+  category: Accessories
+  description: Belt pouch that holds two pistol magazines.
+  attributes:
+    Holds: 2 magazines
+  variants:
+  - name: Standard
+    price: 1199
+    stock: 10
+queries:
+- id: o1
+  text: gun cleaning kit
+  type: direct
+  split: dev
+  relevant:
+    Universal Gun Cleaning Kit: 2
+- id: o2
+  text: red dot sight
+  type: direct
+  split: held_out
+  relevant:
+    Red Dot Sight: 2
+- id: o3
+  text: rifle scope
+  type: direct
+  split: dev
+  relevant:
+    Rifle Scope 3-9x40: 2
+- id: o4
+  text: gun safe
+  type: direct
+  split: held_out
+  relevant:
+    Digital Gun Safe 5-Gun: 2
+- id: o5
+  text: shooting glasses
+  type: direct
+  split: dev
+  relevant:
+    Impact Resistant Shooting Glasses: 2
+- id: o6
+  text: waterproof rifle case
+  type: attribute
+  split: dev
+  relevant:
+    Hard Rifle Case 46 Inch: 2
+- id: o7
+  text: 12 gauge bore cleaner
+  type: attribute
+  split: held_out
+  relevant:
+    Bore Snake 12 Gauge: 2
+- id: o8
+  text: fireproof safe
+  type: attribute
+  split: dev
+  relevant:
+    Digital Gun Safe 5-Gun: 2
+- id: o9
+  text: 223 cleaning
+  type: attribute
+  split: held_out
+  relevant:
+    Bore Snake .223: 2
+- id: o10
+  text: gun cleening kit
+  type: typo
+  split: dev
+  relevant:
+    Universal Gun Cleaning Kit: 2
+- id: o11
+  text: electronic ear muffs
+  type: typo
+  split: held_out
+  relevant:
+    Electronic Earmuffs: 2
+- id: o12
+  text: scoap mount
+  type: typo
+  split: dev
+  relevant:
+    Scope Mount Rings 30mm: 2
+- id: o13
+  text: rifel sling
+  type: typo
+  split: held_out
+  relevant:
+    Two-Point Rifle Sling: 2
+- id: o14
+  text: bore snak
+  type: typo
+  split: dev
+  relevant:
+    Bore Snake .223: 2
+    Bore Snake 12 Gauge: 2
+- id: o15
+  text: hearing protection
+  type: synonym
+  split: dev
+  relevant:
+    Electronic Earmuffs: 2
+    Foam Earplugs 50-Pair: 2
+- id: o16
+  text: optic for my rifle
+  type: synonym
+  split: held_out
+  relevant:
+    Rifle Scope 3-9x40: 2
+    Red Dot Sight: 1
+- id: o17
+  text: lubricant for my gun
+  type: synonym
+  split: dev
+  relevant:
+    Gun Oil Lubricant 4oz: 2
+- id: o18
+  text: carry bag for the range
+  type: synonym
+  split: held_out
+  relevant:
+    Tactical Range Bag: 2
+- id: o19
+  text: stop my guns from rusting
+  type: synonym
+  split: dev
+  relevant:
+    Gun Oil Lubricant 4oz: 2
+    Safe Dehumidifier Rod: 2
+- id: o20
+  text: keep my rifle clean
+  type: use_case
+  split: dev
+  relevant:
+    Universal Gun Cleaning Kit: 2
+    Gun Cleaning Solvent 8oz: 2
+    Bore Snake .223: 1
+    Gun Oil Lubricant 4oz: 1
+    Cleaning Patches 500-Pack: 1
+    Neoprene Rifle Cleaning Mat: 1
+- id: o21
+  text: store my pistol safely at home
+  type: use_case
+  split: held_out
+  relevant:
+    Biometric Pistol Lockbox: 2
+    Keyed Trigger Lock: 1
+    Digital Gun Safe 5-Gun: 1
+- id: o22
+  text: gift for a hunter
+  type: use_case
+  split: dev
+  relevant:
+    Camouflage Hunting Jacket: 2
+    Leather Shooting Gloves: 1
+    Spotting Scope 20-60x: 1
+    Two-Point Rifle Sling: 1
+- id: o23
+  text: protect my ears at the range
+  type: use_case
+  split: held_out
+  relevant:
+    Electronic Earmuffs: 2
+    Foam Earplugs 50-Pair: 2
+- id: o24
+  text: take my rifle on a flight
+  type: use_case
+  split: dev
+  relevant:
+    Hard Rifle Case 46 Inch: 2
+- id: o25
+  text: practice shooting at a range
+  type: use_case
+  split: held_out
+  relevant:
+    Paper Targets 100-Pack: 2
+    Tactical Range Bag: 1
+    Shooting Rest Bags: 1
+    Electronic Earmuffs: 1
+    Impact Resistant Shooting Glasses: 1
+- id: o26
+  text: see my targets from far away
+  type: use_case
+  split: dev
+  relevant:
+    Spotting Scope 20-60x: 2
+    Rifle Scope 3-9x40: 1
+- id: o27
+  text: steady my aim
+  type: use_case
+  split: held_out
+  relevant:
+    Adjustable Bipod: 2
+    Shooting Rest Bags: 2
+- id: o28
+  text: optics under 7000
+  type: price
+  split: dev
+  relevant:
+    Red Dot Sight: 2
+    Scope Mount Rings 30mm: 1
+  filters:
+    max_price: 7000
+- id: o29
+  text: cleaning supplies under 1000
+  type: price
+  split: held_out
+  relevant:
+    Bore Snake .223: 2
+    Bore Snake 12 Gauge: 2
+    Gun Oil Lubricant 4oz: 2
+    Cleaning Patches 500-Pack: 2
+  filters:
+    max_price: 1000
+- id: o30
+  text: yoga mat
+  type: not_sold
+  split: dev
+  relevant: {}
+- id: o31
+  text: gaming laptop
+  type: not_sold
+  split: held_out
+  relevant: {}
+- id: o32
+  text: wedding dress
+  type: not_sold
+  split: dev
+  relevant: {}
+- id: o33
+  text: coffee maker
+  type: not_sold
+  split: held_out
+  relevant: {}
+- id: o34
+  text: bicycle helmet
+  type: not_sold
+  split: dev
+  relevant: {}
