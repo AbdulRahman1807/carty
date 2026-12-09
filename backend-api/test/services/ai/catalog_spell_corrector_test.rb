@@ -56,6 +56,34 @@ module Ai
       assert_empty CatalogSpellCorrector.call(org_id: @org.id, text: "teapott saucepann").corrections
     end
 
+    test "reads the refreshed word list and gives the same corrections as reading the products" do
+      queries = ["blutooth speakr", "jeens", "headfones", "tshirt", "peans", "slim jeans with 750w for him", "teapott"]
+      from_products = queries.map { |query| CatalogSpellCorrector.call(org_id: @org.id, text: query) }
+
+      CatalogVocabulary.refresh(@org.id)
+
+      assert CatalogVocabulary.ready?(@org.id)
+      assert_equal(from_products, queries.map { |query| CatalogSpellCorrector.call(org_id: @org.id, text: query) })
+    end
+
+    test "suggests a new product's words once the word list has been refreshed" do
+      CatalogVocabulary.refresh(@org.id)
+      add_product("Cotton Straight Kurta", "Ethnic Wear")
+
+      assert_empty CatalogSpellCorrector.call(org_id: @org.id, text: "kurtha").corrections
+
+      CatalogVocabulary.refresh(@org.id)
+
+      assert_equal({ "kurtha" => "kurta" }, CatalogSpellCorrector.call(org_id: @org.id, text: "kurtha").corrections)
+    end
+
+    test "does not depend on the database's trigram threshold setting" do
+      CatalogVocabulary.refresh(@org.id)
+      Product.connection.execute("SET LOCAL pg_trgm.similarity_threshold = 0.9")
+
+      assert_equal "bluetooth", CatalogSpellCorrector.call(org_id: @org.id, text: "blutooth").text
+    end
+
     private
 
     def add_product(name, category_name, org: @org, status: "active")

@@ -114,6 +114,7 @@ class Product < ApplicationRecord
   after_commit :refresh_search_terms!, on: [:create, :update], if: -> { previously_new_record? || saved_change_to_category_id? }
   after_commit :enqueue_embedding_sync, on: [:create, :update]
   after_commit :enqueue_search_index_sync, on: [:create, :update, :destroy], if: :search_index_stale?
+  after_commit :enqueue_catalog_words_refresh, on: [:create, :update, :destroy], if: :catalog_words_stale?
 
   # A draft is work in progress: it needs a name, and anything else filled in must be valid,
   # but the category and variants can come later. Drafts are never shown to shoppers; setting
@@ -148,8 +149,23 @@ class Product < ApplicationRecord
     product_ids = Array(product_ids)
     return if product_ids.empty?
 
-    connection.exec_update(sanitize_sql_array([REFRESH_SEARCH_TERMS_SQL, { ids: product_ids, generic_names: GENERIC_VARIANT_NAMES }]))
+    changed = connection.exec_update(sanitize_sql_array([REFRESH_SEARCH_TERMS_SQL, { ids: product_ids, generic_names: GENERIC_VARIANT_NAMES }]))
     enqueue_search_index_sync(product_ids)
+    enqueue_catalog_words_refresh(where(id: product_ids).distinct.pluck(:org_id)) if changed.positive?
+  end
+
+  # The spell corrector's word list (CatalogWord) is built from names and search terms. Changes
+  # within a minute share one refresh: the first queues it, the rest find it already queued.
+  CATALOG_WORDS_DELAY = 1.minute
+
+  def self.enqueue_catalog_words_refresh(org_ids)
+    return unless defined?(::Ai) && ::Ai.respond_to?(:enabled?) && ::Ai.enabled?
+
+    Array(org_ids).uniq.each do |org_id|
+      next unless Rails.cache.write("catalog_words/queued/#{org_id}", true, expires_in: CATALOG_WORDS_DELAY, unless_exist: true)
+
+      RefreshCatalogWordsJob.set(wait: CATALOG_WORDS_DELAY).perform_later(org_id)
+    end
   end
 
   # Typesense search (ProductSearchIndex) indexes the name, description, status and search_terms.
@@ -182,6 +198,14 @@ class Product < ApplicationRecord
 
   def enqueue_search_index_sync
     self.class.enqueue_search_index_sync(id)
+  end
+
+  def enqueue_catalog_words_refresh
+    self.class.enqueue_catalog_words_refresh(org_id)
+  end
+
+  def catalog_words_stale?
+    destroyed? || previously_new_record? || saved_change_to_name? || saved_change_to_status?
   end
 
   def search_index_stale?

@@ -150,6 +150,8 @@ docker compose exec backend bin/rails search:reindex
 
 Products are kept in sync with the search index as they change; run `search:reindex` again only after resetting the database or Typesense volume.
 
+With the AI assistant on, the spell corrector reads a word list built from the catalogue (`catalog_words`), refreshed a minute after product changes and hourly. After upgrading, build it once with `bin/rails ai:catalog_words:refresh`; until then the corrector reads the products directly, so nothing breaks, only slower on large catalogues.
+
 ### 3. Create the store owner
 
 The owner can then invite staff from Admin › Settings › Team.
