@@ -73,6 +73,12 @@ module Ai
       assert_equal [2], result.recommended_ids, "only a referenced product that was retrieved"
     end
 
+    test "a follow-up keeps the product it is about ahead of an alternative the model offers" do
+      reply = { "intent" => "product_search", "message" => "It is sold out; the other one is in stock.", "recommended_product_ids" => [3] }
+
+      assert_equal [2, 3], guard(reply, referenced_ids: [2]).recommended_ids
+    end
+
     test "referenced products do not rescue an off-topic or order reply" do
       %w[off_topic order_support].each do |intent|
         result = guard({ "intent" => intent, "message" => "x" }, referenced_ids: [2])

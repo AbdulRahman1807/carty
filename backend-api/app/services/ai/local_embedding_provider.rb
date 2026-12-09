@@ -38,14 +38,17 @@ module Ai
       @model
     end
 
-    # E5 similarities are compressed into a narrow band. On the held-out benchmark
-    # (BENCHMARK_CALIBRATE=1 bin/rails runner script/rag_holdout_benchmark.rb) the right product
-    # was at most 0.22 away (median 0.15) and the nearest product to something the store doesn't
-    # sell at least 0.17 (median 0.19). The bands overlap, so the cut-off favours recall: missing
-    # the right product can't be recovered later, while a loosely related one is dropped by the
-    # grounded answer, which recommends only products that fit the question.
+    # E5 similarities are compressed into a narrow band: the nearest product to a question the
+    # store can answer is mostly 0.15-0.23 away, and to something it doesn't sell 0.17-0.24, so no
+    # cut-off separates them. It favours recall, because a product missed here can't be recovered
+    # later, while an unrelated one is dropped by the grounded answer, which recommends only
+    # products that fit the question. Chosen on the dev queries of lib/ai_eval/retrieval by running
+    # the whole assistant (answer model and guard included) at 0.19, 0.21 and 0.23: against 0.19,
+    # hit@3 rose 0.07 at 0.21 and 0.10 at 0.23 (paired 95% intervals above zero), and not-sold
+    # queries that got no recommendation stayed 15/16 at 0.19 and 0.23, 14/16 at 0.21.
+    # (Retrieval alone, without the answer model, would abstain on far fewer of them.)
     def max_relevant_distance
-      @model == DEFAULT_MODEL ? 0.19 : super
+      @model == DEFAULT_MODEL ? 0.23 : super
     end
 
     # input_type: :query for a shopper's search, :document for a product being indexed.

@@ -61,7 +61,7 @@ module Ai
     end
 
     test "uses its calibrated relevance cut-off for the default model only" do
-      assert_equal 0.19, LocalEmbeddingProvider.new.max_relevant_distance
+      assert_equal 0.23, LocalEmbeddingProvider.new.max_relevant_distance
       assert_equal EmbeddingProvider::DEFAULT_MAX_RELEVANT_DISTANCE, @provider.max_relevant_distance
     end
 
