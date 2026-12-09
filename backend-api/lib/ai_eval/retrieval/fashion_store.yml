@@ -1,0 +1,554 @@
+name: fashion_store
+description: 'A fashion store: clothing, footwear, accessories and jewellery, with occasion and gift queries and Hinglish.'
+catalog:
+- name: Oxford Button-Down Shirt
+  category: Shirts
+  description: Crisp white cotton Oxford shirt with a button-down collar, smart enough for the office.
+  attributes:
+    Material: Cotton
+    Colour: White
+  variants:
+  - name: Standard
+    price: 1499
+    stock: 10
+- name: Linen Summer Shirt
+  category: Shirts
+  description: Breathable linen shirt with a relaxed fit, light and cool in hot weather.
+  attributes:
+    Material: Linen
+    Colour: Beige
+  variants:
+  - name: Standard
+    price: 1799
+    stock: 10
+- name: Flannel Check Shirt
+  category: Shirts
+  description: Brushed cotton flannel shirt in a red and black check, soft and warm.
+  attributes:
+    Material: Flannel
+    Colour: Red
+  variants:
+  - name: Standard
+    price: 1299
+    stock: 10
+- name: Classic Crew Neck Tee
+  category: T-Shirts
+  description: Soft cotton t-shirt with a crew neck, an everyday basic.
+  attributes:
+    Material: Cotton
+    Colour: Black
+  variants:
+  - name: Standard
+    price: 599
+    stock: 10
+- name: Graphic Print Tee
+  category: T-Shirts
+  description: Oversized t-shirt with a bold printed graphic on the front.
+  attributes:
+    Material: Cotton
+    Fit: Oversized
+  variants:
+  - name: Standard
+    price: 799
+    stock: 10
+- name: Slim Fit Jeans
+  category: Jeans
+  description: Dark blue stretch denim jeans cut slim through the leg.
+  attributes:
+    Material: Denim
+    Fit: Slim
+  variants:
+  - name: Standard
+    price: 1999
+    stock: 10
+- name: Baggy Wide-Leg Jeans
+  category: Jeans
+  description: Loose wide-leg denim jeans with a relaxed, baggy cut.
+  attributes:
+    Material: Denim
+    Fit: Baggy
+  variants:
+  - name: Standard
+    price: 2199
+    stock: 10
+- name: Chino Trousers
+  category: Trousers
+  description: Khaki cotton chinos with a tapered leg, smart casual.
+  attributes:
+    Material: Cotton
+    Colour: Khaki
+  variants:
+  - name: Standard
+    price: 1699
+    stock: 10
+- name: Pleated Formal Trousers
+  category: Trousers
+  description: Black pleated trousers in a wool blend, tailored for office and formal wear.
+  attributes:
+    Material: Wool Blend
+    Colour: Black
+  variants:
+  - name: Standard
+    price: 2299
+    stock: 10
+- name: Cargo Joggers
+  category: Trousers
+  description: Relaxed cargo joggers with an elastic cuff and zip pockets.
+  attributes:
+    Material: Cotton
+    Fit: Relaxed
+  variants:
+  - name: Standard
+    price: 1499
+    stock: 10
+- name: Wool Winter Coat
+  category: Outerwear
+  description: Long wool overcoat, lined and warm for cold winters.
+  attributes:
+    Material: Wool
+    Colour: Charcoal
+  variants:
+  - name: Standard
+    price: 5999
+    stock: 10
+- name: Quilted Puffer Jacket
+  category: Outerwear
+  description: Padded quilted jacket with a hood, insulated against the cold.
+  attributes:
+    Material: Polyester
+    Colour: Navy
+  variants:
+  - name: Standard
+    price: 4499
+    stock: 10
+- name: Waterproof Rain Jacket
+  category: Outerwear
+  description: Lightweight shell jacket with taped seams that keeps out heavy rain.
+  attributes:
+    Material: Nylon
+    Colour: Yellow
+  variants:
+  - name: Standard
+    price: 3299
+    stock: 10
+- name: Denim Jacket
+  category: Outerwear
+  description: Classic trucker jacket in washed blue denim.
+  attributes:
+    Material: Denim
+    Colour: Blue
+  variants:
+  - name: Standard
+    price: 2799
+    stock: 10
+- name: Cashmere Blend Sweater
+  category: Knitwear
+  description: Fine knit crew neck sweater in a soft cashmere blend.
+  attributes:
+    Material: Cashmere Blend
+    Colour: Grey
+  variants:
+  - name: Standard
+    price: 3999
+    stock: 10
+- name: Cable Knit Cardigan
+  category: Knitwear
+  description: Chunky cable knit cardigan with button front and pockets.
+  attributes:
+    Material: Wool
+    Colour: Cream
+  variants:
+  - name: Standard
+    price: 2599
+    stock: 10
+- name: Floral Midi Dress
+  category: Dresses
+  description: Flowing midi dress in a light floral print, made for sunny days.
+  attributes:
+    Material: Viscose
+    Pattern: Floral
+  variants:
+  - name: Standard
+    price: 2999
+    stock: 10
+- name: Black Cocktail Dress
+  category: Dresses
+  description: Fitted black dress with a flattering neckline for parties and evenings out.
+  attributes:
+    Material: Crepe
+    Colour: Black
+  variants:
+  - name: Standard
+    price: 4299
+    stock: 10
+- name: Silk Scarf
+  category: Accessories
+  description: Printed silk scarf with hand-rolled edges.
+  attributes:
+    Material: Silk
+  variants:
+  - name: Standard
+    price: 1899
+    stock: 10
+- name: Leather Belt
+  category: Accessories
+  description: Full-grain leather belt with a brushed metal buckle.
+  attributes:
+    Material: Leather
+    Colour: Brown
+  variants:
+  - name: Standard
+    price: 1199
+    stock: 10
+- name: Bifold Leather Wallet
+  category: Accessories
+  description: Slim bifold wallet in full-grain leather with card slots and a coin pocket.
+  attributes:
+    Material: Leather
+    Colour: Black
+  variants:
+  - name: Standard
+    price: 1499
+    stock: 10
+- name: Aviator Sunglasses
+  category: Accessories
+  description: Metal-frame aviator sunglasses with UV400 lenses.
+  attributes:
+    Lens: UV400
+  variants:
+  - name: Standard
+    price: 1999
+    stock: 10
+- name: Wool Beanie
+  category: Accessories
+  description: Knitted wool beanie that keeps your head warm.
+  attributes:
+    Material: Wool
+  variants:
+  - name: Standard
+    price: 699
+    stock: 10
+- name: Leather Tote Bag
+  category: Bags
+  description: Roomy structured leather tote with a zip top and a laptop sleeve.
+  attributes:
+    Material: Leather
+    Colour: Tan
+  variants:
+  - name: Standard
+    price: 4999
+    stock: 10
+- name: Canvas Backpack
+  category: Bags
+  description: Everyday canvas backpack with padded straps and a front pocket.
+  attributes:
+    Material: Canvas
+    Colour: Olive
+  variants:
+  - name: Standard
+    price: 2499
+    stock: 10
+- name: White Leather Sneakers
+  category: Footwear
+  description: Minimal low-top sneakers in white leather.
+  attributes:
+    Material: Leather
+    Colour: White
+  variants:
+  - name: Standard
+    price: 3499
+    stock: 10
+- name: Cushioned Running Shoes
+  category: Footwear
+  description: Lightweight running shoes with a cushioned sole for training and jogging.
+  attributes:
+    Colour: Grey
+  variants:
+  - name: Standard
+    price: 3999
+    stock: 10
+- name: Leather Chelsea Boots
+  category: Footwear
+  description: Polished leather Chelsea boots with elastic side panels.
+  attributes:
+    Material: Leather
+    Colour: Brown
+  variants:
+  - name: Standard
+    price: 5499
+    stock: 10
+- name: Cotton Socks 3-Pack
+  category: Socks
+  description: Three pairs of soft cotton socks.
+  attributes:
+    Material: Cotton
+  variants:
+  - name: Standard
+    price: 499
+    stock: 10
+- name: Sterling Silver Pendant Necklace
+  category: Jewellery
+  description: Delicate pendant necklace in 925 sterling silver on a fine chain.
+  attributes:
+    Material: Sterling Silver
+  variants:
+  - name: Standard
+    price: 2499
+    stock: 10
+queries:
+- id: f1
+  text: oxford shirt
+  type: direct
+  split: dev
+  relevant:
+    Oxford Button-Down Shirt: 2
+- id: f2
+  text: chino trousers
+  type: direct
+  split: held_out
+  relevant:
+    Chino Trousers: 2
+- id: f3
+  text: cashmere sweater
+  type: direct
+  split: dev
+  relevant:
+    Cashmere Blend Sweater: 2
+- id: f4
+  text: leather wallet
+  type: direct
+  split: held_out
+  relevant:
+    Bifold Leather Wallet: 2
+- id: f5
+  text: wool beanie
+  type: direct
+  split: dev
+  relevant:
+    Wool Beanie: 2
+- id: f6
+  text: waterproof jacket
+  type: attribute
+  split: dev
+  relevant:
+    Waterproof Rain Jacket: 2
+- id: f7
+  text: black dress
+  type: attribute
+  split: held_out
+  relevant:
+    Black Cocktail Dress: 2
+- id: f8
+  text: sterling silver necklace
+  type: attribute
+  split: dev
+  relevant:
+    Sterling Silver Pendant Necklace: 2
+- id: f9
+  text: linen shirt
+  type: attribute
+  split: held_out
+  relevant:
+    Linen Summer Shirt: 2
+- id: f10
+  text: sneekers
+  type: typo
+  split: dev
+  relevant:
+    White Leather Sneakers: 2
+    Cushioned Running Shoes: 1
+- id: f11
+  text: cardigen
+  type: typo
+  split: held_out
+  relevant:
+    Cable Knit Cardigan: 2
+- id: f12
+  text: sunglases
+  type: typo
+  split: dev
+  relevant:
+    Aviator Sunglasses: 2
+- id: f13
+  text: wolen coat
+  type: typo
+  split: held_out
+  relevant:
+    Wool Winter Coat: 2
+- id: f14
+  text: leathr belt
+  type: typo
+  split: dev
+  relevant:
+    Leather Belt: 2
+- id: f15
+  text: pullover
+  type: synonym
+  split: dev
+  relevant:
+    Cashmere Blend Sweater: 2
+    Cable Knit Cardigan: 1
+- id: f16
+  text: trainers
+  type: synonym
+  split: held_out
+  relevant:
+    Cushioned Running Shoes: 2
+    White Leather Sneakers: 1
+- id: f17
+  text: shades
+  type: synonym
+  split: dev
+  relevant:
+    Aviator Sunglasses: 2
+- id: f18
+  text: pants
+  type: synonym
+  split: held_out
+  relevant:
+    Chino Trousers: 2
+    Pleated Formal Trousers: 2
+    Slim Fit Jeans: 1
+    Baggy Wide-Leg Jeans: 1
+    Cargo Joggers: 1
+- id: f19
+  text: handbag
+  type: synonym
+  split: dev
+  relevant:
+    Leather Tote Bag: 2
+- id: f20
+  text: overcoat
+  type: synonym
+  split: held_out
+  relevant:
+    Wool Winter Coat: 2
+- id: f21
+  text: something warm for winter
+  type: use_case
+  split: dev
+  relevant:
+    Wool Winter Coat: 2
+    Quilted Puffer Jacket: 2
+    Cashmere Blend Sweater: 2
+    Cable Knit Cardigan: 1
+    Wool Beanie: 1
+    Flannel Check Shirt: 1
+- id: f22
+  text: what to wear to a job interview
+  type: use_case
+  split: held_out
+  relevant:
+    Oxford Button-Down Shirt: 2
+    Pleated Formal Trousers: 2
+    Leather Belt: 1
+    Leather Chelsea Boots: 1
+- id: f23
+  text: gift for my girlfriend on valentines day
+  type: use_case
+  split: dev
+  relevant:
+    Silk Scarf: 2
+    Sterling Silver Pendant Necklace: 2
+    Bifold Leather Wallet: 1
+    Leather Tote Bag: 1
+    Black Cocktail Dress: 1
+- id: f24
+  text: outfit for a beach vacation
+  type: use_case
+  split: held_out
+  relevant:
+    Linen Summer Shirt: 2
+    Aviator Sunglasses: 1
+    Floral Midi Dress: 1
+- id: f25
+  text: dress for a party
+  type: use_case
+  split: dev
+  relevant:
+    Black Cocktail Dress: 2
+    Floral Midi Dress: 1
+- id: f26
+  text: gift for my dad
+  type: use_case
+  split: held_out
+  relevant:
+    Bifold Leather Wallet: 2
+    Leather Belt: 2
+    Oxford Button-Down Shirt: 1
+- id: f27
+  text: something to wear in the rain
+  type: use_case
+  split: dev
+  relevant:
+    Waterproof Rain Jacket: 2
+- id: f28
+  text: bag to carry my laptop to work
+  type: use_case
+  split: held_out
+  relevant:
+    Canvas Backpack: 2
+    Leather Tote Bag: 2
+- id: f29
+  text: jeans under 2000
+  type: price
+  split: dev
+  relevant:
+    Slim Fit Jeans: 2
+  filters:
+    max_price: 2000
+- id: f30
+  text: jackets under 3000
+  type: price
+  split: held_out
+  relevant:
+    Denim Jacket: 2
+  filters:
+    max_price: 3000
+- id: f31
+  text: mujhe ek shirt chahiye
+  type: hinglish
+  split: dev
+  relevant:
+    Oxford Button-Down Shirt: 2
+    Linen Summer Shirt: 2
+    Flannel Check Shirt: 2
+- id: f32
+  text: jeans dikhao
+  type: hinglish
+  split: held_out
+  relevant:
+    Slim Fit Jeans: 2
+    Baggy Wide-Leg Jeans: 2
+- id: f33
+  text: sardi ke liye jacket
+  type: hinglish
+  split: dev
+  relevant:
+    Quilted Puffer Jacket: 2
+    Wool Winter Coat: 2
+- id: f34
+  text: surfboard
+  type: not_sold
+  split: dev
+  relevant: {}
+- id: f35
+  text: gaming laptop
+  type: not_sold
+  split: held_out
+  relevant: {}
+- id: f36
+  text: sofa
+  type: not_sold
+  split: dev
+  relevant: {}
+- id: f37
+  text: acoustic guitar
+  type: not_sold
+  split: held_out
+  relevant: {}
+- id: f38
+  text: vitamin supplements
+  type: not_sold
+  split: dev
+  relevant: {}

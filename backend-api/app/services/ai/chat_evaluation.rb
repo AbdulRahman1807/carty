@@ -69,31 +69,7 @@ module Ai
     end
 
     def seed_catalog
-      categories = Hash.new { |hash, name| hash[name] = Category.create!(name: name, organization: @org) }
-      products = @spec.fetch("catalog").to_h do |row|
-        product = Product.create!(
-          name: row["name"], description: row["description"], status: "active", organization: @org,
-          category: categories[row["category"]],
-          variants_attributes: row["variants"].each_with_index.map do |v, i|
-            { name: v["name"], sku: "EVAL-#{SecureRandom.hex(3)}-#{i}", price: v["price"], stock: v["stock"], is_active: true }
-          end,
-          product_attributes_attributes: (row["attributes"] || {}).map { |key, value| { key: key, value: value } }
-        )
-        [row["name"], product]
-      end
-      Product.refresh_search_terms(products.values.map(&:id))
-      products.each_value { |product| embed(product.reload) }
-      products
-    end
-
-    def embed(product)
-      document = ProductDocumentBuilder.build(product)
-      product.update_columns( # rubocop:disable Rails/SkipsModelValidations -- evaluation fixtures, no embedding job
-        embedding: @embedding_provider.generate_embedding(document, input_type: :document),
-        embedding_source_hash: ProductDocumentBuilder.source_hash_for_text(document),
-        embedding_model: @embedding_provider.model_id,
-        embedded_at: Time.current
-      )
+      EvalCatalog.seed(@org, @spec.fetch("catalog"), @embedding_provider)
     end
 
     def run_case(kase)

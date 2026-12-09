@@ -66,7 +66,7 @@ module Ai
 
     attr_reader :org_id, :query, :filters, :limit
 
-    def initialize(organization: nil, org_id: nil, query: nil, filters: {}, limit: DEFAULT_LIMIT, max_distance: nil, provider: nil)
+    def initialize(organization: nil, org_id: nil, query: nil, filters: {}, limit: DEFAULT_LIMIT, max_distance: nil, provider: nil, retrievers: nil)
       @organization = organization
       @org_id = organization&.id || org_id
       @query = query.to_s.strip.slice(0, MAX_QUERY_LENGTH)
@@ -74,6 +74,7 @@ module Ai
       @limit = limit.to_i.clamp(1, MAX_LIMIT)
       @max_distance = max_distance
       @provider = provider
+      @retrievers = retrievers&.map(&:to_sym) # nil: all of them; the benchmark runs them one at a time
     end
 
     def call
@@ -86,21 +87,27 @@ module Ai
       distances = {}
       if @query.present?
         spelling = CatalogSpellCorrector.call(org_id: @org_id, text: @query)
-        rankings[:sku] = sku_matches
-        rankings[:keyword] = keyword_matches(spelling)
-        rankings[:fuzzy] = fuzzy_matches(spelling.text)
-        rankings[:collection] = collection_matches
-        distances = semantic_matches(@query)
-        rankings[:semantic] = distances.keys
+        rankings[:sku] = sku_matches if use?(:sku)
+        rankings[:keyword] = keyword_matches(spelling) if use?(:keyword)
+        rankings[:fuzzy] = fuzzy_matches(spelling.text) if use?(:fuzzy)
+        rankings[:collection] = collection_matches if use?(:collection)
+        if use?(:semantic)
+          distances = semantic_matches(@query)
+          rankings[:semantic] = distances.keys
+        end
       end
-      rankings[:conversation] = conversation_matches
-      rankings[:browse] = browse_matches if @query.blank? && rankings[:conversation].empty?
+      rankings[:conversation] = conversation_matches if use?(:conversation)
+      rankings[:browse] = browse_matches if use?(:browse) && @query.blank? && rankings.fetch(:conversation, []).empty?
 
       hits = fuse(rankings, distances)
       Result.new(success: true, products: hits.map(&:product), hits: hits)
     end
 
     private
+
+    def use?(retriever)
+      @retrievers.nil? || @retrievers.include?(retriever)
+    end
 
     # The store's active products that pass the shopper's filters.
     def scope
