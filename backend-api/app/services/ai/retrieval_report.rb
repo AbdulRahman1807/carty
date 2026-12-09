@@ -66,6 +66,18 @@ module Ai
       end
     end
 
+    # Paired change in how often the store's not-sold queries get nothing back (1 each time they
+    # do), on the queries both runs have, as after minus before.
+    def self.compare_abstention(before_rows, after_rows, mode:, split: nil, before_mode: mode)
+      pick = ->(rows, wanted) { rows.select { |r| r.mode == wanted && (split.nil? || r.split == split) && !r.answerable? }.index_by { |r| [r.dataset, r.id] } }
+      before = pick.call(before_rows, before_mode)
+      deltas = pick.call(after_rows, mode).filter_map do |key, after|
+        old = before[key]
+        old && [old.ranked.empty? ? 1.0 : 0.0, after.ranked.empty? ? 1.0 : 0.0]
+      end
+      { n: deltas.size, delta: M.mean(deltas.map { |a, b| b - a }), ci: M.paired_difference_ci(deltas) }
+    end
+
     # How well the distance to the nearest product separates queries the store can answer from
     # those it can't (the quality of any "close enough?" gate). Independent of the retrieval mode.
     def gate_auroc(split: nil)
