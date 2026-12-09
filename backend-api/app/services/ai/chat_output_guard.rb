@@ -85,6 +85,9 @@ module Ai
 
       followed_up = @referenced_ids.select { |id| @retrieved_ids.include?(id) }.first(MAX_FOLLOW_UP_PRODUCTS)
       ids = named_in(message) if ids.empty? && %w[product_search].include?(intent)
+      # "is it in stock?" is about a product the shopper was shown: its card stays, ahead of any
+      # alternative the model offers instead.
+      ids = (followed_up + ids).uniq if message && followed_up.any? && %w[product_search followup_detail compare].include?(intent)
 
       if ids.any?
         reply(checked(message, ids) || RECOMMENDATION, ids, intent)
