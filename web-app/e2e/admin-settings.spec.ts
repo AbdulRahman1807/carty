@@ -122,7 +122,7 @@ test.describe('store settings', () => {
 
     await tab(page, 'Shipping & returns').click();
     await page.getByLabel('Shipping flat rate (₹)').fill('75.5');
-    await page.getByLabel('Free shipping above (₹)').fill('');
+    await page.getByLabel('Free shipping above (₹)').fill('0');
     await page.getByLabel('Return window (days)').fill('12');
     await page.getByLabel('Standard delivery time').fill('  1-2 days ');
     await page.getByLabel("PIN codes we can't deliver to").fill('560002\n7441, 560002');
