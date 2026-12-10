@@ -1,0 +1,33 @@
+# Weekly pull requests for outdated dependencies. Minor and patch updates come grouped in one
+# pull request per ecosystem; each major update gets its own, since those can need code changes.
+# Security updates are not grouped and arrive as soon as an advisory is published.
+version: 2
+updates:
+  - package-ecosystem: bundler
+    directory: /backend-api
+    schedule:
+      interval: weekly
+    groups:
+      gems:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /web-app
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directories: [/backend-api, /web-app]
+    schedule:
+      interval: weekly
