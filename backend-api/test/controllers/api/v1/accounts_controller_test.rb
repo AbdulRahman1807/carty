@@ -20,6 +20,16 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
   # 1. AUTHENTICATED PASSWORD CHANGE
   # =========================================================================
 
+  test "GET /api/v1/account returns the signed-in user's own profile, without credentials" do
+    get "/api/v1/account", as: :json
+    assert_response :unauthorized
+
+    get "/api/v1/account", headers: auth_headers_for(@user), as: :json
+    assert_response :success
+    assert_equal @user.email_address, response.parsed_body.dig("data", "email_address")
+    assert_not_includes response.body, "password_digest"
+  end
+
   test "PATCH /api/v1/account/password successfully changes password and issues fresh token" do
     old_token = session_token_for(@user, auth_time: 10.minutes.ago.to_i)
 

@@ -321,4 +321,61 @@ class Api::V1::CartsControllerTest < ActionDispatch::IntegrationTest
     post "/api/v1/cart/reorder", params: { order_id: order.id }, as: :json
     assert_response :unauthorized
   end
+
+  # The cart page's calls: PUT /cart/update, DELETE /cart/remove and POST /cart/acknowledge_prices.
+  def cart_item_for(user, quantity: 1)
+    cart = user.cart || user.create_cart!(organization: @org)
+    cart.cart_items.create!(product: @product, product_variant: @variant, quantity: quantity)
+  end
+
+  def other_customer
+    User.create!(name: "Other", email_address: "other-#{SecureRandom.hex(4)}@example.com", password: "password123",
+                 role: "customer", organization: @org)
+  end
+
+  test "changing a line's quantity keeps within the stock and needs at least one" do
+    item = cart_item_for(@user)
+
+    put "/api/v1/cart/update", params: { item_id: item.id, quantity: 4 }, headers: @auth_headers, as: :json
+    assert_response :success
+    assert_equal [4], response.parsed_body.dig("data", "items").pluck("quantity")
+
+    [0, @variant.stock + 1].each do |quantity|
+      put "/api/v1/cart/update", params: { item_id: item.id, quantity: quantity }, headers: @auth_headers, as: :json
+      assert_response :unprocessable_entity
+    end
+    assert_equal 4, item.reload.quantity
+  end
+
+  test "a line is removed from your own cart" do
+    item = cart_item_for(@user)
+
+    delete "/api/v1/cart/remove?item_id=#{item.id}", headers: @auth_headers
+
+    assert_response :success
+    assert_empty response.parsed_body.dig("data", "items")
+    assert_not CartItem.exists?(item.id)
+  end
+
+  test "another customer's cart line can't be changed or removed" do
+    item = cart_item_for(@user, quantity: 2)
+    headers = auth_headers_for(other_customer)
+
+    put "/api/v1/cart/update", params: { item_id: item.id, quantity: 5 }, headers: headers, as: :json
+    assert_response :not_found
+    delete "/api/v1/cart/remove?item_id=#{item.id}", headers: headers
+    assert_response :not_found
+
+    assert_equal 2, item.reload.quantity
+  end
+
+  test "acknowledging price changes brings each line to the current price" do
+    item = cart_item_for(@user, quantity: 2)
+    item.update_columns(price: 19.99, total: 39.98)
+
+    post "/api/v1/cart/acknowledge_prices", headers: @auth_headers, as: :json
+
+    assert_response :success
+    assert_equal [@variant.price, @variant.price * 2], item.reload.values_at(:price, :total)
+  end
 end
