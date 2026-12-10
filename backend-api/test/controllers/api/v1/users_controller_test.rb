@@ -138,8 +138,7 @@ module Api
       end
 
       test "the internal guest checkout account isn't listed as a customer" do
-        guest = User.create!(email_address: "#{User::GUEST_CHECKOUT_EMAIL_PREFIX}carty@example.local", password: "password123",
-                             role: :customer, organization: organizations(:default))
+        guest = User.guest_checkout_for!(organizations(:default))
         get api_v1_users_url(role: "customer"), headers: auth_headers_for(@admin), as: :json
         assert_response :success
         assert_not_includes response.parsed_body.dig("data", "data").pluck("id"), guest.id
@@ -175,6 +174,15 @@ module Api
         delete api_v1_user_url(@other_customer), headers: auth_headers_for(@admin), as: :json
         assert_response :success
         assert @other_customer.reload.deleted?
+      end
+
+      test "the owner can't delete the guest-checkout account, which would wipe every guest order" do
+        guest = User.guest_checkout_for!(organizations(:default))
+
+        delete api_v1_user_url(guest), headers: auth_headers_for(@admin), as: :json
+
+        assert_response :not_found
+        assert_not guest.reload.deleted?
       end
 
       test "the owner deleting a customer anonymizes the account, keeps their orders and logs it" do

@@ -277,14 +277,7 @@ module Api
       end
 
       test "Step 2.2: guest checkout order without guest token is rejected with 401" do
-        guest_user = User.create!(
-          email_address: "guest-orders+carty-store@example.local",
-          password: "password123",
-          password_confirmation: "password123",
-          role: :customer,
-          organization: @org,
-          name: "Guest Customer"
-        )
+        guest_user = User.guest_checkout_for!(@org)
         guest_order = Order.create!(
           user: guest_user,
           organization: @org,
@@ -312,13 +305,7 @@ module Api
       end
 
       test "Step 2.2: guest checkout order with invalid or tampered token is rejected with 401" do
-        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
-          u.password = "password123"
-          u.password_confirmation = "password123"
-          u.role = :customer
-          u.organization = @org
-          u.name = "Guest Customer"
-        end
+        guest_user = User.guest_checkout_for!(@org)
         guest_order = Order.create!(
           user: guest_user,
           organization: @org,
@@ -344,13 +331,7 @@ module Api
       end
 
       test "Step 2.2: changing order_id to another guest order fails authorization" do
-        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
-          u.password = "password123"
-          u.password_confirmation = "password123"
-          u.role = :customer
-          u.organization = @org
-          u.name = "Guest Customer"
-        end
+        guest_user = User.guest_checkout_for!(@org)
         guest_order_a = Order.create!(
           user: guest_user,
           organization: @org,
@@ -379,13 +360,7 @@ module Api
       end
 
       test "Step 2.2: legitimate guest checkout order with valid guest token allows payment creation" do
-        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
-          u.password = "password123"
-          u.password_confirmation = "password123"
-          u.role = :customer
-          u.organization = @org
-          u.name = "Guest Customer"
-        end
+        guest_user = User.guest_checkout_for!(@org)
         guest_order = Order.create!(
           user: guest_user,
           organization: @org,
@@ -414,13 +389,7 @@ module Api
       end
 
       test "Step 2.2: legitimate guest can provide guest_token in request body" do
-        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
-          u.password = "password123"
-          u.password_confirmation = "password123"
-          u.role = :customer
-          u.organization = @org
-          u.name = "Guest Customer"
-        end
+        guest_user = User.guest_checkout_for!(@org)
         guest_order = Order.create!(
           user: guest_user,
           organization: @org,
@@ -449,13 +418,7 @@ module Api
       end
 
       test "Step 2.2: authenticated customer cannot access guest order of another customer" do
-        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
-          u.password = "password123"
-          u.password_confirmation = "password123"
-          u.role = :customer
-          u.organization = @org
-          u.name = "Guest Customer"
-        end
+        guest_user = User.guest_checkout_for!(@org)
         guest_order = Order.create!(
           user: guest_user,
           organization: @org,
@@ -480,13 +443,7 @@ module Api
 
       test "Step 2.2: store admin can create payment order for guest order" do
         admin_headers = auth_headers_for(@admin)
-        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
-          u.password = "password123"
-          u.password_confirmation = "password123"
-          u.role = :customer
-          u.organization = @org
-          u.name = "Guest Customer"
-        end
+        guest_user = User.guest_checkout_for!(@org)
         guest_order = Order.create!(
           user: guest_user,
           organization: @org,
@@ -510,13 +467,7 @@ module Api
       end
 
       test "Step 2.2: legacy guest order with nil guest_token_digest fails closed and rejects payment creation" do
-        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
-          u.password = "password123"
-          u.password_confirmation = "password123"
-          u.role = :customer
-          u.organization = @org
-          u.name = "Guest Customer"
-        end
+        guest_user = User.guest_checkout_for!(@org)
         legacy_order = Order.create!(
           user: guest_user,
           organization: @org,
@@ -535,13 +486,7 @@ module Api
       end
 
       test "Step 2.2: bearer prefix in X-Guest-Order-Token header is accepted for payment creation" do
-        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
-          u.password = "password123"
-          u.password_confirmation = "password123"
-          u.role = :customer
-          u.organization = @org
-          u.name = "Guest Customer"
-        end
+        guest_user = User.guest_checkout_for!(@org)
         guest_order = Order.create!(
           user: guest_user,
           organization: @org,
@@ -684,13 +629,7 @@ module Api
       end
 
       test "Step 2.3: guest checkout verification without guest token is rejected with 401" do
-        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
-          u.password = "password123"
-          u.password_confirmation = "password123"
-          u.role = :customer
-          u.organization = @org
-          u.name = "Guest Customer"
-        end
+        guest_user = User.guest_checkout_for!(@org)
         guest_order = Order.create!(
           user: guest_user,
           organization: @org,
@@ -720,13 +659,7 @@ module Api
       end
 
       test "Step 2.3: guest checkout verification with invalid token is rejected with 401" do
-        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
-          u.password = "password123"
-          u.password_confirmation = "password123"
-          u.role = :customer
-          u.organization = @org
-          u.name = "Guest Customer"
-        end
+        guest_user = User.guest_checkout_for!(@org)
         guest_order = Order.create!(
           user: guest_user,
           organization: @org,
@@ -753,13 +686,7 @@ module Api
       end
 
       test "Step 2.3: guest checkout verification with valid guest token succeeds and confirms order" do
-        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
-          u.password = "password123"
-          u.password_confirmation = "password123"
-          u.role = :customer
-          u.organization = @org
-          u.name = "Guest Customer"
-        end
+        guest_user = User.guest_checkout_for!(@org)
         guest_order = Order.create!(
           user: guest_user,
           organization: @org,
@@ -794,13 +721,7 @@ module Api
       end
 
       test "Step 2.3: authenticated customer cannot verify guest order of another customer" do
-        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
-          u.password = "password123"
-          u.password_confirmation = "password123"
-          u.role = :customer
-          u.organization = @org
-          u.name = "Guest Customer"
-        end
+        guest_user = User.guest_checkout_for!(@org)
         guest_order = Order.create!(
           user: guest_user,
           organization: @org,
@@ -1647,13 +1568,7 @@ module Api
           status: "published"
         )
         other_prod, other_var = create_store_product(other_store)
-        other_guest_user = User.create!(
-          name: "Other Payment Guest",
-          email_address: "guest-orders+#{other_store.slug}@example.local",
-          password: "Password123!",
-          role: :customer,
-          organization: other_store
-        )
+        other_guest_user = User.guest_checkout_for!(other_store)
         other_order = Order.create!(
           user: other_guest_user,
           organization: other_store,
@@ -1689,13 +1604,7 @@ module Api
           status: "published"
         )
         other_prod, other_var = create_store_product(other_store)
-        other_guest_user = User.create!(
-          name: "Other Payment Guest 2",
-          email_address: "guest-orders+#{other_store.slug}@example.local",
-          password: "Password123!",
-          role: :customer,
-          organization: other_store
-        )
+        other_guest_user = User.guest_checkout_for!(other_store)
         other_order = Order.create!(
           user: other_guest_user,
           organization: other_store,

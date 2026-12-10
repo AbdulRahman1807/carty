@@ -6,6 +6,7 @@ module Api
     # Exposes POST /api/v1/chat for grounded product discovery.
     class ChatController < ApplicationController
       allow_unauthenticated_access only: [:create]
+      before_action :refuse_draft_store
 
       def create
         unless defined?(::Ai) && ::Ai.respond_to?(:enabled?) && ::Ai.enabled?

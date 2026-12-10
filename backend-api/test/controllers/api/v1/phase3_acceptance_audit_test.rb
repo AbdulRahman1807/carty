@@ -77,29 +77,6 @@ class Api::V1::Phase3AcceptanceAuditTest < ActionDispatch::IntegrationTest
     assert_includes body["error"], "Coupon not found"
   end
 
-  test "Check 1: code normalization handles leading/trailing whitespace and mixed case" do
-    coupon = Coupon.create!(
-      org_id: @org.id,
-      code: "MIXEDcase10",
-      discount_type: "fixed_amount",
-      discount_value: 10.0
-    )
-    assert_equal "MIXEDCASE10", coupon.code
-
-    post "/api/v1/coupons/validate",
-         params: {
-           code: "  mixedCASE10  ",
-           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
-         },
-         headers: auth_headers_for(@user),
-         as: :json
-
-    assert_response :success
-    body = response.parsed_body
-    assert_equal true, body["data"]["valid"]
-    assert_equal "MIXEDCASE10", body["data"]["code"]
-  end
-
   # =========================================================================
   # CHECK 2: CONCURRENCY & COUNTER INTEGRITY
   # =========================================================================

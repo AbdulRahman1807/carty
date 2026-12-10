@@ -41,6 +41,29 @@ class Api::V1::ProductVariantsControllerTest < ActionDispatch::IntegrationTest
     assert_equal ["TEE-M", "29.99", 50], response.parsed_body["data"].values_at("sku", "price", "stock")
   end
 
+  test "a customer can't read the variants of a draft or archived product" do
+    %w[draft archived].each do |status|
+      @product.update_columns(status: status)
+
+      get api_v1_product_variants_url(@product), headers: auth_headers_for(users(:customer)), as: :json
+      assert_response :not_found, status
+      get variant_url, headers: auth_headers_for(users(:customer)), as: :json
+      assert_response :not_found, status
+    end
+  end
+
+  test "a customer sees only a product's variants on sale, and the team sees them all" do
+    hidden = @product.variants.create!(name: "Retired", sku: "TEE-OLD", price: 10, stock: 3, is_active: false)
+
+    get api_v1_product_variants_url(@product), headers: auth_headers_for(users(:customer)), as: :json
+    assert_equal ["TEE-M"], response.parsed_body["data"].pluck("sku")
+    get variant_url(hidden), headers: auth_headers_for(users(:customer)), as: :json
+    assert_response :not_found
+
+    get api_v1_product_variants_url(@product), headers: auth_headers_for(users(:staff)), as: :json
+    assert_equal ["TEE-M", "TEE-OLD"], response.parsed_body["data"].pluck("sku").sort
+  end
+
   test "nobody signed in gets 401, for the list as well as one variant" do
     get variant_url, as: :json
     assert_response :unauthorized

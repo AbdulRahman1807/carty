@@ -95,6 +95,22 @@ module Api
         assert_not_nil created_user.organization
       end
 
+      test "nobody can sign up with the store's guest-checkout address" do
+        store = Organization.current_store
+        assert_no_difference("User.count") do
+          post api_v1_signup_url, params: {
+            user: {
+              email_address: "guest-orders+#{store.slug}@example.local",
+              password: "Password123!",
+              password_confirmation: "Password123!",
+            },
+          }, as: :json
+        end
+
+        assert_response :unprocessable_entity
+        assert_nil User.find_by(email_address: "guest-orders+#{store.slug}@example.local", org_id: store.id)
+      end
+
       test "public registration returns unprocessable_entity on validation failure" do
         assert_no_difference("User.count") do
           post api_v1_signup_url, params: {

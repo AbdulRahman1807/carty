@@ -90,7 +90,7 @@ module Api
         scope = model_class.all
         return scope unless current_user
 
-        scope.where(org_id: current_store.id)
+        scope.where(org_id: current_store.id).without_guest_checkout
       end
 
       # --------------------

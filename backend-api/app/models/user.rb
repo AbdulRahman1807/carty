@@ -1,6 +1,7 @@
 class User < ApplicationRecord
   INVITATION_TTL = 7.days
-  # The internal account guest checkout orders belong to (OrdersController#guest_checkout_user).
+  # The internal account guest checkout orders belong to (User.guest_checkout_for!). The address
+  # is reserved: no one can sign up with it, sign in to it or delete it.
   GUEST_CHECKOUT_EMAIL_PREFIX = "guest-orders+"
 
   has_secure_password
@@ -42,6 +43,8 @@ class User < ApplicationRecord
   validate :store_keeps_an_owner, on: :update
   before_destroy :ensure_not_last_owner, prepend: true
   validates :password, length: { minimum: 8 }, if: -> { new_record? || !password.nil? }
+  validates :email_address, format: { with: URI::MailTo::EMAIL_REGEXP }, if: :email_address_changed?
+  validate :guest_checkout_address_reserved, if: :email_address_changed?
   validates :email_address, uniqueness: { scope: :org_id, conditions: -> { where(deleted_at: nil) }, message: "is already in use" }
   validates :phone_number, uniqueness: { scope: :org_id, conditions: -> { where(deleted_at: nil) }, message: "is already in use" }, allow_blank: true
 
@@ -73,6 +76,19 @@ class User < ApplicationRecord
     Organization.lock.find(org_id)
     User.active.owner.where(org_id: org_id).where.not(id: id).none?
   end
+
+  # The store's guest-checkout account, created on its first guest order.
+  def self.guest_checkout_for!(organization)
+    find_or_create_by!(email_address: "#{GUEST_CHECKOUT_EMAIL_PREFIX}#{organization.slug}@example.local", org_id: organization.id) do |user|
+      user.creating_guest_checkout_account = true
+      user.password = user.password_confirmation = SecureRandom.hex(16)
+      user.role = :customer
+      user.organization = organization
+      user.name = "#{organization.name} Guest Checkout"
+    end
+  end
+
+  attr_writer :creating_guest_checkout_account
 
   def guest?
     email_address.to_s.start_with?(GUEST_CHECKOUT_EMAIL_PREFIX)
@@ -165,6 +181,11 @@ class User < ApplicationRecord
   # The same removal without asking for the account's password: the owner deleting a customer.
   def anonymize_account!
     return true if deleted?
+    if guest?
+      # Every guest order belongs to this account; anonymizing it would wipe them all.
+      errors.add(:base, "The guest checkout account can't be deleted.")
+      return false
+    end
 
     original_email = email_address
     original_phone = phone_number
@@ -221,6 +242,12 @@ class User < ApplicationRecord
   end
 
   private
+
+  def guest_checkout_address_reserved
+    return unless guest? && !@creating_guest_checkout_account
+
+    errors.add(:email_address, "is reserved")
+  end
 
   def store_keeps_an_owner
     leaving = will_save_change_to_role? || (will_save_change_to_deleted_at? && deleted_at.present?)

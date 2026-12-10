@@ -783,13 +783,7 @@ module Api
       end
 
       test "legacy guest order with nil guest_token_digest fails closed and rejects unauthenticated lookup" do
-        guest_user = User.find_or_create_by!(email_address: "guest-orders+carty-store@example.local", org_id: @org.id) do |u|
-          u.password = "password123"
-          u.password_confirmation = "password123"
-          u.role = :customer
-          u.organization = @org
-          u.name = "Guest Customer"
-        end
+        guest_user = User.guest_checkout_for!(@org)
         legacy_order = Order.create!(
           user: guest_user,
           organization: @org,
@@ -847,13 +841,7 @@ module Api
           is_active: true,
           status: "published"
         )
-        other_guest_user = User.create!(
-          name: "Other Guest",
-          email_address: "guest-orders+#{other_store.slug}@example.local",
-          password: "Password123!",
-          role: :customer,
-          organization: other_store
-        )
+        other_guest_user = User.guest_checkout_for!(other_store)
         other_order = Order.create!(
           user: other_guest_user,
           organization: other_store,
@@ -882,13 +870,7 @@ module Api
           is_active: true,
           status: "published"
         )
-        other_guest_user = User.create!(
-          name: "Other Guest 2",
-          email_address: "guest-orders+#{other_store.slug}@example.local",
-          password: "Password123!",
-          role: :customer,
-          organization: other_store
-        )
+        other_guest_user = User.guest_checkout_for!(other_store)
         other_order = Order.create!(
           user: other_guest_user,
           organization: other_store,

@@ -524,16 +524,7 @@ module Api
         organization = guest_checkout_organization
         return @guest_checkout_user = nil unless organization
 
-        guest_email = "#{User::GUEST_CHECKOUT_EMAIL_PREFIX}#{organization.slug}@example.local"
-
-        @guest_checkout_user = User.find_or_create_by!(email_address: guest_email, org_id: organization.id) do |user|
-          generated_password = SecureRandom.hex(16)
-          user.password = generated_password
-          user.password_confirmation = generated_password
-          user.role = :customer
-          user.organization = organization
-          user.name = "#{organization.name} Guest Checkout"
-        end
+        @guest_checkout_user = User.guest_checkout_for!(organization)
       end
 
       def guest_checkout_organization

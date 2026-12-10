@@ -17,6 +17,7 @@ module Api
       # Public list orders: newest (default), best rated first, worst rated first.
       REVIEW_SORTS = { "newest" => :recent, "highest" => :highest_rated, "lowest" => :lowest_rated }.freeze
 
+      before_action :refuse_draft_store, only: :index, if: -> { params[:product_id].present? }
       before_action :set_product, if: -> { params[:product_id].present? }
 
       # GET /api/v1/products/:product_id/reviews (Public approved list + aggregates)

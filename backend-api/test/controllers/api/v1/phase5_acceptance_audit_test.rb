@@ -186,8 +186,9 @@ class Api::V1::Phase5AcceptanceAuditTest < ActionDispatch::IntegrationTest
     threads = 2.times.map do
       Thread.new do
         ActiveRecord::Base.connection_pool.with_connection do
+          # Signed in: a request without signing in always gets the same 200, so it can't show the cooldown.
           post "/api/v1/email_verification/resend",
-               params: { email: @user.email_address },
+               headers: auth_headers_for(@user),
                as: :json
           responses << response.status
         end

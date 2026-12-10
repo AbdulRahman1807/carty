@@ -147,15 +147,6 @@ en:
         message: "Payment gateway is not configured for this store"
         status: :unprocessable_entity
     coupons:
-      valid:
-        message: "Coupon is valid"
-        status: :ok
-      invalid:
-        message: "Coupon is invalid"
-        status: :unprocessable_entity
-      not_found:
-        message: "Coupon not found"
-        status: :not_found
       limit_reached:
         message: "Coupon redemption limit has been reached"
         status: :unprocessable_entity

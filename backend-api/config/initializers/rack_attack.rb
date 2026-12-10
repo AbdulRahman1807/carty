@@ -24,6 +24,30 @@ class Rack::Attack
     nil
   end
 
+  # The request's JSON or form body as a hash ({} when it can't be read).
+  def self.body_params(req)
+    if req.content_type&.include?("application/json")
+      body = req.body.read
+      req.body.rewind
+      parsed = JSON.parse(body)
+      parsed.is_a?(Hash) ? parsed : {}
+    else
+      req.POST
+    end
+  rescue StandardError
+    {}
+  end
+
+  # The account a sign-in names, read and normalized as SessionsController#authenticate_user does:
+  # the storefront sends `identifier` (an email or a phone number).
+  def self.extract_login_identifier(req)
+    data = body_params(req)
+    value = (data["identifier"] || data["email_address"] || data["email"] || data["phone"]).to_s.strip
+    return nil if value.empty?
+
+    value.include?("@") ? value.downcase : PhoneNumber.normalize(value).presence || value.downcase
+  end
+
   # The order number a guest order lookup asks about, normalized as OrdersController#lookup does.
   def self.extract_order_number(req)
     number = if req.content_type&.include?("application/json")
@@ -47,11 +71,11 @@ class Rack::Attack
     end
   end
 
-  # Throttle POST /api/v1/login by Account (normalized email)
+  # Throttle POST /api/v1/login by Account (normalized email or phone)
   # Prevents brute-forcing a single user account across multiple IPs
   throttle("login/account", limit: ENV.fetch("RATE_LIMIT_LOGIN_ACCOUNT", 5).to_i, period: ENV.fetch("RATE_LIMIT_LOGIN_PERIOD", 60).to_i.seconds) do |req|
     if req.path == "/api/v1/login" && req.post?
-      extract_email(req)
+      extract_login_identifier(req)
     end
   end
 
@@ -62,6 +86,11 @@ class Rack::Attack
     end
   end
 
+
+  # Verification emails, per IP: each resend sends an email, and verify takes a token guess.
+  throttle("email_verification/ip", limit: ENV.fetch("RATE_LIMIT_EMAIL_VERIFICATION_IP", 5).to_i, period: 60.seconds) do |req|
+    req.ip if req.post? && req.path.in?(["/api/v1/email_verification/resend", "/api/v1/email_verification/verify"])
+  end
 
   # Throttle POST /api/v1/passwords by IP (Password Reset)
   throttle("passwords/ip", limit: ENV.fetch("RATE_LIMIT_PASSWORD_RESET_IP", 5).to_i, period: 60.seconds) do |req|
@@ -124,6 +153,14 @@ class Rack::Attack
     req.ip if req.post? && req.path == "/api/v1/address_metadata/validate"
   end
 
+  # Order previews that try a coupon code, per IP: a preview answers whether a code exists, so
+  # without a limit a script could guess codes. Previews without a code aren't counted.
+  throttle("coupons/attempt/ip", limit: ENV.fetch("RATE_LIMIT_COUPON_ATTEMPT_IP", 20).to_i, period: 60.seconds) do |req|
+    if req.path == "/api/v1/orders/preview" && req.post? && body_params(req)["coupon_code"].present?
+      req.ip
+    end
+  end
+
   ### 2. Payment Throttles ###
 
   # Throttle order placement by IP. Each order reserves stock for Order::EXPIRES_AFTER, so
@@ -164,6 +201,12 @@ class Rack::Attack
     if req.path == "/api/v1/chat" && req.post?
       req.ip
     end
+  end
+
+  # A cap on AI chat requests across the whole store each day, so traffic from many IPs can't run
+  # up the AI provider's bill. Read per request, so changing it needs no restart.
+  throttle("chat/global/day", limit: ->(_req) { ENV.fetch("AI_CHAT_DAILY_LIMIT", 2000).to_i }, period: 1.day) do |req|
+    "store" if req.path == "/api/v1/chat" && req.post?
   end
 
   ### 4. Custom 429 Too Many Requests Responder ###

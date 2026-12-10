@@ -535,7 +535,7 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
 
   test "the store's own team and guest checkout accounts can't review" do
     receive_product!(users(:staff))
-    guest = User.create!(email_address: "guest-orders+default@example.local", password: "password123", role: "customer", organization: @org)
+    guest = User.guest_checkout_for!(@org)
     receive_product!(guest)
 
     [[users(:staff), "Store team accounts can't review the store's own products."],

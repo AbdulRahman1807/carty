@@ -91,44 +91,45 @@ class Api::V1::EmailVerificationsControllerTest < ActionDispatch::IntegrationTes
     assert_not_nil @user.email_verification_sent_at
   end
 
-  test "POST /api/v1/email_verification/resend enforces cooldown rate limiting" do
-    @user.generate_email_verification_token! # Sets sent_at to Time.current
+  test "resend without signing in gives one answer for unknown, verified and cooling-down accounts" do
+    verified = User.create!(email_address: "verified_customer@example.com", password: "password123",
+                            role: "customer", organization: @org, email_verified_at: Time.current)
+    @user.generate_email_verification_token! # within the 2-minute cooldown
 
-    post "/api/v1/email_verification/resend",
-         params: { email: @user.email_address },
-         as: :json
+    answers = ["nonexistent_user@example.com", verified.email_address, @user.email_address].map do |email|
+      assert_no_emails do
+        post "/api/v1/email_verification/resend", params: { email: email }, as: :json
+      end
+      [response.status, response.parsed_body["data"], response.parsed_body["message"]]
+    end
 
+    assert_equal 1, answers.uniq.size, answers.inspect
+    assert_equal 200, answers.first[0]
+    assert_includes answers.first[2], "If an account with that email exists"
+  end
+
+  test "resend without signing in only looks in this store" do
+    other_store = Organization.create!(name: "Other", slug: "other-verify-#{SecureRandom.hex(3)}", status: "published")
+    User.create!(email_address: "elsewhere@example.com", password: "password123", role: "customer", organization: other_store)
+
+    assert_no_emails do
+      post "/api/v1/email_verification/resend", params: { email: "elsewhere@example.com" }, as: :json
+    end
+    assert_response :success
+  end
+
+  test "a signed-in account is told about its own cooldown and verified state" do
+    @user.generate_email_verification_token!
+    post "/api/v1/email_verification/resend", headers: auth_headers_for(@user), as: :json
     assert_response :too_many_requests
-    body = response.parsed_body
-    assert_includes body["error"], "wait before requesting"
-  end
+    assert_includes response.parsed_body["error"], "wait before requesting"
 
-  test "POST /api/v1/email_verification/resend handles already-verified accounts" do
     @user.update_columns(email_verified_at: Time.current)
-
     assert_no_emails do
-      post "/api/v1/email_verification/resend",
-           params: { email: @user.email_address },
-           as: :json
+      post "/api/v1/email_verification/resend", headers: auth_headers_for(@user), as: :json
     end
-
     assert_response :success
-    body = response.parsed_body
-    assert_equal true, body["data"]["verified"]
-    assert_includes body["message"], "already verified"
-  end
-
-  test "POST /api/v1/email_verification/resend does not leak whether email exists (enumeration defense)" do
-    assert_no_emails do
-      post "/api/v1/email_verification/resend",
-           params: { email: "nonexistent_user@example.com" },
-           as: :json
-    end
-
-    assert_response :success
-    body = response.parsed_body
-    assert_equal true, body["data"]["sent"]
-    assert_includes body["message"], "If an account with that email exists"
+    assert_equal true, response.parsed_body.dig("data", "verified")
   end
 
   # =========================================================================

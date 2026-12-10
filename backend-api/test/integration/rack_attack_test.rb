@@ -83,25 +83,77 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     # Exhaust throttle on target_account from varying IPs
     limit.times do |i|
       post api_v1_login_url, params: {
-        email: target_account,
+        identifier: target_account,
         password: "wrong_password",
       }, headers: { "REMOTE_ADDR" => "198.51.100.#{10 + i}" }, as: :json
     end
 
     # Next attempt for target_account is throttled
     post api_v1_login_url, params: {
-      email: target_account,
+      identifier: target_account,
       password: "wrong_password",
     }, headers: { "REMOTE_ADDR" => "198.51.100.99" }, as: :json
     assert_response :too_many_requests
 
     # Other account is NOT throttled and receives standard auth response
     post api_v1_login_url, params: {
-      email: other_account,
+      identifier: other_account,
       password: "wrong_password",
     }, headers: { "REMOTE_ADDR" => "198.51.100.99" }, as: :json
 
     assert_not_equal 429, response.status, "Different account must not share account-specific throttle"
+  end
+
+  test "the per-account login throttle counts a phone number however it is typed" do
+    formats = ["9876543210", "098765 43210", "+91-98765-43210"]
+    5.times do |i|
+      post api_v1_login_url, params: { identifier: formats[i % 3], password: "wrong_password" },
+                             headers: { "REMOTE_ADDR" => "198.51.100.#{120 + i}" }, as: :json
+    end
+
+    post api_v1_login_url, params: { identifier: "+91 98765 43210", password: "wrong_password" },
+                           headers: { "REMOTE_ADDR" => "198.51.100.199" }, as: :json
+    assert_response :too_many_requests
+  end
+
+  test "order previews that try a coupon code are throttled per IP" do
+    20.times do |i|
+      post preview_api_v1_orders_url, params: { coupon_code: "GUESS#{i}", items: [] },
+                                      headers: { "REMOTE_ADDR" => "198.51.100.70" }, as: :json
+      assert_not_equal 429, response.status
+    end
+
+    post preview_api_v1_orders_url, params: { coupon_code: "GUESS20", items: [] },
+                                    headers: { "REMOTE_ADDR" => "198.51.100.70" }, as: :json
+    assert_response :too_many_requests
+
+    post preview_api_v1_orders_url, params: { items: [] }, headers: { "REMOTE_ADDR" => "198.51.100.70" }, as: :json
+    assert_not_equal 429, response.status, "a preview without a coupon code isn't counted"
+  end
+
+  test "verification-email requests are throttled per IP" do
+    5.times do |i|
+      post "/api/v1/email_verification/resend", params: { email: "probe#{i}@example.com" },
+                                                headers: { "REMOTE_ADDR" => "198.51.100.80" }, as: :json
+      assert_not_equal 429, response.status
+    end
+
+    post "/api/v1/email_verification/resend", params: { email: "probe5@example.com" },
+                                              headers: { "REMOTE_ADDR" => "198.51.100.80" }, as: :json
+    assert_response :too_many_requests
+  end
+
+  test "the AI chat has a store-wide daily cap, whatever IPs the requests come from" do
+    ENV["AI_CHAT_DAILY_LIMIT"] = "3"
+    3.times do |i|
+      post api_v1_chat_url, params: { message: "hats" }, headers: { "REMOTE_ADDR" => "198.51.100.#{150 + i}" }, as: :json
+      assert_not_equal 429, response.status
+    end
+
+    post api_v1_chat_url, params: { message: "hats" }, headers: { "REMOTE_ADDR" => "198.51.100.160" }, as: :json
+    assert_response :too_many_requests
+  ensure
+    ENV.delete("AI_CHAT_DAILY_LIMIT")
   end
 
   test "Requirement 5: IP-based throttling correctly tracks distinct client IPs" do

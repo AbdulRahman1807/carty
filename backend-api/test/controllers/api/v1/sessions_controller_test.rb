@@ -19,6 +19,15 @@ module Api
         assert json_response.dig("data", "token").present?
       end
 
+      test "the guest-checkout account can't sign in, even with its password" do
+        guest = User.guest_checkout_for!(Organization.current_store)
+        guest.update!(password: "password123", password_confirmation: "password123")
+
+        post api_v1_login_url, params: { identifier: guest.email_address, password: "password123" }, as: :json
+
+        assert_response :unauthorized
+      end
+
       test "login with invalid password returns unauthorized" do
         post api_v1_login_url, params: {
           email_address: @user.email_address,
