@@ -86,4 +86,7 @@ end
 group :test do
   # Reads generated PDFs back as text in tests (TaxInvoicePdf).
   gem "pdf-reader", "~> 2.12"
+
+  # Minitest::Mock and #stub, which minitest 6 moved out into this gem.
+  gem "minitest-mock", "~> 5.27"
 end
