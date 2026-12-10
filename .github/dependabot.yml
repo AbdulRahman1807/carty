@@ -18,6 +18,16 @@ updates:
     groups:
       npm:
         update-types: [minor, patch]
+    # Majors that need a planned, coordinated upgrade (see the closed PRs #117-#120).
+    ignore:
+      - dependency-name: "@mui/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-router"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@react-router/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint-plugin-react-hooks"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
@@ -31,3 +41,9 @@ updates:
     directories: [/backend-api, /web-app]
     schedule:
       interval: weekly
+    # Ruby and Node move in one planned upgrade across dev, production and CI (closed PRs #111, #115).
+    ignore:
+      - dependency-name: "ruby"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
