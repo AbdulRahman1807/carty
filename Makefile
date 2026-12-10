@@ -10,15 +10,15 @@ help: ## Show this help message
 
 stop-containers: ## Stop and remove running Docker containers
 	@echo "Cleaning up existing containers..."
-	docker-compose down 2>/dev/null || true
+	docker compose down 2>/dev/null || true
 
-clear-nodemodules: ## Remove frontend node_modules and lock file
+clear-nodemodules: ## Remove frontend node_modules
 	@echo "Cleaning frontend dependencies..."
-	rm -rf web-app/node_modules web-app/package-lock.json
+	rm -rf web-app/node_modules
 
 dev-containers: stop-containers ## Build and start dev Docker containers
 	@echo "Starting E-commerce App in Development Mode..."
-	docker-compose -f docker-compose.yml up --build --force-recreate
+	docker compose -f docker-compose.yml up --build --force-recreate
 	@echo "Application should be running at:"
 	@echo "   Frontend: http://localhost:5173"
 	@echo "   Backend:  http://localhost:3000"
