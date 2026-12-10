@@ -111,7 +111,7 @@ describe('MONEY-03 — where money is calculated', () => {
   });
 
   it('prices typed by the admin are sent exactly as typed, with at most two decimals', () => {
-    const modal = read('src/components/products/ProductViewModal.tsx');
+    const modal = read('src/lib/productDraft.ts');
     assert.match(modal, /price: v\.price === "" \? undefined : v\.price\.trim\(\)/);
     assert.match(modal, /\\d\+\(\\\.\\d\{1,2\}\)\?\$/);
   });
