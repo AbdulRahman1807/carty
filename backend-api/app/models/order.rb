@@ -674,6 +674,6 @@ class Order < ApplicationRecord
       metadata: { "order_number" => order_number, "total" => total.to_s }
     )
   rescue StandardError => e
-    Rails.logger.warn("Failed to record initial fulfillment event: #{e.message}")
+    Rails.error.report(e, handled: true, context: { order_id: id })
   end
 end
