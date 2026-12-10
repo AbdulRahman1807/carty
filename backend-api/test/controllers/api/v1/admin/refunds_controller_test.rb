@@ -205,6 +205,56 @@ class Api::V1::Admin::RefundsControllerTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
+  def stuck_refund(status: "reconciliation_needed")
+    RefundOperation.create!(payment: @payment_a, amount: 250.0, currency: "INR", status: status,
+                            idempotency_key: "stuck_#{SecureRandom.hex(6)}", created_at: 2.hours.ago)
+  end
+
+  def razorpay_listing(*items)
+    gateway = Object.new
+    gateway.define_singleton_method(:configured?) { true }
+    gateway.define_singleton_method(:fetch_all_payment_refunds) do |**|
+      RazorpayGateway::PaginationResult.new(items: items, complete: true, item_count: items.size, page_count: 1,
+                                            safety_cap_reached: false, failure_reason: nil)
+    end
+    gateway
+  end
+
+  test "the owner can mark a refund Razorpay never received as failed, which frees its amount" do
+    op = stuck_refund
+    reserved = @payment_a.reload.total_reserved_refund_amount
+
+    RazorpayGateway.stub(:for_store, razorpay_listing) do
+      post "/api/v1/admin/refunds/#{op.id}/mark_failed", headers: auth_headers_for(@admin_a), as: :json
+    end
+
+    assert_response :success
+    assert_equal "failed", op.reload.status
+    assert_equal reserved - 250, @payment_a.reload.total_reserved_refund_amount
+    assert ActivityEvent.exists?(action: "refund.marked_failed", subject: op)
+  end
+
+  test "a refund Razorpay has is not marked failed" do
+    op = stuck_refund
+    found = { "id" => "rfnd_exists", "status" => "processed", "notes" => { "idempotency_key" => op.idempotency_key } }
+
+    RazorpayGateway.stub(:for_store, razorpay_listing(found)) do
+      post "/api/v1/admin/refunds/#{op.id}/mark_failed", headers: auth_headers_for(@admin_a), as: :json
+    end
+
+    assert_response :unprocessable_entity
+    assert_equal "reconciliation_needed", op.reload.status
+  end
+
+  test "only a refund stuck without a Razorpay id can be marked failed, and only by the owner" do
+    processed = stuck_refund(status: "processed")
+    post "/api/v1/admin/refunds/#{processed.id}/mark_failed", headers: auth_headers_for(@admin_a), as: :json
+    assert_response :unprocessable_entity
+
+    post "/api/v1/admin/refunds/#{stuck_refund.id}/mark_failed", headers: auth_headers_for(users(:staff)), as: :json
+    assert_response :forbidden
+  end
+
   # =========================================================================
   # 4. OrderBlueprint Admin View Enhancement
   # =========================================================================

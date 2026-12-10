@@ -99,7 +99,7 @@ export function useOrderQuote({ shippingInfo, addressId }: { shippingInfo: Shipp
           setPriceChangeNotice(null);
           return { status: 'unserviceable', message: verdict.message };
         }
-        toast.error('Store pricing calculation returned an invalid zero total. Please review your cart.');
+        toast.error('The order total must be at least ₹1.00. Please review your cart.');
         setAuthoritativeQuote(null);
         setPriceChangeNotice(null);
         return { status: 'refused' };

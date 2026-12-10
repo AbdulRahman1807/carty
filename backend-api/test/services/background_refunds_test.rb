@@ -31,6 +31,26 @@ class BackgroundRefundsTest < ActiveSupport::TestCase
     end
   end
 
+  test "a cancellation refund Razorpay turns down tells the store team" do
+    OrderCancellationService.cancel!(@order, actor: @admin)
+    refusing = Object.new
+    refusing.define_singleton_method(:refund_payment) { |**| raise RazorpayGateway::ClientError.new("Insufficient balance", http_code: 400) }
+
+    RazorpayGateway.stub(:for_store, refusing) { CancellationRefundJob.perform_now(@order.id, @admin.id) }
+
+    op = @payment.refund_operations.sole
+    assert_equal "failed", op.status
+    assert_enqueued_with(job: NotificationJob, args: ["staff_refund_attention", "RefundOperation", op.id, {}])
+  end
+
+  test "a cancellation refund refused before it starts is reported" do
+    OrderCancellationService.cancel!(@order, actor: @admin)
+    @payment.update_columns(financial_discrepancy: true)
+
+    assert_error_reported(RefundService::AutomaticRefundRefused) { CancellationRefundJob.perform_now(@order.id, @admin.id) }
+    assert_empty @payment.refund_operations.reload
+  end
+
   test "cancelling an unpaid order queues no refund" do
     unpaid = Order.create!(user: @customer, organization: @store, shipping_address: { email: "riya@example.com" }.to_json)
     assert_no_enqueued_jobs(only: CancellationRefundJob) do

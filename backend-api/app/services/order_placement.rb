@@ -234,9 +234,8 @@ class OrderPlacement
     )
     rollback!(pricing[:error_message] || "Shipping serviceability check failed") unless pricing[:serviceable]
 
-    if pricing[:total].to_d <= 0 && pricing[:subtotal].to_d > 0 && pricing[:discount].to_d < pricing[:subtotal].to_d
-      rollback!("Invalid order total calculated by store pricing engine")
-    end
+    below_minimum = PricingService.below_minimum_message(pricing)
+    rollback!(below_minimum) if below_minimum
 
     if @order.cash_on_delivery?
       cod = CashOnDelivery.availability(organization: @order.organization, total: pricing[:total], address: @shipping_address)

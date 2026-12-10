@@ -249,10 +249,13 @@ export type QuoteVerdict =
 
 /**
  * Whether a quote can be shown for review. It can't if the store doesn't deliver there, or if it
- * prices items that cost something at nothing. When the items' prices differ from the cart's
+ * prices items that cost something below ₹1, the least that can be paid (the server refuses it too). When the items' prices differ from the cart's
  * estimate the customer has to accept the new total (a different delivery charge for the address
  * is not a price change: it shows in the breakdown).
  */
+/** The least an order can total (PricingService::MINIMUM_TOTAL). */
+export const MINIMUM_TOTAL_PAISE = 100;
+
 export function judgeQuote(quote: OrderQuote, summary: CartSummary | null | undefined, zipCode: string): QuoteVerdict {
   if (quote.serviceable === false) {
     return {
@@ -264,10 +267,8 @@ export function judgeQuote(quote: OrderQuote, summary: CartSummary | null | unde
 
   const quoteTotalPaise = toPaise(quote.total);
   const quoteSubtotalPaise = toPaise(quote.subtotal);
-  const quoteDiscountPaise = toPaise(quote.discount);
 
-  // Guard against invalid or 0 total when items have non-zero value
-  if (quoteTotalPaise <= 0 && quoteSubtotalPaise > 0 && quoteDiscountPaise < quoteSubtotalPaise) {
+  if (quoteSubtotalPaise > 0 && quoteTotalPaise < MINIMUM_TOTAL_PAISE) {
     return { accepted: false, reason: 'zero_total' };
   }
 

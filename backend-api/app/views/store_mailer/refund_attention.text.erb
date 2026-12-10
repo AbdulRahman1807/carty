@@ -1,0 +1,14 @@
+REFUND <%= @failed ? "FAILED" : "NEEDS CHECKING" %> - <%= @store_name %>
+=======================================
+<% if @failed -%>
+Razorpay didn't refund <%= inr(@refund_op.amount) %> on order <%= @order.order_number %><% if @refund_op.last_error.present? %>: <%= @refund_op.last_error %><% end %>.
+
+The customer hasn't been refunded. Fix the cause (for example, add funds to your Razorpay balance), then refund the order again from its page in admin.
+<% else -%>
+A refund of <%= inr(@refund_op.amount) %> on order <%= @order.order_number %> was sent to Razorpay, but Razorpay hasn't confirmed it for over 10 minutes. The store keeps checking.
+
+Look for the refund in your Razorpay dashboard. If Razorpay has no record of it, open the order in admin, mark the refund failed, and refund again.
+<% end -%>
+
+<%= render "store_mailer/customer" %>
+<%= render "store_mailer/footer" %>

@@ -10,6 +10,12 @@ class StoreMailerPreview < ActionMailer::Preview
     StoreMailer.return_requested(order_return, to: recipients)
   end
 
+  def refund_attention
+    refund_op = RefundOperation.where(status: %w[failed reconciliation_needed]).order(:created_at).last ||
+                raise("Have a refund fail or await reconciliation in development first")
+    StoreMailer.refund_attention(refund_op, to: recipients)
+  end
+
   private
 
   def paid_order

@@ -88,16 +88,11 @@ class OrderReturnService
         end
       end
 
-      # Calculate estimated refund amount (proportional to order total, or full total if all items returned)
-      raw_items_total = items_to_process.sum { |it| it[:order_item].price * it[:quantity] }
-      total_items_in_order = order.order_items.sum(:quantity)
-      total_returned_qty = items_to_process.sum { |it| it[:quantity] }
-
-      estimated_refund = if total_returned_qty >= total_items_in_order
-        order.total
-      else
-        [raw_items_total.round(2, BigDecimal::ROUND_HALF_UP), order.total].min
-      end
+      # What the returned units cost the customer after the coupon, with any GST charged on top
+      # (ReturnValuation); shipping goes back with the last units.
+      estimated_refund = ReturnValuation.new(order).value(
+        items_to_process.map { |it| [it[:order_item], it[:quantity]] }, returned_units(order)
+      ).amount
 
       order_return = order.order_returns.create!(
         org_id: order.org_id,
@@ -308,7 +303,8 @@ class OrderReturnService
     if payment.cash?
       return RefundService.record_manual_refund(
         payment: payment, amount: amount, refund_method: refund_method, reference: reference,
-        reason: "Return refund for return ##{order_return.id}: #{order_return.reason}", actor: actor, idempotency_key: key
+        reason: "Return refund for return ##{order_return.id}: #{order_return.reason}", actor: actor, idempotency_key: key,
+        order_return: order_return
       )
     end
 
@@ -317,7 +313,8 @@ class OrderReturnService
       amount: amount,
       reason: "Return refund for return ##{order_return.id}: #{order_return.reason}",
       actor: actor,
-      idempotency_key: key
+      idempotency_key: key,
+      order_return: order_return
     )
   end
 
@@ -342,6 +339,23 @@ class OrderReturnService
                                 .where(order_returns: { status: ACTIVE_RETURN_STATUSES })
                                 .group(:order_item_id).sum(:quantity)
     items.to_h { |item| [item.id, item.quantity - in_returns.fetch(item.id, 0)] }
+  end
+
+  # Units of each of the order's items in returns that count (ACTIVE_RETURN_STATUSES), as
+  # { order_item_id => units }; with `before`, only returns made before that one.
+  def self.returned_units(order, before: nil)
+    scope = OrderReturnItem.joins(:order_return)
+                           .where(order_returns: { order_id: order.id, status: ACTIVE_RETURN_STATUSES })
+    scope = scope.where(order_returns: { id: ...before.id }) if before
+    scope.group(:order_item_id).sum(:quantity)
+  end
+
+  # What a return's units are worth, valued as when it was requested (ReturnValuation).
+  def self.valuation(order_return)
+    ReturnValuation.new(order_return.order).value(
+      order_return.order_return_items.includes(:order_item).map { |ri| [ri.order_item, ri.quantity] },
+      returned_units(order_return.order, before: order_return)
+    )
   end
 
   private_class_method def self.active_return_quantity_for(order_item)

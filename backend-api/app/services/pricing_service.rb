@@ -7,6 +7,19 @@
 class PricingService
   class PricingError < StandardError; end
 
+  # The least a new order can total: Razorpay takes payments of ₹1 and more, and cash on delivery
+  # needs something to collect. A coupon or discount that takes a cart lower is refused.
+  MINIMUM_TOTAL = BigDecimal("1")
+
+  # Why a new order priced at `pricing` can't be placed, or nil when it can.
+  def self.below_minimum_message(pricing)
+    return nil if pricing[:serviceable] == false # refused for the address, with its own message
+    return nil unless pricing[:subtotal].to_d.positive? && pricing[:total].to_d < MINIMUM_TOTAL
+
+    "The order total must be at least #{Inr.format(MINIMUM_TOTAL)}." +
+      (pricing[:coupon_code].present? ? " Coupon #{pricing[:coupon_code]} takes it lower, so it can't be used on this cart." : "")
+  end
+
   class << self
     # Central authoritative price calculation for an array of items and optional address/coupon/discount.
     # use_variant_prices: true enforces authoritative DB lookup on ProductVariant (used during cart, quote, checkout).
@@ -135,7 +148,7 @@ class PricingService
 
     # Public alias for cart or checkout pricing quotes
     def quote(items:, shipping_address: nil, coupon_code: nil, user: nil, organization: nil, discount: nil)
-      calculate(
+      pricing = calculate(
         items: items,
         shipping_address: shipping_address,
         coupon_code: coupon_code,
@@ -144,6 +157,10 @@ class PricingService
         discount: discount,
         use_variant_prices: true
       )
+      message = below_minimum_message(pricing)
+      raise PricingError, message if message
+
+      pricing
     end
 
     private

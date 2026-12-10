@@ -1,0 +1,24 @@
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #1e293b; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;">
+  <%= render "emails/header", title: (@failed ? "Refund failed" : "Refund needs checking"), accent: "#ef4444" %>
+  <% if @failed %>
+    <p style="font-size: 15px; line-height: 1.5;">
+      Razorpay didn't refund <strong><%= inr(@refund_op.amount) %></strong> on order <strong><%= @order.order_number %></strong><% if @refund_op.last_error.present? %>: <%= @refund_op.last_error %><% end %>.
+    </p>
+    <div style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 16px; margin: 20px 0;">
+      <p style="margin: 0; font-size: 14px; color: #991b1b; line-height: 1.5;">
+        The customer hasn't been refunded. Fix the cause (for example, add funds to your Razorpay balance), then refund the order again from its page in admin.
+      </p>
+    </div>
+  <% else %>
+    <p style="font-size: 15px; line-height: 1.5;">
+      A refund of <strong><%= inr(@refund_op.amount) %></strong> on order <strong><%= @order.order_number %></strong> was sent to Razorpay, but Razorpay hasn't confirmed it for over 10 minutes. The store keeps checking.
+    </p>
+    <div style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 16px; margin: 20px 0;">
+      <p style="margin: 0; font-size: 14px; color: #991b1b; line-height: 1.5;">
+        Look for the refund in your Razorpay dashboard. If Razorpay has no record of it, open the order in admin, mark the refund failed, and refund again.
+      </p>
+    </div>
+  <% end %>
+  <%= render "store_mailer/customer" %>
+  <%= render "store_mailer/footer" %>
+</div>

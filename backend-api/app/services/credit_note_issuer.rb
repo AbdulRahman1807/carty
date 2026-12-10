@@ -7,7 +7,13 @@
 #   its invoice was issued at shipment, nothing was paid, and the whole supply is reversed.
 # Either way the number is allocated in the same transaction (gapless).
 #
-# Tax reversal is proportional to the credited share of the invoice total, computed
+# A refund for a return (refund_op.order_return) reverses the returned lines' own taxable value
+# and tax, valued as the return was (ReturnValuation), and shipping when the last units came
+# back. A refund for less than the return's value scales those lines down. A return refund for
+# more than its value (the owner's choice) and an order priced before line snapshots fall back
+# to the proportional reversal below.
+#
+# Any other refund reverses tax in proportion to the credited share of the invoice total, computed
 # CUMULATIVELY: each note reverses round(X * credited_so_far / total) minus what earlier
 # notes already reversed. Partial refunds therefore never drift, and once the whole invoice
 # value is credited the notes sum exactly to the original invoice's taxable value and tax.
@@ -51,6 +57,13 @@ class CreditNoteIssuer
     amount = [@amount, remaining].min
     return nil unless amount.positive?
 
+    create_note(amount, **(itemized_reversal(amount) || proportional_reversal(amount, previously_credited, invoice_total)))
+  end
+
+  private
+
+  # The note's share of every invoice line, by how much of the invoice it credits.
+  def proportional_reversal(amount, previously_credited, invoice_total)
     ratio_before = previously_credited / invoice_total
     ratio_after = [previously_credited + amount, invoice_total].min / invoice_total
 
@@ -71,6 +84,12 @@ class CreditNoteIssuer
       note_sgst = note_tax - note_cgst
     end
 
+    { taxable_value: split.call(tax["taxable_amount"]), tax_amount: note_tax, cgst: note_cgst, sgst: note_sgst, igst: note_igst,
+      lines: Array(tax["lines"]).map { |l| credit_line(l, ratio_before, ratio_after) }, }
+  end
+
+  def create_note(amount, taxable_value:, tax_amount:, cgst:, sgst:, igst:, lines:)
+    tax = tax_details
     issued_at = Time.current
     CreditNote.create!(
       org_id: @order.org_id,
@@ -83,19 +102,52 @@ class CreditNoteIssuer
       original_invoice_number: @order.invoice_number,
       original_invoiced_at: @order.invoiced_at,
       amount: amount,
-      taxable_value: split.call(tax["taxable_amount"]),
-      tax_amount: note_tax,
-      cgst: note_cgst,
-      sgst: note_sgst,
-      igst: note_igst,
+      taxable_value: taxable_value,
+      tax_amount: tax_amount,
+      cgst: cgst,
+      sgst: sgst,
+      igst: igst,
       supply_type: tax["supply_type"],
       place_of_supply: tax["place_of_supply"],
-      lines: Array(tax["lines"]).map { |l| credit_line(l, ratio_before, ratio_after) },
+      lines: lines,
       reason: @reason
     )
   end
 
-  private
+  # The note's figures for a return refund: the returned lines (and shipping, if it went back),
+  # scaled by amount / the return's value. nil when the proportional reversal applies instead.
+  def itemized_reversal(amount)
+    order_return = @refund_op&.order_return
+    return nil unless order_return
+
+    valuation = OrderReturnService.valuation(order_return)
+    return nil unless valuation.itemized? && valuation.amount.positive? && amount <= valuation.amount
+
+    factor = amount / valuation.amount
+    scale = ->(value) { (BigDecimal(value.to_s) * factor).round(2, BigDecimal::ROUND_HALF_UP) }
+    lines = valuation.lines.map do |l|
+      l.slice("key", "hsn_code", "rate").merge("taxable_value" => scale.call(l["taxable_value"]), "tax" => scale.call(l["tax"]))
+    end
+    parts = lines + [valuation.shipping].compact.map { |sh| { "taxable_value" => scale.call(sh["taxable_value"]), "tax" => scale.call(sh["tax"]) } }
+    note_tax = parts.sum(ZERO) { |p| p["tax"] }
+    # Rounding each part may leave the note a paisa off the refund; the taxable value takes it.
+    taxable = amount - note_tax
+
+    { taxable_value: taxable, tax_amount: note_tax, lines: lines, **components_for(note_tax) }
+  end
+
+  # Splits a note's tax the way the invoice was split.
+  def components_for(note_tax)
+    components = tax_details["components"].is_a?(Hash) ? tax_details["components"] : {}
+    if components["igst"].to_d.positive?
+      { cgst: ZERO, sgst: ZERO, igst: note_tax }
+    elsif components["cgst"].to_d.positive? || components["sgst"].to_d.positive?
+      cgst = (note_tax / 2).round(2, BigDecimal::ROUND_HALF_UP)
+      { cgst: cgst, sgst: note_tax - cgst, igst: ZERO }
+    else
+      { cgst: ZERO, sgst: ZERO, igst: ZERO }
+    end
+  end
 
   def tax_details
     pd = @order.pricing_details

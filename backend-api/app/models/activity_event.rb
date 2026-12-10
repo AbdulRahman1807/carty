@@ -18,6 +18,7 @@ class ActivityEvent < ApplicationRecord
     "team.removed" => "Removed a team member",
     "payment.refunded" => "Refunded a payment",
     "payment.refund_recorded" => "Recorded a refund paid outside Razorpay",
+    "refund.marked_failed" => "Marked a refund Razorpay never received as failed",
     "payment_review.resolved" => "Resolved a payment review",
     "order.cancelled" => "Cancelled an order",
     "order.created_for_customer" => "Created an order for a customer",

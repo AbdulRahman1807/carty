@@ -9,7 +9,7 @@ module Api
         include Paginatable
 
         before_action :require_owner!
-        before_action :set_refund_operation, only: [:reconcile]
+        before_action :set_refund_operation, only: [:reconcile, :mark_failed]
 
         # GET /api/v1/admin/refunds
         def index
@@ -58,6 +58,16 @@ module Api
             "Reconciliation initiated for refund operation ##{@refund_operation.id}",
             :accepted
           )
+        end
+
+        # POST /api/v1/admin/refunds/:id/mark_failed
+        # For a refund Razorpay never confirmed, once the owner has checked the Razorpay dashboard
+        # (RefundService.mark_failed_by_owner!): its amount becomes free to refund again.
+        def mark_failed
+          result = RefundService.mark_failed_by_owner!(@refund_operation, actor: current_user)
+          return render_error("common.operation_failed", result[:error], result[:status_code]) unless result[:success]
+
+          render_success(RefundOperationBlueprint.render_as_json(@refund_operation.reload), "common.success", "Refund marked failed")
         end
 
         private

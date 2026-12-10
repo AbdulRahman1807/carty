@@ -71,6 +71,9 @@ module Notifications
       Entry.new(type: "staff_duplicate_payment", record_class: "Payment", audience: :staff,
                 recipients: ->(payment) { payment.order&.organization&.order_notification_recipients || [] },
                 build: ->(payment, params) { StoreMailer.duplicate_payment(payment, to: params["recipients"]) }),
+      Entry.new(type: "staff_refund_attention", record_class: "RefundOperation", audience: :staff,
+                recipients: ->(refund_op) { refund_op.payment&.order&.organization&.order_notification_recipients || [] },
+                build: ->(refund_op, params) { StoreMailer.refund_attention(refund_op, to: params["recipients"]) }),
       Entry.new(type: "staff_return_requested", record_class: "OrderReturn", audience: :staff, recipients: return_staff,
                 build: ->(order_return, params) { StoreMailer.return_requested(order_return, to: params["recipients"]) }),
     ].index_by(&:type).freeze
