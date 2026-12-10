@@ -12,6 +12,7 @@ const { checkoutFiles, checkoutSource } = await import('./support/checkoutSource
 const { profileFiles } = await import('./support/profileSources.mjs');
 const { orderConfirmationFiles } = await import('./support/orderConfirmationSources.mjs');
 const { cartFiles, cartSource } = await import('./support/cartSources.mjs');
+const { orderDetailsFiles } = await import('./support/orderDetailsSources.mjs');
 
 describe('MONEY-01 — reading and adding amounts exactly', () => {
   it('reads API decimal strings and plain numbers into whole paise', () => {
@@ -101,13 +102,14 @@ describe('MONEY-03 — where money is calculated', () => {
   it('no screen formats money by hand', () => {
     const files = [
       'src/pages/ProductDetail.tsx',
-      'src/components/ProductCard.tsx', 'src/components/orders/OrderDetailsModal.tsx',
+      'src/components/ProductCard.tsx',
       'src/components/orders/OrderDataGrid.tsx', 'src/components/orders/OrderGstDetails.tsx',
       'src/components/chat/ChatProductCard.tsx', 'src/pages/admin/AdminOrders.tsx',
       ...checkoutFiles(),
       ...profileFiles(),
       ...orderConfirmationFiles(),
       ...cartFiles(),
+      ...orderDetailsFiles(),
     ];
     for (const file of files) {
       assert.doesNotMatch(read(file), /₹\{|toFixed\(2\)|\$\$\{/, file);

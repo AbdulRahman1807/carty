@@ -6,9 +6,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const read = (file) => fs.readFileSync(path.resolve(file), 'utf-8');
+const { orderDetailsSource } = await import('./support/orderDetailsSources.mjs');
 
 describe('LIFECYCLE-01 — order status buttons', () => {
-  const details = read('src/components/orders/OrderDetailsModal.tsx');
+  const details = orderDetailsSource();
 
   it('offers only the next statuses from the server, not a fixed list', () => {
     assert.match(details, /const nextStatuses = \(order\?\.next_statuses \?\? \[\]\)\.filter/);
