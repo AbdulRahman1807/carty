@@ -205,7 +205,8 @@ class Order < ApplicationRecord
   # The statuses the store team can move this order to from the order screen. An order under
   # payment review is resolved (by the owner) to where it should be, or cancelled.
   def team_next_statuses
-    return self.class.statuses_reached_by(:resolve_review) + ["cancelled"] if payment_requires_review?
+    # An order flagged after it shipped can't be cancelled (OrderCancellationService).
+    return self.class.statuses_reached_by(:resolve_review) + (shipped_at ? [] : ["cancelled"]) if payment_requires_review?
 
     TEAM_EVENTS.select { |event| aasm.may_fire_event?(event) }.flat_map { |event| self.class.statuses_reached_by(event) }.uniq
   end
@@ -254,9 +255,10 @@ class Order < ApplicationRecord
     cash_on_delivery? && unpaid? && !cancelled? ? total : BigDecimal("0")
   end
 
+  # The return window promised when the order was placed (saved on it then); an order placed
+  # before it was saved follows the store's current setting.
   def return_window
-    days = organization&.effective_business_settings&.dig("return_window_days") || OrderReturn::RETURN_WINDOW.in_days.to_i
-    days.to_i.days
+    (return_window_days || store_return_window_days).days
   end
 
   def can_return?
@@ -339,6 +341,37 @@ class Order < ApplicationRecord
       coupon_redemption&.release!
 
       update_columns(inventory_released: true) # rubocop:disable Rails/SkipsModelValidations -- a flag on an order whose financial terms are locked
+      true
+    end
+  end
+
+  # Raised when an order paid after it expired can't take back its stock or coupon.
+  class ReclaimError < StandardError; end
+
+  # Takes back the stock and coupon use an order released when it expired, for a late payment
+  # the owner accepts (OrdersController#resolve_payment_review!). Variants are locked in id order,
+  # the order checkout locks them in. Raises ReclaimError, changing nothing, when a unit has sold
+  # since or the coupon's limit is used up; run it inside the caller's transaction.
+  def reclaim_released_inventory!
+    with_lock do
+      return false unless inventory_released?
+
+      items = order_items.select(&:product_variant_id)
+      variants = ProductVariant.where(id: items.map(&:product_variant_id).uniq).order(:id).lock.index_by(&:id)
+      needed = items.group_by(&:product_variant_id).transform_values { |lines| lines.sum(&:quantity) }
+      needed.each do |variant_id, quantity|
+        variant = variants.fetch(variant_id)
+        next if variant.stock >= quantity
+
+        raise ReclaimError, "Only #{variant.stock} of #{variant.product&.name || 'an item'} left, and this order needs #{quantity}. Cancel the order to refund the customer, or restock first."
+      end
+      needed.each { |variant_id, quantity| variants[variant_id].update!(stock: variants[variant_id].stock - quantity) }
+
+      if coupon_redemption&.released? && !coupon_redemption.reinstate!
+        raise ReclaimError, "Coupon #{coupon_redemption.coupon.code} has reached its limit since this order expired. Cancel the order to refund the customer."
+      end
+
+      update_columns(inventory_released: false) # rubocop:disable Rails/SkipsModelValidations -- a flag on an order whose financial terms are locked
       true
     end
   end
@@ -636,6 +669,11 @@ class Order < ApplicationRecord
     self.inventory_released = false if inventory_released.nil?
     self.discount ||= 0.0
     self.pricing_details ||= {}
+    self.return_window_days ||= store_return_window_days
+  end
+
+  def store_return_window_days
+    (organization&.effective_business_settings&.dig("return_window_days") || OrderReturn::RETURN_WINDOW.in_days).to_i
   end
 
   def generate_order_number

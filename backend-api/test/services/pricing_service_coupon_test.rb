@@ -149,4 +149,15 @@ class PricingServiceCouponTest < ActiveSupport::TestCase
     assert_equal 15.0, recalc[:discount]
     assert_equal "OLDCOUPON", recalc[:pricing_details]["coupon"]["code"]
   end
+
+  test "a quote below ₹1 is refused: nothing could be paid for it" do
+    ShippingCalculator.free_shipping_threshold = 1
+    Coupon.create!(org_id: @org.id, code: "FREEALL", discount_type: "percentage", discount_value: 100)
+
+    error = assert_raises(PricingService::PricingError) do
+      PricingService.quote(items: [{ product_variant_id: @variant.id, quantity: 1 }], coupon_code: "FREEALL", user: @user, organization: @org,
+                           shipping_address: { "state" => "Karnataka", "city" => "Bengaluru", "zip_code" => "560001" })
+    end
+    assert_match "at least ₹1.00", error.message
+  end
 end

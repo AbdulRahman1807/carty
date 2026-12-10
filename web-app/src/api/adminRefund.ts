@@ -55,6 +55,14 @@ export const AdminRefundAPI = {
     reconcile(refundId: number) {
         return apiService.post<AdminRefundOperation>(`/admin/refunds/${refundId}/reconcile`);
     },
+
+    /**
+     * POST /api/v1/admin/refunds/:id/mark_failed
+     * For a refund Razorpay never confirmed: the server checks Razorpay has no record of it first.
+     */
+    markFailed(refundId: number) {
+        return apiService.post<AdminRefundOperation>(`/admin/refunds/${refundId}/mark_failed`);
+    },
 };
 
 export default AdminRefundAPI;

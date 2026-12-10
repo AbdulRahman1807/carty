@@ -160,6 +160,58 @@ class PaymentRefundAuditServiceTest < ActiveSupport::TestCase
     )
   end
 
+  # A refund the store sent whose answer was lost (a timeout): it has no Razorpay id yet, and
+  # Razorpay lists it with the store's key in its notes.
+  def unconfirmed_refund(status: "reconciliation_needed")
+    known_refund(status: status, gateway_refund_id: nil, amount: "600.00")
+  end
+
+  test "the store's own refund awaiting its Razorpay id is matched by its key and settled, not recorded again" do
+    own = unconfirmed_refund
+    item = refund_item(id: "rfnd_lost_answer", amount_paise: 60_000, status: "processed", notes: { "idempotency_key" => own.idempotency_key })
+
+    PaymentRefundAuditService.ingest_external_refund!(@payment, item)
+
+    assert_equal 1, @payment.refund_operations.count
+    own.reload
+    assert_equal "processed", own.status
+    assert_equal "rfnd_lost_answer", own.gateway_refund_id
+    assert_not @payment.reload.financial_discrepancy
+    assert_not_equal "payment_requires_review", @order.reload.status
+  end
+
+  test "the store's own refund still pending at Razorpay gets its Razorpay id and stays reserved once" do
+    own = unconfirmed_refund
+    item = refund_item(id: "rfnd_pending_own", amount_paise: 60_000, status: "pending", notes: { "idempotency_key" => own.idempotency_key })
+
+    PaymentRefundAuditService.ingest_external_refund!(@payment, item)
+
+    assert_equal 1, @payment.refund_operations.count
+    own.reload
+    assert_equal "submitted", own.status
+    assert_equal "rfnd_pending_own", own.gateway_refund_id
+    assert_equal 600.0, @payment.reload.total_reserved_refund_amount.to_f
+    assert_not_equal "payment_requires_review", @order.reload.status
+  end
+
+  test "a refund the owner marked failed that Razorpay processes late is recorded once, and a second refund is flagged" do
+    own = unconfirmed_refund
+    own.mark_failed!("Marked failed by the store owner: Razorpay has no record of it")
+    @payment.refund_operations.create!(amount: 600, currency: "INR", status: "processed", gateway_refund_id: "rfnd_second",
+                                       idempotency_key: "idemp_again_#{SecureRandom.hex(4)}", observation_generation: 1)
+    item = refund_item(id: "rfnd_late", amount_paise: 60_000, status: "processed", notes: { "idempotency_key" => own.idempotency_key })
+
+    PaymentRefundAuditService.ingest_external_refund!(@payment, item)
+
+    assert_equal 2, @payment.refund_operations.count, "the late refund is the failed one, not a new record"
+    own.reload
+    assert_equal "processed", own.status
+    assert_equal "rfnd_late", own.gateway_refund_id
+    assert_equal 1200.0, @payment.reload.total_refunded_amount.to_f
+    assert @payment.financial_discrepancy
+    assert_equal "payment_requires_review", @order.reload.status
+  end
+
   test "a refund already recorded as processed is left exactly as it is" do
     known = known_refund(status: "processed")
     before = known.reload.attributes

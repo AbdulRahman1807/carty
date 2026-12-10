@@ -210,6 +210,7 @@ Rails.application.routes.draw do
         resources :refunds, only: [:index] do
           member do
             post :reconcile
+            post :mark_failed
           end
         end
       end

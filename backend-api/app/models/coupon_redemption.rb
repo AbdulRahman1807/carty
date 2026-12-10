@@ -21,6 +21,11 @@ class CouponRedemption < ApplicationRecord
     event :release_reservation do
       transitions from: %i[reserved confirmed], to: :released
     end
+
+    # A late payment the owner accepts (Order#reclaim_released_inventory!).
+    event :reinstate_reservation do
+      transitions from: :released, to: :confirmed
+    end
   end
 
   belongs_to :coupon
@@ -44,6 +49,22 @@ class CouponRedemption < ApplicationRecord
       redeem!
       Coupon.increment_counter(:redemptions_count, coupon_id) # rubocop:disable Rails/SkipsModelValidations -- atomic counter
       true
+    end
+  end
+
+  # Counts a released use again, for an order paid after it expired. Refused (false) when the
+  # coupon's overall or per-customer limit has been used up since; the coupon row is locked so
+  # two orders can't take its last use at once.
+  def reinstate!
+    coupon.with_lock do
+      with_lock do
+        return true unless released?
+        return false if coupon.global_limit_reached? || coupon.user_limit_reached?(user)
+
+        reinstate_reservation!
+        Coupon.increment_counter(:redemptions_count, coupon_id) # rubocop:disable Rails/SkipsModelValidations -- atomic counter
+        true
+      end
     end
   end
 

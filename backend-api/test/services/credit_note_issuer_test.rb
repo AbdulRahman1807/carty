@@ -114,6 +114,68 @@ class CreditNoteIssuerTest < ActiveSupport::TestCase
     assert_not note.destroy
   end
 
+  # A paid, invoiced, delivered order with a 5% line and an 18% line of ₹1,000 each.
+  def product_at(rate, hsn_code)
+    Product.create!(name: "Rate #{rate}", status: "active", organization: @org, category: categories(:clothing), gst_rate: rate, hsn_code: hsn_code,
+                    variants_attributes: [{ name: "One", sku: "RATE-#{SecureRandom.hex(4)}", price: 1000, stock: 5 }])
+  end
+
+  def mixed_rate_order
+    low = product_at(0.05, "6109")
+    high = product_at(0.18, "8517")
+    order = Order.new(user: users(:customer), organization: @org,
+                      shipping_address: { state: "Karnataka", city: "Bengaluru", zip_code: "560001", country: "IN" }.to_json)
+    [low, high].each do |product|
+      variant = product.variants.first
+      order.order_items.build(product: product, product_variant: variant, product_name: product.name, price: 1000, quantity: 1, gst_rate: product.gst_rate)
+    end
+    # Priced before it is saved, as OrderPlacement does.
+    order.assign_attributes(PricingService.calculate_order(order).slice(:subtotal, :discount, :shipping_fee, :tax, :total, :pricing_details))
+    order.save!
+    [*pay_and_deliver(order.reload), low]
+  end
+
+  # Pays for the order (issuing its invoice) and marks it delivered: [order, payment].
+  def pay_and_deliver(order)
+    payment = order.payments.create!(provider: "razorpay", payment_reference: "order_cn_#{SecureRandom.hex(4)}", amount: order.total, currency: "INR", status: "pending")
+    order.with_lock { payment.with_lock { PaymentConfirmation.apply!(order: order, payment: payment, gateway_payment_id: "pay_#{payment.id}") } }
+    order.update_columns(status: "delivered", delivered_at: 1.day.ago)
+    [order.reload, payment.reload]
+  end
+
+  test "a return refund's credit note reverses the returned line's own tax, not a share of every line" do
+    order, payment, low = mixed_rate_order
+    assert order.invoice_number.present?
+    low_line = order.pricing_details["tax_details"]["lines"].find { |l| l["key"].to_s == low.variants.first.id.to_s }
+    ret = OrderReturnService.request_return!(order: order, user: users(:customer), reason: "Doesn't fit",
+                                             items_payload: [{ order_item_id: order.order_items.find_by(product: low).id, quantity: 1 }])
+
+    result = RefundService.process_refund(payment: payment, amount: ret.refund_amount, reason: "Return", actor: @admin,
+                                          idempotency_key: "cn-return-#{SecureRandom.hex(6)}", order_return: ret)
+    assert result[:success], result[:error]
+    note = order.credit_notes.sole
+
+    assert_equal([low_line["key"].to_s], note.lines.map { |l| l["key"].to_s })
+    assert_equal BigDecimal(low_line["tax"].to_s), note.tax_amount
+    assert_equal BigDecimal(low_line["taxable_value"].to_s), note.taxable_value
+    assert_equal note.tax_amount, note.cgst + note.sgst
+  end
+
+  test "a return refund lowered by the team reverses only the returned line, scaled down" do
+    order, payment, low = mixed_rate_order
+    ret = OrderReturnService.request_return!(order: order, user: users(:customer), reason: "Damaged",
+                                             items_payload: [{ order_item_id: order.order_items.find_by(product: low).id, quantity: 1 }])
+    half = (ret.refund_amount / 2).round(2)
+
+    result = RefundService.process_refund(payment: payment, amount: half, reason: "Return", actor: @admin,
+                                          idempotency_key: "cn-return-#{SecureRandom.hex(6)}", order_return: ret)
+    assert result[:success], result[:error]
+    note = order.credit_notes.sole
+
+    assert_equal 1, note.lines.size
+    assert_equal half, note.taxable_value + note.tax_amount
+  end
+
   test "orders without a tax invoice get no credit note" do
     order, payment = paid_order
     order.update_columns(invoice_number: nil)

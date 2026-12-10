@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, ArrowDownCircle, RefreshCw, ShieldAlert } from "lucide-react";
+import { AlertTriangle, ArrowDownCircle, RefreshCw, ShieldAlert, XCircle } from "lucide-react";
 import { toast } from "react-toastify/unstyled";
 import { MANUAL_REFUND_METHODS, type RefundOperation } from "../../../api/order";
 import { AdminRefundAPI } from "../../../api/adminRefund";
@@ -7,10 +7,17 @@ import { useAuth } from "../../../contexts/useAuth";
 import { formatMoney } from "../../../lib/money";
 import { apiErrorMessage } from "../../../utils/apiError";
 import Button from "../../ui/Button";
+import ConfirmDialog from "../../ui/ConfirmDialog";
+import { canMarkFailed } from "../../../lib/adminOrder";
 
-/** The order's refunds, with a Reconcile button for the owner on each gateway refund. */
-export default function RefundLedger({ refundOperations }: { refundOperations: RefundOperation[] }) {
+/**
+ * The order's refunds, with a Reconcile button for the owner on each gateway refund, and Mark
+ * failed on one Razorpay never confirmed.
+ */
+export default function RefundLedger({ refundOperations, onChanged }: { refundOperations: RefundOperation[]; onChanged?: () => void }) {
     const [reconcilingId, setReconcilingId] = useState<number | null>(null);
+    const [failing, setFailing] = useState<RefundOperation | null>(null);
+    const [markingFailed, setMarkingFailed] = useState(false);
     // Reconciling refunds is the owner's.
     const { isOwner } = useAuth();
 
@@ -26,8 +33,32 @@ export default function RefundLedger({ refundOperations }: { refundOperations: R
         }
     };
 
+    const handleMarkFailed = async () => {
+        if (!failing) return;
+        setMarkingFailed(true);
+        try {
+            await AdminRefundAPI.markFailed(failing.id);
+            toast.success("Refund marked failed. Its amount can be refunded again.");
+            setFailing(null);
+            onChanged?.();
+        } catch (err: unknown) {
+            toast.error(apiErrorMessage(err, "Couldn't mark the refund failed"));
+        } finally {
+            setMarkingFailed(false);
+        }
+    };
+
     return (
         <div className="space-y-4">
+            <ConfirmDialog
+                isOpen={failing !== null}
+                onClose={() => setFailing(null)}
+                onConfirm={handleMarkFailed}
+                isLoading={markingFailed}
+                title="Mark this refund failed?"
+                message={`Only do this after checking your Razorpay dashboard: the refund of ${failing ? formatMoney(failing.amount, { showPaise: true }) : ""} must not be there. The store checks Razorpay again first. The customer is not refunded; refund the order again afterwards.`}
+                confirmText="Mark failed"
+            />
             <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-neutral-900 flex items-center gap-2">
                     <ArrowDownCircle className="w-4 h-4 text-neutral-600" />
@@ -108,6 +139,16 @@ export default function RefundLedger({ refundOperations }: { refundOperations: R
                                 >
                                     Reconcile
                                 </Button>
+                                {canMarkFailed(refund) && (
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => setFailing(refund)}
+                                        leftIcon={<XCircle className="w-3.5 h-3.5" />}
+                                    >
+                                        Mark failed
+                                    </Button>
+                                )}
                             </div>
                             )}
                         </div>

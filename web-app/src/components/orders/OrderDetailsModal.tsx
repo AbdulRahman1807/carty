@@ -56,7 +56,7 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
             <OrderReturnsPanel returns={order?.order_returns ?? []} onChanged={() => onChanged?.()} paidInCash={paidInCash(order)} />
 
             {/* Refund Ledger & Reconciliation Section */}
-            <RefundLedger refundOperations={refundOperations} />
+            <RefundLedger refundOperations={refundOperations} onChanged={() => onChanged?.()} />
         </div>
     );
 }

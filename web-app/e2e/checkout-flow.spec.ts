@@ -96,7 +96,7 @@ test.describe('the price for the address', () => {
     await expect(page.getByText('Shipping (estimate)')).toBeVisible();
   });
 
-  test('a price of zero for items that cost something is refused', async ({ page }) => {
+  test('a price below ₹1 for items that cost something is refused', async ({ page }) => {
     await changeQuote(page, (quote) => {
       quote.total = '0.00';
     });
@@ -104,7 +104,7 @@ test.describe('the price for the address', () => {
     await fillShipping(page, shipping());
     await page.getByRole('button', { name: 'Review Order' }).click();
 
-    await toast(page, 'Store pricing calculation returned an invalid zero total. Please review your cart.');
+    await toast(page, 'The order total must be at least ₹1.00. Please review your cart.');
     await expect(page.getByRole('heading', { name: 'Review Your Order' })).toBeHidden();
   });
 

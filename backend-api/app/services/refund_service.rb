@@ -12,7 +12,11 @@ class RefundService
   # `log_activity: true` records the refund in the store's activity log (ActivityEvent) in the
   # same transaction that reserves it. Refunds issued by hand pass it; refunds that follow from
   # a cancellation or return are logged with that action instead.
-  def self.process_refund(payment:, amount:, reason: nil, actor: nil, idempotency_key: nil, log_activity: false)
+  # order_return: the return this refund is for, so its credit note reverses the returned lines.
+  # An automatic refund (cancellation or return) that was refused before anything was reserved.
+  class AutomaticRefundRefused < StandardError; end
+
+  def self.process_refund(payment:, amount:, reason: nil, actor: nil, idempotency_key: nil, log_activity: false, order_return: nil)
     raise RefundError, "Payment is required" unless payment
 
     order = payment.order
@@ -31,7 +35,7 @@ class RefundService
     end
 
     refund_op, refusal = reserve_refund(payment: payment, order: order, amount: amount, reason: reason, actor: actor,
-                                        idempotency_key: idempotency_key, log_activity: log_activity)
+                                        idempotency_key: idempotency_key, log_activity: log_activity, order_return: order_return)
     return refusal if refusal
 
     refund_resp, failure = dispatch_refund(refund_op: refund_op, payment: payment, order: order, reason: reason)
@@ -42,7 +46,7 @@ class RefundService
 
   # PHASE 1: Durable local intent & reservation under strict global lock order (Order first, then Payment).
   # Returns [refund_op, nil] to go on to the gateway, or [nil, result] when the refund stops here.
-  def self.reserve_refund(payment:, order:, amount:, reason:, actor:, idempotency_key:, log_activity:)
+  def self.reserve_refund(payment:, order:, amount:, reason:, actor:, idempotency_key:, log_activity:, order_return: nil)
     refund_op = nil
 
     order.with_lock do
@@ -82,7 +86,8 @@ class RefundService
             status: "submitted",
             idempotency_key: idempotency_key,
             requested_by: actor,
-            reason: reason
+            reason: reason,
+            order_return: order_return
           )
 
           log_refund_activity(refund_op, payment: payment, order: order, actor: actor, reason: reason) if log_activity
@@ -351,6 +356,55 @@ class RefundService
   private_class_method :reserve_refund, :resume_existing_intent, :refund_refusal, :log_refund_activity,
                        :dispatch_refund, :record_gateway_outcome, :record_pending_refund
 
+  # Sends a rate-limited refund again with its own key and amount (RefundReconciliationService,
+  # once Razorpay is known to have no record of it).
+  def self.resubmit(refund_op)
+    process_refund(payment: refund_op.payment, amount: refund_op.amount, reason: refund_op.reason,
+                   actor: refund_op.requested_by, idempotency_key: refund_op.idempotency_key,
+                   order_return: refund_op.order_return)
+  end
+
+  # The owner closes a refund Razorpay never confirmed, after checking the Razorpay dashboard: it
+  # becomes failed and its amount is free to refund again. Only for a refund with no Razorpay id
+  # that is rate limited or awaiting reconciliation, and only once Razorpay's list of the
+  # payment's refunds shows nothing with its key. Returns { success:, error:, status_code: }.
+  def self.mark_failed_by_owner!(refund_op, actor:)
+    unless refund_op.gateway_refund_id.nil? && (refund_op.rate_limited? || refund_op.reconciliation_needed?)
+      return { success: false, error: "Only a refund Razorpay never confirmed can be marked failed", status_code: :unprocessable_entity }
+    end
+
+    payment = refund_op.payment
+    order = payment.order
+    gateway = RazorpayGateway.for_store(order.organization)
+    return { success: false, error: "Razorpay isn't set up for this store, so the refund can't be checked", status_code: :unprocessable_entity } unless gateway&.configured?
+
+    listing = gateway.fetch_all_payment_refunds(payment_id: payment.gateway_payment_id)
+    unless listing.complete
+      return { success: false, error: "Couldn't read all of Razorpay's refunds for this payment. Try again later.", status_code: :unprocessable_entity }
+    end
+    if listing.items.any? { |item| item.dig("notes", "idempotency_key") == refund_op.idempotency_key || item["idempotency_key"] == refund_op.idempotency_key }
+      return { success: false, error: "Razorpay has this refund. Check it again instead of marking it failed.", status_code: :unprocessable_entity }
+    end
+
+    order.with_lock do
+      payment.with_lock do
+        refund_op.with_lock do
+          unless refund_op.gateway_refund_id.nil? && (refund_op.rate_limited? || refund_op.reconciliation_needed?)
+            return { success: false, error: "The refund changed while it was being checked. Reload and try again.", status_code: :conflict }
+          end
+
+          refund_op.update!(claim_token: nil, claim_expires_at: nil, next_reconciliation_at: nil)
+          refund_op.mark_failed!("Marked failed by the store owner: Razorpay has no record of it")
+          ActivityEvent.record!(action: "refund.marked_failed", actor: actor, subject: refund_op, store: order.organization,
+                                metadata: { amount: ActivityEvent.money(refund_op.amount), order_number: order.order_number })
+        end
+      end
+    end
+    { success: true, status_code: :ok }
+  rescue RazorpayGateway::GatewayError => e
+    { success: false, error: "Couldn't reach Razorpay to check the refund: #{e.message}", status_code: :service_unavailable }
+  end
+
   # Refunds a payment the way it was paid: one collected in cash on delivery is refunded by the
   # owner, who records how (refund_method, reference); any other goes back through Razorpay.
   def self.issue(payment:, amount:, idempotency_key:, actor:, reason: nil, refund_method: nil, reference: nil, log_activity: false)
@@ -368,7 +422,7 @@ class RefundService
   # and records how, with the transfer's reference. The refund is settled at once, with the same
   # balance checks, credit note, order and payment status, timeline entry and customer email as
   # a Razorpay refund, all in one transaction under the order and payment row locks.
-  def self.record_manual_refund(payment:, amount:, refund_method:, reference: nil, reason: nil, actor: nil, idempotency_key:, log_activity: false)
+  def self.record_manual_refund(payment:, amount:, refund_method:, reference: nil, reason: nil, actor: nil, idempotency_key:, log_activity: false, order_return: nil)
     raise RefundError, "Payment is required" unless payment
     raise RefundError, "Idempotency key is required to record a refund" if idempotency_key.blank?
 
@@ -412,7 +466,8 @@ class RefundService
 
           refund_op = payment.refund_operations.create!(
             amount: amount, currency: payment.currency, status: "requested", idempotency_key: idempotency_key,
-            requested_by: actor, reason: reason, refund_method: refund_method.to_s, external_reference: reference
+            requested_by: actor, reason: reason, refund_method: refund_method.to_s, external_reference: reference,
+            order_return: order_return
           )
           if log_activity
             ActivityEvent.record!(

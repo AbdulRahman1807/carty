@@ -456,6 +456,8 @@ module Api
 
         @order.with_lock do
           from = @order.status
+          # Paid after it expired: its stock and coupon were released, so they are taken back first.
+          @order.reclaim_released_inventory!
           @order.resolve_review!(new_status.to_sym, actor: current_user, notes: update_detail(:notes))
           ActivityEvent.record!(
             action: "payment_review.resolved",
@@ -470,6 +472,9 @@ module Api
           Notifications.deliver_later("order_confirmation", @order)
         end
         true
+      rescue Order::ReclaimError => e
+        render_error("common.operation_failed", e.message, :unprocessable_entity)
+        false
       end
 
       def set_order

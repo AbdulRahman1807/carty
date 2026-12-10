@@ -29,3 +29,8 @@ export function hasDiscrepancy(order: Order | null | undefined, refundOperations
     refundOperations.some((r) => r.financial_discrepancy || r.requires_manual_review)
   );
 }
+
+/** A refund Razorpay never confirmed, which the owner may mark failed after checking the Razorpay dashboard. */
+export function canMarkFailed(refund: RefundOperation): boolean {
+  return !refund.gateway_refund_id && (refund.status === "rate_limited" || refund.status === "reconciliation_needed");
+}

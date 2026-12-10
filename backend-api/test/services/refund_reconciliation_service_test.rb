@@ -7,6 +7,8 @@ require "test_helper"
 # (or failure to answer), and how soon it tries again. The lease, stale-observation and
 # duplicate-refund-id rules are in Batch2bReconciliationTest.
 class RefundReconciliationServiceTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   setup do
     # The sweep claims whatever is eligible, so start from a table with nothing open.
     RefundOperation.where(status: %w[submitted reconciliation_needed rate_limited]).update_all(status: "processed")
@@ -193,6 +195,47 @@ class RefundReconciliationServiceTest < ActiveSupport::TestCase
     op.reload
     assert_equal "processed", op.status
     assert_equal "rfnd_found_1", op.gateway_refund_id
+  end
+
+  test "a rate-limited refund Razorpay has no record of is sent again with the same key, and settles" do
+    op = open_refund(status: "rate_limited", gateway_refund_id: nil, amount: "200.00")
+    sent = nil
+    retrying = gateway(fetch_all_payment_refunds: listing)
+    retrying.define_singleton_method(:refund_payment) do |**args|
+      sent = args
+      { "id" => "rfnd_resent_1", "status" => "processed", "amount" => 20_000 }
+    end
+
+    assert_equal :resubmitted, reconcile(op, with: retrying)
+
+    assert_equal op.idempotency_key, sent[:idempotency_key]
+    op.reload
+    assert_equal "processed", op.status
+    assert_equal "rfnd_resent_1", op.gateway_refund_id
+    assert_equal 200.0, @payment.reload.total_refunded_amount.to_f
+  end
+
+  test "a refund rate-limited again waits longer before the next try" do
+    op = open_refund(status: "rate_limited", gateway_refund_id: nil)
+    throttled = gateway(fetch_all_payment_refunds: listing)
+    throttled.define_singleton_method(:refund_payment) { |**| raise RazorpayGateway::RateLimitedError.new("slow down", http_code: 429) }
+
+    reconcile(op, with: throttled)
+    first_wait = op.reload.next_reconciliation_at - Time.current
+    reconcile(op.tap { |o| o.update_columns(next_reconciliation_at: nil) }, with: throttled)
+    second_wait = op.reload.next_reconciliation_at - Time.current
+
+    assert_equal "rate_limited", op.status
+    assert_operator first_wait, :>, 60
+    assert_operator second_wait, :>, first_wait
+  end
+
+  test "a refund left unresolved for 10 minutes tells the store team" do
+    op = open_refund(status: "reconciliation_needed", gateway_refund_id: nil, created_at: 11.minutes.ago)
+
+    assert_enqueued_with(job: NotificationJob, args: ["staff_refund_attention", "RefundOperation", op.id, {}]) do
+      reconcile(op, with: gateway(fetch_all_payment_refunds: listing))
+    end
   end
 
   test "a refund is also found when Razorpay returns the idempotency key at the top level" do

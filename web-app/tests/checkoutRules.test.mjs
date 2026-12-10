@@ -157,9 +157,11 @@ describe('Judging a price', () => {
     );
   });
 
-  it('refuses a total of nothing for items that cost something, unless a discount covers them', () => {
+  it('refuses a total below ₹1 for items that cost something, even when a discount covers them', () => {
     assert.deepEqual(judgeQuote(quote({ total: '0.00' }), summary, '1'), { accepted: false, reason: 'zero_total' });
-    assert.equal(judgeQuote(quote({ total: '0.00', discount: '500.00' }), summary, '1').accepted, true);
+    assert.deepEqual(judgeQuote(quote({ total: '0.00', discount: '500.00' }), summary, '1'), { accepted: false, reason: 'zero_total' });
+    assert.deepEqual(judgeQuote(quote({ total: '0.99', discount: '499.01' }), summary, '1'), { accepted: false, reason: 'zero_total' });
+    assert.equal(judgeQuote(quote({ total: '1.00', discount: '499.00' }), summary, '1').accepted, true);
     assert.equal(judgeQuote(quote({ subtotal: '0.00', total: '0.00' }), { subtotal: '0.00', total: '0.00' }, '1').accepted, true);
   });
 

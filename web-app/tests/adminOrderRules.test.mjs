@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { amountDueOnDelivery, paidInCash, refundOperationsOf, hasDiscrepancy } = await import('../src/lib/adminOrder.ts');
+const { amountDueOnDelivery, paidInCash, refundOperationsOf, hasDiscrepancy, canMarkFailed } = await import('../src/lib/adminOrder.ts');
 
 describe('admin order rules', () => {
   it('lists each refund once, from the order and from its payments', () => {
@@ -24,5 +24,13 @@ describe('admin order rules', () => {
     assert.equal(paidInCash({ payments: [{ provider: 'cash_on_delivery', status: 'completed' }] }), true);
     assert.equal(paidInCash({ payments: [{ provider: 'cash_on_delivery', status: 'pending' }] }), false);
     assert.equal(paidInCash({ payments: [{ provider: 'razorpay', status: 'completed' }] }), false);
+  });
+
+  it('offers Mark failed only on a refund Razorpay never confirmed', () => {
+    assert.equal(canMarkFailed({ status: 'reconciliation_needed' }), true);
+    assert.equal(canMarkFailed({ status: 'rate_limited' }), true);
+    assert.equal(canMarkFailed({ status: 'reconciliation_needed', gateway_refund_id: 'rfnd_1' }), false);
+    assert.equal(canMarkFailed({ status: 'submitted' }), false);
+    assert.equal(canMarkFailed({ status: 'processed' }), false);
   });
 });

@@ -145,7 +145,8 @@ class PaymentRefundAuditService
 
     order.with_lock do
       payment.with_lock do
-        existing = payment.refund_operations.find_by(gateway_refund_id: gateway_id)
+        existing = payment.refund_operations.find_by(gateway_refund_id: gateway_id) ||
+                   own_refund_awaiting_gateway_id(payment, notes["idempotency_key"])
         if existing.present?
           return sync_existing_external_refund!(existing, gateway_item)
         end
@@ -177,8 +178,17 @@ class PaymentRefundAuditService
   end
 
 
+  # The store's own refund whose answer from Razorpay was lost (a timeout or 5xx): it has no
+  # Razorpay id yet, and Razorpay lists it with the key RefundService put in its notes.
+  def self.own_refund_awaiting_gateway_id(payment, idempotency_key)
+    return nil if idempotency_key.blank?
+
+    payment.refund_operations.find_by(idempotency_key: idempotency_key.to_s, gateway_refund_id: nil)
+  end
+
   def self.sync_existing_external_refund!(existing, gateway_item)
     gateway_status = gateway_item["status"].to_s.downcase
+    existing.update!(gateway_refund_id: gateway_item["id"].to_s) if existing.gateway_refund_id.nil?
 
     if existing.processed?
       # Idempotent no-op
@@ -202,6 +212,8 @@ class PaymentRefundAuditService
         last_gateway_status: gateway_status,
         last_gateway_observed_at: Time.current
       )
+      # Razorpay has it, so it is no longer awaiting reconciliation or a resend.
+      existing.submit! if gateway_status.in?(%w[pending created queued]) && (existing.reconciliation_needed? || existing.rate_limited?)
     end
     existing
   end

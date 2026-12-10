@@ -9,6 +9,7 @@ class OrderReturn < ApplicationRecord
   belongs_to :received_by, class_name: "User", optional: true
 
   has_many :order_return_items, dependent: :destroy
+  has_many :refund_operations, dependent: :restrict_with_exception
 
   STATUSES = %w[requested approved rejected completed].freeze
   RETURN_WINDOW = 14.days

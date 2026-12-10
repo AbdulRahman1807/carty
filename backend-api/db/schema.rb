@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_100200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -449,6 +449,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100200) do
     t.string "invoice_number"
     t.datetime "invoiced_at"
     t.jsonb "invoice_seller"
+    t.integer "return_window_days"
     t.index ["coupon_id"], name: "index_orders_on_coupon_id"
     t.index ["guest_token_digest"], name: "index_orders_on_guest_token_digest"
     t.index ["order_number"], name: "index_orders_on_order_number", unique: true
@@ -637,10 +638,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100200) do
     t.text "manual_review_reason"
     t.string "refund_method", default: "razorpay", null: false
     t.string "external_reference"
+    t.bigint "order_return_id"
     t.index ["financial_discrepancy"], name: "index_refund_operations_on_discrepancy", where: "(financial_discrepancy = true)"
     t.index ["gateway_refund_id"], name: "index_refund_operations_on_gateway_refund_id"
     t.index ["gateway_refund_id"], name: "index_refund_operations_on_unique_gateway_refund_id", unique: true, where: "(gateway_refund_id IS NOT NULL)"
     t.index ["idempotency_key"], name: "index_refund_operations_on_idempotency_key", unique: true
+    t.index ["order_return_id"], name: "index_refund_operations_on_order_return_id"
     t.index ["payment_id"], name: "index_refund_operations_on_payment_id"
     t.index ["requested_by_id"], name: "index_refund_operations_on_requested_by_id"
     t.index ["requires_manual_review"], name: "index_refund_operations_on_manual_review", where: "(requires_manual_review = true)"
@@ -967,6 +970,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100200) do
   add_foreign_key "reconciliation_anomalies", "refund_operations", column: "existing_refund_operation_id", on_delete: :restrict
   add_foreign_key "reconciliation_anomaly_resolutions", "reconciliation_anomalies", on_delete: :restrict
   add_foreign_key "reconciliation_anomaly_resolutions", "users", column: "admin_user_id"
+  add_foreign_key "refund_operations", "order_returns"
   add_foreign_key "refund_operations", "payments"
   add_foreign_key "refund_operations", "users", column: "requested_by_id"
   add_foreign_key "review_reports", "reviews", on_delete: :cascade

@@ -2,6 +2,8 @@
 class RefundOperation < ApplicationRecord
   belongs_to :payment
   belongs_to :requested_by, class_name: "User", optional: true
+  # The return this refund is for, if any (its credit note then reverses the returned lines).
+  belongs_to :order_return, optional: true
   has_one :credit_note, dependent: :restrict_with_exception
   has_many :reconciliation_anomalies, foreign_key: :existing_refund_operation_id, dependent: :restrict_with_exception, inverse_of: :existing_refund_operation
 
@@ -93,10 +95,14 @@ class RefundOperation < ApplicationRecord
     submit!
   end
 
+  # Razorpay turned the request away unread (HTTP 429), so the refund never started.
+  # RefundReconciliationService sends it again with the same key once the wait is over; the wait
+  # doubles with each attempt, from 2 minutes up to about an hour.
   def mark_rate_limited!(error_message)
     return false unless may_rate_limit?
 
     self.last_error = sanitize_gateway_error(error_message)
+    self.next_reconciliation_at = (2.minutes * (2**[reconciliation_attempts_count, 5].min)).from_now
     rate_limit!
   end
 

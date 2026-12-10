@@ -133,8 +133,28 @@ class RefundReconciliationService
       return :gateway_error
     end
 
+    # A rate-limited refund never reached Razorpay, and Razorpay confirms it has nothing under
+    # its key: send it again with the same key (RefundOperation#mark_rate_limited! set the wait).
+    return resubmit!(refund_op, claim_token) if gateway_resp.nil? && refund_op.rate_limited?
+
     # Phase 3: State convergence under canonical locks
     converge_state!(refund_op, claim_token, captured_generation, gateway_resp, gateway_status)
+  end
+
+  def self.resubmit!(refund_op, claim_token)
+    released = RefundOperation.where(id: refund_op.id, claim_token: claim_token).update_all(claim_token: nil, claim_expires_at: nil)
+    return :lease_mismatch if released.zero?
+
+    RefundService.resubmit(refund_op.reload)
+    :resubmitted
+  end
+
+  # Tells the store team, once per refund, that a refund needs a person: Razorpay failed it, or
+  # it has been unresolved for 10 minutes. Sent after the surrounding transaction commits.
+  def self.alert_staff(refund_op)
+    return if NotificationDelivery.exists?(notification_type: "staff_refund_attention", record_type: "RefundOperation", record_id: refund_op.id)
+
+    Notifications.deliver_later("staff_refund_attention", refund_op)
   end
 
   # Phase 3 Convergence
@@ -193,6 +213,7 @@ class RefundReconciliationService
         next_reconciliation_at: 15.minutes.from_now
       )
       refund_op.require_reconciliation!
+      alert_staff(refund_op)
       :reconciliation_needed
     end
   end
@@ -221,6 +242,7 @@ class RefundReconciliationService
 
       err_msg = gateway_resp.dig("error", "description") || "Gateway marked refund failed"
       refund_op.mark_failed!(err_msg, gateway_resp)
+      alert_staff(refund_op)
       :failed
     when "pending", "created", "queued"
       refund_op.assign_attributes(

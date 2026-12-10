@@ -35,6 +35,15 @@ class StoreMailer < ApplicationMailer
     mail(to: to, subject: "[#{@store_name}] Duplicate payment on order #{@order.order_number}")
   end
 
+  # A refund that needs a person: Razorpay turned it down, or it has been unresolved for 10
+  # minutes (RefundReconciliationService, AutomaticRefund).
+  def refund_attention(refund_op, to:)
+    @refund_op = refund_op
+    prepare(refund_op.payment.order)
+    @failed = refund_op.failed?
+    mail(to: to, subject: "[#{@store_name}] Refund #{@failed ? 'failed' : 'needs checking'}: order #{@order.order_number}")
+  end
+
   def return_requested(order_return, to:)
     @order_return = order_return
     prepare(order_return.order)

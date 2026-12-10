@@ -91,7 +91,8 @@ export default function StatusManager({ order, onUpdateStatus, onChanged, isLoad
             </h3>
             {awaitingPaymentReview && !isOwner && (
                 <p className="text-xs text-amber-700 mb-3">
-                    Only the store owner can resolve a payment review. You can still cancel the order, which refunds the customer.
+                    Only the store owner can resolve a payment review.
+                    {nextStatuses.includes("cancelled") && " You can still cancel the order, which refunds the customer."}
                 </p>
             )}
             {nextStatuses.length === 0 && !order?.can_return_to_origin ? (

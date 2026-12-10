@@ -195,6 +195,21 @@ class OrderNotificationsTest < ActiveSupport::TestCase
     assert_includes body_of(sent_mail("Duplicate payment")), "Refund this extra payment"
   end
 
+  def stuck_refund(status)
+    @order.payments.first.refund_operations.create!(amount: 300, currency: "INR", status: status, last_error: "Insufficient balance",
+                                                    idempotency_key: "notify_#{SecureRandom.hex(6)}")
+  end
+
+  test "a failed or unconfirmed refund tells staff what happened and what to do" do
+    failed = body_of(StoreMailer.refund_attention(stuck_refund("failed"), to: ["a@b.example"]))
+    assert_includes failed, "Razorpay didn't refund ₹300.00"
+    assert_includes failed, "Insufficient balance"
+
+    unconfirmed = StoreMailer.refund_attention(stuck_refund("reconciliation_needed"), to: ["a@b.example"])
+    assert_includes unconfirmed.subject, "Refund needs checking"
+    assert_includes body_of(unconfirmed), "mark the refund failed"
+  end
+
   # ---------------------------------------------------------------- delivery mechanics
 
   test "nothing is enqueued for a change that is rolled back" do
@@ -253,6 +268,8 @@ class OrderNotificationsTest < ActiveSupport::TestCase
       CustomerMailer.payment_failed(@order, @order.payments.first),
       StoreMailer.new_order(@order, to: ["orders@acme.example"]), StoreMailer.payment_review(@order, reason: "payment_mismatch", to: ["a@b.example"]),
       StoreMailer.duplicate_payment(@order.payments.first, to: ["a@b.example"]), StoreMailer.return_requested(order_return, to: ["a@b.example"]),
+      StoreMailer.refund_attention(stuck_refund("failed"), to: ["a@b.example"]),
+      StoreMailer.refund_attention(stuck_refund("reconciliation_needed"), to: ["a@b.example"]),
     ]
     mails.each do |mail|
       body = body_of(mail)

@@ -1071,4 +1071,19 @@ class OrderTest < ActiveSupport::TestCase
       )
     end
   end
+
+  test "the return window promised when the order was placed holds when the store changes its setting" do
+    @org.update!(business_settings: (@org.business_settings || {}).merge("return_window_days" => 7))
+    order = Order.create!(user: @user, organization: @org, shipping_address: "{}")
+    order.update_columns(status: "delivered", delivered_at: 5.days.ago)
+
+    @org.update!(business_settings: @org.business_settings.merge("return_window_days" => 3))
+    order = Order.find(order.id)
+    assert order.can_return?, "lowering the store's window doesn't take back the 7 days promised"
+    assert_equal (order.delivered_at + 7.days).to_i, order.return_deadline.to_i
+
+    @org.update!(business_settings: @org.business_settings.merge("return_window_days" => 30))
+    order.update_columns(delivered_at: 10.days.ago)
+    assert_not Order.find(order.id).can_return?, "raising it doesn't reopen returns on an older order"
+  end
 end

@@ -37,6 +37,24 @@ class OrderCancellationService
         )
       end
 
+      # A payment review can be raised on any order (a refund discrepancy on a delivered one).
+      # Goods that left the warehouse are never cancelled or put back in stock; the owner
+      # resolves the review instead. Only the store team cancels an order under review.
+      if order.payment_requires_review?
+        if order.shipped_at.present?
+          raise CancellationError.new(
+            "This order had already shipped when it was flagged for review, so it can't be cancelled. Resolve the review instead.",
+            :unprocessable_entity
+          )
+        end
+        unless actor == :system || (actor.store_team? && actor.org_id == order.org_id)
+          raise CancellationError.new(
+            "The store is checking this order's payment. Contact the store to cancel it.",
+            :unprocessable_entity
+          )
+        end
+      end
+
       unless order.may_cancel?
         raise CancellationError.new(
           "Order in status '#{order.status}' cannot be cancelled",
