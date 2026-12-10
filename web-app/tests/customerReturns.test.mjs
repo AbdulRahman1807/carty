@@ -10,6 +10,7 @@ const { ReturnsAPI, RETURN_REASONS, RETURN_STATUS_LABELS } = await import('../sr
 
 const read = (file) => fs.readFileSync(path.resolve(file), 'utf-8');
 const { profileSource } = await import('./support/profileSources.mjs');
+const { orderDetailsSource } = await import('./support/orderDetailsSources.mjs');
 
 describe('RETURNS-01 — return API calls', () => {
   const original = { post: apiService.post, patch: apiService.patch };
@@ -61,7 +62,7 @@ describe('RETURNS-02 — where returns appear', () => {
   });
 
   it('the admin order view handles returns, and its status buttons leave returns alone', () => {
-    const details = read('src/components/orders/OrderDetailsModal.tsx');
+    const details = orderDetailsSource();
     assert.match(details, /<OrderReturnsPanel returns=\{order\?\.order_returns \?\? \[\]\}/);
     // The buttons offer only the server's next statuses (Order#team_next_statuses), which never include returns.
     assert.match(details, /order\?\.next_statuses/);

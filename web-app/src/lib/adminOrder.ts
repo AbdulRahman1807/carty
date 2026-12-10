@@ -1,0 +1,31 @@
+import type { Order, RefundOperation } from '../api/order';
+import { toPaise, type Money } from './money';
+
+// The admin order view's rules (components/orders/OrderDetailsModal).
+
+/** What the courier still has to collect for a cash-on-delivery order, or null when nothing. */
+export function amountDueOnDelivery(order: Order | null | undefined): Money | null {
+  return toPaise(order?.amount_due_on_delivery) > 0 ? order?.amount_due_on_delivery ?? null : null;
+}
+
+/** Collected in cash, so returns are refunded by the team itself (not through Razorpay). */
+export function paidInCash(order: Order | null | undefined): boolean {
+  return Boolean(order?.payments?.some((p) => p.provider === "cash_on_delivery" && p.status !== "pending"));
+}
+
+/** The order's refunds, from the order and from each payment, each once. */
+export function refundOperationsOf(order: Order | null | undefined): RefundOperation[] {
+  return [
+    ...(order?.refund_operations || []),
+    ...(order?.payments?.flatMap((p) => p.refund_operations || []) || []),
+  ].filter((op, idx, arr) => arr.findIndex((x) => x.id === op.id) === idx);
+}
+
+/** A payment review, or a payment or refund flagged for a discrepancy or manual review. */
+export function hasDiscrepancy(order: Order | null | undefined, refundOperations: RefundOperation[]): boolean {
+  return Boolean(
+    order?.status === "payment_requires_review" ||
+    order?.payments?.some((p) => p.financial_discrepancy || p.requires_manual_review) ||
+    refundOperations.some((r) => r.financial_discrepancy || r.requires_manual_review)
+  );
+}
