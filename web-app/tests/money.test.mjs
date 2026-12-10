@@ -94,7 +94,7 @@ describe('MONEY-03 — where money is calculated', () => {
   });
 
   it('the guest cart stores exact decimal strings and computes line totals in paise', () => {
-    const guest = read('src/services/guestCart.ts');
+    const guest = ['src/services/guestCart.ts', 'src/services/guestCartStorage.ts', 'src/services/guestCartMerge.ts'].map(read).join('\n');
     assert.match(guest, /return paiseToDecimal\(lineTotalPaise\(price, quantity\)\);/);
     assert.doesNotMatch(guest, /toFixed\(2\)/);
   });
