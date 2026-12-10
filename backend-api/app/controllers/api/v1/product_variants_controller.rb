@@ -20,7 +20,7 @@ module Api
       end
 
       def create
-        variant = @product.variants.new(variant_params)
+        variant = @product.variants.new(params.expect(variant: [:name, :sku, :price, :mrp, :stock]))
 
         if variant.save
           render_success(variant, "common.created", nil, :created)
@@ -38,8 +38,12 @@ module Api
       end
 
       def destroy
-        @variant.destroy
-        render_success(nil, "common.deleted")
+        # An ordered variant is kept (order_items: restrict_with_error), so say so instead of "deleted".
+        if @variant.destroy
+          render_success(nil, "common.deleted")
+        else
+          render_error("common.operation_failed", @variant.errors.full_messages, :unprocessable_entity)
+        end
       end
 
       private
@@ -55,6 +59,7 @@ module Api
         @variant = @product.variants.find(params.expect(:id))
       end
 
+      # The SKU is set when the variant is added and is not changed here.
       def variant_params
         params.expect(variant: [:name, :price, :mrp, :stock])
       end

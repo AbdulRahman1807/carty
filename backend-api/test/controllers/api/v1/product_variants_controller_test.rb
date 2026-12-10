@@ -96,11 +96,30 @@ class Api::V1::ProductVariantsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "customers can't add a variant" do
-    post api_v1_product_variants_url(@product), params: { variant: { name: "Large", price: 1, stock: 1 } },
+    post api_v1_product_variants_url(@product), params: { variant: { name: "Large", sku: "TEE-L", price: 1, stock: 1 } },
                                                 headers: auth_headers_for(users(:customer)), as: :json
 
     assert_response :forbidden
     assert_equal ["TEE-M"], @product.variants.reload.pluck(:sku)
+  end
+
+  test "staff add a variant with its SKU" do
+    post api_v1_product_variants_url(@product), params: { variant: { name: "Large", sku: "TEE-L", price: 31, stock: 5 } },
+                                                headers: auth_headers_for(users(:staff)), as: :json
+
+    assert_response :created
+    variant = @product.variants.reload.find_by!(sku: "TEE-L")
+    assert_equal ["Large", BigDecimal("31"), 5], [variant.name, variant.price, variant.stock]
+  end
+
+  test "a variant with a SKU already in use is refused" do
+    assert_no_difference "ProductVariant.count" do
+      post api_v1_product_variants_url(@product), params: { variant: { name: "Large", sku: "TEE-M", price: 31, stock: 5 } },
+                                                  headers: auth_headers_for(users(:staff)), as: :json
+    end
+
+    assert_response :unprocessable_entity
+    assert_includes response.parsed_body["error"], "Sku has already been taken"
   end
 
   test "customers can't change a variant's price or stock" do
@@ -134,6 +153,8 @@ class Api::V1::ProductVariantsControllerTest < ActionDispatch::IntegrationTest
 
     delete variant_url, headers: auth_headers_for(users(:admin)), as: :json
 
+    assert_response :unprocessable_entity
+    assert_match(/order items/i, response.parsed_body["error"].join)
     assert ProductVariant.exists?(@variant.id)
     assert_equal @variant.id, item.reload.product_variant_id
   end
