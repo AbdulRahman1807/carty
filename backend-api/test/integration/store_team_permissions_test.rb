@@ -5,6 +5,7 @@ require "test_helper"
 # refunds issued by hand and payment reviews are the owner's.
 class StoreTeamPermissionsTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
+  include TestImages
 
   setup do
     @org = organizations(:default)
@@ -38,6 +39,7 @@ class StoreTeamPermissionsTest < ActionDispatch::IntegrationTest
     [:get, "/api/v1/admin/team_members"],
     [:post, "/api/v1/admin/team_members", { team_member: { email_address: "friend@example.com", role: "owner" } }],
     [:get, "/api/v1/admin/activity_events"],
+    [:delete, "/api/v1/admin/storefront/logo"],
     [:get, "/api/v1/health?diagnostics=true"],
   ].freeze
 
@@ -56,6 +58,76 @@ class StoreTeamPermissionsTest < ActionDispatch::IntegrationTest
     OWNER_ONLY.select { |verb, _| verb == :get }.each do |_verb, path|
       get path, headers: auth_headers_for(@owner), as: :json
       assert_response :success, "owner must reach GET #{path}"
+    end
+  end
+
+  # ------------------------------------------------------------------ store-team-only endpoints
+
+  # Requests staff may make, each with fresh records so one row's delete doesn't affect another:
+  # [verb, path, params, a check that the request changed nothing].
+  def store_team_requests
+    category = Category.create!(name: "Hats #{SecureRandom.hex(3)}", organization: @org)
+    product = Product.create!(name: "Cap #{SecureRandom.hex(3)}", organization: @org, category: categories(:clothing), status: "active",
+                              variants_attributes: [{ name: "One size", sku: "CAP-#{SecureRandom.hex(4)}", price: 10, stock: 1 }])
+    to_approve = requested_return
+    to_reject = requested_return
+    collection = Collection.create!(name: "Picks #{SecureRandom.hex(3)}", organization: @org)
+    banners = Array.new(2) { banner }
+    announcement = Announcement.create!(organization: @org, message: "Sale")
+    new_name = "New #{SecureRandom.hex(3)}"
+
+    [
+      [:post, "/api/v1/categories", { category: { name: new_name } }, -> { assert_not Category.exists?(name: new_name) }],
+      [:delete, "/api/v1/categories/#{category.id}", nil, -> { assert Category.exists?(category.id) }],
+      [:delete, "/api/v1/products/#{product.id}", nil, -> { assert Product.exists?(product.id) }],
+      [:patch, "/api/v1/order_returns/#{to_approve.id}/approve", nil, -> { assert_equal "requested", to_approve.reload.status }],
+      [:patch, "/api/v1/order_returns/#{to_reject.id}/reject", { reason: "Worn" }, -> { assert_equal "requested", to_reject.reload.status }],
+      [:get, "/api/v1/admin/collections/#{collection.id}"],
+      [:post, "/api/v1/admin/collections", { collection: { name: new_name } }, -> { assert_not Collection.exists?(name: new_name) }],
+      [:patch, "/api/v1/admin/collections/#{collection.id}", { collection: { name: new_name } }, -> { assert_not_equal new_name, collection.reload.name }],
+      [:patch, "/api/v1/admin/banners/#{banners[0].id}", { banner: { title: new_name } }, -> { assert_not_equal new_name, banners[0].reload.title }],
+      [:put, "/api/v1/admin/banners/reorder", { ids: banners.map(&:id).reverse }, -> { assert_equal([0, 1], banners.map { |b| b.reload.position }) }],
+      [:delete, "/api/v1/admin/banners/#{banners[1].id}", nil, -> { assert Banner.exists?(banners[1].id) }],
+      [:get, "/api/v1/admin/announcements"],
+      [:patch, "/api/v1/admin/announcements/#{announcement.id}", { announcement: { message: new_name } }, -> { assert_equal "Sale", announcement.reload.message }],
+      [:delete, "/api/v1/admin/announcements/#{announcement.id}", nil, -> { assert Announcement.exists?(announcement.id) }],
+      [:get, "/api/v1/admin/homepage"],
+      [:get, "/api/v1/admin/store_pages"],
+    ]
+  end
+
+  def requested_return
+    order = paid_order(status: "delivered")
+    order.update_columns(delivered_at: 1.day.ago)
+    OrderReturnService.request_return!(order: order, user: @customer, reason: "Too small")
+  end
+
+  def banner
+    banner = Banner.new(organization: @org, title: "Banner", position: Banner.where(org_id: @org.id).count)
+    banner.image.attach(io: StringIO.new(generated_image_bytes(1800, 700)), filename: "banner.jpg", content_type: "image/jpeg")
+    banner.tap(&:save!)
+  end
+
+  test "customers are refused every store-team endpoint, even for their own return, and nothing changes" do
+    store_team_requests.each do |verb, path, params, unchanged|
+      send(verb, path, params: params, headers: auth_headers_for(@customer), as: :json)
+      assert_response :forbidden, "a customer must not reach #{verb.upcase} #{path}"
+      unchanged&.call
+    end
+  end
+
+  test "nobody signed in reaches a store-team endpoint" do
+    store_team_requests.each do |verb, path, params, unchanged|
+      send(verb, path, params: params, as: :json)
+      assert_response :unauthorized, "#{verb.upcase} #{path} must need a sign-in"
+      unchanged&.call
+    end
+  end
+
+  test "staff reach every store-team endpoint with the same requests" do
+    store_team_requests.each do |verb, path, params, _unchanged|
+      send(verb, path, params: params, headers: auth_headers_for(@staff), as: :json)
+      assert_includes 200..299, response.status, "staff must reach #{verb.upcase} #{path}: #{response.body.first(200)}"
     end
   end
 
