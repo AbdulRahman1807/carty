@@ -44,7 +44,7 @@
   "devDependencies": {
     "@babel/core": "^7.25.2",
     "@types/react": "~19.1.10",
-    "expo": "~54.0.33",
+    "expo": "~58.1.2",
     "typescript": "~5.9.2"
   }
 }
