@@ -265,6 +265,30 @@ class RefundServiceTest < ActiveSupport::TestCase
     end
   end
 
+  test "retrying an intent the gateway is still processing is refused as in-flight, without a second gateway call" do
+    payment = create_payment(amount: 1000.0)
+    intent_key = "intent_inflight_#{SecureRandom.hex(6)}"
+    gateway_calls = 0
+
+    mock_gw = Object.new
+    mock_gw.define_singleton_method(:refund_payment) do |*|
+      gateway_calls += 1
+      OpenStruct.new(id: "rfnd_inflight", amount: 30000, status: "pending",
+                     to_h: { "id" => "rfnd_inflight", "amount" => 30000, "status" => "pending" })
+    end
+
+    RazorpayGateway.stub(:for_store, mock_gw) do
+      RefundService.process_refund(payment: payment, amount: 300.0, actor: @admin, idempotency_key: intent_key)
+      res = RefundService.process_refund(payment: payment, amount: 300.0, actor: @admin, idempotency_key: intent_key)
+
+      assert_not res[:success]
+      assert_equal :conflict, res[:status_code]
+      assert_includes res[:error], "currently in-flight"
+    end
+    assert_equal 1, gateway_calls
+    assert_equal 300.0, payment.reload.total_reserved_refund_amount.to_f
+  end
+
   test "gateway 200 with malformed JSON raises MalformedResponseError and marks reconciliation_needed" do
     gw = RazorpayGateway.new(
       key_id: "rzp_live_fake",
