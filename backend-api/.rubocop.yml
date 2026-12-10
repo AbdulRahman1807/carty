@@ -1,5 +1,6 @@
 # Omakase Ruby styling for Rails
 inherit_gem: { rubocop-rails-omakase: rubocop.yml }
+inherit_from: .rubocop_todo.yml
 
 # Overwrite or add rules to create your own house style
 # https://docs.rubocop.org/rubocop/cops.html
@@ -42,14 +43,20 @@ Lint:
 
 #################### Metrics ###############################
 
-# Metrics/CyclomaticComplexity:
-#   Enabled: true
-#   Max: 10
+# Files that already had methods over these limits are listed in .rubocop_todo.yml and skipped;
+# take a file off that list once its methods fit. Every other file is held to the limits.
+Metrics/CyclomaticComplexity:
+  Enabled: true
+  Max: 10
 
-# Metrics/MethodLength:
-#   Enabled: true
-#   CountComments: false
-#   Max: 20
+Metrics/MethodLength:
+  Enabled: true
+  CountComments: false
+  Max: 20
+
+Metrics/AbcSize:
+  Enabled: true
+  Max: 30
 
 Metrics/ModuleLength:
   Enabled: true

@@ -22,6 +22,9 @@ export default tseslint.config(
       // A leading underscore marks a value that is deliberately unused (a destructured field
       // being dropped, an unused callback argument).
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true }],
+      // Flags the components that have grown too big to follow (a warning: it doesn't fail lint).
+      // Split them the way Checkout and Profile are: rules in lib/, state in hooks, parts as components.
+      'max-lines-per-function': ['warn', { max: 300, skipBlankLines: true, skipComments: true }],
       // Route modules export loader, meta and the like next to their component (React Router).
       'react-refresh/only-export-components': [
         'warn',
