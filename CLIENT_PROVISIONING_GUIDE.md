@@ -26,20 +26,15 @@ cd client-store-app
 Create the deployment's `.env` configuration file. Generate fresh, independent cryptographic secrets for this instance:
 
 ```bash
-# Generate secrets (64-hex chars / 32-byte keys for Rails Active Record Encryption & JWT)
+# Generate secrets (64-hex chars / 32-byte keys)
 SECRET_KEY_BASE=$(openssl rand -hex 64)
 JWT_SECRET_KEY=$(openssl rand -hex 32)
-ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=$(openssl rand -hex 32)
-ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=$(openssl rand -hex 32)
-ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=$(openssl rand -hex 32)
 BACKUP_ENCRYPTION_KEY=$(openssl rand -hex 32)
 ```
 
-> **Critical Security & Key Preservation Requirement:**
-> - `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`, `ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY`, and `ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT` are required in production to encrypt merchant payment gateway secrets (`merchant_payment_configs`).
-> - The production server enforces strict startup validation: if any of these three variables are missing, the Rails backend will immediately halt with a `KeyError`.
-> - **Never lose or overwrite these keys:** If these keys are lost, any encrypted database credentials become permanently unrecoverable, even if database backups are intact. Store these keys securely in your team's password manager or secrets vault alongside the client's database credentials.
-> - **Instance Isolation:** Always generate unique keys for each client deployment; never share encryption keys across multiple client stores.
+> **Key preservation:**
+> - **Never lose or overwrite `BACKUP_ENCRYPTION_KEY`:** without it, encrypted backups can't be restored. Store it in your team's password manager or secrets vault alongside the client's database credentials.
+> - **Instance Isolation:** Always generate unique keys for each client deployment; never share keys across multiple client stores.
 
 Populate the `.env` file:
 ```env
@@ -54,9 +49,6 @@ ALLOWED_ORIGINS="https://store.clientdomain.com,https://www.clientdomain.com"
 # Secrets
 SECRET_KEY_BASE=<generated-secret-key-base>
 JWT_SECRET_KEY=<generated-jwt-secret-key>
-ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=<generated-primary-key>
-ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=<generated-deterministic-key>
-ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=<generated-salt>
 BACKUP_ENCRYPTION_KEY=<generated-backup-key>
 # Product search server (Typesense, runs in the stack). Any long random string: openssl rand -hex 32
 TYPESENSE_API_KEY=<generated-typesense-key>
@@ -304,9 +296,8 @@ Schedule daily encrypted backups via cron:
     - `BACKUP_OFFSITE_REQUIRED=true`: Strictly enforces fail-closed behavior if offsite replication fails.
 - **Cryptographic Key Independence:**
   - **NEVER store encryption keys in backup archives or upload them to offsite backup destinations.**
-  - The `BACKUP_ENCRYPTION_KEY` (and `ACTIVE_RECORD_ENCRYPTION_*` keys) must be vaulted independently in a secure credential manager (e.g. 1Password, Bitwarden Secrets Manager, AWS Secrets Manager, or HashiCorp Vault).
+  - The `BACKUP_ENCRYPTION_KEY` must be vaulted independently in a secure credential manager (e.g. 1Password, Bitwarden Secrets Manager, AWS Secrets Manager, or HashiCorp Vault).
   - Without the exact matching `BACKUP_ENCRYPTION_KEY`, encrypted archives cannot be decrypted.
-  - Without the matching `ACTIVE_RECORD_ENCRYPTION_*` keys, restored database records containing encrypted payment configuration cannot be decrypted.
 
 ### Disaster Recovery: Full Host Loss Restore Procedure (Safe by Default)
 
@@ -321,7 +312,7 @@ The restore script is **fail-safe by default**:
 
 In the event of total server loss:
 1. **Provision Fresh Host:** Set up a clean server with Docker and clone the Carty repository.
-2. **Retrieve Vaulted Secrets:** Pull the original `.env` file containing `BACKUP_ENCRYPTION_KEY`, `ACTIVE_RECORD_ENCRYPTION_*`, and `DATABASE_PASSWORD` from your secure secrets vault.
+2. **Retrieve Vaulted Secrets:** Pull the original `.env` file containing `BACKUP_ENCRYPTION_KEY` and `DATABASE_PASSWORD` from your secure secrets vault.
 3. **Start PostgreSQL Container:**
    ```bash
    docker compose -f docker-compose.prod.yml up -d db
