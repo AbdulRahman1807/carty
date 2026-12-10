@@ -11,6 +11,7 @@ const read = (file) => fs.readFileSync(path.resolve(file), 'utf-8');
 const { checkoutFiles, checkoutSource } = await import('./support/checkoutSources.mjs');
 const { profileFiles } = await import('./support/profileSources.mjs');
 const { orderConfirmationFiles } = await import('./support/orderConfirmationSources.mjs');
+const { cartFiles, cartSource } = await import('./support/cartSources.mjs');
 
 describe('MONEY-01 — reading and adding amounts exactly', () => {
   it('reads API decimal strings and plain numbers into whole paise', () => {
@@ -76,7 +77,7 @@ describe('MONEY-03 — where money is calculated', () => {
     assert.match(context, /cartService\.summary\(lines\)/, 'a guest cart is priced by the server');
     assert.doesNotMatch(context, /sumPaise|subtotalPaise/);
 
-    const cart = read('src/pages/Cart.tsx');
+    const cart = cartSource();
     assert.match(cart, /formatMoney\(summary\.total\)/);
     assert.match(cart, /formatMoney\(summary\.free_shipping_remaining\)/);
     assert.doesNotMatch(cart, /toLocaleString|toFixed|Free shipping at ₹1,000|policies|flatRate/);
@@ -106,6 +107,7 @@ describe('MONEY-03 — where money is calculated', () => {
       ...checkoutFiles(),
       ...profileFiles(),
       ...orderConfirmationFiles(),
+      ...cartFiles(),
     ];
     for (const file of files) {
       assert.doesNotMatch(read(file), /₹\{|toFixed\(2\)|\$\$\{/, file);
