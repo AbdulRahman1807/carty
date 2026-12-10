@@ -95,20 +95,26 @@ class Api::V1::ProductVariantsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [BigDecimal("29.99"), nil, 50], [@variant.price, @variant.mrp, @variant.stock]
   end
 
-  test "customers can't add, change or delete a variant" do
-    customer = auth_headers_for(users(:customer))
+  test "customers can't add a variant" do
+    post api_v1_product_variants_url(@product), params: { variant: { name: "Large", price: 1, stock: 1 } },
+                                                headers: auth_headers_for(users(:customer)), as: :json
 
-    post api_v1_product_variants_url(@product), params: { variant: { name: "Large", price: 1, stock: 1 } }, headers: customer, as: :json
     assert_response :forbidden
-
-    update_variant({ price: "0.01", stock: 0 }, user: users(:customer))
-    assert_response :forbidden
-
-    delete variant_url, headers: customer, as: :json
-    assert_response :forbidden
-
     assert_equal ["TEE-M"], @product.variants.reload.pluck(:sku)
+  end
+
+  test "customers can't change a variant's price or stock" do
+    update_variant({ price: "0.01", stock: 0 }, user: users(:customer))
+
+    assert_response :forbidden
     assert_equal [BigDecimal("29.99"), 50], [@variant.reload.price, @variant.stock]
+  end
+
+  test "customers can't delete a variant" do
+    delete variant_url, headers: auth_headers_for(users(:customer)), as: :json
+
+    assert_response :forbidden
+    assert ProductVariant.exists?(@variant.id)
   end
 
   test "the owner deletes a variant nobody has ordered, and it leaves the carts it was in" do
