@@ -30,80 +30,38 @@ class RefundService
       }
     end
 
+    refund_op, refusal = reserve_refund(payment: payment, order: order, amount: amount, reason: reason, actor: actor,
+                                        idempotency_key: idempotency_key, log_activity: log_activity)
+    return refusal if refusal
+
+    refund_resp, failure = dispatch_refund(refund_op: refund_op, payment: payment, order: order, reason: reason)
+    return failure if failure
+
+    record_gateway_outcome(refund_op: refund_op, refund_resp: refund_resp, payment: payment, order: order, actor: actor, reason: reason)
+  end
+
+  # PHASE 1: Durable local intent & reservation under strict global lock order (Order first, then Payment).
+  # Returns [refund_op, nil] to go on to the gateway, or [nil, result] when the refund stops here.
+  def self.reserve_refund(payment:, order:, amount:, reason:, actor:, idempotency_key:, log_activity:)
     refund_op = nil
 
-    # PHASE 1: Durable local intent & reservation under strict global lock order (Order first, then Payment)
     order.with_lock do
       payment.with_lock do
         # 1. Idempotency check with existing key
         existing_op = payment.refund_operations.find_by(idempotency_key: idempotency_key)
         if existing_op.present?
-          if amount.present?
-            req_amount = BigDecimal(amount.to_s).round(2, BigDecimal::ROUND_HALF_UP)
-            if existing_op.amount != req_amount
-              return {
-                success: false,
-                error: "Idempotency key '#{idempotency_key}' was already registered with amount ₹#{existing_op.amount}; cannot alter amount to ₹#{req_amount} on retry.",
-                status_code: :unprocessable_entity,
-              }
-            end
-          end
-
-          if existing_op.processed?
-            return {
-              success: true,
-              refund_operation: existing_op,
-              payment: payment,
-              order: order,
-              is_reused: true,
-              status_code: :ok,
-            }
-          elsif existing_op.rate_limited?
-            # Controlled retry of previously rate-limited intent reusing the original intent record
-            refund_op = existing_op
-            refund_op.mark_submitted!
-          elsif existing_op.submitted?
-            return {
-              success: false,
-              error: "Refund intent #{idempotency_key} is currently in-flight. Do not submit duplicate refund.",
-              status_code: :conflict,
-            }
-          elsif existing_op.reconciliation_needed?
-            return {
-              success: false,
-              error: "Refund intent #{idempotency_key} is currently pending gateway reconciliation. Do not submit duplicate refund.",
-              status_code: :conflict,
-            }
-          elsif existing_op.failed?
-            return {
-              success: false,
-              error: "Refund intent #{idempotency_key} previously failed: #{existing_op.last_error}. Please use a new intent.",
-              status_code: :unprocessable_entity,
-            }
-          end
+          refund_op, result = resume_existing_intent(existing_op, payment: payment, order: order, amount: amount,
+                                                     idempotency_key: idempotency_key)
+          return [nil, result] if result
         end
 
         if refund_op.blank?
-          # Hard Refund Blocking Guard:
-          if payment.financial_discrepancy? || payment.refund_operations.exists?(financial_discrepancy: true)
-            return {
-              success: false,
-              error: "Payment has an active financial discrepancy (over-refund or allocation conflict). Automatic refunds are blocked pending manual administrative resolution.",
-              status_code: :unprocessable_entity,
-            }
-          end
-
-          unless payment.completed? || payment.status == "partially_refunded" || payment.status == "refunded"
-            return {
-              success: false,
-              error: "Only completed payments can be refunded (current status: #{payment.status})",
-              status_code: :unprocessable_entity,
-            }
-          end
+          refusal = refund_refusal(payment)
+          return [nil, refusal] if refusal
 
           amount = BigDecimal(amount.to_s).round(2, BigDecimal::ROUND_HALF_UP)
           if amount <= 0
-            return { success: false, error: "Refund amount must be greater than zero", status_code: :unprocessable_entity }
+            return [nil, { success: false, error: "Refund amount must be greater than zero", status_code: :unprocessable_entity }]
           end
 
           already_refunded = payment.total_refunded_amount
@@ -111,11 +69,11 @@ class RefundService
           available_balance = [payment.amount - (already_refunded + already_reserved), BigDecimal("0.0")].max
 
           if amount > available_balance
-            return {
+            return [nil, {
               success: false,
               error: "Refund amount (₹#{amount}) exceeds remaining refundable balance (₹#{available_balance})",
               status_code: :unprocessable_entity,
-            }
+            },]
           end
 
           refund_op = payment.refund_operations.create!(
@@ -127,28 +85,105 @@ class RefundService
             reason: reason
           )
 
-          if log_activity
-            ActivityEvent.record!(
-              action: "payment.refunded",
-              actor: actor,
-              subject: payment,
-              store: order.organization,
-              metadata: {
-                amount: ActivityEvent.money(refund_op.amount),
-                currency: refund_op.currency,
-                reason: reason.presence,
-                order_number: order.order_number,
-                refund_operation_id: refund_op.id,
-              }.compact
-            )
-          end
+          log_refund_activity(refund_op, payment: payment, order: order, actor: actor, reason: reason) if log_activity
         end
       end
     end
 
-    # PHASE 2: Remote Gateway HTTP Dispatch OUTSIDE database row locks
+    [refund_op, nil]
+  end
+
+  # A retry with a key already used. Returns [refund_op, nil] to send a rate-limited intent again,
+  # [nil, result] to answer from the earlier intent, or [nil, nil] for any other state, which goes
+  # on to reserve a new intent.
+  def self.resume_existing_intent(existing_op, payment:, order:, amount:, idempotency_key:)
+    if amount.present?
+      req_amount = BigDecimal(amount.to_s).round(2, BigDecimal::ROUND_HALF_UP)
+      if existing_op.amount != req_amount
+        return [nil, {
+          success: false,
+          error: "Idempotency key '#{idempotency_key}' was already registered with amount ₹#{existing_op.amount}; cannot alter amount to ₹#{req_amount} on retry.",
+          status_code: :unprocessable_entity,
+        },]
+      end
+    end
+
+    if existing_op.processed?
+      [nil, {
+        success: true,
+        refund_operation: existing_op,
+        payment: payment,
+        order: order,
+        is_reused: true,
+        status_code: :ok,
+      },]
+    elsif existing_op.rate_limited?
+      # Controlled retry of previously rate-limited intent reusing the original intent record
+      existing_op.mark_submitted!
+      [existing_op, nil]
+    elsif existing_op.submitted?
+      [nil, {
+        success: false,
+        error: "Refund intent #{idempotency_key} is currently in-flight. Do not submit duplicate refund.",
+        status_code: :conflict,
+      },]
+    elsif existing_op.reconciliation_needed?
+      [nil, {
+        success: false,
+        error: "Refund intent #{idempotency_key} is currently pending gateway reconciliation. Do not submit duplicate refund.",
+        status_code: :conflict,
+      },]
+    elsif existing_op.failed?
+      [nil, {
+        success: false,
+        error: "Refund intent #{idempotency_key} previously failed: #{existing_op.last_error}. Please use a new intent.",
+        status_code: :unprocessable_entity,
+      },]
+    else
+      [nil, nil]
+    end
+  end
+
+  # Why the payment can't take a new refund, or nil when it can.
+  def self.refund_refusal(payment)
+    # Hard Refund Blocking Guard:
+    if payment.financial_discrepancy? || payment.refund_operations.exists?(financial_discrepancy: true)
+      return {
+        success: false,
+        error: "Payment has an active financial discrepancy (over-refund or allocation conflict). Automatic refunds are blocked pending manual administrative resolution.",
+        status_code: :unprocessable_entity,
+      }
+    end
+
+    unless payment.completed? || payment.status == "partially_refunded" || payment.status == "refunded"
+      {
+        success: false,
+        error: "Only completed payments can be refunded (current status: #{payment.status})",
+        status_code: :unprocessable_entity,
+      }
+    end
+  end
+
+  def self.log_refund_activity(refund_op, payment:, order:, actor:, reason:)
+    ActivityEvent.record!(
+      action: "payment.refunded",
+      actor: actor,
+      subject: payment,
+      store: order.organization,
+      metadata: {
+        amount: ActivityEvent.money(refund_op.amount),
+        currency: refund_op.currency,
+        reason: reason.presence,
+        order_number: order.order_number,
+        refund_operation_id: refund_op.id,
+      }.compact
+    )
+  end
+
+  # PHASE 2: Remote Gateway HTTP Dispatch OUTSIDE database row locks.
+  # Returns [gateway_response, nil], or [nil, result] when the gateway refused or gave no clear answer.
+  def self.dispatch_refund(refund_op:, payment:, order:, reason:)
     amount_paise = Inr.to_paise(refund_op.amount)
-    refund_resp = nil
 
     begin
       gateway = RazorpayGateway.for_store(order.organization)
@@ -165,26 +200,27 @@ class RefundService
         notes: refund_notes,
         idempotency_key: refund_op.idempotency_key
       )
+      [refund_resp, nil]
     rescue RazorpayGateway::RateLimitedError => e
       # HTTP 429: Transient rate limit throttling.
       # DO NOT mark failed! Preserve intent and allow controlled retry with the same key.
       refund_op.mark_rate_limited!(e.message)
       Rails.logger.warn("[RefundService] Gateway rate limit for refund_op #{refund_op.id}: #{e.message}")
-      return {
+      [nil, {
         success: false,
         error: "Payment gateway rate limit exceeded. Please retry with the same idempotency key.",
         status_code: :too_many_requests,
         retryable: true,
-      }
+      },]
     rescue RazorpayGateway::ClientError => e
       # Definitive 4xx client rejection (400, 401, 403, 404, 422): non-execution is established.
       # Mark failed and release reservation.
       refund_op.mark_failed!(e.message, e.respond_to?(:error_data) ? (e.error_data || {}) : {})
-      return {
+      [nil, {
         success: false,
         error: e.message,
         status_code: :unprocessable_entity,
-      }
+      },]
     rescue RazorpayGateway::GatewayTimeoutError,
            RazorpayGateway::ConflictError,
            RazorpayGateway::ServerError,
@@ -195,41 +231,43 @@ class RefundService
       # PRESERVE reservation via reconciliation_needed. Never release reservation on ambiguous response.
       refund_op.mark_reconciliation_needed!(e.message)
       Rails.logger.error("[RefundService] Gateway uncertainty for refund_op #{refund_op.id}: #{e.message}")
-      return {
+      [nil, {
         success: false,
         error: "Refund request encountered gateway uncertainty. Status is marked for reconciliation; do not retry blindly.",
         status_code: :service_unavailable,
-      }
+      },]
     rescue RazorpayGateway::GatewayError => e
       if e.respond_to?(:http_code) && [400, 401, 403, 404, 422].include?(e.http_code)
         refund_op.mark_failed!(e.message, e.respond_to?(:error_data) ? (e.error_data || {}) : {})
-        return {
+        [nil, {
           success: false,
           error: e.message,
           status_code: :unprocessable_entity,
-        }
+        },]
       else
         refund_op.mark_reconciliation_needed!(e.message)
         Rails.logger.error("[RefundService] Gateway error uncertainty for refund_op #{refund_op.id}: #{e.message}")
-        return {
+        [nil, {
           success: false,
           error: "Refund request encountered gateway error. Status marked for reconciliation; do not retry blindly.",
           status_code: :service_unavailable,
-        }
+        },]
       end
     rescue StandardError => e
       refund_op.mark_reconciliation_needed!(e.message)
       Rails.logger.error("[RefundService] Unexpected exception during refund dispatch for refund_op #{refund_op.id}: #{e.message}")
       Rails.error.report(e, handled: true, context: { refund_operation_id: refund_op.id })
-      return {
+      [nil, {
         success: false,
         error: "An unexpected error occurred during refund execution. Refund is marked for reconciliation.",
         status_code: :internal_server_error,
-      }
+      },]
     end
+  end
 
-    # PHASE 3: Outcome Persistence under strict lock ordering (Order first, then Payment)
-    # Inspect actual refund entity status from the gateway contract!
+  # PHASE 3: Outcome Persistence under strict lock ordering (Order first, then Payment)
+  # Inspect actual refund entity status from the gateway contract!
+  def self.record_gateway_outcome(refund_op:, refund_resp:, payment:, order:, actor:, reason:)
     gateway_status = (refund_resp.respond_to?(:status) ? refund_resp.status : (refund_resp["status"] || refund_resp[:status])).to_s.downcase
     gateway_refund_id = (refund_resp.respond_to?(:id) ? refund_resp.id : (refund_resp["id"] || refund_resp[:id])).to_s
     gateway_resp_h = refund_resp.respond_to?(:to_h) ? refund_resp.to_h : (refund_resp.is_a?(Hash) ? refund_resp : refund_resp.as_json)
@@ -254,29 +292,8 @@ class RefundService
         status_code: :ok,
       }
     elsif %w[pending created queued].include?(gateway_status)
-      # Gateway accepted request, but settlement/completion is pending.
-      # Retain status 'submitted' to preserve reservation until refund.processed webhook arrives!
-      order.with_lock do
-        payment.with_lock do
-          refund_op.reload
-          refund_op.update!(
-            gateway_refund_id: gateway_refund_id,
-            gateway_response: gateway_resp_h
-          )
-
-          order.record_fulfillment_event!(
-            event_type: "refund_initiated",
-            to_status: order.status,
-            actor: actor,
-            notes: "Refund accepted by gateway and pending settlement (#{gateway_refund_id})",
-            metadata: {
-              "refund_id" => gateway_refund_id,
-              "amount" => refund_op.amount.to_s,
-              "status" => gateway_status,
-            }
-          )
-        end
-      end
+      record_pending_refund(refund_op, gateway_refund_id: gateway_refund_id, gateway_resp_h: gateway_resp_h,
+                                       gateway_status: gateway_status, payment: payment, order: order, actor: actor)
 
       {
         success: true,
@@ -305,6 +322,34 @@ class RefundService
       }
     end
   end
+
+  # Gateway accepted request, but settlement/completion is pending.
+  # Retain status 'submitted' to preserve reservation until refund.processed webhook arrives!
+  def self.record_pending_refund(refund_op, gateway_refund_id:, gateway_resp_h:, gateway_status:, payment:, order:, actor:)
+    order.with_lock do
+      payment.with_lock do
+        refund_op.reload
+        refund_op.update!(
+          gateway_refund_id: gateway_refund_id,
+          gateway_response: gateway_resp_h
+        )
+
+        order.record_fulfillment_event!(
+          event_type: "refund_initiated",
+          to_status: order.status,
+          actor: actor,
+          notes: "Refund accepted by gateway and pending settlement (#{gateway_refund_id})",
+          metadata: {
+            "refund_id" => gateway_refund_id,
+            "amount" => refund_op.amount.to_s,
+            "status" => gateway_status,
+          }
+        )
+      end
+    end
+  end
+  private_class_method :reserve_refund, :resume_existing_intent, :refund_refusal, :log_refund_activity,
+                       :dispatch_refund, :record_gateway_outcome, :record_pending_refund
 
   # Refunds a payment the way it was paid: one collected in cash on delivery is refunded by the
   # owner, who records how (refund_method, reference); any other goes back through Razorpay.
