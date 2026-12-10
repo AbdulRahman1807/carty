@@ -13,19 +13,41 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
 
   DR_CONCURRENCY_LOCK = "/tmp/carty_dr_test_isolation.lock"
 
+  # What the scripts read to find the database and their working directory. Each test sets them
+  # (see isolate_script_environment) and teardown puts the originals back.
+  SCRIPT_ENV_KEYS = %w[POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB DB_NAME DB_HOST DB_PORT DATABASE_URL BACKUP_DIR].freeze
+
   def setup
     @tmpdir = Dir.mktmpdir("carty_backup_test_")
+    isolate_script_environment
     @dr_lock_file = File.open(DR_CONCURRENCY_LOCK, File::RDWR | File::CREAT, 0644)
     @dr_lock_file.flock(File::LOCK_SH)
   end
 
   def teardown
+    @saved_script_env&.each { |key, value| ENV[key] = value }
     drop_test_databases
     if @dr_lock_file
       @dr_lock_file.flock(File::LOCK_UN) rescue nil
       @dr_lock_file.close rescue nil
     end
     FileUtils.rm_rf(@tmpdir)
+  end
+
+  # Every script run inherits these unless the test passes its own: the test database, as the
+  # test's database user, and lock, state and temporary restore files kept in @tmpdir. Without
+  # them a script reads the container's own settings, which in the dev container name the
+  # development database and another user, and writes its files into the repo's backups/.
+  def isolate_script_environment
+    db = active_test_db_config
+    @saved_script_env = SCRIPT_ENV_KEYS.index_with { |key| ENV[key] }
+    {
+      "POSTGRES_USER" => db[:user], "POSTGRES_PASSWORD" => db[:password],
+      "POSTGRES_DB" => db[:database], "DB_NAME" => db[:database],
+      "DB_HOST" => db[:host], "DB_PORT" => db[:port], "DATABASE_URL" => "",
+      "BACKUP_DIR" => File.join(@tmpdir, "backups"),
+    }.each { |key, value| ENV[key] = value }
+    FileUtils.mkdir_p(ENV["BACKUP_DIR"])
   end
 
   # A unique name for a database this test creates, directly or through the backup script.
@@ -2636,6 +2658,23 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
   end
 
   # --- FIND-ADV-01: Backup and Storage Isolation Regression Tests ---
+
+  test "path resolution follows a dangling symlink to where writes through it would land" do
+    target = File.join(@tmpdir, "not_created_yet")
+    link = File.join(@tmpdir, "dangling")
+    File.symlink(target, link)
+    FileUtils.mkdir_p(File.join(@tmpdir, "real"))
+    File.symlink(File.join(@tmpdir, "real"), File.join(@tmpdir, "linked"))
+
+    cmd = %(source "#{BACKUP_SCRIPT}" >/dev/null 2>&1; resolve_canonical_path "$1"; resolve_canonical_path "$2"; resolve_canonical_path "$3")
+    out, _err, status = Open3.capture3({ "BACKUP_ENCRYPTION_KEY" => SecureRandom.hex(32) }, "bash", "-c", cmd, "resolve",
+                                       File.join(link, "file"), File.join(@tmpdir, "linked", "x", "..", "y"), File.join(@tmpdir, "nope", "a"))
+
+    assert status.success?
+    real_tmp = File.realpath(@tmpdir)
+    assert_equal [File.join(real_tmp, "not_created_yet", "file"), File.join(real_tmp, "real", "y"), File.join(real_tmp, "nope", "a")],
+                 out.lines.map(&:chomp)
+  end
 
   test "FIND-ADV-01: default backup directory and storage directory are separated" do
     clean_env = {
