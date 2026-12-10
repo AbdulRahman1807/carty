@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_09_100000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_10_100200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -136,6 +136,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_100000) do
     t.index ["cart_id", "product_variant_id"], name: "index_cart_items_on_cart_id_and_product_variant_id", unique: true
     t.index ["cart_id"], name: "index_cart_items_on_cart_id"
     t.index ["product_id"], name: "index_cart_items_on_product_id"
+    t.index ["product_variant_id"], name: "index_cart_items_on_product_variant_id"
     t.check_constraint "price >= 0::numeric", name: "check_cart_items_price_non_negative"
     t.check_constraint "quantity > 0", name: "check_cart_items_quantity_positive"
     t.check_constraint "total >= 0::numeric", name: "check_cart_items_total_non_negative"
@@ -231,6 +232,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_100000) do
     t.index ["coupon_id", "status"], name: "index_coupon_redemptions_on_coupon_id_and_status"
     t.index ["coupon_id", "user_id", "status"], name: "index_coupon_redemptions_on_coupon_id_and_user_id_and_status"
     t.index ["order_id"], name: "index_coupon_redemptions_on_order_id", unique: true
+    t.index ["user_id"], name: "index_coupon_redemptions_on_user_id"
   end
 
   create_table "coupons", force: :cascade do |t|
@@ -363,13 +365,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_100000) do
     t.bigint "product_variant_id"
     t.string "product_name"
     t.decimal "price", precision: 10, scale: 2, null: false
-    t.integer "quantity", default: 1
+    t.integer "quantity", default: 1, null: false
     t.decimal "total", precision: 12, scale: 2, default: "0.0"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.decimal "gst_rate", precision: 6, scale: 4
     t.string "hsn_code"
     t.index ["order_id", "product_id"], name: "index_order_items_on_order_id_and_product_id"
+    t.index ["product_id"], name: "index_order_items_on_product_id"
+    t.index ["product_variant_id"], name: "index_order_items_on_product_variant_id"
     t.check_constraint "price >= 0::numeric", name: "check_order_items_price_non_negative"
     t.check_constraint "quantity > 0", name: "check_order_items_quantity_positive"
     t.check_constraint "total >= 0::numeric", name: "check_order_items_total_non_negative"
@@ -417,12 +421,12 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_100000) do
     t.bigint "org_id", null: false
     t.bigint "user_id", null: false
     t.string "order_number", null: false
-    t.string "status", default: "pending"
-    t.decimal "subtotal", precision: 12, scale: 2, default: "0.0"
+    t.string "status", default: "pending", null: false
+    t.decimal "subtotal", precision: 12, scale: 2, default: "0.0", null: false
     t.decimal "tax", precision: 12, scale: 2, default: "0.0"
     t.decimal "shipping_fee", precision: 12, scale: 2, default: "0.0"
-    t.decimal "total", precision: 12, scale: 2, default: "0.0"
-    t.string "payment_status", default: "unpaid"
+    t.decimal "total", precision: 12, scale: 2, default: "0.0", null: false
+    t.string "payment_status", default: "unpaid", null: false
     t.string "payment_method", default: "online", null: false
     t.text "shipping_address"
     t.text "billing_address"
@@ -590,6 +594,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_100000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["created_at"], name: "index_reconciliation_anomalies_on_created_at"
+    t.index ["existing_payment_id"], name: "index_reconciliation_anomalies_on_existing_payment_id"
+    t.index ["existing_refund_operation_id"], name: "index_reconciliation_anomalies_on_existing_refund_operation_id"
     t.index ["gateway_refund_id"], name: "index_reconciliation_anomalies_on_gateway_refund_id"
   end
 
@@ -918,6 +924,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_100000) do
   add_foreign_key "carts", "organizations", column: "org_id"
   add_foreign_key "carts", "users"
   add_foreign_key "catalog_words", "organizations", column: "org_id", on_delete: :cascade
+  add_foreign_key "categories", "categories", column: "parent_id"
   add_foreign_key "categories", "organizations", column: "org_id"
   add_foreign_key "collection_products", "collections", on_delete: :cascade
   add_foreign_key "collection_products", "products", on_delete: :cascade
@@ -925,6 +932,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_100000) do
   add_foreign_key "coupon_redemptions", "coupons"
   add_foreign_key "coupon_redemptions", "orders"
   add_foreign_key "coupon_redemptions", "users"
+  add_foreign_key "coupons", "categories"
   add_foreign_key "coupons", "organizations", column: "org_id"
   add_foreign_key "credit_notes", "orders"
   add_foreign_key "credit_notes", "organizations", column: "org_id"
@@ -945,6 +953,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_100000) do
   add_foreign_key "order_returns", "users"
   add_foreign_key "order_returns", "users", column: "actioned_by_id"
   add_foreign_key "order_returns", "users", column: "received_by_id"
+  add_foreign_key "orders", "coupons", on_delete: :nullify
   add_foreign_key "orders", "organizations", column: "org_id"
   add_foreign_key "orders", "users"
   add_foreign_key "payment_events", "payments"
@@ -957,6 +966,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_100000) do
   add_foreign_key "reconciliation_anomalies", "payments", column: "existing_payment_id", on_delete: :restrict
   add_foreign_key "reconciliation_anomalies", "refund_operations", column: "existing_refund_operation_id", on_delete: :restrict
   add_foreign_key "reconciliation_anomaly_resolutions", "reconciliation_anomalies", on_delete: :restrict
+  add_foreign_key "reconciliation_anomaly_resolutions", "users", column: "admin_user_id"
   add_foreign_key "refund_operations", "payments"
   add_foreign_key "refund_operations", "users", column: "requested_by_id"
   add_foreign_key "review_reports", "reviews", on_delete: :cascade
@@ -965,6 +975,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_100000) do
   add_foreign_key "reviews", "organizations", column: "org_id"
   add_foreign_key "reviews", "products"
   add_foreign_key "reviews", "users"
+  add_foreign_key "reviews", "users", column: "moderated_by_id"
   add_foreign_key "reviews", "users", column: "replied_by_id", on_delete: :nullify
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_claimed_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

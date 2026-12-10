@@ -6,11 +6,13 @@ class Category < ApplicationRecord
   friendly_id :name, use: [:sequentially_slugged, :scoped, :history], scope: :organization, routes: :default
 
   belongs_to :parent, class_name: "Category", optional: true
-  # Deleting a category never deletes products: one with subcategories or products is refused
-  # until they are moved or deleted.
+  # Deleting a category never deletes products: one with subcategories, products or coupons is
+  # refused until they are moved or deleted. (A coupon left pointing at a deleted category broke
+  # checkout for every cart it was tried on.)
   has_many :children, class_name: "Category", foreign_key: :parent_id, dependent: :restrict_with_error, inverse_of: :parent
   has_one_attached :image
   has_many :products, dependent: :restrict_with_error
+  has_many :coupons, dependent: :restrict_with_error
 
   # The order the store dragged them into: position counts from 0 among a parent's categories.
   scope :ordered, -> { order(:position, :name) }

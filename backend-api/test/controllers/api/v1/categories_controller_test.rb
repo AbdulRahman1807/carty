@@ -75,6 +75,18 @@ module Api
         assert Product.exists?(product.id)
       end
 
+      test "a category a coupon is limited to is not deleted, and the coupon keeps it" do
+        category = new_category
+        coupon = Coupon.create!(organization: organizations(:default), code: "CAPS10", discount_type: "percentage",
+                                discount_value: 10, category: category)
+
+        delete_category(category)
+
+        assert_response :unprocessable_entity
+        assert_equal "Cannot delete record because dependent coupons exist", response.parsed_body["error"]
+        assert_equal category.id, coupon.reload.category_id
+      end
+
       test "an empty category is deleted" do
         category = new_category
 

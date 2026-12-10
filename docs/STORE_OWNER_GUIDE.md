@@ -93,7 +93,7 @@ On a sold-out size, signed-in shoppers see **Email me when it's back**. A few mi
 
 Group products into **Categories** for the shop menu, and into **Collections** for curated lists (for example "New arrivals" or "Under ₹999").
 
-A category can only be deleted once it is empty: move or delete its products and subcategories first. Deleting a category never deletes products.
+A category can only be deleted once it is empty: move or delete its products and subcategories, and delete or change any coupon limited to it, first. Deleting a category never deletes products.
 
 ### Many products at once (spreadsheet)
 
