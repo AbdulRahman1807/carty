@@ -108,7 +108,6 @@ Carty is a single-store ecommerce platform for Indian retailers, built with Rail
 │   ├── e2e/                       Browser tests (Playwright)
 │   ├── Dockerfile.dev
 │   └── Dockerfile.prod            Two images: storefront (Node SSR) and edge (nginx)
-├── mobile_app/                    Expo client: an unsupported prototype, not built, deployed or covered by CI
 ├── docs/                          Store owner guide, handover checklist
 ├── docker-compose.yml             Development stack
 ├── docker-compose.prod.yml        Production stack
