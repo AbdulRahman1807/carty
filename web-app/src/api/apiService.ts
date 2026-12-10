@@ -59,7 +59,7 @@ const formatError = (error: unknown): string => {
 // --------------------
 // Axios Instance
 // --------------------
-export const API_BASE_URL = import.meta?.env?.VITE_API_URL || '/api/v1';
+export const API_BASE_URL = import.meta.env?.VITE_API_URL || '/api/v1';
 
 export const apiClient = axios.create({
     baseURL: API_BASE_URL,
@@ -158,13 +158,13 @@ const endSession = async () => {
 // --------------------
 apiClient.interceptors.response.use(
     (response: AxiosResponse) => {
-        if (import.meta?.env?.DEV) {
+        if (import.meta.env?.DEV) {
             console.info(`✅ ${response.config.method?.toUpperCase()} ${response.config.url}`, response.status);
         }
         return response;
     },
     async (error: AxiosError) => {
-        if (import.meta?.env?.DEV) {
+        if (import.meta.env?.DEV) {
             console.error(
                 `❌ ${error.config?.method?.toUpperCase()} ${error.config?.url}`,
                 error.response?.status,
