@@ -479,7 +479,7 @@ GEM
       base64
       websocket-extensions (>= 0.2.0)
     websocket-extensions (0.3.0)
-    will_paginate (3.3.1)
+    will_paginate (4.0.1)
     zeitwerk (2.7.1)
 
 PLATFORMS
@@ -537,7 +537,7 @@ DEPENDENCIES
   solid_queue
   typesense (~> 5.1)
   tzinfo-data
-  will_paginate (~> 3.3)
+  will_paginate (~> 4.0)
 
 BUNDLED WITH
    2.6.1
