@@ -8,26 +8,26 @@
 # dependencies, build, runtime).
 
 # ─── Dependencies (all, for the build)
-FROM node:24.24.0-alpine3.25 AS dependencies
+FROM node:26.14.0-alpine3.25 AS dependencies
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
 # ─── Production dependencies only (for the runtime image)
-FROM node:24.24.0-alpine3.25 AS production-dependencies
+FROM node:26.14.0-alpine3.25 AS production-dependencies
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
 # ─── Build: type-check, then build the server and client bundles into /app/build
-FROM node:24.24.0-alpine3.25 AS build
+FROM node:26.14.0-alpine3.25 AS build
 WORKDIR /app
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
 
 # ─── Storefront: the server-side rendering service
-FROM node:24.24.0-alpine3.25 AS storefront
+FROM node:26.14.0-alpine3.25 AS storefront
 ENV NODE_ENV=production \
     PORT=3000
 WORKDIR /app
