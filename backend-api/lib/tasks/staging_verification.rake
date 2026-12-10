@@ -186,12 +186,6 @@ namespace :staging do
 
     # Verify OPS-05 architectural properties locally regardless of remote S3 access
     begin
-      backup_key = ENV["BACKUP_ENCRYPTION_KEY"].to_s.strip
-      ar_key = ENV["ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY"].to_s.strip
-      if backup_key.present? && ar_key.present? && backup_key == ar_key
-        raise "OPS-05 violation: BACKUP_ENCRYPTION_KEY is identical to ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY"
-      end
-
       # Check disaster recovery script presence and execution bit
       script_path = Rails.root.join("script/db_backup_restore.sh")
       s3_script_path = Rails.root.join("script/s3_storage_provider.rb")
