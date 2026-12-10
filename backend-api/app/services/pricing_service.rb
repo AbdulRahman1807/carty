@@ -12,130 +12,23 @@ class PricingService
     # use_variant_prices: true enforces authoritative DB lookup on ProductVariant (used during cart, quote, checkout).
     # use_variant_prices: false preserves item snapshot prices (used when recalculating existing historical orders).
     def calculate(items:, shipping_address: nil, coupon_code: nil, coupon: nil, user: nil, organization: nil, discount: nil, use_variant_prices: true, shipping_fee: nil, shipping_details: nil, tax_rate: nil, tax_inclusive: nil, tax_shipping: true)
-      items_array = normalize_items(items)
-
-      items_breakdown = []
-      subtotal_bd = BigDecimal("0.00")
-
-      items_array.each do |item|
-        variant_id = item[:product_variant_id] || item["product_variant_id"]
-        variant = ProductVariant.find_by(id: variant_id) if variant_id.present?
-
-        qty = (item[:quantity] || item["quantity"]).to_i
-        raise PricingError, "Quantity must be greater than zero" if qty < 1
-
-        price_bd = if use_variant_prices
-          raise PricingError, "Variant not found for variant ID: #{variant_id}" unless variant
-          BigDecimal(variant.price.to_s)
-        else
-          item_price = item[:price] || item["price"]
-          if item_price.present?
-            BigDecimal(item_price.to_s)
-          elsif variant
-            BigDecimal(variant.price.to_s)
-          else
-            BigDecimal("0.00")
-          end
-        end
-
-        line_total_bd = (price_bd * qty).round(2, BigDecimal::ROUND_HALF_UP)
-        subtotal_bd += line_total_bd
-
-        product_for_tax = variant&.product
-        item_gst_rate = item.key?(:gst_rate) || item.key?("gst_rate") ? (item[:gst_rate] || item["gst_rate"]) : product_for_tax&.gst_rate
-        item_hsn = item[:hsn_code] || item["hsn_code"] || product_for_tax&.hsn_code
-
-        items_breakdown << {
-          product_id: item[:product_id] || item["product_id"] || variant&.product_id,
-          gst_rate: item_gst_rate.nil? ? nil : BigDecimal(item_gst_rate.to_s),
-          hsn_code: item_hsn,
-          product_variant_id: variant&.id,
-          product_name: item[:product_name] || item["product_name"] || variant&.product&.name || "Product",
-          variant_name: item[:variant_name] || item["variant_name"] || variant&.name,
-          product_description: item[:product_description] || item["product_description"] || variant&.product&.description,
-          price: price_bd,
-          quantity: qty,
-          total: line_total_bd,
-        }
-      end
+      # 1. Lines at their authoritative prices
+      items_breakdown = normalize_items(items).map { |item| price_line(item, use_variant_prices) }
+      subtotal_bd = items_breakdown.sum(BigDecimal("0.00")) { |line| line[:total] }
 
       # 2. Coupon Validation & Discount handling
-      applied_coupon = nil
-      coupon_details = nil
-      discount_bd = BigDecimal("0.00")
-      discount_eligible_indexes = nil
-
-      if use_variant_prices && (coupon_code.present? || coupon.present?)
-        coupon_target = coupon || coupon_code
-        validation = CouponValidator.validate(
-          coupon: coupon_target,
-          items_breakdown: items_breakdown,
-          user: user,
-          organization: organization
-        )
-
-        unless validation.valid?
-          raise PricingError, validation.error_message
-        end
-
-        applied_coupon = validation.coupon
-        discount_bd = validation.discount_amount
-        discount_eligible_indexes = validation.eligible_item_indexes
-        coupon_details = {
-          coupon_id: applied_coupon.id,
-          code: applied_coupon.code,
-          discount_type: applied_coupon.discount_type,
-          discount_value: applied_coupon.discount_value,
-          discount_amount: discount_bd,
-          eligible_subtotal: validation.eligible_subtotal,
-          max_discount: applied_coupon.max_discount,
-          min_subtotal: applied_coupon.min_subtotal,
-        }
-      elsif discount.present?
-        # Direct discount passed (used when recalculating historical orders or explicit service calls)
-        discount_bd = [BigDecimal(discount.to_s), BigDecimal("0.00")].max
-        discount_bd = [discount_bd, subtotal_bd].min # Cannot discount more than subtotal
-        if coupon.present? || coupon_code.present?
-          coupon_target = coupon || (organization ? Coupon.find_by(org_id: organization.id, code: coupon_code.to_s.strip.upcase) : nil)
-          if coupon_target
-            coupon_details = {
-              coupon_id: coupon_target.id,
-              code: coupon_target.code,
-              discount_type: coupon_target.discount_type,
-              discount_value: coupon_target.discount_value,
-              discount_amount: discount_bd,
-            }
-            applied_coupon = coupon_target
-          end
-        end
-      end
+      applied_coupon, coupon_details, discount_bd, discount_eligible_indexes = apply_discount(
+        items_breakdown: items_breakdown, subtotal: subtotal_bd, coupon_code: coupon_code, coupon: coupon,
+        user: user, organization: organization, discount: discount, use_variant_prices: use_variant_prices
+      )
 
       # 3. Tax is charged on the discounted amount: GstCalculator takes the discount (step 5).
 
       store = organization || (defined?(Current) ? Current.store : nil)
 
       # 4. Shipping Calculation
-      # Note: Shipping thresholds (e.g. Free Shipping threshold) are evaluated
-      # against the gross merchandise subtotal (subtotal_bd) before coupons,
-      # representing the qualifying cart value.
-      shipping_result = if shipping_fee.present?
-        ship_details = (shipping_details.is_a?(Hash) ? shipping_details : {}).stringify_keys
-        persisted_fee = BigDecimal(shipping_fee.to_s)
-        ShippingCalculator::CalculationResult.new(
-          shipping_fee: persisted_fee,
-          free_shipping: ship_details["free_shipping"] || persisted_fee.zero?,
-          rule_applied: ship_details["rule_applied"] || "standard_flat_rate",
-          serviceable: true,
-          error_message: nil,
-          details: ship_details.presence || { persisted: true, shipping_fee: persisted_fee }
-        )
-      else
-        ShippingCalculator.calculate(
-          subtotal: subtotal_bd,
-          address: shipping_address,
-          organization: store
-        )
-      end
+      shipping_result = shipping_for(subtotal: subtotal_bd, shipping_address: shipping_address, store: store,
+                                     shipping_fee: shipping_fee, shipping_details: shipping_details)
 
       # 5. GST (inclusive by default: extracted from prices, not added on top)
       tax_result = GstCalculator.calculate(
@@ -166,48 +59,8 @@ class PricingService
         (subtotal_bd - discount_bd + shipping_result.shipping_fee + tax_result.tax_amount).round(2, BigDecimal::ROUND_HALF_UP)
       end
 
-      # 7. Pricing Details Snapshot (stored in order.pricing_details)
-      pricing_details = snapshot(
-        currency: "INR",
-        subtotal: subtotal_bd,
-        discount: discount_bd,
-        coupon: coupon_details,
-        shipping_fee: shipping_result.shipping_fee,
-        tax: tax_result.tax_amount,
-        tax_inclusive: tax_result.inclusive,
-        total: total_bd,
-        tax_details: tax_result.details,
-        shipping_details: (shipping_result.details || {}).merge(
-          rule_applied: shipping_result.rule_applied,
-          free_shipping: shipping_result.free_shipping,
-          serviceable: shipping_result.serviceable,
-          logistics_tier: shipping_result.logistics_tier,
-          estimated_delivery_days: shipping_result.estimated_delivery_days,
-          estimated_delivery_label: shipping_result.estimated_delivery_label,
-        ),
-        items: items_breakdown,
-      )
-
-      {
-        subtotal: subtotal_bd,
-        discount: discount_bd,
-        coupon: coupon_details,
-        coupon_id: applied_coupon&.id,
-        coupon_code: applied_coupon&.code,
-        shipping_fee: shipping_result.shipping_fee,
-        tax: tax_result.tax_amount,
-        tax_inclusive: tax_result.inclusive,
-        tax_details: tax_result.details,
-        total: total_bd,
-        currency: "INR",
-        serviceable: shipping_result.serviceable,
-        error_message: shipping_result.error_message,
-        logistics_tier: shipping_result.logistics_tier,
-        estimated_delivery_days: shipping_result.estimated_delivery_days,
-        estimated_delivery_label: shipping_result.estimated_delivery_label,
-        items: items_breakdown,
-        pricing_details: pricing_details,
-      }
+      pricing_result(items_breakdown: items_breakdown, subtotal: subtotal_bd, discount: discount_bd, coupon_details: coupon_details,
+                     applied_coupon: applied_coupon, shipping_result: shipping_result, tax_result: tax_result, total: total_bd)
     end
 
     # Calculates authoritative pricing for an existing Order record.
@@ -294,6 +147,171 @@ class PricingService
     end
 
     private
+
+    # One line of the breakdown: the variant's current price (use_variant_prices) or the price
+    # saved on the item, times the quantity, with what tax and the order snapshot need.
+    def price_line(item, use_variant_prices)
+      variant_id = item[:product_variant_id] || item["product_variant_id"]
+      variant = ProductVariant.find_by(id: variant_id) if variant_id.present?
+
+      qty = (item[:quantity] || item["quantity"]).to_i
+      raise PricingError, "Quantity must be greater than zero" if qty < 1
+
+      price_bd = if use_variant_prices
+        raise PricingError, "Variant not found for variant ID: #{variant_id}" unless variant
+        BigDecimal(variant.price.to_s)
+      else
+        item_price = item[:price] || item["price"]
+        if item_price.present?
+          BigDecimal(item_price.to_s)
+        elsif variant
+          BigDecimal(variant.price.to_s)
+        else
+          BigDecimal("0.00")
+        end
+      end
+
+      line_total_bd = (price_bd * qty).round(2, BigDecimal::ROUND_HALF_UP)
+
+      product_for_tax = variant&.product
+      item_gst_rate = item.key?(:gst_rate) || item.key?("gst_rate") ? (item[:gst_rate] || item["gst_rate"]) : product_for_tax&.gst_rate
+      item_hsn = item[:hsn_code] || item["hsn_code"] || product_for_tax&.hsn_code
+
+      {
+        product_id: item[:product_id] || item["product_id"] || variant&.product_id,
+        gst_rate: item_gst_rate.nil? ? nil : BigDecimal(item_gst_rate.to_s),
+        hsn_code: item_hsn,
+        product_variant_id: variant&.id,
+        product_name: item[:product_name] || item["product_name"] || variant&.product&.name || "Product",
+        variant_name: item[:variant_name] || item["variant_name"] || variant&.name,
+        product_description: item[:product_description] || item["product_description"] || variant&.product&.description,
+        price: price_bd,
+        quantity: qty,
+        total: line_total_bd,
+      }
+    end
+
+    # Returns [applied_coupon, coupon_details, discount, discount_eligible_indexes]. A coupon is
+    # validated when prices are current (cart, quote, checkout); a recalculated order keeps the
+    # discount it was given (discount:), capped at the subtotal.
+    def apply_discount(items_breakdown:, subtotal:, coupon_code:, coupon:, user:, organization:, discount:, use_variant_prices:)
+      if use_variant_prices && (coupon_code.present? || coupon.present?)
+        validation = CouponValidator.validate(
+          coupon: coupon || coupon_code,
+          items_breakdown: items_breakdown,
+          user: user,
+          organization: organization
+        )
+
+        unless validation.valid?
+          raise PricingError, validation.error_message
+        end
+
+        applied_coupon = validation.coupon
+        coupon_details = {
+          coupon_id: applied_coupon.id,
+          code: applied_coupon.code,
+          discount_type: applied_coupon.discount_type,
+          discount_value: applied_coupon.discount_value,
+          discount_amount: validation.discount_amount,
+          eligible_subtotal: validation.eligible_subtotal,
+          max_discount: applied_coupon.max_discount,
+          min_subtotal: applied_coupon.min_subtotal,
+        }
+        [applied_coupon, coupon_details, validation.discount_amount, validation.eligible_item_indexes]
+      elsif discount.present?
+        # Direct discount passed (used when recalculating historical orders or explicit service calls)
+        discount_bd = [BigDecimal(discount.to_s), BigDecimal("0.00")].max
+        discount_bd = [discount_bd, subtotal].min # Cannot discount more than subtotal
+        applied_coupon = nil
+        coupon_details = nil
+        if coupon.present? || coupon_code.present?
+          coupon_target = coupon || (organization ? Coupon.find_by(org_id: organization.id, code: coupon_code.to_s.strip.upcase) : nil)
+          if coupon_target
+            coupon_details = {
+              coupon_id: coupon_target.id,
+              code: coupon_target.code,
+              discount_type: coupon_target.discount_type,
+              discount_value: coupon_target.discount_value,
+              discount_amount: discount_bd,
+            }
+            applied_coupon = coupon_target
+          end
+        end
+        [applied_coupon, coupon_details, discount_bd, nil]
+      else
+        [nil, nil, BigDecimal("0.00"), nil]
+      end
+    end
+
+    # Shipping thresholds (e.g. Free Shipping threshold) are evaluated against the gross
+    # merchandise subtotal before coupons, representing the qualifying cart value. A fee already
+    # charged (shipping_fee:) is kept as it was.
+    def shipping_for(subtotal:, shipping_address:, store:, shipping_fee:, shipping_details:)
+      if shipping_fee.present?
+        ship_details = (shipping_details.is_a?(Hash) ? shipping_details : {}).stringify_keys
+        persisted_fee = BigDecimal(shipping_fee.to_s)
+        ShippingCalculator::CalculationResult.new(
+          shipping_fee: persisted_fee,
+          free_shipping: ship_details["free_shipping"] || persisted_fee.zero?,
+          rule_applied: ship_details["rule_applied"] || "standard_flat_rate",
+          serviceable: true,
+          error_message: nil,
+          details: ship_details.presence || { persisted: true, shipping_fee: persisted_fee }
+        )
+      else
+        ShippingCalculator.calculate(
+          subtotal: subtotal,
+          address: shipping_address,
+          organization: store
+        )
+      end
+    end
+
+    # The totals calculate returns, with the snapshot stored in order.pricing_details (step 7).
+    def pricing_result(items_breakdown:, subtotal:, discount:, coupon_details:, applied_coupon:, shipping_result:, tax_result:, total:)
+      pricing_details = snapshot(
+        currency: "INR",
+        subtotal: subtotal,
+        discount: discount,
+        coupon: coupon_details,
+        shipping_fee: shipping_result.shipping_fee,
+        tax: tax_result.tax_amount,
+        tax_inclusive: tax_result.inclusive,
+        total: total,
+        tax_details: tax_result.details,
+        shipping_details: (shipping_result.details || {}).merge(
+          rule_applied: shipping_result.rule_applied,
+          free_shipping: shipping_result.free_shipping,
+          serviceable: shipping_result.serviceable,
+          logistics_tier: shipping_result.logistics_tier,
+          estimated_delivery_days: shipping_result.estimated_delivery_days,
+          estimated_delivery_label: shipping_result.estimated_delivery_label,
+        ),
+        items: items_breakdown,
+      )
+
+      {
+        subtotal: subtotal,
+        discount: discount,
+        coupon: coupon_details,
+        coupon_id: applied_coupon&.id,
+        coupon_code: applied_coupon&.code,
+        shipping_fee: shipping_result.shipping_fee,
+        tax: tax_result.tax_amount,
+        tax_inclusive: tax_result.inclusive,
+        tax_details: tax_result.details,
+        total: total,
+        currency: "INR",
+        serviceable: shipping_result.serviceable,
+        error_message: shipping_result.error_message,
+        logistics_tier: shipping_result.logistics_tier,
+        estimated_delivery_days: shipping_result.estimated_delivery_days,
+        estimated_delivery_label: shipping_result.estimated_delivery_label,
+        items: items_breakdown,
+        pricing_details: pricing_details,
+      }
+    end
 
     # The order's pricing_details column is jsonb. Storing the snapshot in its JSON form (string
     # keys, BigDecimal amounts as decimal strings such as "1899.5") keeps the in-memory value
