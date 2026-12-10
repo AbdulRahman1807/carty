@@ -21,6 +21,12 @@ module Api
         end
         assert_response :success
       end
+
+      test "only asking for a reset and setting the new password are routed" do
+        routes = Rails.application.routes.routes.select { |route| route.defaults[:controller] == "api/v1/passwords" }
+
+        assert_equal [%w[PATCH update], %w[POST create], %w[PUT update]], routes.map { |route| [route.verb, route.defaults[:action]] }.sort
+      end
     end
   end
 end

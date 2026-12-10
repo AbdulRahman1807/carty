@@ -57,7 +57,7 @@ Rails.application.routes.draw do
       get  "email_verification/status", to: "email_verifications#status"
 
       resource :session, only: [:create, :destroy]
-      resources :passwords, param: :token
+      resources :passwords, param: :token, only: [:create, :update]
       resources :team_invitations, param: :token, only: [:show, :update]
 
       # Cart
