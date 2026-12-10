@@ -148,131 +148,149 @@ class RefundReconciliationService
           refund_op.with_lock do
             refund_op.reload
 
-            # Validate lease ownership
-            unless refund_op.claim_token == claim_token
-              Rails.logger.warn("[RefundReconciliationService] Lease stolen or expired for op ##{refund_op.id}; aborting convergence")
-              return :lease_mismatch
-            end
+            held_back = hold_back_outcome(refund_op, claim_token, captured_generation, gateway_status)
+            return held_back if held_back
 
-            # Validate monotonic observation generation freshness
-            if refund_op.observation_generation != captured_generation
-              Rails.logger.info("[RefundReconciliationService] Observation generation advanced (#{captured_generation} -> #{refund_op.observation_generation}) for op ##{refund_op.id}. Discarding stale GET response.")
-              clear_lease!(refund_op)
-              return :stale_observation_discarded
-            end
-
-            # If gateway has no record and request was recent (< 5 min), retain reservation and backoff
-            if gateway_status.blank?
-              if refund_op.created_at >= 10.minutes.ago
-                release_claim!(refund_op, claim_token, retry_delay: 5.minutes)
-                return :pending_at_gateway
-              else
-                # Unresolved for > 10 min: mark reconciliation_needed, retain reservation
-                refund_op.assign_attributes(
-                  observation_generation: refund_op.observation_generation + 1,
-                  last_gateway_observed_at: Time.current,
-                  claim_token: nil,
-                  claim_expires_at: nil,
-                  next_reconciliation_at: 15.minutes.from_now
-                )
-                refund_op.require_reconciliation!
-                return :reconciliation_needed
-              end
-            end
-
-            # Map gateway status
-            case gateway_status
-            when "processed"
-              refund_op.observation_generation += 1
-              refund_op.last_gateway_status = "processed"
-              refund_op.last_gateway_observed_at = Time.current
-              clear_lease!(refund_op)
-
-              RefundService.apply_refund_success!(
-                refund_op: refund_op,
-                gateway_refund_id: gateway_resp["id"] || refund_op.gateway_refund_id,
-                gateway_response: gateway_resp,
-                reason: refund_op.reason
-              )
-              :processed
-            when "failed"
-              refund_op.observation_generation += 1
-              refund_op.last_gateway_status = "failed"
-              refund_op.last_gateway_observed_at = Time.current
-              clear_lease!(refund_op)
-
-              err_msg = gateway_resp.dig("error", "description") || "Gateway marked refund failed"
-              refund_op.mark_failed!(err_msg, gateway_resp)
-              :failed
-            when "pending", "created", "queued"
-              refund_op.assign_attributes(
-                last_gateway_status: gateway_status,
-                last_gateway_observed_at: Time.current,
-                observation_generation: refund_op.observation_generation + 1,
-                claim_token: nil,
-                claim_expires_at: nil,
-                next_reconciliation_at: 5.minutes.from_now
-              )
-              refund_op.submit!
-              :retained_submitted
-            else
-              # Unknown provider status: quarantine into reconciliation_needed
-              refund_op.assign_attributes(
-                last_gateway_status: gateway_status,
-                last_gateway_observed_at: Time.current,
-                observation_generation: refund_op.observation_generation + 1,
-                requires_manual_review: true,
-                manual_review_reason: "Unknown provider status: #{gateway_status}",
-                claim_token: nil,
-                claim_expires_at: nil,
-                next_reconciliation_at: 30.minutes.from_now
-              )
-              refund_op.require_reconciliation!
-              :unknown_quarantined
-            end
+            apply_gateway_status!(refund_op, gateway_resp, gateway_status)
           end
         end
       end
     rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
-      is_collision = e.is_a?(ActiveRecord::RecordNotUnique) ||
-                     (e.is_a?(ActiveRecord::RecordInvalid) && e.record&.errors&.of_kind?(:gateway_refund_id, :taken))
-      raise unless is_collision
+      raise unless gateway_refund_id_collision?(e)
 
-      gw_id = gateway_resp&.dig("id") || refund_op.gateway_refund_id
-      existing_owner = RefundOperation.find_by(gateway_refund_id: gw_id)
-
-      # 1. Post-rollback boundary: persist anomaly on clean connection
-      ReconciliationAnomalyRecorder.record!(
-        gateway_refund_id: gw_id,
-        existing_op_id: existing_owner&.id,
-        existing_pay_id: existing_owner&.payment_id,
-        conflicting_op_id: refund_op.id,
-        conflicting_pay_id: payment.id,
-        anomaly_type: "unique_gateway_refund_id_collision",
-        reason: "Gateway refund ID #{gw_id} during reconciliation is already claimed by RefundOperation ##{existing_owner&.id}",
-        details: { "error" => e.message, "timestamp" => Time.current.iso8601 }
-      )
-
-      # 2. Fresh transaction: quarantine conflicting refund_op to reconciliation_needed requiring manual review
-      refund_op.reload
-      order.with_lock do
-        payment.with_lock do
-          refund_op.with_lock do
-            refund_op.reload
-            refund_op.assign_attributes(
-              requires_manual_review: true,
-              manual_review_reason: "Duplicate gateway refund ID collision with operation ##{existing_owner&.id}",
-              claim_token: nil,
-              claim_expires_at: nil,
-              next_reconciliation_at: 1.hour.from_now
-            )
-            refund_op.require_reconciliation!
-          end
-        end
-      end
-      :collision_quarantined
+      quarantine_collision!(refund_op, payment: payment, order: order, gateway_resp: gateway_resp, error: e)
     end
   end
+
+  # Why this observation can't be applied yet (and what was done about it), or nil when it can.
+  def self.hold_back_outcome(refund_op, claim_token, captured_generation, gateway_status)
+    # Validate lease ownership
+    unless refund_op.claim_token == claim_token
+      Rails.logger.warn("[RefundReconciliationService] Lease stolen or expired for op ##{refund_op.id}; aborting convergence")
+      return :lease_mismatch
+    end
+
+    # Validate monotonic observation generation freshness
+    if refund_op.observation_generation != captured_generation
+      Rails.logger.info("[RefundReconciliationService] Observation generation advanced (#{captured_generation} -> #{refund_op.observation_generation}) for op ##{refund_op.id}. Discarding stale GET response.")
+      clear_lease!(refund_op)
+      return :stale_observation_discarded
+    end
+
+    # If gateway has no record and request was recent (< 5 min), retain reservation and backoff
+    return if gateway_status.present?
+
+    if refund_op.created_at >= 10.minutes.ago
+      release_claim!(refund_op, claim_token, retry_delay: 5.minutes)
+      :pending_at_gateway
+    else
+      # Unresolved for > 10 min: mark reconciliation_needed, retain reservation
+      refund_op.assign_attributes(
+        observation_generation: refund_op.observation_generation + 1,
+        last_gateway_observed_at: Time.current,
+        claim_token: nil,
+        claim_expires_at: nil,
+        next_reconciliation_at: 15.minutes.from_now
+      )
+      refund_op.require_reconciliation!
+      :reconciliation_needed
+    end
+  end
+
+  # Map gateway status
+  def self.apply_gateway_status!(refund_op, gateway_resp, gateway_status)
+    case gateway_status
+    when "processed"
+      refund_op.observation_generation += 1
+      refund_op.last_gateway_status = "processed"
+      refund_op.last_gateway_observed_at = Time.current
+      clear_lease!(refund_op)
+
+      RefundService.apply_refund_success!(
+        refund_op: refund_op,
+        gateway_refund_id: gateway_resp["id"] || refund_op.gateway_refund_id,
+        gateway_response: gateway_resp,
+        reason: refund_op.reason
+      )
+      :processed
+    when "failed"
+      refund_op.observation_generation += 1
+      refund_op.last_gateway_status = "failed"
+      refund_op.last_gateway_observed_at = Time.current
+      clear_lease!(refund_op)
+
+      err_msg = gateway_resp.dig("error", "description") || "Gateway marked refund failed"
+      refund_op.mark_failed!(err_msg, gateway_resp)
+      :failed
+    when "pending", "created", "queued"
+      refund_op.assign_attributes(
+        last_gateway_status: gateway_status,
+        last_gateway_observed_at: Time.current,
+        observation_generation: refund_op.observation_generation + 1,
+        claim_token: nil,
+        claim_expires_at: nil,
+        next_reconciliation_at: 5.minutes.from_now
+      )
+      refund_op.submit!
+      :retained_submitted
+    else
+      # Unknown provider status: quarantine into reconciliation_needed
+      refund_op.assign_attributes(
+        last_gateway_status: gateway_status,
+        last_gateway_observed_at: Time.current,
+        observation_generation: refund_op.observation_generation + 1,
+        requires_manual_review: true,
+        manual_review_reason: "Unknown provider status: #{gateway_status}",
+        claim_token: nil,
+        claim_expires_at: nil,
+        next_reconciliation_at: 30.minutes.from_now
+      )
+      refund_op.require_reconciliation!
+      :unknown_quarantined
+    end
+  end
+
+  def self.gateway_refund_id_collision?(error)
+    error.is_a?(ActiveRecord::RecordNotUnique) ||
+      (error.is_a?(ActiveRecord::RecordInvalid) && error.record&.errors&.of_kind?(:gateway_refund_id, :taken))
+  end
+
+  def self.quarantine_collision!(refund_op, payment:, order:, gateway_resp:, error:)
+    gw_id = gateway_resp&.dig("id") || refund_op.gateway_refund_id
+    existing_owner = RefundOperation.find_by(gateway_refund_id: gw_id)
+
+    # 1. Post-rollback boundary: persist anomaly on clean connection
+    ReconciliationAnomalyRecorder.record!(
+      gateway_refund_id: gw_id,
+      existing_op_id: existing_owner&.id,
+      existing_pay_id: existing_owner&.payment_id,
+      conflicting_op_id: refund_op.id,
+      conflicting_pay_id: payment.id,
+      anomaly_type: "unique_gateway_refund_id_collision",
+      reason: "Gateway refund ID #{gw_id} during reconciliation is already claimed by RefundOperation ##{existing_owner&.id}",
+      details: { "error" => error.message, "timestamp" => Time.current.iso8601 }
+    )
+
+    # 2. Fresh transaction: quarantine conflicting refund_op to reconciliation_needed requiring manual review
+    refund_op.reload
+    order.with_lock do
+      payment.with_lock do
+        refund_op.with_lock do
+          refund_op.reload
+          refund_op.assign_attributes(
+            requires_manual_review: true,
+            manual_review_reason: "Duplicate gateway refund ID collision with operation ##{existing_owner&.id}",
+            claim_token: nil,
+            claim_expires_at: nil,
+            next_reconciliation_at: 1.hour.from_now
+          )
+          refund_op.require_reconciliation!
+        end
+      end
+    end
+    :collision_quarantined
+  end
+  private_class_method :hold_back_outcome, :apply_gateway_status!, :gateway_refund_id_collision?, :quarantine_collision!
 
   def self.clear_lease!(refund_op)
     refund_op.update_columns(claim_token: nil, claim_expires_at: nil)
