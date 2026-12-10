@@ -7,7 +7,9 @@ module Api
       before_action :set_variant, only: [:show, :update, :destroy]
 
       load_and_authorize_resource :product
-      load_and_authorize_resource :variant, through: :product
+      # The resource is named :variant, not :product_variant, so CanCanCan needs the class, and
+      # parent: false so each action is authorized as itself (index, update, ...), not as :show.
+      load_and_authorize_resource :variant, class: "ProductVariant", through: :product, parent: false
 
       def index
         render_success(@product.variants)
