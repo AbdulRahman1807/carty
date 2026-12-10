@@ -28,6 +28,18 @@ class OrderTest < ActiveSupport::TestCase
     order
   end
 
+  test "an order is still created when its first timeline event can't be saved, and the error is reported" do
+    failing_save = ->(*) { raise ActiveRecord::RecordInvalid }
+    order = nil
+
+    error = assert_error_reported(ActiveRecord::RecordInvalid) do
+      OrderFulfillmentEvent.stub(:new, failing_save) { order = create_order_with_items }
+    end
+
+    assert order.persisted?
+    assert_equal({ order_id: order.id }, error.context.slice(:order_id))
+  end
+
   test "release_inventory! restores stock and marks inventory_released as true" do
     initial_stock = @variant.stock
     order = create_order_with_items(3)
