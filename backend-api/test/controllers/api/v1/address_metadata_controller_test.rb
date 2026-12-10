@@ -3,8 +3,9 @@
 require "test_helper"
 
 # The address form's lookups: countries, a country's states, popular cities, address
-# suggestions and the address check. All are open to guests (checkout without an account).
-# The PIN lookups are tested in PinStateLookupTest. The provider defaults to the offline mock.
+# suggestions, the address check, and the PIN lookups and delivery estimate. All are open to
+# guests (checkout without an account). The PIN data itself is tested in PinStateLookupTest.
+# The provider defaults to the offline mock.
 class Api::V1::AddressMetadataControllerTest < ActionDispatch::IntegrationTest
   setup do
     @original_provider = ENV["ADDRESS_INTELLIGENCE_PROVIDER"]
@@ -167,5 +168,49 @@ class Api::V1::AddressMetadataControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_equal ["heuristic_checked", "MockProvider"], data.values_at("verdict", "provider")
+  end
+
+  # --- PIN lookups and delivery estimate -------------------------------------------------------
+
+  test "the PIN check says whether the chosen state is one India Post lists for the PIN" do
+    get "/api/v1/address_metadata/pin_check", params: { pin: "641023", state: "Karnataka" }
+    assert_response :success
+    assert_equal ["mismatch", "Karnataka", ["Tamil Nadu"]], data.values_at("status", "selected_state", "expected_states")
+
+    get "/api/v1/address_metadata/pin_check", params: { pin: "641023", state: "Tamil Nadu" }
+    assert_equal "match", data["status"]
+
+    get "/api/v1/address_metadata/pin_check", params: { pin: "641023", state: "Karnataka", country: "US" }
+    assert_equal "unknown", data["status"], "only Indian PINs are checked"
+  end
+
+  test "the PIN lookup fills in the state, and leaves it empty for a PIN it doesn't know" do
+    get "/api/v1/address_metadata/pin_lookup", params: { pin: "641023" }
+    assert_response :success
+    assert_equal "Tamil Nadu", data["state"]
+
+    get "/api/v1/address_metadata/pin_lookup", params: { pin: "999999" }
+    assert_response :success
+    assert_nil data["state"]
+  end
+
+  test "the delivery estimate for a PIN, typed with or without a space" do
+    get "/api/v1/address_metadata/delivery_estimate", params: { pin: "641 023" }
+
+    assert_response :success
+    assert_equal ["641023", true, "Tamil Nadu"], data.values_at("pin", "serviceable", "state")
+    assert data["delivery_label"].present?
+  end
+
+  test "a PIN the store doesn't deliver to is reported as not serviceable" do
+    organizations(:default).update!(business_settings: organizations(:default).business_settings.to_h.merge("unserviceable_pincodes" => ["641023"]))
+
+    get "/api/v1/address_metadata/delivery_estimate", params: { pin: "641023" }
+    assert_response :success
+    assert_equal [false, nil], data.values_at("serviceable", "delivery_days")
+    assert_match(/don't deliver/, data["message"])
+
+    get "/api/v1/address_metadata/delivery_estimate", params: { pin: "999999" }
+    assert_equal false, data["serviceable"]
   end
 end
