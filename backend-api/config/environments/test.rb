@@ -61,6 +61,7 @@ Rails.application.configure do
   # transaction; the async adapter would start a job before that commits, so it waits.
   if ENV["ACTIVE_JOB_QUEUE_ADAPTER"].present?
     config.active_job.queue_adapter = ENV["ACTIVE_JOB_QUEUE_ADAPTER"].to_sym
-    config.active_job.enqueue_after_transaction_commit = :always
+    # Rails 8.1 sets this on the job classes only (the app-wide setting was removed).
+    ActiveSupport.on_load(:active_job) { self.enqueue_after_transaction_commit = true }
   end
 end
