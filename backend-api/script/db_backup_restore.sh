@@ -57,6 +57,14 @@ export PGPASSWORD="${DB_PASSWORD}"
 # Path resolution helpers: canonicalization and directory overlap prevention
 resolve_canonical_path() {
   local p="$1"
+  # GNU realpath (the Debian images and CI runners): one process, where starting Ruby costs about
+  # 0.2 s and a restore resolves dozens of paths. -L collapses ".." before resolving symlinks, as
+  # Pathname#expand_path does; -m allows parts that don't exist yet. A dangling symlink resolves to
+  # its target, where writes through it would land. BSD and busybox realpath reject these flags
+  # and fall through to Ruby.
+  if realpath -L -m "${p}" 2>/dev/null; then
+    return 0
+  fi
   ruby -e '
     require "pathname"
     p = ARGV[0]
