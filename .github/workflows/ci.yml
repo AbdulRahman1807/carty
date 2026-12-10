@@ -32,7 +32,7 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.3.1'
+          ruby-version: '3.3.14'
           bundler-cache: true
           working-directory: backend-api
 
@@ -131,7 +131,7 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.3.1'
+          ruby-version: '3.3.14'
           bundler-cache: true
           working-directory: backend-api
 
@@ -180,7 +180,7 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.3.1'
+          ruby-version: '3.3.14'
 
       - name: Validate Scripts Syntax
         run: |
@@ -208,7 +208,7 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.3.1'
+          ruby-version: '3.3.14'
           bundler-cache: true
           working-directory: backend-api
 

@@ -2,7 +2,7 @@
 # syntax = docker/dockerfile:1
 
 # Make sure RUBY_VERSION matches the Ruby version in .ruby-version and Gemfile
-ARG RUBY_VERSION=3.3.1
+ARG RUBY_VERSION=3.3.14
 FROM registry.docker.com/library/ruby:$RUBY_VERSION-slim AS base
 
 # Rails app lives here
@@ -20,7 +20,7 @@ FROM base AS build
 
 # Install packages needed to build gems
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y build-essential git libpq-dev pkg-config
+    apt-get install --no-install-recommends -y build-essential git libpq-dev libyaml-dev pkg-config
 
 # Install application gems
 COPY Gemfile Gemfile.lock ./
@@ -39,12 +39,12 @@ RUN bundle exec bootsnap precompile app/ lib/
 FROM base
 
 # Install packages needed for deployment. libvips42 resizes and converts uploaded images
-# (AVIF through libheif, which it pulls in); see ResponsiveImage. On Debian 12 (this base image)
-# libheif includes the AV1 encoder; on newer Debian/Ubuntu also install libheif-plugin-aomenc,
-# or the store quietly serves WebP only. fonts-dejavu-core: the font tax invoice PDFs are set in
-# (it has the rupee sign); see TaxInvoicePdf.
+# (AVIF through libheif, which it pulls in); see ResponsiveImage. On Debian 13 (this base image)
+# libheif's AV1 encoder is the separate libheif-plugin-aomenc; without it the store quietly
+# serves WebP only. fonts-dejavu-core: the font tax invoice PDFs are set in (it has the rupee
+# sign); see TaxInvoicePdf.
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y curl libpq-dev postgresql-client libvips42 fonts-dejavu-core && \
+    apt-get install --no-install-recommends -y curl libpq-dev postgresql-client libvips42 libheif-plugin-aomenc fonts-dejavu-core && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 # Copy built artifacts: gems, application
