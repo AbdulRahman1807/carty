@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const { checkoutSource, read } = await import('./support/checkoutSources.mjs');
+const { orderConfirmationSource } = await import('./support/orderConfirmationSources.mjs');
 
 describe('UX-01 — Order Confirmation & Guest Checkout Receipt Architecture', () => {
   it('routes.constants.ts exports ORDER_CONFIRMATION route and getOrderConfirmationRoute helper', async () => {
@@ -56,7 +57,7 @@ describe('UX-01 — Order Confirmation & Guest Checkout Receipt Architecture', (
 
   it('checkout and OrderConfirmation.tsx enforce security invariants for guest tokens', () => {
     const checkoutContent = checkoutSource();
-    const confirmationContent = fs.readFileSync(path.resolve('src/pages/OrderConfirmation.tsx'), 'utf-8');
+    const confirmationContent = orderConfirmationSource();
 
     // Never store guest order bearer tokens in persistent browser storage (localStorage)
     assert.doesNotMatch(
@@ -98,7 +99,7 @@ describe('UX-01 — Order Confirmation & Guest Checkout Receipt Architecture', (
   });
 
   it('OrderConfirmation.tsx includes complete itemization, financial breakdown, tracking, and recovery actions', () => {
-    const confirmationContent = fs.readFileSync(path.resolve('src/pages/OrderConfirmation.tsx'), 'utf-8');
+    const confirmationContent = orderConfirmationSource();
 
     // Header and status badges
     assert.match(confirmationContent, /getStatusBadge/);
