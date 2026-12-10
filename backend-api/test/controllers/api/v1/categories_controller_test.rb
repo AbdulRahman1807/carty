@@ -20,6 +20,69 @@ module Api
 
         assert_response :success
       end
+
+      # Deleting a category never deletes products: one that still has products or subcategories
+      # is refused until they are moved or deleted.
+      def new_category(name = "Hats", parent: nil)
+        Category.create!(name: "#{name} #{SecureRandom.hex(3)}", organization: organizations(:default), parent: parent)
+      end
+
+      def new_product(category)
+        Product.create!(name: "Cap #{SecureRandom.hex(3)}", organization: organizations(:default), category: category, status: "active",
+                        variants_attributes: [{ name: "One size", sku: "CAP-#{SecureRandom.hex(4)}", price: 10, stock: 1 }])
+      end
+
+      def delete_category(category)
+        delete api_v1_category_url(category), headers: auth_headers_for(users(:staff)), as: :json
+      end
+
+      test "a category with products is not deleted, and neither are its products" do
+        category = new_category
+        product = new_product(category)
+
+        delete_category(category)
+
+        assert_response :unprocessable_entity
+        assert_match(/products/, response.parsed_body["error"])
+        assert Category.exists?(category.id)
+        assert Product.exists?(product.id)
+      end
+
+      test "a category with a subcategory is not deleted, even when only the subcategory has products" do
+        category = new_category
+        child = new_category("Caps", parent: category)
+        product = new_product(child)
+
+        delete_category(category)
+
+        assert_response :unprocessable_entity
+        assert_equal "Cannot delete record because dependent subcategories exist", response.parsed_body["error"]
+        assert Category.exists?(category.id)
+        assert Category.exists?(child.id)
+        assert Product.exists?(product.id)
+      end
+
+      test "a category with an ordered product is refused with a reason" do
+        category = new_category
+        product = new_product(category)
+        order = Order.create!(user: users(:customer), organization: organizations(:default), shipping_address: { email: "a@example.com" }.to_json)
+        OrderItem.create!(order: order, product: product, product_variant: product.variants.first, quantity: 1, price: 10)
+
+        delete_category(category)
+
+        assert_response :unprocessable_entity
+        assert_match(/products/, response.parsed_body["error"])
+        assert Product.exists?(product.id)
+      end
+
+      test "an empty category is deleted" do
+        category = new_category
+
+        delete_category(category)
+
+        assert_response :success
+        assert_not Category.exists?(category.id)
+      end
     end
   end
 end

@@ -1,7 +1,9 @@
 en:
-  # Error messages name a product's specifications the way the admin form does.
+  # Error messages name these the way the admin pages do (a category's subcategories, a product's specifications).
   activerecord:
     attributes:
+      category:
+        children: "Subcategories"
       product/product_attributes:
         key: "Specification name"
         value: "Specification value"
