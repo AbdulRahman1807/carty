@@ -9,6 +9,7 @@ class Product < ApplicationRecord
   # survive renames; history keeps any earlier slug redirecting.
   # The API addresses records by id (routes: :default keeps to_param the id); the storefront
   # builds the slug URLs itself.
+  include SafeImageAttachments
   extend FriendlyId
   friendly_id :name, use: [:sequentially_slugged, :scoped, :history], scope: :organization, routes: :default
 
@@ -325,72 +326,8 @@ class Product < ApplicationRecord
     images.each do |img|
       next if img.blob.blank?
 
-      if img.blob.byte_size > ImageSafetyValidator::MAX_BYTES
-        errors.add(:images, "contains a file larger than the maximum permitted size (5MB).")
-        next
-      end
-
-      begin
-        bytes = extract_image_bytes(img)
-        if bytes.blank?
-          errors.add(:images, "contains an empty or unreadable file.")
-          next
-        end
-
-        result = ImageSafetyValidator.validate(
-          bytes,
-          filename: img.blob.filename.to_s,
-          declared_type: img.blob.content_type.to_s,
-        scan_markup: !image_reencoded?(img)
-        )
-
-        unless result[:valid]
-          errors.add(:images, "failed file validation: #{result[:error]}")
-        end
-      rescue StandardError => e
-        Rails.logger.warn("Product image validation warning: #{e.message}")
-        errors.add(:images, "could not be validated for safety.")
-      end
+      error = image_safety_error(img, too_large: "contains a file larger than the maximum permitted size (5MB).")
+      errors.add(:images, error) if error
     end
-  end
-
-  # Re-encoded by ImageUpload (just now, or when it was first stored): its bytes came from
-  # libvips, so the markup scan is skipped (see ImageUpload).
-  def image_reencoded?(img)
-    attachable = pending_attachable(img)
-    return ImageUpload.reencoded?(attachable) if attachable.is_a?(Hash)
-
-    img.blob.metadata[ImageUpload::REENCODED] == true
-  end
-
-  # The file a not-yet-saved attachment was built from: blobs line up with attachables one to
-  # one (matching by filename would check the wrong file when two share a name).
-  def pending_attachable(img)
-    change = attachment_changes[img.name.to_s]
-    return unless change.respond_to?(:blob) || change.respond_to?(:blobs)
-
-    attachables = change.respond_to?(:attachables) ? change.attachables : [change.attachable]
-    blobs = change.respond_to?(:blobs) ? change.blobs : [change.blob]
-    index = blobs.index { |blob| blob.equal?(img.blob) }
-    index && attachables[index]
-  end
-
-  def extract_image_bytes(img)
-    matching = pending_attachable(img)
-    if matching
-      io = matching.is_a?(Hash) ? matching[:io] : matching
-      if io.respond_to?(:read)
-        io.rewind if io.respond_to?(:rewind)
-        bytes = io.read(ImageSafetyValidator::MAX_BYTES + 1)
-        io.rewind if io.respond_to?(:rewind)
-        return bytes
-      end
-    end
-
-    if img.blob.service.exist?(img.blob.key)
-      img.blob.download
-    end
-  rescue StandardError
-    nil
   end
 end
