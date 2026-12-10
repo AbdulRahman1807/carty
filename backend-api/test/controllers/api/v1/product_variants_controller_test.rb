@@ -136,7 +136,12 @@ class Api::V1::ProductVariantsControllerTest < ActionDispatch::IntegrationTest
     assert ProductVariant.exists?(@variant.id)
   end
 
+  def add_second_variant(product = @product)
+    product.variants.create!(name: "Large", sku: "TEE-L-#{SecureRandom.hex(3)}", price: 31, stock: 5)
+  end
+
   test "the owner deletes a variant nobody has ordered, and it leaves the carts it was in" do
+    add_second_variant
     cart = Cart.create!(user: users(:customer), organization: @store)
     cart.cart_items.create!(product: @product, product_variant: @variant, quantity: 1)
 
@@ -148,6 +153,7 @@ class Api::V1::ProductVariantsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a variant that has been ordered is not deleted" do
+    add_second_variant
     order = Order.create!(user: users(:customer), organization: @store, shipping_address: { email: "a@example.com" }.to_json)
     item = OrderItem.create!(order: order, product: @product, product_variant: @variant, quantity: 1, price: 29.99)
 
@@ -157,5 +163,22 @@ class Api::V1::ProductVariantsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/order items/i, response.parsed_body["error"].join)
     assert ProductVariant.exists?(@variant.id)
     assert_equal @variant.id, item.reload.product_variant_id
+  end
+
+  test "the only variant of a product on sale is not deleted" do
+    delete variant_url, headers: auth_headers_for(users(:admin)), as: :json
+
+    assert_response :unprocessable_entity
+    assert_equal "Product must have at least one variant", response.parsed_body["error"]
+    assert ProductVariant.exists?(@variant.id)
+  end
+
+  test "a draft product's only variant can be deleted" do
+    @product.update!(status: "draft")
+
+    delete variant_url, headers: auth_headers_for(users(:admin)), as: :json
+
+    assert_response :success
+    assert_not ProductVariant.exists?(@variant.id)
   end
 end

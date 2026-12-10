@@ -38,6 +38,11 @@ module Api
       end
 
       def destroy
+        # A product on sale keeps at least one variant (the rule Product checks when it is saved).
+        if !@product.draft? && !@product.variants.where.not(id: @variant.id).exists?
+          return render_error("common.operation_failed", "Product must have at least one variant", :unprocessable_entity)
+        end
+
         # An ordered variant is kept (order_items: restrict_with_error), so say so instead of "deleted".
         if @variant.destroy
           render_success(nil, "common.deleted")
