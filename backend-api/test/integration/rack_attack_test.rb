@@ -226,4 +226,26 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     json = response.parsed_body
     assert_equal "rate_limit_exceeded", json.dig("error", "code")
   end
+
+  test "the address form's suggestions and check are limited per IP" do
+    headers = { "REMOTE_ADDR" => "198.51.100.120" }
+    60.times do
+      get "/api/v1/address_metadata/autocomplete", params: { q: "kora" }, headers: headers
+      assert_response :success
+    end
+    get "/api/v1/address_metadata/autocomplete", params: { q: "kora" }, headers: headers
+    assert_response :too_many_requests
+
+    address = { "line1" => "12 MG Road", "city" => "Bengaluru", "state" => "Karnataka", "postal_code" => "560001", "country" => "IN" }
+    20.times do
+      post "/api/v1/address_metadata/validate", params: { address: address }, headers: headers, as: :json
+      assert_response :success
+    end
+    post "/api/v1/address_metadata/validate", params: { address: address }, headers: headers, as: :json
+    assert_response :too_many_requests
+    assert_equal "rate_limit_exceeded", response.parsed_body.dig("error", "code")
+
+    get "/api/v1/address_metadata/autocomplete", params: { q: "kora" }, headers: { "REMOTE_ADDR" => "198.51.100.121" }
+    assert_response :success, "another IP has its own count"
+  end
 end

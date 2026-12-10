@@ -113,6 +113,17 @@ class Rack::Attack
     req.ip if req.post? && req.path == "/api/v1/stock_alerts"
   end
 
+  # The address form's suggestions and check: open to guests, and each one is a billed call when
+  # a paid provider (Google) is configured. Suggestions are typed (250 ms debounce) and many
+  # shoppers can share one IP, so that limit is generous.
+  throttle("address/autocomplete/ip", limit: ENV.fetch("RATE_LIMIT_ADDRESS_AUTOCOMPLETE_IP", 60).to_i, period: 60.seconds) do |req|
+    req.ip if req.get? && req.path == "/api/v1/address_metadata/autocomplete"
+  end
+
+  throttle("address/validate/ip", limit: ENV.fetch("RATE_LIMIT_ADDRESS_VALIDATE_IP", 20).to_i, period: 60.seconds) do |req|
+    req.ip if req.post? && req.path == "/api/v1/address_metadata/validate"
+  end
+
   ### 2. Payment Throttles ###
 
   # Throttle order placement by IP. Each order reserves stock for Order::EXPIRES_AFTER, so
