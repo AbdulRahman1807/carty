@@ -1,24 +1,30 @@
-# Weekly pull requests for outdated dependencies. Minor and patch updates come grouped in one
-# pull request per ecosystem; each major update gets its own, since those can need code changes.
-# Security updates are not grouped and arrive as soon as an advisory is published.
+# Monthly pull requests for outdated dependencies, a few per month: in each ecosystem, minor and
+# patch updates come grouped in one pull request and major updates in another (close that one until
+# an upgrade is worth planning). Security updates do not follow this schedule: when they are turned
+# on in the repository settings, they arrive as soon as an advisory is published. The ignore rules
+# below apply to security updates too, so only upgrades that need planning are listed.
 version: 2
 updates:
   - package-ecosystem: bundler
     directory: /backend-api
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       gems:
         update-types: [minor, patch]
+      gems-major:
+        update-types: [major]
 
   - package-ecosystem: npm
     directory: /web-app
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       npm:
         update-types: [minor, patch]
-    # Majors that need a planned, coordinated upgrade (see the closed PRs #117-#120).
+      npm-major:
+        update-types: [major]
+    # Majors that need a planned upgrade (closed PRs #117-#120, #128-#131).
     ignore:
       - dependency-name: "@mui/*"
         update-types: ["version-update:semver-major"]
@@ -28,22 +34,32 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "eslint-plugin-react-hooks"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "tailwindcss"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       actions:
         update-types: [minor, patch]
+      actions-major:
+        update-types: [major]
 
   - package-ecosystem: docker
     directories: [/backend-api, /web-app]
     schedule:
-      interval: weekly
-    # Ruby and Node move in one planned upgrade across dev, production and CI (closed PRs #111, #115).
+      interval: monthly
+    # Ruby and Node move in one planned upgrade across dev, production and CI (closed PRs #111, #115, #126).
     ignore:
       - dependency-name: "ruby"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "node"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
