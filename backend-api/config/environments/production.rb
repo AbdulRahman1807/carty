@@ -13,6 +13,8 @@ Rails.application.configure do
   # Force SSL and secure cookies in production
   config.force_ssl = ENV.fetch("FORCE_SSL", "true") == "true"
   config.assume_ssl = ENV.fetch("ASSUME_SSL", "true") == "true"
+  # The container health check calls /up over plain HTTP on localhost: never redirect it.
+  config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }
 
   # Host Authorization
   # Each client deployment must set its own domain; there is deliberately no default.
@@ -24,6 +26,8 @@ Rails.application.configure do
   # network (the `backend` service in docker-compose.prod.yml). Server-side fetch cannot send the
   # public Host header, so that internal name is allowed explicitly.
   config.hosts << ENV["INTERNAL_API_HOST"] if ENV["INTERNAL_API_HOST"].present?
+  # The container health check (docker-compose.prod.yml) sends Host: localhost:3000.
+  config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
 
   # Cache public files for 1 year
   config.public_file_server.headers = {

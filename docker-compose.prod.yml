@@ -52,6 +52,14 @@ x-backend-environment: &backend-environment
   TYPESENSE_HOST: typesense
   TYPESENSE_API_KEY: ${TYPESENSE_API_KEY:?TYPESENSE_API_KEY must be set in production}
 
+# Docker keeps container output forever by default and would fill the disk: each service keeps at
+# most 5 files of 10 MB.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   db:
     image: pgvector/pgvector:pg15
@@ -69,6 +77,7 @@ services:
     networks:
       - ecommerce_network_prod
     restart: always
+    logging: *logging
 
   backend:
     build:
@@ -97,6 +106,7 @@ services:
       - ecommerce_network_prod
     stop_grace_period: 30s
     restart: always
+    logging: *logging
 
   # Background jobs (Solid Queue): emails, refunds, image versions, embeddings and the scheduled
   # tasks in config/recurring.yml. Runs apart from the API so slow jobs never hold up requests.
@@ -110,6 +120,15 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    # Healthy while this container's Solid Queue worker heartbeats (once a minute). A plain query,
+    # so the check doesn't boot Rails. Compose doesn't restart an unhealthy container: watch
+    # `docker compose ps`, and /api/v1/health, which reports jobs down too.
+    healthcheck:
+      test: ["CMD-SHELL", "psql \"$$DATABASE_URL\" -tAc \"SELECT 1 FROM solid_queue_processes WHERE kind = 'Worker' AND hostname = '$$(hostname)' AND last_heartbeat_at > now() - interval '5 minutes' LIMIT 1\" | grep -q 1"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 2m
     volumes:
       - rails_storage_prod:/rails/storage
       - embedding_models_prod:/models
@@ -117,6 +136,7 @@ services:
       - ecommerce_network_prod
     stop_grace_period: 30s
     restart: always
+    logging: *logging
 
   # Product search server, reached only by the API and the worker (port 8108 is not published).
   # After the first deploy: docker compose -f docker-compose.prod.yml exec backend bin/rails search:reindex
@@ -132,6 +152,7 @@ services:
     networks:
       - ecommerce_network_prod
     restart: always
+    logging: *logging
 
   # Renders the storefront's pages on the server (React Router). Reached only through nginx.
   storefront:
@@ -153,6 +174,7 @@ services:
     networks:
       - ecommerce_network_prod
     restart: always
+    logging: *logging
 
   # nginx: TLS, security headers, static assets, and the reverse proxy for pages and the API.
   frontend:
@@ -179,6 +201,7 @@ services:
       - /var/www/certbot:/var/www/certbot:ro
       - ./nginx.server.conf:/etc/nginx/nginx.server.conf:ro
     restart: always
+    logging: *logging
 
 networks:
   ecommerce_network_prod:

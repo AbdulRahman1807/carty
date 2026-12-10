@@ -939,6 +939,80 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     end
   end
 
+  # In production the backups volume and the storage volume are separate mounts, and a hardlink
+  # can't cross mounts. BACKUP_DIR here is on /dev/shm (tmpfs), so it is a different filesystem
+  # from STORAGE_DIR, as in production. A stand-in tar records the link count of every file it
+  # archives: 2 means the snapshot hardlinked the upload instead of copying it.
+  test "the storage snapshot hardlinks uploads even when backups are on another filesystem, and leaves nothing behind" do
+    skip "needs /dev/shm on its own filesystem" unless File.directory?("/dev/shm") && File.stat("/dev/shm").dev != File.stat(@tmpdir).dev
+
+    db = active_test_db_config
+    source_db = unique_database_name("ecommerce_src_snap")
+    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "CREATE DATABASE #{source_db};")
+    storage = File.join(@tmpdir, "live_storage")
+    FileUtils.mkdir_p(File.join(storage, "ab", "cd"))
+    File.write(File.join(storage, "ab", "cd", "upload_blob"), "IMAGE_BYTES")
+    vault = Dir.mktmpdir("carty_vault_", "/dev/shm")
+    fake_bin = File.join(@tmpdir, "bin")
+    probe = File.join(@tmpdir, "tar_probe")
+    real_tar = ENV.fetch("PATH").split(":").map { |dir| File.join(dir, "tar") }.find { |path| File.executable?(path) }
+    FileUtils.mkdir_p(fake_bin)
+    File.write(File.join(fake_bin, "tar"), <<~SH)
+      #!/bin/sh
+      dir=""; prev=""
+      for arg in "$@"; do [ "$prev" = "-C" ] && dir="$arg"; prev="$arg"; done
+      [ -n "$dir" ] && find "$dir" -type f -exec stat -c '%h %n' {} + >> "#{probe}"
+      exec #{real_tar} "$@"
+    SH
+    File.chmod(0o755, File.join(fake_bin, "tar"))
+
+    env = {
+      "DB_HOST" => db[:host], "DB_PORT" => db[:port], "DB_USER" => db[:user], "DB_PASSWORD" => db[:password],
+      "DATABASE_URL" => "", "DB_NAME" => source_db, "STORAGE_DIR" => storage, "BACKUP_DIR" => vault,
+      "BACKUP_ENCRYPTION_KEY" => SecureRandom.hex(32), "BACKUP_OFFSITE_REQUIRED" => "false", "PATH" => "#{fake_bin}:#{ENV.fetch('PATH')}",
+    }
+    out, err, status = Open3.capture3(env, "bash", BACKUP_SCRIPT, "backup")
+    assert status.success?, "Backup failed: #{err}\n#{out}"
+
+    archived = File.read(probe).lines.find { |line| line.include?("upload_blob") }
+    assert archived, "the upload was archived"
+    assert_equal "2", archived.split.first, "the upload was hardlinked into the snapshot, not copied"
+    assert_equal ["ab"], Dir.children(storage), "no snapshot is left in the storage directory"
+  ensure
+    FileUtils.rm_rf(vault) if vault
+  end
+
+  test "a snapshot left by a killed backup is removed by the next backup, and not archived" do
+    db = active_test_db_config
+    source_db = unique_database_name("ecommerce_src_stale")
+    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "CREATE DATABASE #{source_db};")
+    storage = File.join(@tmpdir, "live_storage")
+    FileUtils.mkdir_p(File.join(storage, "ab"))
+    File.write(File.join(storage, "ab", "upload_blob"), "IMAGE_BYTES")
+    stale = File.join(storage, ".carty_backup_snapshot_20260101_000000_123")
+    FileUtils.mkdir_p(File.join(stale, "zz"))
+    File.write(File.join(stale, "zz", "deleted_upload"), "STILL_HOLDING_SPACE")
+    vault = File.join(@tmpdir, "vault")
+    key = SecureRandom.hex(32)
+
+    env = {
+      "DB_HOST" => db[:host], "DB_PORT" => db[:port], "DB_USER" => db[:user], "DB_PASSWORD" => db[:password],
+      "DATABASE_URL" => "", "DB_NAME" => source_db, "STORAGE_DIR" => storage, "BACKUP_DIR" => vault,
+      "BACKUP_ENCRYPTION_KEY" => key, "BACKUP_OFFSITE_REQUIRED" => "false",
+    }
+    out, err, status = Open3.capture3(env, "bash", BACKUP_SCRIPT, "backup")
+    assert status.success?, "Backup failed: #{err}\n#{out}"
+
+    assert_equal ["ab"], Dir.children(storage), "the leftover snapshot is gone"
+    archive = Dir.glob(File.join(vault, "carty_storage_*.tar.gz.enc")).sole
+    plain = File.join(@tmpdir, "storage.tar.gz")
+    _, dec_err, dec_status = Open3.capture3({ "BACKUP_ENCRYPTION_KEY" => key }, "ruby", File.expand_path("../../script/backup_crypto.rb", __dir__), "decrypt", archive, plain)
+    assert dec_status.success?, dec_err
+    listing, = Open3.capture3("tar", "-tzf", plain)
+    assert_includes listing, "upload_blob"
+    assert_not_includes listing, "deleted_upload"
+  end
+
   # ============================================================================
   # OPS-05 Phase A: S3StorageProvider Unit Tests
   # ============================================================================

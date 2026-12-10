@@ -208,6 +208,9 @@ jobs:
           printf 'DATABASE_PASSWORD=ci\nAPP_HOST=shop.example.com\nTYPESENSE_API_KEY=ci\nSTORE_NAME=ci-check\n' > .env
           docker compose -f docker-compose.prod.yml config --quiet
           test "$(docker compose -f docker-compose.prod.yml config 2>/dev/null | grep -c 'STORE_NAME: ci-check')" -eq 2
+          # Every service rotates its logs, or a small server's disk fills up.
+          docker compose -f docker-compose.prod.yml config --format json 2>/dev/null \
+            | jq -e '[.services[] | select(.logging.options["max-size"] == null)] | length == 0'
           rm .env
 
   security-audit:
@@ -254,3 +257,46 @@ jobs:
           cd web-app
           npm audit --omit=dev --audit-level=high
 
+  # The production images, built and started the way a client's server runs them
+  # (docker-compose.prod.yml): migrations on a new database, then the backend and job worker must
+  # turn healthy under their own health checks, and the store must see its job worker.
+  production-images:
+    name: Production Images (build and start)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Write a throwaway .env
+        run: |
+          {
+            echo DATABASE_PASSWORD=ci
+            echo APP_HOST=shop.example.com
+            echo TYPESENSE_API_KEY=ci
+            echo "SECRET_KEY_BASE=$(openssl rand -hex 64)"
+            echo "JWT_SECRET_KEY=$(openssl rand -hex 32)"
+            echo MAIL_DELIVERY_METHOD=log
+          } > .env
+
+      - name: Build the images
+        run: docker compose -f docker-compose.prod.yml build backend worker storefront frontend
+
+      - name: Migrate a new database, as a deploy does
+        run: docker compose -f docker-compose.prod.yml run --rm backend bin/rails db:migrate
+
+      - name: Start the backend and the job worker, and wait for their health checks
+        run: docker compose -f docker-compose.prod.yml up -d --wait --wait-timeout 300 backend worker
+
+      - name: Check the health check page, the job worker and the backups directory
+        run: |
+          docker compose -f docker-compose.prod.yml exec -T backend curl -sf http://localhost:3000/up | grep -q 'background-color: green'
+          docker compose -f docker-compose.prod.yml exec -T backend \
+            curl -s -H 'Host: shop.example.com' 'http://localhost:3000/api/v1/health?probe=readiness' \
+            | jq -e '.services.jobs.status == "up"'
+          docker compose -f docker-compose.prod.yml exec -T backend sh -c 'touch /rails/backups/ci && rm /rails/backups/ci'
+
+      - name: Show the backend and worker logs
+        if: failure()
+        run: docker compose -f docker-compose.prod.yml logs --no-color --tail 200 backend worker

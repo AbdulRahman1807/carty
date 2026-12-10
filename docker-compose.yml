@@ -1,3 +1,6 @@
+# Development only. Published ports are bound to 127.0.0.1, so the database (with its well-known
+# password) and the Mailpit inbox (password-reset and invitation links) can't be reached from
+# other machines on the network.
 services:
   db:
     image: pgvector/pgvector:pg15
@@ -8,7 +11,7 @@ services:
       POSTGRES_PASSWORD: password
       POSTGRES_DB: ecommerce_development
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     networks:
       - ecommerce_network
 
@@ -18,7 +21,7 @@ services:
       dockerfile: Dockerfile.dev
     command: ./bin/rails server -b 0.0.0.0
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - ./backend-api:/rails
       - /rails/node_modules
@@ -53,7 +56,7 @@ services:
       context: ./web-app
       dockerfile: Dockerfile.dev
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
     volumes:
       - ./web-app:/app
       - /app/node_modules
@@ -71,8 +74,8 @@ services:
   mailpit:
     image: axllent/mailpit:v1.34.1
     ports:
-      - "8025:8025"
-      - "1025:1025"
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
     networks:
       - ecommerce_network
 

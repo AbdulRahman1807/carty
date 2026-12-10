@@ -166,4 +166,39 @@ class Api::V1::HealthControllerTest < ActionDispatch::IntegrationTest
       end
     end
   end
+
+  # The job processes Solid Queue runs (bin/jobs), last seen `ago`.
+  def job_processes(ago:, kinds: %w[Worker Dispatcher Scheduler])
+    kinds.each do |kind|
+      SolidQueue::Process.create!(kind: kind, last_heartbeat_at: ago.ago, pid: rand(1000..9999), hostname: "worker", name: "#{kind.downcase}-#{SecureRandom.hex(4)}")
+    end
+  end
+
+  test "readiness reports jobs up only while the worker, dispatcher and scheduler are heartbeating" do
+    ActiveJob::Base.stub(:queue_adapter_name, "solid_queue") do
+      job_processes(ago: 10.seconds)
+      get api_v1_health_url(probe: "readiness"), as: :json
+      assert_response :ok
+      assert_equal "up", response.parsed_body.dig("services", "jobs", "status")
+    end
+  end
+
+  test "readiness reports jobs down when no job worker is running, or it stopped heartbeating" do
+    ActiveJob::Base.stub(:queue_adapter_name, "solid_queue") do
+      get api_v1_health_url(probe: "readiness"), as: :json
+      assert_response :service_unavailable
+      assert_equal "down", response.parsed_body.dig("services", "jobs", "status")
+      assert_includes response.parsed_body.dig("services", "jobs", "error"), "Worker"
+
+      job_processes(ago: SolidQueue.process_alive_threshold + 1.minute)
+      get api_v1_health_url(probe: "readiness"), as: :json
+      assert_response :service_unavailable
+
+      SolidQueue::Process.delete_all
+      job_processes(ago: 10.seconds, kinds: %w[Worker Dispatcher])
+      get api_v1_health_url(probe: "readiness"), as: :json
+      assert_response :service_unavailable
+      assert_includes response.parsed_body.dig("services", "jobs", "error"), "Scheduler"
+    end
+  end
 end

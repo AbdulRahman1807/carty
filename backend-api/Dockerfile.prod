@@ -1,9 +1,9 @@
 # backend-api/Dockerfile.prod
 # syntax = docker/dockerfile:1
 
-# Make sure RUBY_VERSION matches the Ruby version in .ruby-version and Gemfile
-ARG RUBY_VERSION=3.3.14
-FROM registry.docker.com/library/ruby:$RUBY_VERSION-slim AS base
+# Keep the Ruby version the same as .ruby-version, the Gemfile and Dockerfile.dev. A plain tag
+# (no ARG) so Dependabot sees it.
+FROM ruby:3.3.14-slim AS base
 
 # Rails app lives here
 WORKDIR /rails
@@ -53,11 +53,12 @@ COPY --from=build /rails /rails
 
 # Run and own only the runtime files as a non-root user for security
 RUN useradd rails --create-home --shell /bin/bash && \
-    mkdir -p /models && \
-    chown -R rails:rails db log storage tmp /models
+    mkdir -p /models backups && \
+    chown -R rails:rails db log storage tmp backups /models
 USER rails:rails
 
-# Entrypoint prepares the database.
+# The entrypoint only clears a stale server pid. Migrations are a separate deploy step
+# (CLIENT_PROVISIONING_GUIDE.md, "Updating the store").
 ENTRYPOINT ["/rails/bin/docker-entrypoint"]
 
 # Start the server by default, this can be overwritten at runtime

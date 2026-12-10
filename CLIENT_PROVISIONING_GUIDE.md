@@ -16,10 +16,11 @@ This guide details the repeatable, production-ready workflow for onboarding, dep
 ## 2. Onboarding Workflow (Step-by-Step)
 
 ### Step 1: Obtain Approved Application Release
-Check out the approved release tag or production branch of Carty into the client's deployment host:
+Check out the approved release tag of Carty on the client's deployment host (never `main`, which holds unreleased work):
 ```bash
-git clone -b main git@github.com:your-agency/carty.git client-store-app
+git clone git@github.com:your-agency/carty.git client-store-app
 cd client-store-app
+git checkout vX.Y.Z
 ```
 
 ### Step 2: Configure Environment Variables & Secrets
@@ -87,17 +88,14 @@ AI_ENABLED=false
 `docker-compose.prod.yml` loads the whole `.env` into the `backend` and `worker` containers, so every setting the app reads works from there: the `STORE_NAME` above, the `RATE_LIMIT_*` throttles, `ACTIVE_STORAGE_BUCKET` and the `AWS_*` keys, `BACKUP_NOTIFICATION_WEBHOOK`. `backend-api/.env.example` documents them all. The `storefront` and `frontend` containers get only what the compose file gives them.
 
 ### Step 3: Launch Containers & Initialize Database
-Start the dedicated Docker Compose stack:
+Build the images, create the database tables in a one-off container, then start the stack (migrating first means the API and the job worker never start on an empty database):
 ```bash
-docker compose -f docker-compose.prod.yml up --build -d
+docker compose -f docker-compose.prod.yml build
+docker compose -f docker-compose.prod.yml run --rm backend bin/rails db:migrate
+docker compose -f docker-compose.prod.yml up -d
 ```
 
 `FRONTEND_URL` must be the store's public `https://` address: canonical URLs, share previews, `/sitemap.xml` and `/robots.txt` are built from it.
-
-Run database migrations:
-```bash
-docker compose -f docker-compose.prod.yml exec backend bin/rails db:migrate
-```
 
 Build the product search index (typo-tolerant search). Until it exists, search falls back to the database:
 ```bash
@@ -218,12 +216,29 @@ Schedule daily encrypted backups via cron:
 0 2 * * * docker compose -f /path/to/docker-compose.prod.yml exec -T backend /rails/script/db_backup_restore.sh backup >> /var/log/carty_backup.log 2>&1
 ```
 
+The backend runs as user `rails`. A backup volume created by an image older than the release that fixed its ownership is owned by root, and every backup fails with "Operation not permitted". Fix it once, as root:
+```bash
+docker compose -f docker-compose.prod.yml run --rm -u root backend sh -c 'chown rails:rails /rails/backups && chmod 700 /rails/backups'
+```
+
+Rotate the backup log, which cron only appends to, in `/etc/logrotate.d/carty-backup`:
+```
+/var/log/carty_backup.log {
+    weekly
+    rotate 8
+    compress
+    missingok
+    notifempty
+}
+```
+Container logs are rotated by Docker itself: every service in `docker-compose.prod.yml` keeps at most 5 files of 10 MB.
+
 - **Backup Consistency Architecture & Guarantees (OPS-05):**
   Merely assigning identical timestamp strings to independent files does not guarantee consistency. Carty coordinates database and Active Storage backups using a defensible snapshotting and quiescence strategy:
   1. **PostgreSQL ACID Snapshot Lifetime Management:** A dedicated background `psql` session opens a `REPEATABLE READ` transaction and executes `pg_export_snapshot()`. PostgreSQL creates a server-side transaction snapshot that remains valid **only while the exporting session is active**. `pg_dump` imports this snapshot via `--snapshot=<id>`. Once `pg_dump` finishes dumping, the exporter commits and terminates. If the exporting session aborts or commits prematurely, PostgreSQL invalidates the snapshot and `pg_dump` strictly fails with `invalid snapshot identifier`.
   2. **Active Storage Disk Service & Online Backup Guarantees:**
      - In Rails Active Storage with `DiskService`, completed blobs are assigned unique 28-character secure tokens and are never modified in place (updates create new blobs with new keys; deletions unlink directory entries).
-     - **What Online Hardlinking Guarantees:** An instantaneous hardlink snapshot (`cp -al`) is taken while the database snapshot is exported. For all completed uploads whose metadata is recorded in the database snapshot, the hardlinked file is immutable and consistent. If an existing image is deleted or replaced in live storage (via `File.delete`) while the backup runs, the hardlink preserves the data blocks because POSIX unlinking only decrements the link count.
+     - **What Online Hardlinking Guarantees:** An instantaneous hardlink snapshot (`cp -al`) is taken while the database snapshot is exported. It is staged inside the storage volume itself (`/rails/storage/.carty_backup_snapshot_*`, removed when the backup ends), because a hardlink can't cross into the separate backups volume. If an entry can't be hardlinked, the backup copies it instead and logs a warning. For all completed uploads whose metadata is recorded in the database snapshot, the hardlinked file is immutable and consistent. If an existing image is deleted or replaced in live storage (via `File.delete`) while the backup runs, the hardlink preserves the data blocks because POSIX unlinking only decrements the link count.
      - **In-Flight Upload Risks (Online Limitation):** Hardlinks share disk inodes with live files. If an upload is actively streaming data blocks to disk during `cp -al`, subsequent in-flight writes modify the data blocks shared by the hardlink. Furthermore, database table locks do not freeze filesystem I/O in Puma threads or background workers.
      - **Recursive-Copy Fallback is Non-Atomic:** If hardlinks cannot be created (e.g. across different mount boundaries), the script falls back to recursive copy (`cp -r`). **`cp -r` is non-atomic and does not provide point-in-time consistency**: files are copied sequentially, meaning files copied later in the directory tree reflect a later point in time than files copied earlier.
   3. **Strict-Consistency Quiesced Backup Procedure (Supported by Existing Setup):**
@@ -340,23 +355,36 @@ docker compose -f docker-compose.prod.yml exec -T backend /rails/script/db_backu
 ```
 This automated suite tests paired backup creation, AES-256-GCM encryption, cryptographic manifest generation, decryption into a temporary disposable database (`ecommerce_restore_verify`), Active Storage file extraction and SHA-256 checksum verification, tampering rejection, and offsite transport hooks.
 
-### Applying Core Codebase Updates
-When bug fixes or new reusable features are merged into the core Carty repository:
+### Updating the store
+Deploy only release tags. Migrations run before the new code starts, so the API and the job worker never run against an older schema. Note the current tag first (`git describe --tags`): it is what you roll back to.
 
-1. Fetch latest changes on the client host:
+1. Fetch the release:
    ```bash
-   git pull origin main
+   git fetch --tags
+   git checkout vX.Y.Z
    ```
-2. Rebuild containers and run any new migrations:
+2. Back up the database and uploads (see the backup section above):
    ```bash
-   docker compose -f docker-compose.prod.yml up --build -d
-   docker compose -f docker-compose.prod.yml exec backend bin/rails db:migrate
+   docker compose -f docker-compose.prod.yml exec -T backend /rails/script/db_backup_restore.sh backup
    ```
-3. Verify application health:
+3. Build the new images (the running store is untouched):
+   ```bash
+   docker compose -f docker-compose.prod.yml build
+   ```
+4. Run the new release's migrations in a one-off container:
+   ```bash
+   docker compose -f docker-compose.prod.yml run --rm backend bin/rails db:migrate
+   ```
+5. Start the new release:
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d
+   ```
+6. Check its health:
    ```bash
    curl -f https://store.clientdomain.com/api/v1/health
    ```
-4. Client-specific configuration and data remain completely untouched because all customizations reside in database tables and environment variables.
+
+**Rolling back:** check out the previous tag, `build`, then `up -d`. If the new release's migrations can't run backwards cleanly, restore the backup from step 2 instead (DISASTER_RECOVERY_RUNBOOK.md). Client-specific configuration and data live in the database and `.env`, so an update never changes them.
 
 ### Database Connection Pool Sizing & Capacity Planning (OPS-04)
 
