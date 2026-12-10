@@ -49,7 +49,7 @@ class ReviewEligibilityServiceTest < ActiveSupport::TestCase
   end
 
   test "check says why someone can't review, and nothing when they can" do
-    guest = User.create!(email_address: "guest-orders+default@example.local", password: "password123", role: "customer", organization: @org)
+    guest = User.guest_checkout_for!(@org)
     other_store = Organization.create!(name: "Other Store", slug: "other-store-reviews")
     outsider = User.create!(email_address: "outsider@example.com", password: "password123", role: "customer", organization: other_store)
 

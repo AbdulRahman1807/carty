@@ -30,50 +30,16 @@ module Api
       end
 
       # POST /api/v1/email_verification/resend
+      # Signed in: resends for the signed-in account and says if it's already verified or too soon.
+      # Not signed in, with { email }: always the same answer, so it can't tell anyone whether an
+      # address has an account here or whether it's verified.
       def resend
-        email = params[:email].to_s.strip.downcase
-        scope = User.active
-        user = if email.present?
-                 scope.find_by(email_address: email)
-        else
-                 current_user
-        end
+        return resend_for(current_user) if current_user
 
-        # Avoid account enumeration: always return success even if user not found or deleted
-        if user.nil? || user.deleted?
-          return render_success(
-            { sent: true },
-            nil,
-            "If an account with that email exists, verification instructions have been sent."
-          )
-        end
+        user = User.active.find_by(org_id: Current.store&.id, email_address: params[:email].to_s.strip.downcase)
+        user.with_lock { send_verification_email(user) if user.can_resend_verification? } if user && !user.email_verified?
 
-        if user.email_verified?
-          return render_success(
-            { verified: true },
-            nil,
-            "Email is already verified."
-          )
-        end
-
-        user.with_lock do
-          unless user.can_resend_verification?
-            return render_error(
-              "common.rate_limit",
-              "Please wait before requesting another verification email.",
-              :too_many_requests
-            )
-          end
-
-          raw_token = user.generate_email_verification_token!
-          CustomerMailer.email_verification(user, raw_token).deliver_later
-        end
-
-        render_success(
-          { sent: true },
-          nil,
-          "Verification instructions have been sent to your email address."
-        )
+        render_success({ sent: true }, nil, "If an account with that email exists, verification instructions have been sent.")
       end
 
       # GET /api/v1/email_verification/status
@@ -91,6 +57,24 @@ module Api
           nil,
           "Email verification status retrieved"
         )
+      end
+
+      private
+
+      def resend_for(user)
+        return render_success({ verified: true }, nil, "Email is already verified.") if user.email_verified?
+
+        sent = user.with_lock { user.can_resend_verification? && send_verification_email(user) }
+        unless sent
+          return render_error("common.rate_limit", "Please wait before requesting another verification email.", :too_many_requests)
+        end
+
+        render_success({ sent: true }, nil, "Verification instructions have been sent to your email address.")
+      end
+
+      def send_verification_email(user)
+        CustomerMailer.email_verification(user, user.generate_email_verification_token!).deliver_later
+        true
       end
     end
   end

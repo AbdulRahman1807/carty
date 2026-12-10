@@ -11,10 +11,7 @@ module Api
       end
 
       test "no reset email is sent for the shared guest-checkout account, and the answer is the same" do
-        guest = User.create!(
-          email_address: "#{User::GUEST_CHECKOUT_EMAIL_PREFIX}#{organizations(:default).slug}@example.local",
-          password: "password123", role: :customer, name: "Guest Checkout", organization: organizations(:default)
-        )
+        guest = User.guest_checkout_for!(organizations(:default))
 
         assert_no_enqueued_emails do
           post api_v1_passwords_url, params: { email: guest.email_address }, as: :json

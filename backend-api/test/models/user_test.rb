@@ -5,6 +5,25 @@ class UserTest < ActiveSupport::TestCase
     @org = organizations(:default)
   end
 
+  test "an account needs a real email address, so throwaway strings can't open accounts" do
+    ["not-an-email", "two@@example.com", "spaces in@example.com", ""].each do |address|
+      user = User.new(email_address: address, password: "password123", role: :customer, organization: @org)
+      assert_not user.valid?, "#{address.inspect} should be refused"
+      assert user.errors.of_kind?(:email_address, :invalid), "#{address.inspect}: #{user.errors.full_messages}"
+    end
+  end
+
+  test "the guest-checkout address is reserved for the store's own guest account" do
+    user = User.new(email_address: "#{User::GUEST_CHECKOUT_EMAIL_PREFIX}#{@org.slug}@example.local",
+                    password: "password123", role: :customer, organization: @org)
+    assert_not user.valid?
+    assert_includes user.errors[:email_address], "is reserved"
+
+    guest = User.guest_checkout_for!(@org)
+    assert guest.guest?
+    assert_equal guest, User.guest_checkout_for!(@org), "the same account is reused"
+  end
+
   test "valid user can be created" do
     user = User.new(
       email_address: "newuser@cartyshop.store",

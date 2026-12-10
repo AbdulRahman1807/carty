@@ -3,10 +3,7 @@
 # Delivered orders, for tests of reviewing what was delivered (review requests and their link).
 module DeliveredOrders
   def guest_account
-    @guest_account ||= User.find_or_create_by!(email_address: "guest-orders+#{@store.slug}@example.local", org_id: @store.id) do |user|
-      user.password = "password123"
-      user.role = "customer"
-    end
+    @guest_account ||= User.guest_checkout_for!(@store)
   end
 
   # An order of the product, delivered `delivered_at` ago by default a guest's, to riya@example.com.

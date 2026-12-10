@@ -42,6 +42,17 @@ class StoreLaunchStateTest < ActionDispatch::IntegrationTest
                  config.keys.sort, "nothing about the catalogue, policies, contacts or settings"
   end
 
+  test "a draft store's catalogue isn't reachable through the chat assistant or product reviews" do
+    @store.update!(status: "draft")
+
+    post api_v1_chat_url, params: { message: "warm hats" }, as: :json
+    assert_response :forbidden
+    assert_equal "Store is currently in draft mode and not open to the public", response.parsed_body["error"]
+
+    get api_v1_product_reviews_url(products(:tshirt)), as: :json
+    assert_response :forbidden
+  end
+
   test "the store team sees a draft store's full settings" do
     @store.update!(status: "draft")
 

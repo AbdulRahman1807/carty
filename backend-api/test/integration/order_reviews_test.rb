@@ -168,7 +168,7 @@ class OrderReviewsTest < ActionDispatch::IntegrationTest
     other_category = Category.create!(org_id: other_store.id, name: "Other Things")
     other_product = Product.create!(org_id: other_store.id, name: "Foreign Item", category: other_category, status: "active",
                                     variants_attributes: [{ name: "One", sku: "FOREIGN-1", price: 10, stock: 5 }])
-    other_guest = User.create!(email_address: "guest-orders+other-store-links@example.local", password: "password123", role: "customer", organization: other_store)
+    other_guest = User.guest_checkout_for!(other_store)
     foreign = Order.new(org_id: other_store.id, user: other_guest, shipping_address: { email: "x@example.com" }.to_json, status: "delivered", payment_status: "paid")
     foreign.order_items.build(product: other_product, product_variant: other_product.variants.first, price: 10, quantity: 1, total: 10)
     foreign.save!

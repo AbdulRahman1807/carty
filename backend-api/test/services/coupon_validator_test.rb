@@ -163,6 +163,29 @@ class CouponValidatorTest < ActiveSupport::TestCase
     assert_equal :login_required, result_guest.error_code
   end
 
+  test "a guest gets the same sign-in answer whether or not the code exists, so codes can't be probed" do
+    Coupon.create!(org_id: @org.id, code: "EXPIREDX", discount_type: "fixed_amount", discount_value: 10,
+                   starts_at: 2.days.ago, expires_at: 1.day.ago)
+    items = [{ product_id: @product.id, price: 100.0, quantity: 1, total: 100.0 }]
+
+    answers = %w[NOSUCHCODE EXPIREDX].map do |code|
+      result = CouponValidator.validate(coupon: code, items_breakdown: items, user: nil, organization: @org)
+      [result.error_code, result.error_message]
+    end
+
+    assert_equal [[:login_required, "Sign in required to use this coupon"]] * 2, answers
+  end
+
+  test "a code is matched ignoring case and surrounding spaces" do
+    Coupon.create!(org_id: @org.id, code: "MIXEDcase10", discount_type: "fixed_amount", discount_value: 10)
+    items = [{ product_id: @product.id, price: 100.0, quantity: 1, total: 100.0 }]
+
+    result = CouponValidator.validate(coupon: "  mixedCASE10  ", items_breakdown: items, user: @user, organization: @org)
+
+    assert result.valid?, result.error_message
+    assert_equal "MIXEDCASE10", result.coupon.code
+  end
+
   test "category-restricted coupon only applies to items belonging to that category" do
     other_cat = Category.create!(name: "Electronics", organization: @org)
     other_product = Product.new(name: "Headphones", organization: @org, category: other_cat, status: "active")

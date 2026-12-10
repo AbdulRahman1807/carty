@@ -20,6 +20,10 @@ class CouponValidator
   class << self
     def validate(coupon:, items_breakdown:, user: nil, organization: nil, now: Time.current)
       return invalid_result(:missing_coupon, "Coupon is required") unless coupon
+      # Every code is limited per customer (coupons.max_redemptions_per_user is NOT NULL), so only a
+      # signed-in customer can use one. Asking before the lookup gives a guest the same answer for
+      # every code, so codes can't be probed without an account.
+      return invalid_result(:login_required, "Sign in required to use this coupon") if user.nil? || user.guest?
 
       coupon = find_coupon(coupon, organization) if coupon.is_a?(String)
       return invalid_result(:not_found, "Coupon not found") unless coupon
@@ -29,7 +33,7 @@ class CouponValidator
         return invalid_result(:not_found, "Coupon not found", coupon)
       end
 
-      if user.present? && !user.guest? && user.respond_to?(:org_id) && user.org_id.present? && user.org_id != coupon.org_id
+      if user.org_id.present? && user.org_id != coupon.org_id
         return invalid_result(:not_found, "Coupon not found", coupon)
       end
 
@@ -53,14 +57,8 @@ class CouponValidator
       end
 
       # 4. Per-user redemption limit
-      if coupon.max_redemptions_per_user.present?
-        if user.nil? || (user.respond_to?(:guest?) && user.guest?)
-          return invalid_result(:login_required, "Sign in required to use this coupon", coupon)
-        end
-
-        if coupon.user_limit_reached?(user)
-          return invalid_result(:user_limit_reached, "You have already used this coupon the maximum allowed number of times", coupon)
-        end
+      if coupon.user_limit_reached?(user)
+        return invalid_result(:user_limit_reached, "You have already used this coupon the maximum allowed number of times", coupon)
       end
 
       # 5. Eligible Products / Categories & Subtotal

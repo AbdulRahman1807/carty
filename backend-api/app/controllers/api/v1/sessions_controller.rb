@@ -89,7 +89,7 @@ module Api
 
       # The active user signing in by email or phone: this store's first, then any store's.
       def user_for_sign_in(email, phone)
-        scope = User.active
+        scope = User.active.without_guest_checkout
         if Current.store.present?
           in_store = scope.where(org_id: Current.store.id)
           user = in_store.find_by(email_address: email) || (in_store.find_by(phone_number: phone) if phone.present?)

@@ -108,7 +108,6 @@ Rails.application.routes.draw do
       end
 
       # Coupons
-      post "coupons/validate", to: "coupons#validate"
 
       # Payments
       post "payments/create_order", to: "payments#create_order"

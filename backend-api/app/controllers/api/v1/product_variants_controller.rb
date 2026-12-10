@@ -3,6 +3,7 @@ module Api
     class ProductVariantsController < ApplicationController
       include Authorization
 
+      before_action :refuse_draft_store, only: [:index, :show]
       before_action :set_product
       before_action :set_variant, only: [:show, :update, :destroy]
 
@@ -12,11 +13,11 @@ module Api
       load_and_authorize_resource :variant, class: "ProductVariant", through: :product, parent: false
 
       def index
-        render_success(@product.variants)
+        render_success(ProductVariantBlueprint.render_as_hash(visible_variants))
       end
 
       def show
-        render_success(@variant)
+        render_success(ProductVariantBlueprint.render_as_hash(@variant))
       end
 
       def create
@@ -53,15 +54,21 @@ module Api
 
       private
 
+      # Shoppers see only products and variants on sale; the store team sees them all.
       def set_product
         target_org = current_store || Current.store
         scope = Product.accessible_by(current_ability)
         scope = scope.where(org_id: target_org.id) if target_org.present?
+        scope = scope.where(status: "active") unless store_team_member?
         @product = scope.find(params.expect(:product_id))
       end
 
       def set_variant
-        @variant = @product.variants.find(params.expect(:id))
+        @variant = visible_variants.find(params.expect(:id))
+      end
+
+      def visible_variants
+        store_team_member? ? @product.variants : @product.variants.where(is_active: true)
       end
 
       # The SKU is set when the variant is added and is not changed here.
