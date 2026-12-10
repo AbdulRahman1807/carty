@@ -10,7 +10,8 @@ module TestImages
   def generated_image_bytes(width, height, format: :jpeg, orientation: nil, camera: nil, alpha: false)
     image = Vips::Image.black(width, height).add([180, 40, 40]).cast(:uchar)
     image = image.bandjoin(255) if alpha
-    image = image.copy
+    # Tagged sRGB like a decoded photo; libvips 8.16 won't save an untagged (multiband) image as AVIF.
+    image = image.copy(interpretation: :srgb)
     image.set_type(GObject::GINT_TYPE, "orientation", orientation) if orientation
     image.set_type(GObject::GSTR_TYPE, "exif-ifd0-Make", camera) if camera
     case format
