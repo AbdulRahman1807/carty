@@ -453,11 +453,11 @@ describe('Frontend Rich-Text Sinks Regression Audit', () => {
         assert.doesNotMatch(content, /dangerouslySetInnerHTML=\{\{\s*__html:\s*product\.description\s*\}\}/);
     });
 
-    it('ProductViewModal.tsx uses SafeHtml in draft description preview mode', () => {
-        const modalPath = path.join(webAppDir, 'src/components/products/ProductViewModal.tsx');
+    it('the product form (ProductViewModal) uses SafeHtml in draft description preview mode', () => {
+        const modalPath = path.join(webAppDir, 'src/components/products/productModal/DetailsTab.tsx');
         const content = fs.readFileSync(modalPath, 'utf8');
 
-        assert.match(content, /import\s+\{\s*SafeHtml\s*\}\s+from\s+["']\.\.\/common\/SafeHtml["']/);
+        assert.match(content, /import\s+\{\s*SafeHtml\s*\}\s+from\s+["']\.\.\/\.\.\/common\/SafeHtml["']/);
         assert.match(content, /<SafeHtml\s+html=\{draft\.description\}/);
     });
 
