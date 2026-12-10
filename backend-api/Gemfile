@@ -57,7 +57,7 @@ gem "ruby-vips", "~> 2.2"
 gem "friendly_id", "~> 5.7"
 
 # Order lifecycle as a state machine (Order#aasm): named events, allowed transitions
-gem "aasm", "~> 5.5"
+gem "aasm", "~> 6.0"
 
 # Shopping assistant embeddings, computed locally with an open-source model (ONNX); no API
 gem "informers", "~> 1.3"
