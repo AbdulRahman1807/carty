@@ -6,7 +6,7 @@ gem "rails", "~> 8.1.0"
 gem "json", "~> 2.19", ">= 2.19.9"
 # Use sqlite3 as the database for Active Record
 # gem "sqlite3", ">= 2.1"
-gem "pg", "~> 1.6"
+gem "pg", "~> 1.7"
 # Use the Puma web server [https://github.com/puma/puma]
 gem "puma", ">= 5.0"
 # Build JSON APIs with ease [https://github.com/rails/jbuilder]
@@ -37,7 +37,7 @@ gem "rack-cors"
 gem "lograge", "~> 0.16.0"
 # Razorpay REST API client transport (RazorpayGateway calls the API directly)
 gem "aws-sdk-s3", require: false
-gem "httparty", "~> 0.24"
+gem "httparty", "~> 0.25"
 # Product CSV import and export (Admin › Products). Leaves Ruby's default gems in Ruby 3.4.
 gem "csv", "~> 3.3"
 # GST tax invoices as PDF (TaxInvoicePdf). Fonts come from the OS (fonts-dejavu-core).
