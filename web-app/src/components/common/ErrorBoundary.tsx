@@ -50,7 +50,7 @@ export class ErrorBoundary extends Component<Props, State> {
       // In isolated non-rendered test contexts
     }
 
-    const isDev = Boolean(import.meta?.env?.DEV);
+    const isDev = Boolean(import.meta.env?.DEV);
 
     // In development, log the full diagnostic trace to the console
     if (isDev) {
@@ -94,7 +94,7 @@ export class ErrorBoundary extends Component<Props, State> {
         return this.props.fallback;
       }
 
-      const isDev = Boolean(import.meta?.env?.DEV);
+      const isDev = Boolean(import.meta.env?.DEV);
 
       return (
         <div className="min-h-screen bg-neutral-900 text-neutral-100 flex items-center justify-center p-4">
