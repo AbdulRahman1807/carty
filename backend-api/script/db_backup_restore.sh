@@ -369,6 +369,26 @@ sync_archive_offsite() {
 # ------------------------------------------------------------------------------
 # 3. Action: Perform Paired Backup (with Manifest, Consistency, & Offsite Sync)
 # ------------------------------------------------------------------------------
+# Prefix of the storage snapshot directory a backup makes inside STORAGE_DIR (see run_backup).
+STORAGE_SNAPSHOT_PREFIX=".carty_backup_snapshot_"
+
+# Hardlinks every entry of the storage directory into the snapshot directory, which must be inside
+# it: a hardlink can't cross filesystems, and the backups volume is a different mount. Snapshot
+# directories (this one, or one a killed backup left) are skipped. An entry that can't be
+# hardlinked is copied instead, with a warning: the backup still completes.
+take_storage_snapshot() {
+  local source_dir="$1" snapshot_dir="$2" entry name
+  for entry in "${source_dir}"/* "${source_dir}"/.[!.]* "${source_dir}"/..?*; do
+    [ -e "${entry}" ] || [ -L "${entry}" ] || continue
+    name="$(basename "${entry}")"
+    case "${name}" in "${STORAGE_SNAPSHOT_PREFIX}"*) continue ;; esac
+    if ! cp -al "${entry}" "${snapshot_dir}/" 2>/dev/null; then
+      echo "    [WARNING] Could not hardlink ${name} into the snapshot; copying it instead (slower, uses more disk)." >&2
+      cp -a "${entry}" "${snapshot_dir}/"
+    fi
+  done
+}
+
 run_backup() {
   local timestamp
   timestamp="$(date +"%Y%m%d_%H%M%S")"
@@ -387,7 +407,8 @@ run_backup() {
   local manifest_tmp_json="${staging_prefix}.manifest.json"
   local manifest_enc_tmp="${staging_prefix}.manifest.json.enc"
   local meta_tmp_json="${staging_prefix}.meta.json"
-  local storage_snapshot_dir="${staging_prefix}_storage"
+  # Inside the storage directory, on its filesystem, so uploads can be hardlinked into it.
+  local storage_snapshot_dir="${STORAGE_DIR}/${STORAGE_SNAPSHOT_PREFIX}${timestamp}_$$"
 
   echo "========================================================================"
   echo " [Carty Paired Backup] Starting snapshot at ${timestamp}"
@@ -439,6 +460,9 @@ run_backup() {
   trap 'cleanup_backup_failure; exit 143' TERM
 
   mkdir -p "${STORAGE_DIR}"
+  # A backup killed outright (a crash, kill -9) leaves its snapshot behind, holding the space of
+  # uploads deleted since. Backups run one at a time (the lock above), so any snapshot here is stale.
+  find "${STORAGE_DIR}" -mindepth 1 -maxdepth 1 -type d -name "${STORAGE_SNAPSHOT_PREFIX}*" -exec rm -rf {} +
   mkdir -p "${storage_snapshot_dir}"
 
   fifo="${staging_prefix}.fifo"
@@ -479,9 +503,7 @@ run_backup() {
 
   # Take hardlink snapshot of storage directory while snapshot is active
   echo "--> Freezing Active Storage directory snapshot via hardlinks..."
-  if [ -d "${STORAGE_DIR}" ]; then
-    cp -al "${STORAGE_DIR}/." "${storage_snapshot_dir}/" 2>/dev/null || cp -r "${STORAGE_DIR}/." "${storage_snapshot_dir}/"
-  fi
+  take_storage_snapshot "${STORAGE_DIR}" "${storage_snapshot_dir}"
 
   # --- Step B: PostgreSQL Compressed Dump using the live exported snapshot ---
   echo "--> [2/5] Exporting PostgreSQL dump with gzip compression using snapshot ${snapshot_id}..."

@@ -4,6 +4,10 @@ module Api
     class HealthController < ApplicationController
       allow_unauthenticated_access only: [:show]
 
+      # The Solid Queue processes bin/jobs runs (config/queue.yml, config/recurring.yml): workers
+      # run jobs, the dispatcher releases scheduled ones, the scheduler enqueues recurring tasks.
+      JOB_PROCESS_KINDS = %w[Worker Dispatcher Scheduler].freeze
+
       # Answers in the probe format load balancers and monitors read (`status`, `probe`, `services`),
       # not the render_success envelope.
       def show
@@ -69,7 +73,17 @@ module Api
           queue_adapter = (ActiveJob::Base.queue_adapter_name rescue Rails.application.config.active_job.queue_adapter).to_s
           if queue_adapter == "solid_queue"
             if defined?(SolidQueue::FailedExecution) && ActiveRecord::Base.connection.table_exists?(:solid_queue_failed_executions)
-              checks[:jobs] = { status: "up" }
+              # The tables only show the queue exists: jobs run only while bin/jobs (the `worker`
+              # service) is heartbeating. Without it emails stop, unpaid orders never expire and
+              # refunds are never reconciled.
+              stopped = stopped_job_processes
+              if stopped.empty?
+                checks[:jobs] = { status: "up" }
+              else
+                all_healthy = false
+                error_msg = Rails.env.production? ? "Job worker not running" : "No live Solid Queue #{stopped.join(', ')} (bin/jobs)"
+                checks[:jobs] = { status: "down", error: error_msg }
+              end
             else
               all_healthy = false
               error_msg = Rails.env.production? ? "Job queue unavailable" : "SolidQueue tables missing or unavailable"
@@ -160,6 +174,14 @@ module Api
         end
 
         render json: response_payload, status: http_status
+      end
+
+      private
+
+      # The kinds with no process that heartbeated within Solid Queue's own alive threshold.
+      def stopped_job_processes
+        alive = SolidQueue::Process.where(last_heartbeat_at: SolidQueue.process_alive_threshold.ago..).distinct.pluck(:kind)
+        JOB_PROCESS_KINDS - alive
       end
     end
   end

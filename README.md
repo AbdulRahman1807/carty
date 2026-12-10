@@ -300,7 +300,7 @@ In short:
 
 1. Check out the approved release tag on the client's host.
 2. Write the client's `.env`: unique secrets (including `TYPESENSE_API_KEY`), domain, SMTP and Razorpay credentials.
-3. Start `docker-compose.prod.yml`, run `bin/rails db:migrate`, then `bin/rails search:reindex`.
+3. Build the images, run `bin/rails db:migrate` in a one-off backend container, start `docker-compose.prod.yml`, then run `bin/rails search:reindex`. Later updates follow "Updating the store" in the guide (release tag, backup, migrate, start).
 4. Run `bin/rails store:bootstrap_admin` to create the store owner, who invites staff from Admin › Settings › Team.
 5. In the admin, set the brand and theme, upload the logo and add the catalogue.
 6. Point the client's domain at the host, issue TLS certificates and publish the store.

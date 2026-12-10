@@ -105,10 +105,10 @@ If migrating from an earlier Carty deployment where archives were saved inside `
 
 1. **Verify Volume Configuration:**
    Ensure `docker-compose.prod.yml` includes the `rails_backups_prod:/rails/backups` volume mount under `backend` and under top-level `volumes`.
-2. **Create New Backup Directory on Dedicated Volume:**
+2. **Give the Backup Volume to the App User:**
+   The backend runs as user `rails`, and a volume created by an older image is owned by root. As root, once:
    ```bash
-   docker compose -f docker-compose.prod.yml exec backend mkdir -p /rails/backups
-   docker compose -f docker-compose.prod.yml exec backend chmod 700 /rails/backups
+   docker compose -f docker-compose.prod.yml run --rm -u root backend sh -c 'chown rails:rails /rails/backups && chmod 700 /rails/backups'
    ```
 3. **Copy (Do NOT Move) Existing Archives:**
    ```bash
@@ -241,10 +241,11 @@ flowchart TD
 ```
 
 ### Step 1: Provision Clean Server
-Install Docker Engine and Docker Compose on a fresh Ubuntu LTS host. Clone the repository:
+Install Docker Engine and Docker Compose on a fresh Ubuntu LTS host. Clone the repository and check out the release tag the store was running (the backup's schema matches it):
 ```bash
-git clone -b main git@github.com:your-agency/carty.git /opt/carty
+git clone git@github.com:your-agency/carty.git /opt/carty
 cd /opt/carty
+git checkout vX.Y.Z
 ```
 
 ### Step 2: Restore Environment Variables & Keys
