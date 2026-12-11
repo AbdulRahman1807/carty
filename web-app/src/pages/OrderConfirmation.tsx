@@ -1,12 +1,9 @@
-import { useState } from 'react';
-import { useParams } from 'react-router';
+import { useCallback, useState } from 'react';
+import { useLocation, useParams } from 'react-router';
 import { useAuth } from '../contexts/useAuth';
-import { useStorefront } from '../contexts/useStorefront';
 import { useOrderConfirmation } from '../hooks/useOrderConfirmation';
 import { orderService } from '../services/orderService';
-import PaymentAPI, { loadRazorpayScript } from '../api/payment';
 import { toast } from 'react-toastify/unstyled';
-import type { RazorpaySuccessResponse } from '../types/razorpay';
 import { apiErrorMessage } from '../utils/apiError';
 import { saveBlob } from '../utils/download';
 import ReturnRequestModal from '../components/orders/ReturnRequestModal';
@@ -22,6 +19,8 @@ import NextSteps from '../components/orderConfirmation/NextSteps';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { useCancelOrder } from '../hooks/useCancelOrder';
 import { canCancelOrder } from '../lib/customerOrders';
+import { useResumePayment } from '../hooks/useResumePayment';
+import { usePaymentConfirmationWait } from '../hooks/usePaymentConfirmationWait';
 
 /*
  * The receipt a customer lands on after checkout (and comes back to from emails): how the order
@@ -33,12 +32,20 @@ export default function OrderConfirmation() {
   const { orderNumber } = useParams<{ orderNumber: string }>();
   const { isAuthenticated, user } = useAuth();
   const [returnOpen, setReturnOpen] = useState(false);
-  const { config: storefront, organization } = useStorefront();
   const { order, loading, errorCode, errorMessage, fetchOrder, getGuestToken } = useOrderConfirmation(orderNumber);
   // A guest cancels from here with the order's guest token; a signed-in customer from their account.
   const cancelOrder = useCancelOrder(async () => { await fetchOrder(true); }, getGuestToken);
 
-  const [retryingPayment, setRetryingPayment] = useState(false);
+  // Checkout just heard that the bank is still confirming the payment, or couldn't check it:
+  // the customer has been charged, so the receipt waits for the bank instead of offering to pay
+  // again (the order's payment_awaiting_capture says the same once the server knows).
+  const location = useLocation();
+  const navigation = location.state as { paymentProcessing?: boolean; paymentVerifyError?: boolean } | null;
+  const [paymentPending, setPaymentPending] = useState(Boolean(navigation?.paymentProcessing || navigation?.paymentVerifyError));
+  const refreshOrder = useCallback(() => fetchOrder(true), [fetchOrder]);
+  const payment = useResumePayment(refreshOrder, { getGuestToken, onPaymentPending: () => setPaymentPending(true) });
+  const confirmingPayment = Boolean(order && confirmationState(order, new Date(), { paymentPending }).isConfirmingPayment);
+  const confirmationWait = usePaymentConfirmationWait(confirmingPayment, refreshOrder);
   // Which document is downloading: "invoice", or a credit note's id.
   const [downloading, setDownloading] = useState<'invoice' | number | null>(null);
 
@@ -59,88 +66,13 @@ export default function OrderConfirmation() {
     }
   };
 
-  const handleCompletePayment = async () => {
-    if (!order) return;
-    setRetryingPayment(true);
-
-    try {
-      const token = getGuestToken();
-      // Step 1: Idempotently get or reuse Razorpay gateway order
-      const paymentRes = await PaymentAPI.createOrder(order.id, token);
-      if (!paymentRes.success || !paymentRes.data) {
-        toast.error(paymentRes.message || 'Failed to initialize payment gateway. Please try again.');
-        fetchOrder(true);
-        return;
-      }
-
-      const paymentData = paymentRes.data;
-
-      // Step 2: Ensure Razorpay SDK is loaded
-      const isLoaded = await loadRazorpayScript();
-      if (!isLoaded || !window.Razorpay) {
-        toast.error('Unable to load payment gateway. Please check your connection.');
-        return;
-      }
-
-      // Step 3: Open Razorpay checkout modal
-      const rzp = new window.Razorpay({
-        key: paymentData.key_id,
-        amount: paymentData.amount,
-        currency: paymentData.currency,
-        name: storefront?.store_name || organization?.name || 'Carty Store',
-        description: `Order #${paymentData.order_number}`,
-        order_id: paymentData.razorpay_order_id,
-        prefill: {
-          name: order.shipping_address?.full_name || '',
-          email: order.shipping_address?.email || '',
-          contact: order.shipping_address?.phone || '',
-        },
-        theme: {
-          color: storefront?.colors?.primary || '#4f46e5',
-        },
-        handler: async (response: RazorpaySuccessResponse) => {
-          try {
-            const verifyRes = await PaymentAPI.verify({
-              order_id: paymentData.order_id,
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-              guest_token: token,
-            });
-
-            if (verifyRes.success) {
-              toast.success('Payment verified successfully!');
-            } else {
-              toast.warning('Payment is being reviewed by the merchant.');
-            }
-            await fetchOrder();
-          } catch {
-            toast.error('Payment verification failed. Please refresh order status.');
-            await fetchOrder();
-          }
-        },
-        modal: {
-          ondismiss: () => {
-            toast.info('Payment window was dismissed.');
-          },
-        },
-      });
-
-      rzp.open();
-    } catch (err: unknown) {
-      toast.error(apiErrorMessage(err, 'Could not initiate payment.'));
-    } finally {
-      setRetryingPayment(false);
-    }
-  };
-
   if (loading) return <ConfirmationLoading />;
 
   if (errorCode || !order) {
     return <ConfirmationError errorCode={errorCode} errorMessage={errorMessage} orderNumber={orderNumber} onRetry={() => fetchOrder()} />;
   }
 
-  const state = confirmationState(order);
+  const state = confirmationState(order, new Date(), { paymentPending });
 
   return (
     <div className="min-h-screen bg-neutral-50 py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
@@ -150,9 +82,10 @@ export default function OrderConfirmation() {
         <ConfirmationHero
           order={order}
           state={state}
-          retryingPayment={retryingPayment}
-          onCompletePayment={handleCompletePayment}
-          onCheckForUpdates={() => fetchOrder(true)}
+          retryingPayment={payment.payingOrderId === order.id}
+          onCompletePayment={() => payment.resumePayment(order)}
+          onCheckForUpdates={confirmingPayment ? confirmationWait.checkAgain : refreshOrder}
+          gaveUpWaiting={confirmationWait.gaveUp}
         />
 
         {/* ── Main Content Grid ── */}

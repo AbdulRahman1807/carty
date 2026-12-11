@@ -30,6 +30,16 @@ describe('confirmationState', () => {
     assert.equal(confirmationState(order({ payment_method: 'cash_on_delivery', status: 'cancelled' }), NOW).awaitingCashOnDelivery, false);
   });
 
+  it('a payment the bank is still confirming is shown as being confirmed, not as unpaid', () => {
+    // The server says so (on any device), or this tab was just told by the payment check.
+    assert.equal(confirmationState(order({ payment_awaiting_capture: true }), NOW).isConfirmingPayment, true);
+    assert.equal(confirmationState(order(), NOW, { paymentPending: true }).isConfirmingPayment, true);
+    assert.equal(confirmationState(order(), NOW).isConfirmingPayment, false);
+    // Once the order is paid or cancelled, that is what it shows.
+    assert.equal(confirmationState(order({ payment_status: 'paid', status: 'confirmed' }), NOW, { paymentPending: true }).isConfirmingPayment, false);
+    assert.equal(confirmationState(order({ status: 'cancelled', payment_awaiting_capture: true }), NOW).isConfirmingPayment, false);
+  });
+
   it('reads paid, cancelled and payment review from the order', () => {
     assert.equal(confirmationState(order({ payment_status: 'paid' }), NOW).isPaid, true);
     assert.equal(confirmationState(order({ status: 'cancelled' }), NOW).isCancelled, true);

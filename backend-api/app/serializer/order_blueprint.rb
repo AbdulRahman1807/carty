@@ -16,6 +16,9 @@ class OrderBlueprint < Blueprinter::Base
     order.expired?
   end
 
+  # Paid at checkout, not yet confirmed by the bank: show it as being confirmed, not as unpaid.
+  field(:payment_awaiting_capture) { |order| order.payment_awaiting_capture? }
+
   field :guest_token, if: ->(_field_name, order, _options) { order.respond_to?(:raw_guest_token) && order.raw_guest_token.present? } do |order|
     order.raw_guest_token
   end

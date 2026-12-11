@@ -1,7 +1,6 @@
 import { apiService, service } from './apiService';
 import { TokenManager } from '../services/TokenManager';
 import type { User, AuthResponse, UserRole } from '../types';
-import { isStoreTeam } from '../utils/roles';
 import { apiErrorMessage } from '../utils/apiError';
 
 /** POST /login and /signup: a session token and the user it belongs to, or why not. */
@@ -58,7 +57,7 @@ export const authService = {
             });
 
             if (response.success && response.data?.token) {
-                await TokenManager.setToken(response.data.token, isStoreTeam(response.data?.user));
+                await TokenManager.setToken(response.data.token);
 
                 // Fetch the user profile after login
                 const userResult = await authService.getCurrentUser();
@@ -248,7 +247,10 @@ export const authService = {
             };
         } catch (error) {
             console.error('Error fetching current user:', error);
-            TokenManager.clearTokenSync();
+            // Only the server saying nobody is signed in ends the session here (the 401 has
+            // already been through the refresh in apiService). A network error or a server that
+            // is down keeps the hint, so the next load asks again.
+            if ((error as { status?: number } | null)?.status === 401) TokenManager.clearTokenSync();
             return null;
         }
     },
@@ -262,7 +264,6 @@ export const authService = {
      * new token for this one, which replaces the old.
      */
     changePassword: async (
-        user: Pick<User, 'role'>,
         currentPassword: string,
         password: string,
         passwordConfirmation: string
@@ -273,7 +274,7 @@ export const authService = {
             password_confirmation: passwordConfirmation,
         });
         if (response.data?.token) {
-            await TokenManager.setToken(response.data.token, isStoreTeam(user));
+            await TokenManager.setToken(response.data.token);
         }
     },
 

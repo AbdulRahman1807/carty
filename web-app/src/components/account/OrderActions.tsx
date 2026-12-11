@@ -37,6 +37,11 @@ export default function OrderActions({
           Expired
         </span>
       )}
+      {payment === 'confirming' && (
+        <span className="inline-flex items-center text-xs font-semibold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl">
+          Confirming payment
+        </span>
+      )}
       {payment === 'pay' && (
         <button
           type="button"

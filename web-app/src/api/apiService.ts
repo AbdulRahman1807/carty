@@ -5,8 +5,6 @@ import axios, {
     InternalAxiosRequestConfig,
 } from 'axios';
 import { TokenManager } from '../services/TokenManager';
-import { isStoreTeam } from '../utils/roles';
-import type { UserRole } from '../types';
 import { toast } from 'react-toastify/unstyled';
 
 // --------------------
@@ -122,7 +120,6 @@ type RetryableRequest = InternalAxiosRequestConfig & { _retried?: boolean };
 interface RefreshResponse {
     data?: {
         token?: string;
-        user?: { role: UserRole };
     };
 }
 
@@ -135,7 +132,7 @@ const refreshSession = (): Promise<boolean> => {
             const response = await apiClient.post<RefreshResponse>('/refresh');
             const session = response.data?.data;
             if (!session?.token) return false;
-            await TokenManager.setToken(session.token, isStoreTeam(session.user));
+            await TokenManager.setToken(session.token);
             return true;
         } catch {
             return false;

@@ -316,11 +316,13 @@ export function paymentOutcome(verification: ApiResponse<VerifyPaymentResponse>)
   };
 }
 
-/** Whether a finished order is confirmed (money received, or cash on delivery), so its items leave the cart. */
+/**
+ * Whether a finished order is confirmed (money received, or cash on delivery), so its items leave
+ * the cart. A payment the bank is still confirming isn't yet: the receipt removes the items once
+ * the order is paid.
+ */
 export function isOrderConfirmed(confirmation: Record<string, boolean>): boolean {
-  return Boolean(
-    confirmation.paymentSuccess || confirmation.paymentProcessing || confirmation.paymentReview || confirmation.cashOnDelivery,
-  );
+  return Boolean(confirmation.paymentSuccess || confirmation.paymentReview || confirmation.cashOnDelivery);
 }
 
 // --- the order summary -------------------------------------------------------------------------

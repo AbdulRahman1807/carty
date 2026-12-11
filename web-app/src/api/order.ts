@@ -147,6 +147,8 @@ export interface Order {
     created_at: string;
     expires_at?: string;
     is_expired?: boolean;
+    /** Paid at checkout, not yet confirmed by the bank: it mustn't be paid again. */
+    payment_awaiting_capture?: boolean;
     user: {
         id: number;
         name: string;

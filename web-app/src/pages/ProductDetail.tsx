@@ -392,6 +392,8 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
               <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
                 <div className="flex items-center bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
                   <button
+                    type="button"
+                    aria-label="Decrease quantity"
                     onClick={() => setQuantity(Math.max(1, quantity - 1))}
                     disabled={quantity <= 1}
                     className="w-11 h-11 flex items-center justify-center text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
@@ -400,6 +402,8 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
                   </button>
                   <span className="w-12 text-center text-sm font-bold text-gray-800">{quantity}</span>
                   <button
+                    type="button"
+                    aria-label="Increase quantity"
                     onClick={() => setQuantity(quantityWithin(quantity + 1, selectedVariant?.stock))}
                     disabled={quantity >= (selectedVariant?.stock ?? 0)}
                     className="w-11 h-11 flex items-center justify-center text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"

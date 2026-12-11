@@ -206,10 +206,12 @@ describe('Telling the customer how the payment went', () => {
   });
 
   it('only an order with money received, or cash on delivery, is confirmed', () => {
-    for (const state of [{ paymentSuccess: true }, { paymentProcessing: true }, { paymentReview: true }, { cashOnDelivery: true }]) {
+    for (const state of [{ paymentSuccess: true }, { paymentReview: true }, { cashOnDelivery: true }]) {
       assert.equal(isOrderConfirmed(state), true, JSON.stringify(state));
     }
-    for (const state of [{}, { paymentDismissed: true }, { paymentVerifyError: true }, { paymentInitializationFailed: true }, { gatewayScriptLoadFailed: true }]) {
+    // A payment the bank is still confirming keeps the cart until the order is paid (the receipt
+    // removes the items then).
+    for (const state of [{}, { paymentProcessing: true }, { paymentDismissed: true }, { paymentVerifyError: true }, { paymentInitializationFailed: true }, { gatewayScriptLoadFailed: true }]) {
       assert.equal(isOrderConfirmed(state), false, JSON.stringify(state));
     }
   });

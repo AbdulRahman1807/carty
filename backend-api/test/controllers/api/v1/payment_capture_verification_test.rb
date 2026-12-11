@@ -105,6 +105,33 @@ module Api
         assert_equal "pending", @payment.reload.status
       end
 
+      # F33: a customer charged but not yet confirmed must not be offered a second payment, on any
+      # device or after a reload, until the bank's answer arrives.
+      test "a payment the bank is still confirming is shown on the order, and no second payment can start" do
+        get "/api/v1/orders/#{@order.id}", headers: @headers
+        assert_equal false, response.parsed_body.dig("data", "payment_awaiting_capture")
+
+        verify!(fake_gateway(fetch: entity("authorized"), capture: RazorpayGateway::ServerError.new("502")))
+        assert_response :accepted
+
+        get "/api/v1/orders/#{@order.id}", headers: @headers
+        assert_equal true, response.parsed_body.dig("data", "payment_awaiting_capture")
+        get "/api/v1/orders", headers: @headers
+        listed = response.parsed_body.dig("data", "data").find { |order| order["id"] == @order.id }
+        assert_equal true, listed["payment_awaiting_capture"]
+
+        RazorpayGateway.stub(:for_store, fake_gateway) do
+          post "/api/v1/payments/create_order", params: { order_id: @order.id }, headers: @headers, as: :json
+        end
+        assert_response :conflict
+        assert_match(/still being confirmed/, response.parsed_body["error"])
+
+        captured_webhook!
+        get "/api/v1/orders/#{@order.id}", headers: @headers
+        assert_equal false, response.parsed_body.dig("data", "payment_awaiting_capture")
+        assert_equal "paid", response.parsed_body.dig("data", "payment_status")
+      end
+
       test "gateway outage never confirms the order" do
         verify!(fake_gateway(fetch_error: RazorpayGateway::NetworkTimeoutError.new("timeout")))
 

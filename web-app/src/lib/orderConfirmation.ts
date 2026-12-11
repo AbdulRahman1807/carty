@@ -61,6 +61,8 @@ export interface OrderDetail {
   /** An unpaid online order's reservation ends at expires_at; is_expired once it has. */
   expires_at?: string | null;
   is_expired?: boolean;
+  /** Paid at checkout, not yet confirmed by the bank: it mustn't be paid again. */
+  payment_awaiting_capture?: boolean;
   shipping_address?: OrderShippingAddress;
   order_items: OrderItem[];
   /** Whether (and what) the customer can still return. */
@@ -77,6 +79,8 @@ export interface ConfirmationState {
   awaitingCashOnDelivery: boolean;
   /** An online order still waiting for its payment. */
   isUnpaid: boolean;
+  /** Paid, and the bank hasn't confirmed it yet: the customer waits rather than paying again. */
+  isConfirmingPayment: boolean;
   isRequiresReview: boolean;
   /** Until when an unpaid online order holds its items (it is cancelled after that). */
   holdUntil: string | null;
@@ -84,11 +88,16 @@ export interface ConfirmationState {
   isExpired: boolean;
 }
 
-export function confirmationState(order: OrderDetail, now: Date = new Date()): ConfirmationState {
+/**
+ * `paymentPending`: this tab was just told the payment is being confirmed, or couldn't ask (the
+ * server's payment_awaiting_capture says the same for any device once it knows).
+ */
+export function confirmationState(order: OrderDetail, now: Date = new Date(), { paymentPending = false } = {}): ConfirmationState {
   const isCancelled = order.status === 'cancelled';
   const isCashOnDelivery = order.payment_method === 'cash_on_delivery';
   const isUnpaid = order.payment_status === 'unpaid' && !isCashOnDelivery;
   return {
+    isConfirmingPayment: isUnpaid && !isCancelled && Boolean(order.payment_awaiting_capture || paymentPending),
     isPaid: order.payment_status === 'paid',
     isCancelled,
     isCashOnDelivery,

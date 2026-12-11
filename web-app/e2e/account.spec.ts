@@ -16,9 +16,9 @@ async function openAccount(page: Page, path = '/profile') {
   await openSignedIn(page, path);
 }
 
-// The cancel question's own button: it sits beside "Keep Order" (the question is not marked as a dialog).
+// The cancel question's own button, inside the question's dialog.
 const confirmCancel = (page: Page) =>
-  page.getByRole('button', { name: 'Keep Order' }).locator('xpath=..').getByRole('button', { name: 'Cancel Order' });
+  page.getByRole('dialog', { name: 'Cancel Order' }).getByRole('button', { name: 'Cancel Order' });
 
 const tabParam = (page: Page) => new URL(page.url()).searchParams.get('tab');
 
@@ -382,7 +382,7 @@ test.describe('completing the payment of a pending order', () => {
     const { orders, sent, pay } = await open(page, 'pay');
     const loads = orders.loads;
     await pay();
-    await expect(page.getByText(/Payment verified successfully and order confirmed/)).toBeVisible();
+    await expect(page.getByText('🎉 Payment verified and order confirmed!')).toBeVisible();
     expect(sent.created).toEqual([{ order_id: 9 }]);
     expect(sent.verified).toEqual([
       { order_id: 9, razorpay_order_id: 'order_e2e1', razorpay_payment_id: 'pay_e2e1', razorpay_signature: expect.any(String) },
@@ -391,15 +391,27 @@ test.describe('completing the payment of a pending order', () => {
   });
 
   test('a payment the merchant is still reviewing, and one that could not be verified', async ({ page }) => {
-    const run = await open(page, 'pay', { verify: { json: { success: false } } });
+    // The server answers a payment it sends to review with success and requires_review.
+    const run = await open(page, 'pay', { verify: { json: { success: true, data: { requires_review: true } } } });
     await run.pay();
-    await expect(page.getByText('Payment is being reviewed by the merchant.')).toBeVisible();
+    await expect(page.getByText('Payment requires review. Please check your order status.')).toBeVisible();
+    await expect(page.getByText(/verified/i)).toHaveCount(0);
 
     await page.route('**/api/v1/payments/verify', (route) => route.fulfill({ status: 500, json: { success: false, message: 'boom' } }));
     const loads = run.orders.loads;
     await run.pay();
-    await expect(page.getByText('Payment verification failed. Please refresh order status.')).toBeVisible();
+    await expect(page.getByText("We couldn't confirm your payment yet. If you were charged, don't pay again: your order updates once the bank confirms it.")).toBeVisible();
     await expect.poll(() => run.orders.loads).toBeGreaterThan(loads);
+  });
+
+  test('a payment the bank is still confirming is not offered again', async ({ page }) => {
+    const run = await open(page, 'pay', { verify: { status: 202, json: { success: true, data: { processing: true } } } });
+    // Once the server knows, the order says so on its next load.
+    run.orders.orders = [{ ...pending(), payment_awaiting_capture: true }];
+    await run.pay();
+    await expect(page.getByText('Payment received. We are confirming it with the bank.', { exact: false })).toBeVisible();
+    await expect(orderCard(page, 'ORD-E2E-A').getByText('Confirming payment')).toBeVisible();
+    await expect(orderCard(page, 'ORD-E2E-A').getByRole('button', { name: 'Complete Payment Now' })).toHaveCount(0);
   });
 
   test('closing the payment window says so and verifies nothing', async ({ page }) => {

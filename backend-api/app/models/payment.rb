@@ -9,6 +9,11 @@ class Payment < ApplicationRecord
 
   LOOKBACK_WINDOW = 180.days
 
+  # The customer was charged at checkout and the bank hasn't confirmed it yet (CheckoutVerification).
+  def awaiting_capture?
+    pending? && awaiting_capture_since.present?
+  end
+
   delegate :org_id, :organization, to: :order, allow_nil: true
 
   STATUSES = %w[pending completed failed refunded partially_refunded].freeze

@@ -47,7 +47,7 @@ describe('UX-01 — Order Confirmation & Guest Checkout Receipt Architecture', (
     // Every ending of an order goes to the dedicated confirmation route, with what happened
     const placing = read('src/hooks/usePlaceOrder.ts');
     assert.match(placing, /getOrderConfirmationRoute\(targetOrderNumber\)/);
-    assert.match(placing, /goToConfirmation\(outcome\.confirmation\)/, 'a verified payment, a payment under review');
+    assert.match(placing, /goToConfirmation\(end\.confirmation\)/, 'a verified payment, a payment under review');
     assert.match(placing, /goToConfirmation\(\{ paymentDismissed: true \}\)/);
     assert.match(placing, /goToConfirmation\(\{ paymentVerifyError: true \}\)/);
     // ...and what a verified or reviewed payment tells it is decided in one place (tests/checkoutRules.test.mjs)
@@ -120,9 +120,10 @@ describe('UX-01 — Order Confirmation & Guest Checkout Receipt Architecture', (
     assert.match(confirmationContent, /order\.shipping_address\.full_name/);
     assert.match(confirmationContent, /order\.shipping_address\.address/);
 
-    // Payment retry and refresh actions
-    assert.match(confirmationContent, /handleCompletePayment/);
-    assert.match(confirmationContent, /PaymentAPI\.createOrder/);
+    // Payment retry and refresh actions: paying again goes through the one payment flow
+    // (hooks/useResumePayment, then useRazorpayPayment), as from the account.
+    assert.match(confirmationContent, /useResumePayment\(refreshOrder/);
+    assert.match(read('src/hooks/useRazorpayPayment.ts'), /PaymentAPI\.createOrder\(orderId, guestToken\)/);
     assert.match(confirmationContent, /Check for Updates/);
 
     // Clear next actions

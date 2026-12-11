@@ -16,7 +16,7 @@ module Api
         # mine=true: only the signed-in user's own orders (the profile's My Orders). Without it the
         # store team gets every order in the store, as the admin order list needs.
         visible_orders = visible_orders.where(user_id: current_user.id) if ActiveModel::Type::Boolean.new.cast(params[:mine])
-        scope = visible_orders.includes(:user, order_items: :product)
+        scope = visible_orders.includes(:user, :payments, order_items: :product)
 
         # Filters
         scope = scope.where(status: params[:status]) if params[:status].present?

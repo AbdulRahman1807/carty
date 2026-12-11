@@ -4,6 +4,7 @@ import { useCart } from '../contexts/useCart';
 import { getWishlist, toggleWishlistItem } from '../utils/wishlist';
 import { cartService } from '../services/cartService';
 import { apiErrorMessage } from '../utils/apiError';
+import { unavailableLineIds } from '../lib/cart';
 
 /**
  * What the cart page does to its lines: change a quantity, remove one (after asking), move one to
@@ -32,11 +33,18 @@ export function useCartActions() {
   };
 
   const handleRemoveUnavailable = async () => {
-    const unavail = items.filter(i => i.is_available === false);
-    for (const it of unavail) {
-      await removeFromCart(it.id);
+    if (isMigrationPending) {
+      toast.info('Cart synchronization in progress. Please wait a moment.');
+      return;
     }
-    toast.success('Removed unavailable items from cart');
+    try {
+      for (const id of unavailableLineIds(items)) {
+        await removeFromCart(id);
+      }
+      toast.success('Removed unavailable items from cart');
+    } catch (err: unknown) {
+      toast.error(apiErrorMessage(err, "Couldn't remove the unavailable items. Please try again."));
+    }
   };
 
   const handleRemove = (itemId: number, name: string) => {

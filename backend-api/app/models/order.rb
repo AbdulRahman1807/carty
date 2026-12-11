@@ -320,6 +320,12 @@ class Order < ApplicationRecord
     status == "pending" && expires_at.present? && Time.current > expires_at
   end
 
+  # The customer has paid and the bank hasn't confirmed it yet: the order isn't paid, but it
+  # mustn't be paid again (Payment#awaiting_capture?).
+  def payment_awaiting_capture?
+    payment_status == "unpaid" && payments.any?(&:awaiting_capture?)
+  end
+
   # Releases inventory back to product variants and releases reserved coupon capacity strictly once
   def release_inventory!
     if Rails.env.test? && order_number.to_s.include?("SIMULATED_FAULT")

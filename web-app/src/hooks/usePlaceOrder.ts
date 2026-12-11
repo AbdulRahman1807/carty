@@ -1,17 +1,15 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
-import PaymentAPI, { loadRazorpayScript } from '../api/payment';
 import { ROUTES, getOrderConfirmationRoute } from '../config/routes.constants';
 import { useAuth } from '../contexts/useAuth';
 import { useCart } from '../contexts/useCart';
-import { useStorefront } from '../contexts/useStorefront';
-import { addressToSave, isOrderConfirmed, paymentOutcome, placeOrderPayload } from '../lib/checkout';
+import { addressToSave, isOrderConfirmed, placeOrderPayload } from '../lib/checkout';
 import { addressService } from '../services/addressService';
 import { orderService, type PlacedOrder } from '../services/orderService';
-import type { RazorpaySuccessResponse } from '../types/razorpay';
 import { apiErrorMessage } from '../utils/apiError';
 import type { OrderQuoteState } from './useOrderQuote';
+import { useRazorpayPayment } from './useRazorpayPayment';
 import type { ShippingFormState } from './useShippingForm';
 
 /**
@@ -28,81 +26,44 @@ export function usePlaceOrder({ shipping, quote, onShippingNeeded }: {
 }) {
   const { items, cart, removePurchasedItems } = useCart();
   const { user } = useAuth();
-  const { config: storefront, organization } = useStorefront();
+  const takePayment = useRazorpayPayment();
   const navigate = useNavigate();
   const [placingOrder, setPlacingOrder] = useState(false);
 
   const { shippingInfo, countryDetails } = shipping;
   const { authoritativeQuote, totalPaise, subtotalShownPaise, priceChangeNotice } = quote;
 
-  // Opens Razorpay for the placed order. The order stays unpaid if the gateway can't be started
+  // Takes the payment for the placed order. The order stays unpaid if the gateway can't be started
   // (the customer can pay from the receipt), and the page doesn't wait for the payment window:
-  // its handler and its dismissal take the customer to the confirmation page.
-  const takeOnlinePayment = async (createdOrder: PlacedOrder, goToConfirmation: (stateExtras?: Record<string, boolean>) => void) => {
-    const guestToken = createdOrder.guest_token;
-
-    // Step 1: Initiate Razorpay payment order
-    const paymentRes = await PaymentAPI.createOrder(createdOrder.id, guestToken);
-    if (!paymentRes.success || !paymentRes.data) {
-      toast.warning('Order created, but payment gateway could not be initialized. You can complete payment on your receipt.');
-      goToConfirmation({ paymentInitializationFailed: true });
-      return;
-    }
-
-    const paymentData = paymentRes.data;
-
-    // Step 2: Load Razorpay checkout script
-    const isLoaded = await loadRazorpayScript();
-    if (!isLoaded || !window.Razorpay) {
-      toast.warning('Order created, but payment gateway script could not load. You can complete payment on your receipt.');
-      goToConfirmation({ gatewayScriptLoadFailed: true });
-      return;
-    }
-
-    // Step 3: Open Razorpay checkout modal
-    const rzp = new window.Razorpay({
-      key: paymentData.key_id,
-      amount: paymentData.amount,
-      currency: paymentData.currency,
-      name: storefront?.store_name || organization?.name || 'Carty Store',
-      description: `Order #${paymentData.order_number}`,
-      order_id: paymentData.razorpay_order_id,
-      prefill: {
-        name: shippingInfo.fullName,
-        email: shippingInfo.email,
-        contact: shippingInfo.phone,
-      },
-      theme: {
-        color: storefront?.colors?.primary || '#4f46e5',
-      },
-      handler: async (response: RazorpaySuccessResponse) => {
-        try {
-          const verifyRes = await PaymentAPI.verify({
-            order_id: paymentData.order_id,
-            razorpay_order_id: response.razorpay_order_id,
-            razorpay_payment_id: response.razorpay_payment_id,
-            razorpay_signature: response.razorpay_signature,
-            guest_token: guestToken,
-          });
-
-          const outcome = paymentOutcome(verifyRes);
-          toast[outcome.toast.level](outcome.toast.message);
-          goToConfirmation(outcome.confirmation);
-        } catch {
-          toast.error('Payment verification encountered an issue. Please verify status on your receipt.');
-          goToConfirmation({ paymentVerifyError: true });
+  // however it ends, the customer lands on the confirmation page with what happened.
+  const takeOnlinePayment = (createdOrder: PlacedOrder, goToConfirmation: (stateExtras?: Record<string, boolean>) => void) =>
+    takePayment({
+      orderId: createdOrder.id,
+      guestToken: createdOrder.guest_token,
+      prefill: { name: shippingInfo.fullName, email: shippingInfo.email, contact: shippingInfo.phone },
+      onEnd: (end) => {
+        switch (end.kind) {
+          case 'not_started':
+            if (end.reason === 'gateway') {
+              toast.warning(`${end.message ? `${end.message} ` : 'Order created, but payment gateway could not be initialized. '}You can complete payment on your receipt.`);
+              goToConfirmation({ paymentInitializationFailed: true });
+            } else {
+              toast.warning('Order created, but payment gateway script could not load. You can complete payment on your receipt.');
+              goToConfirmation({ gatewayScriptLoadFailed: true });
+            }
+            return;
+          case 'dismissed':
+            toast.info('Payment window was dismissed. You can complete payment on your receipt.');
+            goToConfirmation({ paymentDismissed: true });
+            return;
+          case 'verify_failed':
+            goToConfirmation({ paymentVerifyError: true });
+            return;
+          case 'verified':
+            goToConfirmation(end.confirmation);
         }
       },
-      modal: {
-        ondismiss: () => {
-          toast.info('Payment window was dismissed. You can complete payment on your receipt.');
-          goToConfirmation({ paymentDismissed: true });
-        },
-      },
     });
-
-    rzp.open();
-  };
 
   const handlePlaceOrder = async () => {
     if (items.length === 0) {

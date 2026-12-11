@@ -1,5 +1,7 @@
+import { useId } from 'react';
 import { X, AlertTriangle, AlertCircle, Info } from 'lucide-react';
 import Button from './Button';
+import { useModalDialog } from '../../hooks/useModalDialog';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -24,6 +26,11 @@ export default function ConfirmDialog({
   variant = 'danger',
   isLoading = false,
 }: ConfirmDialogProps) {
+  const titleId = useId();
+  const messageId = useId();
+  // A modal dialog (hooks/useModalDialog) that starts on the safe choice; nothing closes it while
+  // its action runs.
+  const dialogRef = useModalDialog<HTMLDivElement>(isOpen, onClose, !isLoading);
   if (!isOpen) return null;
 
   const config = {
@@ -56,22 +63,34 @@ export default function ConfirmDialog({
   const { icon: Icon, bg, iconColor, borderColor, btnVariant, glow } = config[variant];
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+    <div data-modal-layer className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-neutral-900/40 backdrop-blur-md transition-opacity animate-in fade-in duration-300"
-        onClick={onClose}
+        onClick={isLoading ? undefined : onClose}
+        aria-hidden="true"
       />
 
       {/* Dialog */}
-      <div className={`relative bg-white rounded-3xl shadow-2xl ${glow} max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-300 ring-1 ring-neutral-200`}>
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={messageId}
+        tabIndex={-1}
+        className={`relative bg-white rounded-3xl shadow-2xl ${glow} max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-300 ring-1 ring-neutral-200 focus:outline-none`}
+      >
         {/* Header Decor */}
         <div className={`h-2 w-full ${variant === 'danger' ? 'bg-red-500' : variant === 'warning' ? 'bg-amber-500' : 'bg-blue-500'}`} />
         
         <div className="p-8">
           <button
+            type="button"
             onClick={onClose}
-            className="absolute top-5 right-5 p-2 text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 rounded-xl transition-all"
+            disabled={isLoading}
+            aria-label="Close dialog"
+            className="absolute top-5 right-5 p-2 text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 rounded-xl transition-all disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <X className="w-5 h-5" />
           </button>
@@ -80,8 +99,8 @@ export default function ConfirmDialog({
             <div className={`w-14 h-14 rounded-2xl ${bg} border ${borderColor} flex items-center justify-center mb-6 shadow-sm`}>
               <Icon className={`w-7 h-7 ${iconColor}`} />
             </div>
-            <h3 className="text-2xl font-display font-bold text-neutral-900 mb-3 tracking-tight">{title}</h3>
-            <p className="text-neutral-500 leading-relaxed font-medium">{message}</p>
+            <h3 id={titleId} className="text-2xl font-display font-bold text-neutral-900 mb-3 tracking-tight">{title}</h3>
+            <p id={messageId} className="text-neutral-500 leading-relaxed font-medium">{message}</p>
           </div>
 
           <div className="flex gap-4">
@@ -91,6 +110,7 @@ export default function ConfirmDialog({
               className="rounded-2xl py-3.5 border-neutral-200 text-neutral-600 font-bold hover:bg-neutral-50 active:scale-95 transition-all"
               onClick={onClose}
               disabled={isLoading}
+              data-autofocus
             >
               {cancelText}
             </Button>

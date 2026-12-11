@@ -107,6 +107,9 @@ en:
       order_not_payable:
         message: "This order can't be paid online"
         status: :unprocessable_entity
+      awaiting_capture:
+        message: "A payment for this order is still being confirmed with the bank. Please wait for it before paying again."
+        status: :conflict
       invalid_amount:
         message: "Order total must be greater than zero"
         status: :unprocessable_entity

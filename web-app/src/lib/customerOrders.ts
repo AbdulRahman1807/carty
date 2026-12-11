@@ -37,9 +37,16 @@ export const moreItemsLabel = (itemCount: number | undefined): string => {
 export const isOrderExpired = (order: { is_expired?: boolean; expires_at?: string | null }, now: Date = new Date()): boolean =>
   Boolean(order.is_expired || (order.expires_at && new Date(order.expires_at) <= now));
 
-/** What an unpaid order offers for its payment: to pay now, a note that the time is up, or nothing. */
-export const paymentAction = (order: Pick<Order, 'status' | 'payment_status' | 'is_expired' | 'expires_at'>, now: Date = new Date()): 'pay' | 'expired' | null => {
+/**
+ * What an unpaid order offers for its payment: to pay now, a note that the time is up, a note
+ * that the bank is still confirming a payment (never a second one), or nothing.
+ */
+export const paymentAction = (
+  order: Pick<Order, 'status' | 'payment_status' | 'is_expired' | 'expires_at' | 'payment_awaiting_capture'>,
+  now: Date = new Date(),
+): 'pay' | 'expired' | 'confirming' | null => {
   if (order.status !== 'pending' || order.payment_status !== 'unpaid') return null;
+  if (order.payment_awaiting_capture) return 'confirming';
   return isOrderExpired(order, now) ? 'expired' : 'pay';
 };
 

@@ -22,7 +22,7 @@ test('a guest cancels their paid order from the receipt, and is told it will be 
 
   await page.getByRole('button', { name: 'Cancel Order' }).click();
   await expect(page.getByText('you paid will be refunded to your original payment method', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: 'Keep Order' }).locator('xpath=..').getByRole('button', { name: 'Cancel Order' }).click();
+  await page.getByRole('dialog', { name: 'Cancel Order' }).getByRole('button', { name: 'Cancel Order' }).click();
 
   await expect(page.getByText('Order cancelled successfully')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cancel Order' })).toHaveCount(0);

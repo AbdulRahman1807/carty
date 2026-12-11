@@ -31,6 +31,12 @@ class GatewayOrderCreation
     refusal = ineligibility
     return refusal if refusal
 
+    if @order.payment_awaiting_capture?
+      return refuse("payments.awaiting_capture",
+                    "A payment for this order is still being confirmed with the bank. Please wait for it before paying again.",
+                    :conflict)
+    end
+
     if @order.expired?
       @order.expire!
       return refuse("payments.order_expired", "Order has expired and inventory has been released")

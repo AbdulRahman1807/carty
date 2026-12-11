@@ -1,0 +1,92 @@
+import { useCallback } from 'react';
+import { toast } from 'react-toastify/unstyled';
+import PaymentAPI, { loadRazorpayScript } from '../api/payment';
+import { useStorefront } from '../contexts/useStorefront';
+import { paymentOutcome } from '../lib/checkout';
+import type { RazorpaySuccessResponse } from '../types/razorpay';
+import { apiErrorMessage } from '../utils/apiError';
+
+/** How taking a payment ended. The page decides what follows (where to go, what to reload). */
+export type PaymentEnd =
+  /** The gateway order couldn't be made (`message` is the server's reason, if it gave one), or Razorpay's script didn't load. */
+  | { kind: 'not_started'; reason: 'gateway' | 'script'; message?: string }
+  | { kind: 'dismissed' }
+  /** The server answered the payment check; the customer has been told what it said. */
+  | { kind: 'verified'; confirmation: Record<string, boolean> }
+  /** Razorpay took the payment but the check couldn't be made; the customer has been told not to pay again. */
+  | { kind: 'verify_failed' };
+
+export interface PaymentRequest {
+  orderId: number;
+  /** A guest's order token, sent with both requests. */
+  guestToken?: string;
+  prefill: { name?: string; email?: string; contact?: string };
+  onEnd: (end: PaymentEnd) => void | Promise<void>;
+}
+
+export const VERIFY_FAILED_MESSAGE =
+  "We couldn't confirm your payment yet. If you were charged, don't pay again: your order updates once the bank confirms it.";
+
+/**
+ * Taking an online payment for a placed order, the same way from checkout, the receipt and the
+ * account: the server's gateway order is fetched (or reused), Razorpay's window is opened, and the
+ * payment is checked with the server, whose answer is told through paymentOutcome. The returned
+ * function resolves once the window is open (or couldn't be): the window's own handlers call onEnd.
+ */
+export function useRazorpayPayment() {
+  const { config: storefront, organization } = useStorefront();
+
+  return useCallback(async ({ orderId, guestToken, prefill, onEnd }: PaymentRequest): Promise<void> => {
+    let gatewayOrder;
+    try {
+      const created = await PaymentAPI.createOrder(orderId, guestToken);
+      if (!created.success || !created.data) {
+        await onEnd({ kind: 'not_started', reason: 'gateway', message: created.message || undefined });
+        return;
+      }
+      gatewayOrder = created.data;
+    } catch (error: unknown) {
+      await onEnd({ kind: 'not_started', reason: 'gateway', message: apiErrorMessage(error, '') || undefined });
+      return;
+    }
+
+    if (!(await loadRazorpayScript()) || !window.Razorpay) {
+      await onEnd({ kind: 'not_started', reason: 'script' });
+      return;
+    }
+
+    const checkout = new window.Razorpay({
+      key: gatewayOrder.key_id,
+      amount: gatewayOrder.amount,
+      currency: gatewayOrder.currency,
+      name: storefront?.store_name || organization?.name || 'Carty Store',
+      description: `Order #${gatewayOrder.order_number}`,
+      order_id: gatewayOrder.razorpay_order_id,
+      prefill: { name: prefill.name || '', email: prefill.email || '', contact: prefill.contact || '' },
+      theme: { color: storefront?.colors?.primary || '#4f46e5' },
+      handler: async (response: RazorpaySuccessResponse) => {
+        let verification;
+        try {
+          verification = await PaymentAPI.verify({
+            order_id: gatewayOrder.order_id,
+            razorpay_order_id: response.razorpay_order_id,
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_signature: response.razorpay_signature,
+            guest_token: guestToken,
+          });
+        } catch {
+          toast.error(VERIFY_FAILED_MESSAGE);
+          await onEnd({ kind: 'verify_failed' });
+          return;
+        }
+        const outcome = paymentOutcome(verification);
+        toast[outcome.toast.level](outcome.toast.message);
+        await onEnd({ kind: 'verified', confirmation: outcome.confirmation });
+      },
+      modal: {
+        ondismiss: () => { void onEnd({ kind: 'dismissed' }); },
+      },
+    });
+    checkout.open();
+  }, [storefront, organization]);
+}

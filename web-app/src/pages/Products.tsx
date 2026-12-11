@@ -195,8 +195,15 @@ export default function Products({ products: page, categories, category = null, 
   const sortParam = query.get('sort') || 'newest';
 
   // The search box keeps its own text while typing; the URL (and results) follow after a pause.
+  // The URL's search replaces what is typed only when something else changed it (a link, Clear
+  // all, Back): results for an earlier search arriving while the shopper types on must not.
   const [searchText, setSearchText] = useState(searchParam);
-  useEffect(() => setSearchText(searchParam), [searchParam]);
+  const submittedSearch = useRef(searchParam);
+  useEffect(() => {
+    if (searchParam === submittedSearch.current) return;
+    submittedSearch.current = searchParam;
+    setSearchText(searchParam);
+  }, [searchParam]);
 
   const products = page.data;
   const totalCount = page.meta.total_count;
@@ -236,8 +243,12 @@ export default function Products({ products: page, categories, category = null, 
   const handleSortChange = (newSort: string) => go({ sort: newSort === 'newest' ? null : newSort });
 
   useEffect(() => {
-    if (searchText === searchParam) return;
-    const timer = window.setTimeout(() => go({ search: searchText.trim() || null }, location.pathname, true), SEARCH_DELAY_MS);
+    const search = searchText.trim();
+    if (search === submittedSearch.current) return;
+    const timer = window.setTimeout(() => {
+      submittedSearch.current = search;
+      go({ search: search || null }, location.pathname, true);
+    }, SEARCH_DELAY_MS);
     return () => window.clearTimeout(timer);
     // go reads the current location; only typing should restart the timer.
     // eslint-disable-next-line react-hooks/exhaustive-deps

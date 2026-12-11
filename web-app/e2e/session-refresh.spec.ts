@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { open, signIn } from './checkout';
+import { OWNER } from './constants';
 import { ageSession, authCookie, claimsOf } from './session';
 
 // Customers' tokens last a day, but a session lasts up to 90 days. A customer who comes back
@@ -37,4 +38,25 @@ test('a customer whose session the API no longer has is signed out when the refr
   expect((await refreshed).status()).toBe(401);
   await expect(personalInformation(page)).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem('carty_logged_in'))).toBeNull();
+});
+
+// F36: the server being briefly unreachable on one load must not sign the customer out for good.
+test('a load on which the API is down does not sign the customer out of the next one', async ({ page }) => {
+  await signIn(page);
+  await page.route('**/api/v1/me', (route) => route.fulfill({ status: 503, json: { success: false, error: 'Service Unavailable' } }));
+  await open(page, '/');
+  expect(await page.evaluate(() => localStorage.getItem('carty_logged_in'))).toBe('true');
+
+  await page.unroute('**/api/v1/me');
+  await open(page, '/profile');
+  await expect(personalInformation(page)).toBeVisible();
+});
+
+// F37: the store team's session cookie is shared by every tab, so a new tab is signed in too.
+test('an owner who opens the admin in a new tab is still signed in', async ({ page, context }) => {
+  await signIn(page, OWNER);
+  const secondTab = await context.newPage();
+  await open(secondTab, '/admin/orders');
+  await expect(secondTab).toHaveURL(/\/admin\/orders/);
+  await expect(secondTab.getByRole('heading', { name: 'Orders', exact: true })).toBeVisible();
 });
