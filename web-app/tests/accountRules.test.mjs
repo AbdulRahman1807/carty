@@ -88,6 +88,11 @@ describe('What an order offers', () => {
     assert.equal(paymentAction(unpaid({ status: 'confirmed', is_expired: true }), NOW), null);
   });
 
+  it('offers no second payment while the bank is still confirming one', () => {
+    assert.equal(paymentAction(unpaid({ payment_awaiting_capture: true, expires_at: LATER }), NOW), 'confirming');
+    assert.equal(paymentAction(unpaid({ payment_awaiting_capture: false, expires_at: LATER }), NOW), 'pay');
+  });
+
   it('asks before cancelling, and says a paid order is refunded to how it was paid', () => {
     assert.match(cancelQuestion({ payment_status: 'paid', payment_method: 'online', total: '1050.0' }), /₹1,050 you paid will be refunded to your original payment method/);
     for (const order of [{ payment_status: 'unpaid', payment_method: 'online', total: '1050.0' }, { payment_status: 'unpaid', payment_method: 'cash_on_delivery', total: '1050.0' }]) {

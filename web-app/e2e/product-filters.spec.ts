@@ -40,3 +40,26 @@ test('"4 stars and up" leaves out products rated lower, and Top rated is a sort 
   const order = await page.locator('a[href^="/products/e2e-"]').evaluateAll((links) => [...new Set(links.map((link) => link.getAttribute('href')))]);
   expect(order[0]).toBe('/products/e2e-tee');
 });
+
+// F38: the results for what was typed first arrive while the shopper is still typing; the box
+// keeps what they typed since, and that is searched too.
+test('typing on while the previous search loads keeps every character', async ({ page }) => {
+  await open(page, '/products');
+  // The filter panel's box (the navbar's own search is a combobox).
+  const box = page.getByRole('textbox', { name: 'Search products...' });
+
+  // The results for "tee" are held until the shopper has typed on.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  const isTeeSearch = (url: URL) => url.searchParams.get('search') === 'tee';
+  await page.route(isTeeSearch, async (route) => { await held; await route.fallback(); });
+
+  const teeRequested = page.waitForRequest((request) => isTeeSearch(new URL(request.url())));
+  await box.pressSequentially('tee');
+  await teeRequested;
+  await box.pressSequentially('s');
+  release();
+
+  await expect(page).toHaveURL(/search=tees/);
+  await expect(box).toHaveValue('tees');
+});

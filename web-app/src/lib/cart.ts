@@ -30,3 +30,11 @@ export function checkoutBlockers(cart: CartResponse | null, items: CartItem[]) {
     hasPriceChanges: Boolean(cart?.has_price_changes || items.some(i => i.price_changed)),
   };
 }
+
+/**
+ * The lines to remove for "Remove unavailable items", last first: a guest cart numbers its lines
+ * by position, so removing an earlier line first would renumber the ones still to go.
+ */
+export function unavailableLineIds(items: Pick<CartItem, 'id' | 'is_available'>[]): number[] {
+  return items.filter((item) => item.is_available === false).map((item) => item.id).sort((a, b) => b - a);
+}

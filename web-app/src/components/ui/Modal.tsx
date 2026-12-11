@@ -1,6 +1,7 @@
-import { useEffect, useRef, useId, ReactNode } from 'react';
+import { useId, ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { useModalDialog } from '../../hooks/useModalDialog';
 
 export interface ModalProps {
   isOpen: boolean;
@@ -29,37 +30,10 @@ export default function Modal({
 }: ModalProps) {
   const titleId = useId();
   const descId = useId();
-  const modalRef = useRef<HTMLDivElement>(null);
-
-  // Callers pass `onClose` as an inline function, which is new on every render. The effect below must
-  // not depend on it: restarting it re-focuses the dialog, and that takes the caret out of any field
-  // being typed in, after every key. The Escape handler reads the latest one from here instead.
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  });
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (closeOnEscape && e.key === 'Escape') {
-        onCloseRef.current();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    // Focus the modal for keyboard accessibility, unless something inside it (an autofocused field) already has focus.
-    if (!modalRef.current?.contains(document.activeElement)) modalRef.current?.focus();
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = originalOverflow;
-    };
-  }, [isOpen, closeOnEscape]);
+  // Focus, Tab, Escape and focus return (hooks/useModalDialog). Callers pass `onClose` as an inline
+  // function, new on every render; the hook reads the latest one, so a re-render doesn't move focus
+  // (which would take the caret out of a field being typed in).
+  const modalRef = useModalDialog<HTMLDivElement>(isOpen, onClose, closeOnEscape);
 
   if (!isOpen) return null;
 
@@ -80,6 +54,7 @@ export default function Modal({
 
   const modalContent = (
     <div
+      data-modal-layer
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"

@@ -105,8 +105,12 @@ class CheckoutVerification
   end
 
   # Not captured yet, or the gateway can't be reached. The order is not confirmed; the
-  # payment.captured webhook is authoritative and confirms it once the payment settles.
+  # payment.captured webhook is authoritative and confirms it once the payment settles. Until
+  # then the payment is marked as awaiting capture, so the customer isn't asked to pay again.
   def still_processing
+    @payment.with_lock do
+      @payment.update!(awaiting_capture_since: Time.current) if @payment.pending? && @payment.awaiting_capture_since.nil?
+    end
     PaymentResult.success(outcome_data(requires_review: false, processing: true), key: "payments.processing", status: :accepted)
   end
 

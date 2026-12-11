@@ -105,7 +105,7 @@ export default function ProfileTab({ user, edit }: { user: User; edit: ReturnTyp
         <p className="text-sm text-neutral-500 mt-1 mb-6">
           Change your password. You'll stay signed in here and be signed out everywhere else.
         </p>
-        <ChangePasswordForm user={user} />
+        <ChangePasswordForm />
       </div>
 
       <DeleteAccount />

@@ -207,7 +207,8 @@ test.describe('placing the order', () => {
   const outcomes: Outcome[] = [
     { name: 'a verified payment', arrange: online({}), toast: /Payment verified and order confirmed!/, state: { paymentSuccess: true }, cartEmptied: true },
     { name: 'a payment made twice', arrange: online({ duplicate_payment: true }), toast: 'This order was already paid. Your extra payment will be refunded to you.', state: { paymentSuccess: true, duplicatePayment: true }, cartEmptied: true },
-    { name: 'a payment the bank is still confirming', arrange: online({ processing: true }), toast: 'Payment received. We are confirming it with the bank. This usually takes a moment.', state: { paymentProcessing: true }, cartEmptied: true },
+    // Not yet paid: the cart is kept until the receipt sees the order paid.
+    { name: 'a payment the bank is still confirming', arrange: online({ processing: true }), toast: 'Payment received. We are confirming it with the bank. This usually takes a moment.', state: { paymentProcessing: true }, cartEmptied: false },
     { name: 'a payment that needs review', arrange: online({ requires_review: true }), toast: 'Payment requires review. Please check your order status.', state: { paymentReview: true }, cartEmptied: true },
     {
       name: 'a verification that fails',
@@ -215,7 +216,7 @@ test.describe('placing the order', () => {
         await mockOnlinePayment(page);
         await failRequest(page, '/payments/verify', 500, 'Verification is down');
       },
-      toast: 'Payment verification encountered an issue. Please verify status on your receipt.',
+      toast: "We couldn't confirm your payment yet. If you were charged, don't pay again: your order updates once the bank confirms it.",
       state: { paymentVerifyError: true },
       cartEmptied: false,
     },
@@ -299,7 +300,10 @@ test.describe('placing the order', () => {
     await expect(page.getByRole('button', { name: 'Place Order' })).toBeEnabled();
   });
 
-  test('a failure while starting the payment is reported on the review', async ({ page }) => {
+  // The order exists by then: placing it again would make a second one, so the customer goes to
+  // its receipt to pay.
+  test('a failure while starting the payment is reported, and the customer goes to the receipt to pay', async ({ page }) => {
+    await recordNavigations(page);
     await mockPlacedOrder(page);
     await failRequest(page, '/payments/create_order', 502, 'The payment gateway is unreachable.');
     await buyNow(page);
@@ -307,9 +311,9 @@ test.describe('placing the order', () => {
     await reviewOrder(page);
     await placeOrder(page);
 
-    await toast(page, 'The payment gateway is unreachable.');
-    await expect(page.getByRole('heading', { name: 'Review Your Order' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Place Order' })).toBeEnabled();
+    await toast(page, 'The payment gateway is unreachable. You can complete payment on your receipt.');
+    await expect(page).toHaveURL(/\/order-confirmation\/ORD-MOCK-1/);
+    expect((await confirmationState(page)).state).toMatchObject({ paymentInitializationFailed: true });
   });
 
   test('the payment window opens with the store, the order and the customer filled in', async ({ page }) => {

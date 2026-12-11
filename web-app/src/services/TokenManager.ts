@@ -9,11 +9,15 @@
  * - No sensitive authentication tokens are written to `localStorage`.
  * - A non-sensitive boolean presence hint ('carty_logged_in') in localStorage tracks
  *   session state across tabs and browser restarts without exposing cryptographic secrets
- *   to DOM scrapers.
+ *   to DOM scrapers. It only decides whether a page load asks the server (/me); the cookie
+ *   decides who is signed in and for how long (the store team's ends with the browser
+ *   session, and a hint left behind costs one /me that answers 401).
  */
 
 const LOGGED_IN_HINT_KEY = 'carty_logged_in';
 const LEGACY_STORAGE_KEY = 'shophub_auth_token';
+// Where an earlier version kept the store team's hint (one tab only); erased when seen.
+const LEGACY_ADMIN_HINT_KEY = 'carty_admin_active';
 
 let inMemoryToken: string | null = null;
 // The logout in progress (authService.logoutUser); its result doesn't matter here, only that it ends.
@@ -29,21 +33,15 @@ export const TokenManager = {
     },
 
     /**
-     * Sets the active authentication token in memory and records session existence hint.
-     * Purges any legacy tokens from localStorage to prevent credential leakage.
+     * Sets the active authentication token in memory and records the session hint, shared by
+     * every tab. Purges any legacy tokens from localStorage to prevent credential leakage.
      */
-    setToken: async (token: string, isStoreTeam: boolean = false): Promise<void> => {
+    setToken: async (token: string): Promise<void> => {
         inMemoryToken = token;
         if (typeof window !== 'undefined') {
             try {
-                // Admin panel sessions live only for the browser session
-                if (isStoreTeam) {
-                    localStorage.removeItem(LOGGED_IN_HINT_KEY);
-                    sessionStorage.setItem('carty_admin_active', 'true');
-                } else {
-                    localStorage.setItem(LOGGED_IN_HINT_KEY, 'true');
-                    sessionStorage.removeItem('carty_admin_active');
-                }
+                localStorage.setItem(LOGGED_IN_HINT_KEY, 'true');
+                sessionStorage.removeItem(LEGACY_ADMIN_HINT_KEY);
                 localStorage.removeItem(LEGACY_STORAGE_KEY);
             } catch {
                 // Storage quota or disabled in private browsing
@@ -62,7 +60,7 @@ export const TokenManager = {
                 localStorage.removeItem(LEGACY_STORAGE_KEY);
                 localStorage.removeItem('shophub_current_user');
                 sessionStorage.removeItem('carty_session_active');
-                sessionStorage.removeItem('carty_admin_active');
+                sessionStorage.removeItem(LEGACY_ADMIN_HINT_KEY);
                 sessionStorage.removeItem('shophub_current_user');
             } catch {
                 // Silently ignore
@@ -111,7 +109,7 @@ export const TokenManager = {
         if (inMemoryToken) return true;
         if (typeof window !== 'undefined') {
             try {
-                return localStorage.getItem(LOGGED_IN_HINT_KEY) === 'true' || sessionStorage.getItem('carty_admin_active') === 'true';
+                return localStorage.getItem(LOGGED_IN_HINT_KEY) === 'true';
             } catch {
                 return false;
             }

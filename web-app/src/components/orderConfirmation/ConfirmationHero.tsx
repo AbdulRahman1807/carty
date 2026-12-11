@@ -45,11 +45,13 @@ interface Props {
   retryingPayment: boolean;
   onCompletePayment: () => void;
   onCheckForUpdates: () => void;
+  /** While a payment is being confirmed: the page stopped checking by itself. */
+  gaveUpWaiting: boolean;
 }
 
 /** The top card: how the order stands, its number and status, and paying for it if it's unpaid. */
-export default function ConfirmationHero({ order, state, retryingPayment, onCompletePayment, onCheckForUpdates }: Props) {
-  const { isPaid, isCancelled, awaitingCashOnDelivery, isUnpaid, isRequiresReview, holdUntil, isExpired } = state;
+export default function ConfirmationHero({ order, state, retryingPayment, onCompletePayment, onCheckForUpdates, gaveUpWaiting }: Props) {
+  const { isPaid, isCancelled, awaitingCashOnDelivery, isUnpaid, isConfirmingPayment, isRequiresReview, holdUntil, isExpired } = state;
   const [copied, setCopied] = useState(false);
 
   const copyOrderNumber = () => {
@@ -94,6 +96,8 @@ export default function ConfirmationHero({ order, state, retryingPayment, onComp
           ? 'Order Cancelled'
           : isRequiresReview
           ? 'Payment Under Review'
+          : isConfirmingPayment
+          ? 'Confirming Your Payment'
           : 'Awaiting Payment'}
       </h1>
 
@@ -106,6 +110,8 @@ export default function ConfirmationHero({ order, state, retryingPayment, onComp
           ? 'This order has been cancelled and inventory released.'
           : isRequiresReview
           ? 'Your payment has been recorded and is currently being verified by our operations team.'
+          : isConfirmingPayment
+          ? "We're waiting for your bank to confirm your payment. This page updates by itself. Please don't pay again."
           : `Your order isn't placed until it's paid.${holdUntil ? ` We're holding your items until ${holdUntil}; after that the order is cancelled.` : ''}`}
       </p>
 
@@ -137,7 +143,11 @@ export default function ConfirmationHero({ order, state, retryingPayment, onComp
         <div className="w-1 h-1 rounded-full bg-neutral-300 hidden sm:block" />
         <div className="flex items-center gap-1.5 text-xs text-neutral-500">
           <span>Payment:</span>
-          {awaitingCashOnDelivery ? <Badge variant="secondary" withDot>Cash on delivery</Badge> : getPaymentStatusBadge(order.payment_status)}
+          {awaitingCashOnDelivery
+            ? <Badge variant="secondary" withDot>Cash on delivery</Badge>
+            : isConfirmingPayment
+            ? <Badge variant="warning" withDot>Confirming</Badge>
+            : getPaymentStatusBadge(order.payment_status)}
         </div>
         <div className="w-1 h-1 rounded-full bg-neutral-300 hidden sm:block" />
         <div className="text-xs text-neutral-500">
@@ -151,8 +161,19 @@ export default function ConfirmationHero({ order, state, retryingPayment, onComp
         </div>
       </div>
 
-      {/* Action Row for Unpaid / Actionable Order */}
-      {isUnpaid && isExpired ? (
+      {/* Action Row for Unpaid / Actionable Order. A payment being confirmed is never offered again. */}
+      {isConfirmingPayment ? (
+        gaveUpWaiting && (
+          <div className="mt-6 pt-6 border-t border-neutral-100 flex flex-col items-center justify-center gap-3 text-center">
+            <p className="text-xs text-neutral-500 max-w-md">
+              Your bank hasn't confirmed it yet. You don't need to pay again: check back in a few minutes, or contact the store if this doesn't change.
+            </p>
+            <Button variant="outline" size="md" onClick={onCheckForUpdates} leftIcon={<RefreshCw className="w-4 h-4" />}>
+              Check again
+            </Button>
+          </div>
+        )
+      ) : isUnpaid && isExpired ? (
         <div className="mt-6 pt-6 border-t border-neutral-100 flex flex-col items-center justify-center text-center">
           <span className="inline-flex items-center text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl">
             Order reservation has expired and inventory has been released.

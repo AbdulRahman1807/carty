@@ -8,10 +8,9 @@ import ShowPasswordButton from './ShowPasswordButton';
 import { authService } from '../../api/authService';
 import { validatePassword } from '../../utils/validators';
 import { apiErrorMessage } from '../../utils/apiError';
-import type { User } from '../../types';
 
 /** Changing a signed-in user's password with their current one (Profile). */
-export default function ChangePasswordForm({ user }: { user: Pick<User, 'role'> }) {
+export default function ChangePasswordForm() {
     const [currentPassword, setCurrentPassword] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -30,7 +29,7 @@ export default function ChangePasswordForm({ user }: { user: Pick<User, 'role'> 
         }
         setSaving(true);
         try {
-            await authService.changePassword(user, currentPassword, password, confirmPassword);
+            await authService.changePassword(currentPassword, password, confirmPassword);
             toast.success('Password changed. You were signed out on your other devices.');
             setCurrentPassword('');
             setPassword('');

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_110000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -508,6 +508,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_110000) do
     t.boolean "requires_manual_review", default: false, null: false
     t.datetime "last_refund_audited_at"
     t.bigint "duplicate_of_payment_id"
+    t.datetime "awaiting_capture_since"
     t.index ["duplicate_of_payment_id"], name: "index_payments_on_duplicate_of_payment_id"
     t.index ["financial_discrepancy"], name: "index_payments_on_financial_discrepancy", where: "(financial_discrepancy = true)"
     t.index ["gateway_payment_id"], name: "index_payments_on_gateway_payment_id"
