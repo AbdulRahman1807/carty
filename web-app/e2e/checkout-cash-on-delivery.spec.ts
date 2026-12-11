@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { COUPON } from './constants';
 import { amountRow, buyNow, fillShipping, reviewOrder, shipping, signIn } from './checkout';
+import { newCustomer } from './customers';
 
 test('a guest orders with cash on delivery', async ({ page }) => {
   await buyNow(page);
@@ -27,10 +28,11 @@ test('checkout will not go on without a phone number', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Review Your Order' })).toBeHidden();
 });
 
-test('a signed-in customer uses a coupon and pays on delivery', async ({ page }) => {
-  await signIn(page);
-  await buyNow(page);
-  await fillShipping(page, shipping({ fullName: 'E2E Customer', email: 'e2e.customer@example.com' }));
+test('a signed-in customer uses a coupon and pays on delivery', async ({ page, request }) => {
+  const customer = await newCustomer(request);
+  await signIn(page, customer);
+  await buyNow(page, { signedIn: true });
+  await fillShipping(page, shipping({ fullName: customer.name, email: customer.email }));
   await reviewOrder(page);
   await expect(amountRow(page, 'Total')).toContainText('₹550.00');
 

@@ -72,30 +72,22 @@ describe('MONEY-02 — showing amounts', () => {
 });
 
 describe('MONEY-03 — where money is calculated', () => {
-  it('the cart and checkout show the server\'s totals and add nothing up', () => {
-    const context = read('src/contexts/CartContext.tsx');
-    assert.match(context, /const summary = isAuthenticated \? cart\?\.summary \?\? null : guestSummary;/);
-    assert.match(context, /cartService\.summary\(lines\)/, 'a guest cart is priced by the server');
-    assert.doesNotMatch(context, /sumPaise|subtotalPaise/);
-
-    const cart = cartSource();
-    assert.match(cart, /formatMoney\(summary\.total\)/);
-    assert.match(cart, /formatMoney\(summary\.free_shipping_remaining\)/);
-    assert.doesNotMatch(cart, /toLocaleString|toFixed|Free shipping at ₹1,000|policies|flatRate/);
-
-    // The amounts shown are the server's quote, else the cart's estimate; the order is sent with the total shown.
-    assert.match(read('src/hooks/useOrderQuote.ts'), /const shown = authoritativeQuote \?\? summary;/);
-    assert.match(read('src/lib/checkout.ts'), /expected_total: paiseToDecimal\(totalPaise\)/);
+  // What is checked where: the totals the cart and checkout show are the server's (e2e/checkout-flow.spec.ts,
+  // e2e/checkout-cash-on-delivery.spec.ts); the total sent with the order and a price change at checkout
+  // are lib/checkout.ts's placeOrderPayload and judgeQuote (tests/checkoutRules.test.mjs). What stays here
+  // are bans: the cart and checkout code has no pricing arithmetic or pricing rules of its own.
+  it('the cart and checkout add nothing up and hold no pricing rules', () => {
+    assert.doesNotMatch(read('src/contexts/CartContext.tsx'), /sumPaise|subtotalPaise|toFixed/);
+    assert.doesNotMatch(cartSource(), /toLocaleString|toFixed|Free shipping at ₹1,000|policies|flatRate/);
     assert.doesNotMatch(checkoutSource(), /toFixed\(|taxRate|flatRatePaise|thresholdPaise/);
   });
 
-  it('a price change at checkout is about the items, not the delivery charge for the address', () => {
-    assert.match(read('src/lib/checkout.ts'), /if \(summary && quoteSubtotalPaise !== toPaise\(summary\.subtotal\)\)/);
-  });
-
-  it('the guest cart stores exact decimal strings and computes line totals in paise', () => {
+  it('the guest cart stores exact decimal strings and computes line totals in paise', async () => {
+    const { lineTotal, normalizeMoney } = await import('../src/services/guestCartStorage.ts');
+    assert.equal(lineTotal('199.99', 3), '599.97');
+    assert.equal(lineTotal('0.10', 3), '0.30', 'not 0.30000000000000004');
+    assert.equal(normalizeMoney(19.9), '19.90');
     const guest = ['src/services/guestCart.ts', 'src/services/guestCartStorage.ts', 'src/services/guestCartMerge.ts'].map(read).join('\n');
-    assert.match(guest, /return paiseToDecimal\(lineTotalPaise\(price, quantity\)\);/);
     assert.doesNotMatch(guest, /toFixed\(2\)/);
   });
 

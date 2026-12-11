@@ -1,4 +1,5 @@
-// web-app/tests/e2eShopperChatJourney.test.mjs
+// web-app/tests/chatReplyToGuestCart.test.mjs
+// Not a browser test: the chat service and guest cart, in node, with the network stubbed.
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { guestCart } from '../src/services/guestCart.ts';
@@ -23,7 +24,7 @@ function createLocalStorageMock() {
   };
 }
 
-describe('End-to-End Shopper AI Assistant Journey & Cart Flow', () => {
+describe('A chat reply\'s products reach the guest cart at their catalog price', () => {
   const storeSlug = 'mountain-outfitters';
 
   beforeEach(() => {

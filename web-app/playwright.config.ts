@@ -19,7 +19,11 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,
+  // In CI a failed test runs once more, for its trace, but a test that passes only on the retry
+  // still fails the run: flakiness is reported, not hidden. Each test that changes a customer's
+  // data signs up its own (e2e/customers.ts), so a retry or a single spec starts clean.
   retries: process.env.CI ? 1 : 0,
+  failOnFlakyTests: !!process.env.CI,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   timeout: 60_000,
   expect: { timeout: 15_000 },

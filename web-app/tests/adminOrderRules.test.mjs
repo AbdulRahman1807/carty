@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { amountDueOnDelivery, paidInCash, refundOperationsOf, hasDiscrepancy, canMarkFailed } = await import('../src/lib/adminOrder.ts');
+const { amountDueOnDelivery, paidInCash, refundOperationsOf, hasDiscrepancy, canMarkFailed, refundNotAllowed } = await import('../src/lib/adminOrder.ts');
 
 describe('admin order rules', () => {
   it('lists each refund once, from the order and from its payments', () => {
@@ -32,5 +32,15 @@ describe('admin order rules', () => {
     assert.equal(canMarkFailed({ status: 'reconciliation_needed', gateway_refund_id: 'rfnd_1' }), false);
     assert.equal(canMarkFailed({ status: 'submitted' }), false);
     assert.equal(canMarkFailed({ status: 'processed' }), false);
+  });
+
+  it('a returned item\'s refund is rupees with at most two decimals, and only the owner may refund more than the items\' value', () => {
+    assert.equal(refundNotAllowed('500.00', '500.00', false), false);
+    assert.equal(refundNotAllowed('0', '500.00', false), false, 'nothing refunded');
+    assert.equal(refundNotAllowed('500.01', '500.00', false), true);
+    assert.equal(refundNotAllowed('600', '500.00', true), false, 'the owner can add shipping or goodwill');
+    for (const typed of ['', '-1', '12.345', '1e3', 'abc', '5,00']) {
+      assert.equal(refundNotAllowed(typed, '500.00', true), true, typed);
+    }
   });
 });

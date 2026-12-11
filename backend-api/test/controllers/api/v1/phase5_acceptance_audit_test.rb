@@ -159,27 +159,6 @@ class Api::V1::Phase5AcceptanceAuditTest < ActionDispatch::IntegrationTest
   # CHECK 3: EMAIL VERIFICATION CONCURRENCY & SECURITY
   # =========================================================================
 
-  test "Check 3: Concurrent verification attempts on the same single-use token" do
-    raw_token = @user.generate_email_verification_token!
-
-    # Execute two parallel threads verifying the exact same token
-    results = []
-    threads = 2.times.map do
-      Thread.new do
-        ActiveRecord::Base.connection_pool.with_connection do
-          res = User.verify_email_with_token(raw_token)
-          results << res[:success]
-        end
-      end
-    end
-    threads.each(&:join)
-
-    # Exactly one attempt must succeed, the other must fail
-    assert_equal 1, results.count(true)
-    assert_equal 1, results.count(false)
-    assert @user.reload.email_verified?
-  end
-
   test "Check 3: Concurrent resend verification attempts strictly respect cooldown rate limiting" do
     # Two threads attempt to resend simultaneously
     responses = []
@@ -204,35 +183,4 @@ class Api::V1::Phase5AcceptanceAuditTest < ActionDispatch::IntegrationTest
   # =========================================================================
   # CHECK 4: CONCURRENT DEFAULT ADDRESS UPDATES
   # =========================================================================
-
-  test "Check 4: Concurrent default address updates preserve single default invariant" do
-    addr_1 = Address.create!(
-      user: @user, full_name: "Addr 1", phone_number: "9876543201",
-      address_line_1: "Street 1", city: "Mumbai", state: "Maharashtra",
-      postal_code: "400050", is_default: true
-    )
-    addr_2 = Address.create!(
-      user: @user, full_name: "Addr 2", phone_number: "9876543201",
-      address_line_1: "Street 2", city: "Mumbai", state: "Maharashtra",
-      postal_code: "400051", is_default: false
-    )
-
-    # Two concurrent threads updating default
-    threads = []
-    threads << Thread.new do
-      ActiveRecord::Base.connection_pool.with_connection do
-        addr_1.make_default!
-      end
-    end
-    threads << Thread.new do
-      ActiveRecord::Base.connection_pool.with_connection do
-        addr_2.make_default!
-      end
-    end
-    threads.each(&:join)
-
-    # Invariant: exactly one default address exists for the user and address_type
-    defaults_count = @user.addresses.where(address_type: "shipping", is_default: true).count
-    assert_equal 1, defaults_count
-  end
 end

@@ -36,3 +36,6 @@ vendor/bundle
 # Ignore backups generated locally, but keep directory.
 /backups/*
 !/backups/.keep
+
+# Test coverage reports (COVERAGE=1 bin/rails test).
+/coverage/

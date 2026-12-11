@@ -1,5 +1,19 @@
 ENV["RAILS_ENV"] ||= "test"
 
+# Coverage, when asked for (COVERAGE=1, as CI runs the suite): started before the app loads.
+# Parallel workers each record under their own name and SimpleCov merges them at the end, where
+# the minimums are checked, so a run of a few files without COVERAGE is never failed for coverage.
+if ENV["COVERAGE"]
+  require "simplecov"
+  SimpleCov.start "rails" do
+    command_name "Minitest"
+    enable_coverage :branch
+    add_group "Services", "app/services"
+    # The measured coverage when this was set (93.6% of lines, 76.6% of branches), rounded down.
+    minimum_coverage line: 93, branch: 76
+  end
+end
+
 # In test environment, ensure clean AI defaults so ambient development .env does not pollute test workers
 if ENV["RAILS_ENV"] == "test"
   ENV["AI_ENABLED"] ||= "true"
@@ -54,6 +68,13 @@ module ActiveSupport
       end
     parallelize(workers: parallel_workers) unless parallel_workers == 1
 
+    if ENV["COVERAGE"]
+      parallelize_setup { |worker| SimpleCov.command_name("#{SimpleCov.command_name}-#{worker}") }
+      # Rails also runs this hook in the parent, with no worker, after the workers end; the parent's
+      # result is the merged one SimpleCov reports at exit, so only a worker stores its own here.
+      parallelize_teardown { |worker| SimpleCov.result if worker }
+    end
+
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     # friendly_id's history table has no model of its own name.
     set_fixture_class friendly_id_slugs: FriendlyId::Slug
@@ -100,6 +121,43 @@ module ActiveSupport
     def auth_headers_for(user)
       token = session_token_for(user)
       { "Authorization" => "Bearer #{token}" }
+    end
+  end
+end
+
+module ActionDispatch
+  class IntegrationTest
+    # An unexpected 401 says which sign-in check refused the token, so a one-off failure explains
+    # itself (each check mirrors Authentication#user_from_bearer_token).
+    def assert_response(type, message = nil)
+      super
+    rescue Minitest::Assertion => e
+      raise unless response&.status == 401 && type.to_s != "unauthorized" && type != 401
+
+      raise Minitest::Assertion, "#{e.message}\n#{unauthorized_diagnosis}"
+    end
+
+    private
+
+    def unauthorized_diagnosis # rubocop:disable Metrics/AbcSize -- one line per sign-in check, kept together on purpose
+      token = request.headers["Authorization"].to_s.delete_prefix("Bearer ")
+      return "401 diagnosis: no bearer token sent" if token.blank?
+
+      payload = JWT.decode(token, nil, false).first.with_indifferent_access
+      user = User.find_by(id: payload[:user_id])
+      session = UserSession.find_by(jti: payload[:jti])
+      now = Time.current
+      [
+        "401 diagnosis at #{now.iso8601(3)}:",
+        "  verified decode: #{JsonWebToken.decode(token) ? 'ok' : 'REFUSED'} (exp #{payload[:exp]}, now #{now.to_i})",
+        "  auth_time #{payload[:auth_time]} vs now #{now.to_i}#{payload[:auth_time].to_i > now.to_i ? ' (IN THE FUTURE)' : ''}",
+        "  user: #{user ? "role #{user.role}, org #{user.org_id}, deleted #{user.deleted?}, password_changed_at #{user.password_changed_at&.to_i.inspect}" : 'MISSING'}",
+        "  claims: role #{payload[:role]}, org #{payload[:org_id]}",
+        "  session: #{session ? "revoked_at #{session.revoked_at.inspect}, expires_at #{session.expires_at.iso8601(3)}" : 'MISSING'}",
+        "  active session found: #{UserSession.find_active_for(payload).present?}",
+      ].join("\n")
+    rescue StandardError => diag_error
+      "401 diagnosis failed: #{diag_error.class}: #{diag_error.message}"
     end
   end
 end

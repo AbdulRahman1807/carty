@@ -79,9 +79,51 @@ class RefundJobsTest < ActiveJob::TestCase
     assert_equal op.id, result[:single_operation_id]
   end
 
-  test "PaymentRefundAuditJob executes without errors and respects advisory lock" do
-    assert_nothing_raised do
-      PaymentRefundAuditJob.new.perform
+  # The audit job's own rules (F45): one sweep at a time across processes, the tiers in priority
+  # order, and it stops when the hour's Razorpay budget is spent. The audit itself is stubbed.
+  def audited_by_job(budget: Float::INFINITY)
+    audited = []
+    complete = RazorpayGateway::PaginationResult.new(items: [], complete: true)
+    remaining = budget
+    AuditRateLimiter.stub(:has_budget?, -> { (remaining -= 1) >= 0 }) do
+      PaymentRefundAuditService.stub(:audit_payment!, ->(payment:) { audited << payment.id; complete }) do
+        PaymentRefundAuditJob.new.perform
+      end
     end
+    audited
+  end
+
+  def tier_payments
+    aged = Payment.create!(order: @order, amount: 500, currency: "INR", status: "completed", provider: "razorpay", gateway_payment_id: "pay_aged_#{SecureRandom.hex(4)}")
+    aged.refund_operations.create!(amount: 100, currency: "INR", status: "submitted", idempotency_key: "idem_aged_#{SecureRandom.hex(4)}")
+    aged.update_columns(created_at: 200.days.ago)
+    settled = Payment.create!(order: @order, amount: 300, currency: "INR", status: "refunded", provider: "razorpay", gateway_payment_id: "pay_settled_#{SecureRandom.hex(4)}")
+    settled.update_columns(updated_at: 8.days.ago)
+    { aged: aged.id, active: @payment.id, settled: settled.id }
+  end
+
+  test "PaymentRefundAuditJob audits aged unresolved payments first, then active ones, then settled ones" do
+    tiers = tier_payments
+
+    assert_equal tiers.values, audited_by_job & tiers.values
+    assert_not_nil Payment.find(tiers[:settled]).last_refund_audited_at
+  end
+
+  test "PaymentRefundAuditJob stops when the audit budget runs out" do
+    tiers = tier_payments
+
+    assert_equal [tiers[:aged]], audited_by_job(budget: 1)
+    assert_nil @payment.reload.last_refund_audited_at, "the next tier waits for the next run"
+  end
+
+  test "PaymentRefundAuditJob does nothing while another process holds the audit lock" do
+    tier_payments
+    config = ActiveRecord::Base.connection_db_config.configuration_hash
+    other = PG.connect(host: config[:host], port: config[:port], dbname: config[:database], user: config[:username], password: config[:password])
+    other.exec("SELECT pg_advisory_lock(#{PaymentRefundAuditJob::AUDIT_ADVISORY_LOCK_ID})")
+
+    assert_empty audited_by_job
+  ensure
+    other&.close
   end
 end

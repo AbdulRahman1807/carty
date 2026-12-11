@@ -128,7 +128,7 @@ class Api::V1::OrdersCouponCheckoutTest < ActionDispatch::IntegrationTest
     assert_not_equal 1.0, order.total.to_f
   end
 
-  test "concurrent redemptions respect global limit under database lock" do
+  test "a coupon at its global limit is refused to the next order" do
     Coupon.create!(
       org_id: @org.id,
       code: "ONEONLY",

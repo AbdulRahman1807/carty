@@ -2,3 +2,6 @@
 /test-results/
 /playwright-report/
 /blob-report/
+
+# Test coverage reports (npm run test:coverage).
+/coverage/

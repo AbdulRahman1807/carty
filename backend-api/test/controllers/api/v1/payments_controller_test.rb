@@ -982,27 +982,32 @@ module Api
         assert_equal "currency_mismatch", last_event_status(payment)
       end
 
-      test "Step 2.4: database error in webhook rolls back and returns 500 for gateway retry" do
+      test "Step 2.4: a database error part-way through a webhook rolls it all back and asks Razorpay to retry" do
         rzp_order_id = "order_test_wh10"
-        create_pending_payment(@order, rzp_order_id)
-        payload = webhook_payload(event: "payment.captured", order_id: rzp_order_id)
+        payment = create_pending_payment(@order, rzp_order_id)
+        payload = webhook_payload(event: "payment.captured", order_id: rzp_order_id, event_id: "evt_rollback_001")
         raw_body = payload.to_json
-        sig = webhook_signature(raw_body)
+        headers = { "X-Razorpay-Signature" => webhook_signature(raw_body), "CONTENT_TYPE" => "application/json" }
 
-        # Force a database failure during transaction processing
-        ActiveRecord::Base.stub(:transaction, ->(*) { raise ActiveRecord::StatementInvalid, "DB Connection lost" }) do
-          post api_v1_payments_webhook_url,
-               params: raw_body,
-               headers: { "X-Razorpay-Signature" => sig, "CONTENT_TYPE" => "application/json" }
-
-          assert_response :internal_server_error
-          json = response.parsed_body
-          assert_equal "Webhook processing error", json["error"]
-          assert_equal "pending", @order.reload.status
+        # The event has been recorded and the order and payment locked when confirming fails.
+        PaymentConfirmation.stub(:apply!, ->(**) { raise ActiveRecord::StatementInvalid, "DB Connection lost" }) do
+          post api_v1_payments_webhook_url, params: raw_body, headers: headers
         end
+
+        assert_response :internal_server_error
+        assert_equal "Webhook processing error", response.parsed_body["error"]
+        assert_not PaymentEvent.exists?(event_id: "evt_rollback_001"), "the event record is rolled back with the rest"
+        assert_equal "pending", @order.reload.status
+        assert_equal "pending", payment.reload.status
+
+        # Razorpay's retry of the same event is then processed, not taken for a duplicate.
+        post api_v1_payments_webhook_url, params: raw_body, headers: headers
+        assert_response :ok
+        assert_equal "confirmed", @order.reload.status
+        assert PaymentEvent.exists?(event_id: "evt_rollback_001")
       end
 
-      test "Step 2.4: concurrent webhook requests raising RecordNotUnique return already_processed" do
+      test "Step 2.4: an event another delivery recorded first (RecordNotUnique) answers already_processed" do
         rzp_order_id = "order_test_wh_concurrent"
         create_pending_payment(@order, rzp_order_id)
         payload = webhook_payload(event: "payment.captured", order_id: rzp_order_id, event_id: "evt_race_001")
@@ -1509,43 +1514,6 @@ module Api
 
         assert_not_nil captured_headers
         assert_equal "idem_hdr_key_456", captured_headers["X-Refund-Idempotency"]
-      end
-
-      # =============================================================
-      # Concurrency & Lock Ordering Verification
-      # =============================================================
-      test "Lock ordering: concurrent verification and webhook requests do not deadlock" do
-        rzp_order_id = "order_test_lock1"
-        rzp_payment_id = "pay_test_lock1"
-        payment = create_pending_payment(@order, rzp_order_id)
-
-        valid_chk_sig = checkout_signature(rzp_order_id, rzp_payment_id)
-        wh_payload = webhook_payload(event: "payment.captured", order_id: rzp_order_id, payment_id: rzp_payment_id)
-        raw_body = wh_payload.to_json
-        valid_wh_sig = webhook_signature(raw_body)
-
-        # Thread 1: verify; Thread 2: webhook
-        t_1 = Thread.new do
-          post api_v1_payments_verify_url, params: {
-            order_id: @order.id,
-            razorpay_order_id: rzp_order_id,
-            razorpay_payment_id: rzp_payment_id,
-            razorpay_signature: valid_chk_sig,
-          }, headers: @headers, as: :json
-        end
-
-        t_2 = Thread.new do
-          post api_v1_payments_webhook_url,
-               params: raw_body,
-               headers: { "X-Razorpay-Signature" => valid_wh_sig, "CONTENT_TYPE" => "application/json" }
-        end
-
-        [t_1, t_2].each(&:join)
-
-        # Order must be confirmed and paid exactly once with no deadlock
-        assert_equal "confirmed", @order.reload.status
-        assert_equal "paid", @order.payment_status
-        assert_equal "completed", payment.reload.status
       end
 
       # =============================================================

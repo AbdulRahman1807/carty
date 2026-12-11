@@ -52,13 +52,19 @@ class RazorpayWebhookProcessor
     payment || (Payment.find_by(gateway_payment_id: @event.gateway_payment_id) if @event.gateway_payment_id.present?)
   end
 
+  # The event is recorded only once the order and the payment are locked, in that order. Its row
+  # refers to the payment, and inserting it locks the payment row; done first, it would hold the
+  # payment while waiting for the order, against checkout verification holding the order while
+  # waiting for the payment: a deadlock.
   def process
-    @record = claim_event
-    return Result.new(status: "already_processed", event_id: @event.id) unless @record
-
     order = @payment.order
     answer = nil
-    order.with_lock { @payment.with_lock { answer = apply_event(order) } }
+    order.with_lock do
+      @payment.with_lock do
+        @record = claim_event
+        answer = @record ? apply_event(order) : Result.new(status: "already_processed", event_id: @event.id)
+      end
+    end
     answer || Result.new(status: "success", event_id: @event.id)
   end
 

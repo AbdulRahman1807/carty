@@ -31,6 +31,9 @@ class Address < ApplicationRecord
 
   def make_default!
     user.with_lock do
+      # Re-read under the lock: another request may have cleared this address's default since it
+      # was loaded, and update! would then see nothing to change and write nothing.
+      lock!
       user.addresses.where(address_type: address_type).where.not(id: id).update_all(is_default: false) # rubocop:disable Rails/SkipsModelValidations -- one statement clears the other defaults
       update!(is_default: true)
     end

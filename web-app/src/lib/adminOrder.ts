@@ -34,3 +34,17 @@ export function hasDiscrepancy(order: Order | null | undefined, refundOperations
 export function canMarkFailed(refund: RefundOperation): boolean {
   return !refund.gateway_refund_id && (refund.status === "rate_limited" || refund.status === "reconciliation_needed");
 }
+
+// The refund field accepts rupees with at most two decimals.
+const REFUND_INPUT = /^\d+(\.\d{1,2})?$/;
+
+/**
+ * Whether a returned item's refund can't be sent as typed: it isn't rupees with at most two
+ * decimals, or a team member who isn't the owner asks for more than the returned items' value
+ * (the owner may add shipping or goodwill).
+ */
+export function refundNotAllowed(typed: string, itemsValue: Money, isOwner: boolean): boolean {
+  const refund = typed.trim();
+  if (!REFUND_INPUT.test(refund)) return true;
+  return !isOwner && toPaise(refund) > toPaise(itemsValue);
+}
