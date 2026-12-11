@@ -131,22 +131,4 @@ class Api::V1::EmailVerificationsControllerTest < ActionDispatch::IntegrationTes
     assert_response :success
     assert_equal true, response.parsed_body.dig("data", "verified")
   end
-
-  # =========================================================================
-  # 3. VERIFICATION STATUS
-  # =========================================================================
-
-  test "GET /api/v1/email_verification/status returns verification status for authenticated user" do
-    get "/api/v1/email_verification/status", headers: auth_headers_for(@user)
-    assert_response :success
-    body = response.parsed_body
-    assert_equal false, body["data"]["email_verified"]
-
-    @user.update_columns(email_verified_at: Time.current)
-
-    get "/api/v1/email_verification/status", headers: auth_headers_for(@user)
-    assert_response :success
-    body = response.parsed_body
-    assert_equal true, body["data"]["email_verified"]
-  end
 end

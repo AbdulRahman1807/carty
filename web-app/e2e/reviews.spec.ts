@@ -2,6 +2,9 @@ import { expect, test } from '@playwright/test';
 import { open, openSignedIn, signIn } from './checkout';
 import { OWNER, PRODUCT_PATH } from './constants';
 import { newCustomer } from './customers';
+import { releaseRoutes } from './routes';
+
+test.afterEach(releaseRoutes);
 
 // Two other shoppers' published reviews of the tee are seeded: 5 stars "Great fit" and 2 stars
 // "Shrank". A customer reads them, reports one, and the store, in another browser, replies.

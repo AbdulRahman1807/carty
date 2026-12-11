@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Save, AlertCircle } from 'lucide-react';
 import { Address, AddressPayload } from '../../services/addressService';
+import { addressPayload, validateAddressForm, type AddressFields } from '../../lib/addressForm';
 import {
   CountryDetails,
   addressMetadataService,
@@ -16,6 +17,51 @@ interface AddressFormModalProps {
   onSave: (payload: AddressPayload) => Promise<boolean | void>;
   initialAddress?: Address | null;
   title?: string;
+}
+
+/** The state or region: a list when the country has one, otherwise typed. */
+function StateField({ countryDetails, state, error, onChange, onPick }: {
+  countryDetails: CountryDetails | null;
+  state: string;
+  error?: string;
+  onChange: (state: string) => void;
+  onPick: (state: string) => void;
+}) {
+  return (
+    <div>
+      <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+        {countryDetails?.subdivision_label || 'State / Region'}{' '}
+        {countryDetails?.subdivision_required && <span className="text-red-500">*</span>}
+      </label>
+      {countryDetails?.subdivisions && countryDetails.subdivisions.length > 0 ? (
+        <select
+          value={state}
+          onChange={(e) => onPick(e.target.value)}
+          className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-sm transition-all focus:outline-none focus:ring-2 ${
+            error ? 'border-red-300 focus:ring-red-100' : 'border-gray-300 focus:border-indigo-500 focus:ring-indigo-100'
+          }`}
+        >
+          <option value="">Select {countryDetails.subdivision_label || 'state'}</option>
+          {countryDetails.subdivisions.map((sub) => (
+            <option key={sub.code} value={sub.name}>
+              {sub.name}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input
+          type="text"
+          value={state}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={`Enter ${countryDetails?.subdivision_label || 'region'}`}
+          className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-sm transition-all focus:outline-none focus:ring-2 ${
+            error ? 'border-red-300 focus:ring-red-100' : 'border-gray-300 focus:border-indigo-500 focus:ring-indigo-100'
+          }`}
+        />
+      )}
+      {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
+    </div>
+  );
 }
 
 export const AddressFormModal: React.FC<AddressFormModalProps> = ({
@@ -104,63 +150,17 @@ export const AddressFormModal: React.FC<AddressFormModalProps> = ({
 
   if (!isOpen) return null;
 
-  const validate = (): boolean => {
-    const errs: Record<string, string> = {};
-
-    if (!fullName.trim() || fullName.trim().length < 2) {
-      errs.fullName = 'Full Name must be at least 2 characters.';
-    }
-
-    const phoneValidation = addressMetadataService.validatePhone(countryCode, phone);
-    if (!phoneValidation.valid) {
-      errs.phone = phoneValidation.error || 'Please enter a valid phone number.';
-    }
-
-    if (!address1.trim() || address1.trim().length < 3) {
-      errs.address1 = 'Street address must be at least 3 characters.';
-    }
-
-    if (!city.trim() || city.trim().length < 2) {
-      errs.city = 'City is required.';
-    }
-
-    if (countryDetails?.subdivision_required && !state.trim()) {
-      errs.state = `Please select a ${countryDetails.subdivision_label || 'state'}.`;
-    }
-
-    const postalValidation = addressMetadataService.validatePostalCode(
-      countryCode,
-      postalCode,
-      countryDetails?.postal_required ?? true
-    );
-    if (!postalValidation.valid) {
-      errs.postalCode = postalValidation.error || 'Please enter a valid postal code.';
-    }
-
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
-  };
+  const fields: AddressFields = { fullName, phone, address1, address2, city, state, postalCode, isDefault, addressType };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    const errs = validateAddressForm(countryCode, fields, countryDetails);
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) return;
 
     setIsSubmitting(true);
     try {
-      const payload: AddressPayload = {
-        full_name: fullName.trim(),
-        phone_number: phone.trim(),
-        country: countryCode.toUpperCase(),
-        address_line_1: address1.trim(),
-        address_line_2: address2.trim() || undefined,
-        city: city.trim(),
-        state: countryDetails?.subdivision_type === 'none' ? undefined : state.trim() || undefined,
-        postal_code: countryDetails?.postal_required === false && !postalCode.trim() ? undefined : postalCode.trim(),
-        is_default: isDefault,
-        address_type: addressType,
-      };
-
-      const result = await onSave(payload);
+      const result = await onSave(addressPayload(countryCode, fields, countryDetails));
       if (result !== false) {
         onClose();
       }
@@ -286,42 +286,16 @@ export const AddressFormModal: React.FC<AddressFormModalProps> = ({
           {/* State / Province & City */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {countryDetails?.subdivision_type !== 'none' && (
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-                  {countryDetails?.subdivision_label || 'State / Region'}{' '}
-                  {countryDetails?.subdivision_required && <span className="text-red-500">*</span>}
-                </label>
-                {countryDetails?.subdivisions && countryDetails.subdivisions.length > 0 ? (
-                  <select
-                    value={state}
-                    onChange={(e) => {
-                      setState(e.target.value);
-                      setCity(''); // Clear city when state changes
-                    }}
-                    className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-sm transition-all focus:outline-none focus:ring-2 ${
-                      errors.state ? 'border-red-300 focus:ring-red-100' : 'border-gray-300 focus:border-indigo-500 focus:ring-indigo-100'
-                    }`}
-                  >
-                    <option value="">Select {countryDetails.subdivision_label || 'state'}</option>
-                    {countryDetails.subdivisions.map((sub) => (
-                      <option key={sub.code} value={sub.name}>
-                        {sub.name}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    type="text"
-                    value={state}
-                    onChange={(e) => setState(e.target.value)}
-                    placeholder={`Enter ${countryDetails?.subdivision_label || 'region'}`}
-                    className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-sm transition-all focus:outline-none focus:ring-2 ${
-                      errors.state ? 'border-red-300 focus:ring-red-100' : 'border-gray-300 focus:border-indigo-500 focus:ring-indigo-100'
-                    }`}
-                  />
-                )}
-                {errors.state && <p className="mt-1 text-xs text-red-500">{errors.state}</p>}
-              </div>
+              <StateField
+                countryDetails={countryDetails}
+                state={state}
+                error={errors.state}
+                onChange={setState}
+                onPick={(picked) => {
+                  setState(picked);
+                  setCity(''); // Clear city when state changes
+                }}
+              />
             )}
 
             {/* City with Autocomplete + Unrestricted Manual Entry */}

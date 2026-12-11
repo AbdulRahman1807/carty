@@ -3,11 +3,14 @@ import { open, signIn } from './checkout';
 import { failRequest } from './checkoutMocks';
 import { OWNER } from './constants';
 import { BUSINESS, STORE, mockSettings, mockStatusChange, unverifiedOwner } from './settingsMocks';
+import { releaseRoutes } from './routes';
 
 // What the owner sees and sends on Settings: the tabs, what is loaded into each form, what one save
 // sends, what is refused before it is sent, and publishing. These pin the page down so it can be
 // restructured without changing what it does. A save is answered by the spec, except in the one
 // that really saves, so the seeded store is the same for every other spec.
+
+test.afterEach(releaseRoutes);
 
 const openSettings = async (page: Page, query = '') => {
   await open(page, `/admin/settings${query}`);

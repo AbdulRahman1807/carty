@@ -13,10 +13,10 @@ module Api
           order_returns: { order_return_items: :order_item }, },
       ].freeze
 
-      allow_unauthenticated_access only: [:create, :preview, :show, :timeline, :cancel, :return_request, :invoice, :credit_note, :lookup]
+      allow_unauthenticated_access only: [:create, :preview, :show, :cancel, :return_request, :invoice, :credit_note, :lookup]
       load_and_authorize_resource
-      skip_load_and_authorize_resource only: [:create, :preview, :show, :timeline, :cancel, :return_request, :invoice, :credit_note, :lookup]
-      before_action :set_order, only: [:show, :timeline, :cancel, :return_request, :invoice, :credit_note]
+      skip_load_and_authorize_resource only: [:create, :preview, :show, :cancel, :return_request, :invoice, :credit_note, :lookup]
+      before_action :set_order, only: [:show, :cancel, :return_request, :invoice, :credit_note]
 
       def index
         visible_orders = Order.accessible_by(current_ability)
@@ -209,10 +209,6 @@ module Api
       end
 
       def update
-        unless current_user&.store_team? && @order.org_id == current_user.org_id
-          return render_error("common.forbidden", "Only the store team can update order fulfillment status", :forbidden)
-        end
-
         new_status = update_params[:status]
         if new_status.blank?
           return render_error("common.validation_error", "Status parameter is required", :bad_request)
@@ -268,67 +264,9 @@ module Api
         end
       end
 
-      # POST/PATCH /api/v1/orders/:id/processing
-      def processing
-        unless current_user&.store_team? && @order.org_id == current_user.org_id
-          return render_error("common.forbidden", "Store team access required", :forbidden)
-        end
-
-        begin
-          OrderFulfillmentService.mark_processing!(@order, actor: current_user, notes: params[:notes])
-          render_success(OrderBlueprint.render_as_json(@order.reload, view: :admin), "common.updated")
-        rescue OrderFulfillmentService::FulfillmentError => e
-          render_error("common.operation_failed", e.message, e.status_code)
-        end
-      end
-
-      # POST/PATCH /api/v1/orders/:id/ship
-      def ship
-        unless current_user&.store_team? && @order.org_id == current_user.org_id
-          return render_error("common.forbidden", "Store team access required", :forbidden)
-        end
-
-        carrier_name = params[:carrier_name].presence || params.dig(:order, :carrier_name)
-        tracking_number = params[:tracking_number].presence || params.dig(:order, :tracking_number)
-        tracking_url = params[:tracking_url].presence || params.dig(:order, :tracking_url)
-        notes = params[:notes].presence || params.dig(:order, :notes)
-
-        begin
-          OrderFulfillmentService.ship!(
-            @order,
-            carrier_name: carrier_name,
-            tracking_number: tracking_number,
-            tracking_url: tracking_url,
-            actor: current_user,
-            notes: notes
-          )
-          render_success(OrderBlueprint.render_as_json(@order.reload, view: :admin), "order_shipped")
-        rescue OrderFulfillmentService::FulfillmentError => e
-          render_error("common.operation_failed", e.message, e.status_code)
-        end
-      end
-
-      # POST/PATCH /api/v1/orders/:id/deliver
-      def deliver
-        unless current_user&.store_team? && @order.org_id == current_user.org_id
-          return render_error("common.forbidden", "Store team access required", :forbidden)
-        end
-
-        begin
-          OrderFulfillmentService.deliver!(@order, actor: current_user, notes: params[:notes])
-          render_success(OrderBlueprint.render_as_json(@order.reload, view: :admin), "order_delivered")
-        rescue OrderFulfillmentService::FulfillmentError => e
-          render_error("common.operation_failed", e.message, e.status_code)
-        end
-      end
-
       # PATCH /api/v1/orders/:id/return_to_origin
       # { reason, restock (default true) }: the courier couldn't deliver and brought it back.
       def return_to_origin
-        unless current_user&.store_team? && @order.org_id == current_user.org_id
-          return render_error("common.forbidden", "Store team access required", :forbidden)
-        end
-
         restock = params[:restock].nil? ? true : ActiveModel::Type::Boolean.new.cast(params[:restock])
         begin
           OrderFulfillmentService.return_to_origin!(@order, actor: current_user, reason: params[:reason], restock: restock)
@@ -375,26 +313,6 @@ module Api
         return render_error("common.not_found", "Credit note not found", :not_found) unless note
 
         send_data CreditNotePdf.render(note), filename: CreditNotePdf.filename(note), type: "application/pdf", disposition: "attachment"
-      end
-
-      # GET /api/v1/orders/:id/timeline
-      def timeline
-        return unless authorize_order_access!(@order)
-
-        events = @order.order_fulfillment_events.chronological
-        view_mode = current_user&.store_team? ? :admin : :customer
-
-        render_success(OrderFulfillmentEventBlueprint.render_as_json(events, view: view_mode))
-      end
-
-      # GET /api/v1/orders/:id/fulfillment_events
-      def fulfillment_events
-        unless current_user&.store_team? && @order.org_id == current_user.org_id
-          return render_error("common.forbidden", "Store team access required", :forbidden)
-        end
-
-        events = @order.order_fulfillment_events.chronological
-        render_success(OrderFulfillmentEventBlueprint.render_as_json(events, view: :admin))
       end
 
       # POST /api/v1/orders/:id/return_request

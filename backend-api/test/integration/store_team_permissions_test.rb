@@ -154,7 +154,7 @@ class StoreTeamPermissionsTest < ActionDispatch::IntegrationTest
   # ------------------------------------------------------------------ what staff can do
 
   test "staff can see the dashboard, catalogue, orders and customers" do
-    %w[/api/v1/dashboard /api/v1/products /api/v1/categories /api/v1/orders /api/v1/users /api/v1/order_returns /api/v1/reviews].each do |path|
+    %w[/api/v1/dashboard /api/v1/products /api/v1/categories /api/v1/orders /api/v1/users /api/v1/reviews].each do |path|
       get path, headers: auth_headers_for(@staff), as: :json
       assert_response :success, "staff must reach GET #{path}"
     end
@@ -174,7 +174,8 @@ class StoreTeamPermissionsTest < ActionDispatch::IntegrationTest
 
   test "staff can ship an order and cancel a paid one, which refunds it automatically" do
     order = paid_order
-    patch ship_api_v1_order_url(order), params: { carrier_name: "Delhivery", tracking_number: "DL123" }, headers: auth_headers_for(@staff), as: :json
+    patch api_v1_order_url(order), params: { order: { status: "shipped", carrier_name: "Delhivery", tracking_number: "DL123" } },
+                                   headers: auth_headers_for(@staff), as: :json
     assert_response :success
     assert_equal "shipped", order.reload.status
 

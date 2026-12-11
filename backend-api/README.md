@@ -6,7 +6,7 @@ The Rails 8 API behind the Carty storefront and admin. Setup, local development,
 
 | Path | What lives there |
 |------|------------------|
-| `app/controllers/api/v1/` | Public and signed-in endpoints; `admin/` holds the store team's. Swagger UI at `/api-docs` in development and test. |
+| `app/controllers/api/v1/` | Public and signed-in endpoints; `admin/` holds the store team's. |
 | `app/models/` | Models, with status lifecycles on AASM (see `concerns/status_lifecycle.rb`), and the plain Ruby objects that read a model's JSON settings (`StorefrontConfig`, `BusinessSettings`) |
 | `app/validators/` | Validators shared by models: the two settings validators and `StorefrontLinkValidator` |
 | `app/services/` | Pricing, GST, shipping, payments and refunds, order placement, reorder, product search, PDFs, sitemap, AI assistant |

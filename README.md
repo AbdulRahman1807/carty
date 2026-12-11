@@ -66,7 +66,7 @@ Carty is a single-store ecommerce platform for Indian retailers, built with Rail
 
 | Area | Technology |
 |------|------------|
-| Backend API | Ruby on Rails 8.0 (API mode), Puma, Solid Queue, CanCanCan, JWT, AASM, friendly_id, Prawn, Lograge |
+| Backend API | Ruby on Rails 8.1 (API mode), Puma, Solid Queue, CanCanCan, JWT, AASM, friendly_id, Prawn, Lograge |
 | Frontend | React 18, React Router 7 (framework mode, server-side rendering), Vite, TypeScript, Tailwind CSS, TanStack Query |
 | Runtime | Node.js 24 for the storefront server; nginx for TLS, static assets and the reverse proxy |
 | Database | PostgreSQL 15 with pgvector |
@@ -151,16 +151,9 @@ Products are kept in sync with the search index as they change; run `search:rein
 
 With the AI assistant on, the spell corrector reads a word list built from the catalogue (`catalog_words`), refreshed a minute after product changes and hourly. After upgrading, build it once with `bin/rails ai:catalog_words:refresh`; until then the corrector reads the products directly, so nothing breaks, only slower on large catalogues.
 
-### 3. Create the store owner
+### 3. Sign in as the store owner
 
-The owner can then invite staff from Admin › Settings › Team.
-
-```bash
-docker compose exec -e ADMIN_EMAIL="owner@example.com" \
-  -e ADMIN_PASSWORD="choose-a-password" \
-  -e ADMIN_NAME="Store Owner" \
-  backend bin/rails store:bootstrap_admin
-```
+`db:seed` created the store owner from `ADMIN_INITIAL_EMAIL` and `ADMIN_INITIAL_PASSWORD` in `backend-api/.env`. The owner can then invite staff from Admin › Settings › Team. In production no owner is seeded; it is created with `store:bootstrap_admin` (see the [provisioning guide](CLIENT_PROVISIONING_GUIDE.md)).
 
 ### 4. Open the app
 
@@ -169,7 +162,6 @@ docker compose exec -e ADMIN_EMAIL="owner@example.com" \
 | Storefront and admin | [http://localhost:5173](http://localhost:5173) | Vite with hot reload; proxies `/api` to Rails |
 | Backend API | [http://localhost:3000](http://localhost:3000) | Rails API |
 | Health check | [http://localhost:3000/up](http://localhost:3000/up) | Returns 200 when the API is up |
-| API docs | [http://localhost:3000/api-docs](http://localhost:3000/api-docs) | Swagger UI (development and test only) |
 | Mailpit | [http://localhost:8025](http://localhost:8025) | Every email the app sends in development |
 | PostgreSQL | `localhost:5434` | User `postgres`, password `password` |
 
@@ -232,7 +224,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request into `mai
 | Backend Tests & Resiliency | The full Rails test suite against PostgreSQL, including the backup and restore drill |
 | Frontend Tests & Production Build | ESLint, unit tests, typecheck, production build, bundle check |
 | Checkout in a Browser (Playwright) | The whole browser suite in Chromium (the job keeps its original name) |
-| Operations & Security Scripts Syntax | Syntax of the backup scripts |
+| Operations & Security Scripts Syntax | Syntax of the backup scripts, and that the production compose file is valid |
 | Security Quality Gates (Brakeman & RuboCop) | Static security analysis, lint, and a scan of Ruby gems and shipped npm packages for known vulnerabilities |
 
 ---

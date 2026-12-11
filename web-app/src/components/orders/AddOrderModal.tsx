@@ -6,9 +6,9 @@ import Button from "../ui/Button";
 import UserAPI, { type User } from "../../api/users";
 import { StaffOrderAPI, addressSnapshot, type CustomerAddress, type StaffOrderPayload, type TypedAddress } from "../../api/staffOrders";
 import { productService } from "../../services/productService";
-import { orderService } from "../../services/orderService";
 import { addressMetadataService } from "../../services/addressMetadataService";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
+import { useStaffOrderQuote } from "../../hooks/useStaffOrderQuote";
 import { useNumberDraft } from "../../hooks/useNumberDraft";
 import { formatMoney, toPaise, type Money } from "../../lib/money";
 import { includedGstNote } from "../../utils/tax";
@@ -42,17 +42,6 @@ interface Line {
     variants: SellableVariant[];
     variantId: number;
     quantity: number;
-}
-
-interface Quote {
-    subtotal: Money;
-    shipping_fee: Money;
-    tax: Money;
-    tax_inclusive?: boolean;
-    total: Money;
-    serviceable?: boolean;
-    error_message?: string | null;
-    cash_on_delivery?: { available: boolean; reason: string | null };
 }
 
 const MAX_PER_LINE = 25; // Order::MAX_QUANTITY_PER_LINE
@@ -105,9 +94,6 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
     const [typedAddress, setTypedAddress] = useState<TypedAddress>(EMPTY_ADDRESS);
     const [productQuery, setProductQuery] = useState("");
     const [lines, setLines] = useState<Line[]>([]);
-    const [quote, setQuote] = useState<Quote | null>(null);
-    const [quoteError, setQuoteError] = useState<string | null>(null);
-    const [quoting, setQuoting] = useState(false);
     const [paymentMethod, setPaymentMethod] = useState<"online" | "cash_on_delivery">("online");
 
     useEffect(() => {
@@ -118,8 +104,6 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
         setTypedAddress(EMPTY_ADDRESS);
         setProductQuery("");
         setLines([]);
-        setQuote(null);
-        setQuoteError(null);
         setPaymentMethod("online");
     }, [isOpen]);
 
@@ -186,34 +170,7 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
     );
 
     /* ── Price, from the server (the quote checkout uses) ── */
-    const quoteKey = useDebouncedValue(JSON.stringify({ items, address: deliveryAddress }), 400);
-    useEffect(() => {
-        const { items: quoteItems, address } = JSON.parse(quoteKey) as { items: StaffOrderPayload["items"]; address: TypedAddress | null };
-        setQuote(null);
-        setQuoteError(null);
-        if (!customer || !address || quoteItems.length === 0) return;
-
-        let current = true;
-        setQuoting(true);
-        orderService.previewOrder({ items: quoteItems, shipping_address: address })
-            .then((res: { success?: boolean; data?: Quote; message?: string }) => {
-                if (!current) return;
-                if (res.success && res.data && res.data.serviceable !== false) {
-                    setQuote(res.data);
-                    if (!res.data.cash_on_delivery?.available) setPaymentMethod("online");
-                }
-                else setQuoteError(res.data?.error_message || res.message || "This order can't be priced.");
-            })
-            .catch((err: { message?: string }) => {
-                if (current) setQuoteError(err?.message || "This order can't be priced.");
-            })
-            .finally(() => {
-                if (current) setQuoting(false);
-            });
-        return () => {
-            current = false;
-        };
-    }, [quoteKey, customer]);
+    const { quote, quoteError, quoting } = useStaffOrderQuote(customer, items, deliveryAddress, setPaymentMethod);
 
     const canCreate = Boolean(customer && deliveryAddress && lines.length > 0 && quote && !quoting && !isLoading);
 

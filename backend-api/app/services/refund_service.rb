@@ -46,6 +46,7 @@ class RefundService
 
   # PHASE 1: Durable local intent & reservation under strict global lock order (Order first, then Payment).
   # Returns [refund_op, nil] to go on to the gateway, or [nil, result] when the refund stops here.
+  # rubocop:todo Metrics/MethodLength
   def self.reserve_refund(payment:, order:, amount:, reason:, actor:, idempotency_key:, log_activity:, order_return: nil)
     refund_op = nil
 
@@ -97,10 +98,12 @@ class RefundService
 
     [refund_op, nil]
   end
+  # rubocop:enable Metrics/MethodLength
 
   # A retry with a key already used. Returns [refund_op, nil] to send a rate-limited intent again,
   # [nil, result] to answer from the earlier intent, or [nil, nil] for any other state, which goes
   # on to reserve a new intent.
+  # rubocop:todo Metrics/MethodLength
   def self.resume_existing_intent(existing_op, payment:, order:, amount:, idempotency_key:)
     if amount.present?
       req_amount = BigDecimal(amount.to_s).round(2, BigDecimal::ROUND_HALF_UP)
@@ -148,6 +151,7 @@ class RefundService
       [nil, nil]
     end
   end
+  # rubocop:enable Metrics/MethodLength
 
   # Why the payment can't take a new refund, or nil when it can.
   def self.refund_refusal(payment)
@@ -187,6 +191,7 @@ class RefundService
 
   # PHASE 2: Remote Gateway HTTP Dispatch OUTSIDE database row locks.
   # Returns [gateway_response, nil], or [nil, result] when the gateway refused or gave no clear answer.
+  # rubocop:todo Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
   def self.dispatch_refund(refund_op:, payment:, order:, reason:)
     amount_paise = Inr.to_paise(refund_op.amount)
 
@@ -269,9 +274,11 @@ class RefundService
       },]
     end
   end
+  # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
 
   # PHASE 3: Outcome Persistence under strict lock ordering (Order first, then Payment)
   # Inspect actual refund entity status from the gateway contract!
+  # rubocop:todo Metrics/MethodLength
   def self.record_gateway_outcome(refund_op:, refund_resp:, payment:, order:, actor:, reason:)
     gateway_status = (refund_resp.respond_to?(:status) ? refund_resp.status : (refund_resp["status"] || refund_resp[:status])).to_s.downcase
     gateway_refund_id = (refund_resp.respond_to?(:id) ? refund_resp.id : (refund_resp["id"] || refund_resp[:id])).to_s
@@ -327,6 +334,7 @@ class RefundService
       }
     end
   end
+  # rubocop:enable Metrics/MethodLength
 
   # Gateway accepted request, but settlement/completion is pending.
   # Retain status 'submitted' to preserve reservation until refund.processed webhook arrives!
@@ -368,6 +376,7 @@ class RefundService
   # becomes failed and its amount is free to refund again. Only for a refund with no Razorpay id
   # that is rate limited or awaiting reconciliation, and only once Razorpay's list of the
   # payment's refunds shows nothing with its key. Returns { success:, error:, status_code: }.
+  # rubocop:todo Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
   def self.mark_failed_by_owner!(refund_op, actor:)
     unless refund_op.gateway_refund_id.nil? && (refund_op.rate_limited? || refund_op.reconciliation_needed?)
       return { success: false, error: "Only a refund Razorpay never confirmed can be marked failed", status_code: :unprocessable_entity }
@@ -404,6 +413,7 @@ class RefundService
   rescue RazorpayGateway::GatewayError => e
     { success: false, error: "Couldn't reach Razorpay to check the refund: #{e.message}", status_code: :service_unavailable }
   end
+  # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
 
   # Refunds a payment the way it was paid: one collected in cash on delivery is refunded by the
   # owner, who records how (refund_method, reference); any other goes back through Razorpay.
@@ -422,6 +432,7 @@ class RefundService
   # and records how, with the transfer's reference. The refund is settled at once, with the same
   # balance checks, credit note, order and payment status, timeline entry and customer email as
   # a Razorpay refund, all in one transaction under the order and payment row locks.
+  # rubocop:todo Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
   def self.record_manual_refund(payment:, amount:, refund_method:, reference: nil, reason: nil, actor: nil, idempotency_key:, log_activity: false, order_return: nil)
     raise RefundError, "Payment is required" unless payment
     raise RefundError, "Idempotency key is required to record a refund" if idempotency_key.blank?
@@ -487,10 +498,12 @@ class RefundService
       end
     end
   end
+  # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
 
   # Authoritative, idempotent side-effect execution:
   # Guarantees state transition, payment/order status updates, fulfillment audit event,
   # and customer notification happen EXACTLY ONCE.
+  # rubocop:todo Metrics/MethodLength
   def self.apply_duplicate_refund!(payment, refund_op, gateway_refund_id, gateway_response, actor, reason)
     order = payment.order
     total_refunded = payment.total_refunded_amount
@@ -521,7 +534,9 @@ class RefundService
     Notifications.deliver_later("refund_processed", refund_op)
     true
   end
+  # rubocop:enable Metrics/MethodLength
 
+  # rubocop:todo Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
   def self.apply_refund_success!(refund_op:, gateway_refund_id:, gateway_response:, actor: nil, reason: nil)
     payment = refund_op.payment
     order = payment.order
@@ -622,4 +637,5 @@ class RefundService
       end
     end
   end
+  # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
 end

@@ -4,8 +4,7 @@ namespace :ai do
   namespace :retrieval do
     desc "Run the repeatable offline evaluation harness comparing semantic retrieval vs lexical search"
     task evaluate: :environment do
-      require_relative "../../app/services/ai/retrieval_evaluator"
-      require_relative "../../app/services/ai/fake_embedding_provider"
+      require Rails.root.join("lib/ai_eval/retrieval_evaluator").to_s
 
       store = Organization.first
       unless store

@@ -2,10 +2,8 @@ import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   guestCart,
-  resolveGuestCartKey,
   resolveGuestMigrationKey,
   resolveGuestNoticeKey,
-  resolveGuestPendingMigrationKey,
   consolidateGuestItems,
 } from '../src/services/guestCart.ts';
 
@@ -615,18 +613,19 @@ describe('Guest-to-User Cart Migration Flow & Failure Safety', () => {
     guestCart.setNotice(storedNotice, 'my-store');
 
     guestCart.addItem({ productId: 101, productVariantId: 201, quantity: 1, price: 10 }, 'my-store');
-    const guest = guestCart.getCart('my-store');
 
-    const validRejected = storedNotice.rejectedItems.filter((rej) =>
-      guest.items.some(
-        (it) =>
-          Number(it.product_id) === Number(rej.product_id) &&
-          Number(it.product_variant_id || 0) === Number(rej.product_variant_id || 0)
-      )
-    );
+    const restored = guestCart.restoreNotice('my-store');
+    assert.equal(restored.mergedCount, 1);
+    assert.deepEqual(restored.rejectedItems.map((r) => r.product_variant_id), [201]);
+    assert.deepEqual(guestCart.getNotice('my-store'), storedNotice, 'the saved notice is left as it was');
+  });
 
-    assert.equal(validRejected.length, 1);
-    assert.equal(validRejected[0].product_variant_id, 201);
+  it('a restored notice none of whose refused lines are still in the cart is cleared', () => {
+    guestCart.setNotice({ mergedCount: 1, rejectedItems: [{ product_id: 102, product_variant_id: 202, reason: 'Out of stock' }] }, 'my-store');
+    guestCart.addItem({ productId: 101, productVariantId: 201, quantity: 1, price: 10 }, 'my-store');
+
+    assert.equal(guestCart.restoreNotice('my-store'), null);
+    assert.equal(guestCart.getNotice('my-store'), null);
   });
 });
 
@@ -1000,3 +999,57 @@ describe('Comprehensive Guest-Cart Migration Reconciliation & Guard Tests', () =
   });
 });
 
+describe('guestCart.prepareMigration — what a merge sends', () => {
+  beforeEach(() => {
+    globalThis.window = {
+      localStorage: createLocalStorageMock(),
+      location: { hostname: 'my-store.cartyshop.store', search: '' }
+    };
+  });
+
+  const line = (variant, quantity, attempted = 0) => ({
+    id: variant, product_id: 101, product_variant_id: variant, quantity, attempted_quantity: attempted, price: '10.00', total: '10.00',
+  });
+  const storeLines = (lines) => globalThis.window.localStorage.setItem('carty-guest-cart:my-store', JSON.stringify(lines));
+
+  it('sends nothing for an empty cart, or one whose quantities were all tried before', () => {
+    assert.equal(guestCart.prepareMigration(false, 'my-store'), null);
+    storeLines([line(201, 2, 2)]);
+    assert.equal(guestCart.prepareMigration(false, 'my-store'), null);
+    assert.equal(guestCart.hasPendingMigration('my-store'), false);
+  });
+
+  it('an automatic merge sends only the quantities not tried before, and saves them as pending first', () => {
+    storeLines([line(201, 3, 1), line(202, 1, 1)]);
+    const prepared = guestCart.prepareMigration(false, 'my-store');
+
+    assert.deepEqual(prepared.payloadItems, [{ product_id: 101, product_variant_id: 201, quantity: 2 }]);
+    assert.equal(prepared.isExplicitRetry, false);
+    assert.equal(prepared.migrationId, guestCart.getMigrationId('my-store'));
+    const pending = guestCart.getPendingMigration('my-store');
+    assert.equal(pending.migration_id, prepared.migrationId);
+    assert.deepEqual(pending.items, prepared.payloadItems);
+  });
+
+  it('an explicit retry sends every quantity under a fresh id', () => {
+    storeLines([line(201, 3, 3)]);
+    const before = guestCart.getMigrationId('my-store');
+    const prepared = guestCart.prepareMigration(true, 'my-store');
+
+    assert.notEqual(prepared.migrationId, before);
+    assert.deepEqual(prepared.payloadItems, [{ product_id: 101, product_variant_id: 201, quantity: 3 }]);
+    assert.equal(guestCart.getPendingMigration('my-store').is_explicit_retry, true);
+  });
+
+  it('a merge sent before without an answer is resent exactly, with its own retry flag', () => {
+    storeLines([line(201, 5)]);
+    const pending = { migration_id: 'mig_sent', items: [{ product_id: 101, product_variant_id: 201, quantity: 1 }], created_at: 1, is_explicit_retry: true };
+    guestCart.setPendingMigration(pending, 'my-store');
+
+    const prepared = guestCart.prepareMigration(false, 'my-store');
+    assert.equal(prepared.migrationId, 'mig_sent');
+    assert.deepEqual(prepared.payloadItems, pending.items);
+    assert.equal(prepared.isExplicitRetry, true);
+    assert.deepEqual(prepared.pending, pending);
+  });
+});

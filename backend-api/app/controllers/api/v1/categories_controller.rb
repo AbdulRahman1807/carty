@@ -10,7 +10,7 @@ module Api
 
       # In the order the store arranged them.
       def index
-        categories = paginate(scoped_collection.includes(:products).ordered)
+        categories = paginate(scoped_collection.ordered)
 
         render_success(
           categories_response(categories),
@@ -36,7 +36,7 @@ module Api
           ActivityEvent.record!(action: "categories.reordered", actor: current_user, subject: current_store, store: current_store,
                                 metadata: { order: siblings.ordered.pluck(:name) })
         end
-        render_success({ data: CategoryBlueprint.render_as_json(siblings.includes(:products).ordered) })
+        render_success({ data: CategoryBlueprint.render_as_json(siblings.ordered) })
       end
 
       private

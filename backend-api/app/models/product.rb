@@ -2,7 +2,7 @@ class Product < ApplicationRecord
   include Rails.application.routes.url_helpers
   belongs_to :organization, class_name: "Organization", foreign_key: :org_id, inverse_of: :products
   # Optional only while the product is a draft (see draft?).
-  belongs_to :category, optional: true
+  belongs_to :category, optional: true, counter_cache: true
 
   # The product's URL (/products/linen-shirt), unique within the store. Made from the name when
   # the product is created and then kept, like Shopify's handles, so links and search rankings

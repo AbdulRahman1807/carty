@@ -6,6 +6,7 @@ import {
   mockPlacedOrder, mockQuote, mockSavedAddresses, recordNavigations, recordRequests,
 } from './checkoutMocks';
 import { newCustomer, type Account } from './customers';
+import { releaseRoutes } from './routes';
 
 // How the checkout page behaves, step by step: what it checks in the form, what it asks the API,
 // what it does with each answer, and what it hands to the confirmation page. The API answers that a
@@ -15,6 +16,8 @@ import { newCustomer, type Account } from './customers';
 
 const placeOrder = (page: Page) => page.getByRole('button', { name: 'Place Order' }).click();
 const toast = (page: Page, message: string | RegExp) => expect(page.getByRole('alert').filter({ hasText: message }).first()).toBeVisible();
+
+test.afterEach(releaseRoutes);
 
 test.describe('the shipping form', () => {
   test('a field is checked as the customer leaves it, and cleared as they type', async ({ page }) => {

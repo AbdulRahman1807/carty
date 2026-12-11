@@ -36,6 +36,13 @@ module Api
         delete api_v1_category_url(category), headers: auth_headers_for(users(:staff)), as: :json
       end
 
+      # The delete guard reads the product count kept on the category.
+      test "the fixture category, which has a product, is not deleted" do
+        delete_category(@category)
+        assert_response :unprocessable_entity
+        assert Category.exists?(@category.id)
+      end
+
       test "a category with products is not deleted, and neither are its products" do
         category = new_category
         product = new_product(category)
@@ -128,6 +135,31 @@ module Api
         move(child, "")
         assert_response :success
         assert_nil child.reload.parent_id
+      end
+
+      # Each category's product count is kept on the category (a counter cache), so a list of
+      # categories, or of products with their category, reads no count per row.
+      test "the product count is read from the category, and follows products as they are added, moved and deleted" do
+        hats = new_category("Hats")
+        caps = new_category("Caps")
+        first = new_product(hats)
+        new_product(hats)
+
+        counts = -> { response.parsed_body.dig("data", "data").to_h { |category| [category["id"], category["products_count"]] } }
+        per_category = /FROM "products" WHERE "products"\."category_id"/
+        headers = auth_headers_for(users(:staff))
+        assert_no_queries_match(per_category) { get api_v1_categories_url, headers: headers, as: :json }
+        assert_equal [2, 0], counts.call.values_at(hats.id, caps.id)
+
+        first.update!(category: caps)
+        get api_v1_categories_url, headers: headers, as: :json
+        assert_equal [1, 1], counts.call.values_at(hats.id, caps.id)
+
+        first.destroy!
+        assert_equal [1, 0], [hats.reload.products_count, caps.reload.products_count]
+
+        assert_no_queries_match(per_category) { get api_v1_products_url, headers: headers, as: :json }
+        assert_equal 1, response.parsed_body.dig("data", "data").find { |product| product.dig("category", "id") == hats.id }&.dig("category", "products_count")
       end
     end
   end

@@ -1,10 +1,4 @@
 Rails.application.routes.draw do
-  # Swagger UI
-  if Rails.env.local?
-    mount Rswag::Ui::Engine => "/api-docs"
-    mount Rswag::Api::Engine => "/api-docs"
-  end
-
   namespace :api do
     namespace :v1 do
       # Auth
@@ -55,9 +49,7 @@ Rails.application.routes.draw do
       # Email Verification
       post "email_verification/verify", to: "email_verifications#verify"
       post "email_verification/resend", to: "email_verifications#resend"
-      get  "email_verification/status", to: "email_verifications#status"
 
-      resource :session, only: [:create, :destroy]
       resources :passwords, param: :token, only: [:create, :update]
       resources :team_invitations, param: :token, only: [:show, :update]
 
@@ -73,24 +65,15 @@ Rails.application.routes.draw do
           post   "acknowledge_prices", to: "carts#acknowledge_prices"
           post   "summary", to: "carts#summary"
         end
-
-        post   :add_item
-        patch  "items/:id", action: :update_item
-        delete "items/:id", action: :remove_item
       end
 
       # Orders
       resources :orders, only: [:index, :show, :create, :update] do
         member do
           patch :cancel
-          patch :processing
-          patch :ship
-          patch :deliver
           patch :return_to_origin
-          get   :timeline
           get   :invoice
           get   "credit_notes/:credit_note_id", action: :credit_note, as: :credit_note
-          get   :fulfillment_events
           post  :return_request
         end
         collection do
@@ -100,7 +83,7 @@ Rails.application.routes.draw do
       end
 
       # Order Returns
-      resources :order_returns, only: [:index, :show, :create] do
+      resources :order_returns, only: [] do
         member do
           patch :approve
           patch :reject
@@ -141,10 +124,8 @@ Rails.application.routes.draw do
         member do
           get :related
         end
-        resources :variants, controller: "product_variants"
         resources :reviews, only: [:index, :create, :update, :destroy] do
           collection do
-            get :my_review
             get :eligibility
           end
           member do

@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 // tsx compiles JSX to React.createElement, so components rendered here need React in scope.
 globalThis.React = React;
 
-const { checkoutSource, read } = await import('./support/checkoutSources.mjs');
+const { checkoutSource } = await import('./support/checkoutSources.mjs');
 const { orderConfirmationSource } = await import('./support/orderConfirmationSources.mjs');
 
 describe('UX-01 — Order Confirmation & Guest Checkout Receipt Architecture', () => {

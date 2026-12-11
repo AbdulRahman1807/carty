@@ -36,6 +36,7 @@ class PaymentRefundAuditService
   end
 
   # Audits a single payment against Razorpay refunds list endpoint with atomic token budgeting
+  # rubocop:todo Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
   def self.audit_payment!(payment:, anchor_to: nil, max_pages: 5, limit: 100)
     gateway = RazorpayGateway.for_store(payment.order&.organization)
     unless gateway&.configured?
@@ -131,8 +132,10 @@ class PaymentRefundAuditService
       failure_reason: :max_page_cap_reached
     )
   end
+  # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
 
   # Canonical Ingestion Flow
+  # rubocop:todo Metrics/AbcSize, Metrics/MethodLength
   def self.ingest_external_refund!(payment, gateway_item)
     validate_and_sanitize_gateway_refund_payload!(payment, gateway_item)
 
@@ -176,6 +179,7 @@ class PaymentRefundAuditService
       end
     end
   end
+  # rubocop:enable Metrics/AbcSize, Metrics/MethodLength
 
 
   # The store's own refund whose answer from Razorpay was lost (a timeout or 5xx): it has no
@@ -186,6 +190,7 @@ class PaymentRefundAuditService
     payment.refund_operations.find_by(idempotency_key: idempotency_key.to_s, gateway_refund_id: nil)
   end
 
+  # rubocop:todo Metrics/MethodLength
   def self.sync_existing_external_refund!(existing, gateway_item)
     gateway_status = gateway_item["status"].to_s.downcase
     existing.update!(gateway_refund_id: gateway_item["id"].to_s) if existing.gateway_refund_id.nil?
@@ -217,7 +222,9 @@ class PaymentRefundAuditService
     end
     existing
   end
+  # rubocop:enable Metrics/MethodLength
 
+  # rubocop:todo Metrics/MethodLength
   def self.handle_processed_external_refund!(payment:, gateway_item:, amount:, actual_over_refund:, overcommitment:, notes:)
     gateway_id = gateway_item["id"].to_s
 
@@ -254,7 +261,9 @@ class PaymentRefundAuditService
 
     ext_op
   end
+  # rubocop:enable Metrics/MethodLength
 
+  # rubocop:todo Metrics/MethodLength
   def self.handle_pending_external_refund!(payment:, gateway_item:, amount:, overcommitment:, notes:)
     gateway_id = gateway_item["id"].to_s
     gateway_item["status"].to_s.downcase
@@ -281,6 +290,7 @@ class PaymentRefundAuditService
 
     ext_op
   end
+  # rubocop:enable Metrics/MethodLength
 
   def self.handle_failed_external_refund!(payment:, gateway_item:, amount:, notes:)
     gateway_id = gateway_item["id"].to_s
@@ -314,6 +324,7 @@ class PaymentRefundAuditService
   end
 
   # Safe operation creation with savepoint-protected collision persistence
+  # rubocop:todo Metrics/MethodLength
   def self.safe_create_refund_operation!(payment:, amount:, status:, gateway_refund_id:, notes:, gateway_item:, **extra_attrs)
     RefundOperation.transaction(requires_new: true) do
       payment.refund_operations.create!(
@@ -351,6 +362,7 @@ class PaymentRefundAuditService
 
     nil
   end
+  # rubocop:enable Metrics/MethodLength
 
   private_class_method :sync_existing_external_refund!,
                        :handle_processed_external_refund!,

@@ -175,6 +175,24 @@ class JsonWebTokenTest < ActiveSupport::TestCase
     assert_nil JsonWebToken.decode(token)
   end
 
+  # The server that signed the token and the one reading it may disagree on the time by a moment
+  # (a container clock stepped back under load): a sign-in time just ahead of now is that, not forgery.
+  test "a sign-in time a second in the future is allowed as clock skew; one past the leeway is not" do
+    freeze_time do
+      now = Time.current.to_i
+      token_at = ->(auth_time, exp: 1.hour.from_now) { JWT.encode({ user_id: 42, exp: exp.to_i, auth_time: auth_time }, JsonWebToken.secret_key, "HS256") }
+
+      assert_equal now + 1, JsonWebToken.decode(token_at.call(now + 1))&.dig(:auth_time)
+      assert_equal now + 1, JsonWebToken.decode_for_refresh(token_at.call(now + 1, exp: 1.hour.ago))&.dig(:auth_time)
+      assert_not_nil JsonWebToken.decode(token_at.call(now + JsonWebToken::CLOCK_SKEW_LEEWAY.to_i))
+
+      [now + JsonWebToken::CLOCK_SKEW_LEEWAY.to_i + 1, now + 1.hour.to_i].each do |too_far|
+        assert_nil JsonWebToken.decode(token_at.call(too_far)), "auth_time #{too_far - now} s ahead"
+        assert_nil JsonWebToken.decode_for_refresh(token_at.call(too_far, exp: 1.hour.ago)), "refresh, #{too_far - now} s ahead"
+      end
+    end
+  end
+
   test "decode returns nil when auth_time is beyond 90-day MAX_SESSION_LIFETIME boundary" do
     expired_session_time = (JsonWebToken::MAX_SESSION_LIFETIME + 1.minute).ago.to_i
     token = JWT.encode({ user_id: 42, exp: 1.hour.from_now.to_i, auth_time: expired_session_time }, JsonWebToken.secret_key, "HS256")

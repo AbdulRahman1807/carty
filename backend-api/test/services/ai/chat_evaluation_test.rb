@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require Rails.root.join("lib/ai_eval/chat_evaluation").to_s
 
 module Ai
   # The evaluation harness itself, run with scripted models: what it counts as a pass and what it

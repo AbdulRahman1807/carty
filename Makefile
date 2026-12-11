@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help dev prod clear-nodemodules stop-containers dev-containers prod-containers
+.PHONY: help clear-nodemodules stop-containers dev-containers prod-containers security-audit
 
 help: ## Show this help message
 	@echo "Usage: make <target>"
@@ -31,20 +31,20 @@ prod-containers: stop-containers ## Build and start prod Docker containers
 
 security-audit: ## Run static security analysis (Brakeman, RuboCop Security, JWT tests)
 	@echo "==> Running Brakeman AST security scanner..."
-	@if docker ps --format '{{.Names}}' | grep -q 'e-commerce-backend-1'; then \
-		docker exec e-commerce-backend-1 bundle exec brakeman -q --ensure-ignore-notes; \
+	@if docker compose ps --status running --services 2>/dev/null | grep -qx backend; then \
+		docker compose exec -T backend bundle exec brakeman -q --ensure-ignore-notes; \
 	else \
 		cd backend-api && bundle exec brakeman -q --ensure-ignore-notes; \
 	fi
 	@echo "==> Running RuboCop Security cops..."
-	@if docker ps --format '{{.Names}}' | grep -q 'e-commerce-backend-1'; then \
-		docker exec e-commerce-backend-1 bundle exec rubocop --only Security; \
+	@if docker compose ps --status running --services 2>/dev/null | grep -qx backend; then \
+		docker compose exec -T backend bundle exec rubocop --only Security; \
 	else \
 		cd backend-api && bundle exec rubocop --only Security; \
 	fi
 	@echo "==> Running JWT regression security suite..."
-	@if docker ps --format '{{.Names}}' | grep -q 'e-commerce-backend-1'; then \
-		docker exec e-commerce-backend-1 bin/rails test test/services/json_web_token_test.rb; \
+	@if docker compose ps --status running --services 2>/dev/null | grep -qx backend; then \
+		docker compose exec -T backend bin/rails test test/services/json_web_token_test.rb; \
 	else \
 		cd backend-api && bin/rails test test/services/json_web_token_test.rb; \
 	fi

@@ -333,26 +333,25 @@ class SingleStoreArchitectureTest < ActionDispatch::IntegrationTest
     assert(orders_list.any? { |o| o["id"] == order.id })
 
     # 2. Admin advances to processing
-    patch "/api/v1/orders/#{order.id}/processing", headers: token_headers_for(@admin)
+    patch "/api/v1/orders/#{order.id}", params: { order: { status: "processing" } }.to_json, headers: token_headers_for(@admin)
     assert_response :ok
     assert_equal "processing", order.reload.status
 
     # 3. Admin ships order
-    patch "/api/v1/orders/#{order.id}/ship",
-          params: { carrier_name: "BlueDart", tracking_number: "BD12345678" }.to_json,
+    patch "/api/v1/orders/#{order.id}",
+          params: { order: { status: "shipped", carrier_name: "BlueDart", tracking_number: "BD12345678" } }.to_json,
           headers: token_headers_for(@admin)
     assert_response :ok
     assert_equal "shipped", order.reload.status
 
     # 4. Admin marks delivered
-    patch "/api/v1/orders/#{order.id}/deliver", headers: token_headers_for(@admin)
+    patch "/api/v1/orders/#{order.id}", params: { order: { status: "delivered" } }.to_json, headers: token_headers_for(@admin)
     assert_response :ok
     assert_equal "delivered", order.reload.status
 
     # 5. Customer creates return request
-    post "/api/v1/order_returns",
+    post "/api/v1/orders/#{order.id}/return_request",
          params: {
-           order_id: order.id,
            reason: "defective",
            comments: "Zipper is stuck",
            items: [{ order_item_id: order_item.id, quantity: 1, condition: "unopened" }],

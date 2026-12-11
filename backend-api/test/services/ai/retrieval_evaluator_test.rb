@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require Rails.root.join("lib/ai_eval/retrieval_evaluator").to_s
 
 module Ai
   class RetrievalEvaluatorTest < ActiveSupport::TestCase

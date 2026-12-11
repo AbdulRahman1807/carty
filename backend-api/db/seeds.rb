@@ -115,32 +115,23 @@ products_data.each do |p_data|
 end
 
 
-# 4. Create Admin User (Strictly requires ADMIN_INITIAL_PASSWORD in production)
-admin_email = if Rails.env.production?
-  ENV.fetch("ADMIN_INITIAL_EMAIL") { abort "❌ ERROR: ADMIN_INITIAL_EMAIL must be set in production to seed the store admin." }
-else
-  ENV.fetch("ADMIN_INITIAL_EMAIL", "admin@cartyshop.store")
-end
-admin_password = if Rails.env.production?
-  ENV.fetch("ADMIN_INITIAL_PASSWORD") do
-    abort "❌ ERROR: ADMIN_INITIAL_PASSWORD environment variable must be set in production to seed the admin user."
-  end
-else
-  ENV.fetch("ADMIN_INITIAL_PASSWORD", "password123")
-end
-
-admin_user = User.find_or_initialize_by(email_address: admin_email)
-admin_user.update!(
-  password: admin_password,
-  password_confirmation: admin_password,
-  role: :owner,
-  organization: org,
-  name: "Admin",
-  phone_number: ENV.fetch("ADMIN_INITIAL_PHONE", "9876543210")
-)
+# 4. A development store owner, from ADMIN_INITIAL_* (backend-api/.env). In production the owner
+# is created with store:bootstrap_admin (CLIENT_PROVISIONING_GUIDE.md), so no admin password has
+# to be kept in the production .env.
 if Rails.env.production?
-  puts "✅ Production Admin user '#{admin_email}' initialized securely."
+  puts "ℹ️ No owner seeded in production: create one with bin/rails store:bootstrap_admin."
 else
+  admin_email = ENV.fetch("ADMIN_INITIAL_EMAIL", "admin@cartyshop.store")
+  admin_password = ENV.fetch("ADMIN_INITIAL_PASSWORD", "password123")
+  admin_user = User.find_or_initialize_by(email_address: admin_email)
+  admin_user.update!(
+    password: admin_password,
+    password_confirmation: admin_password,
+    role: :owner,
+    organization: org,
+    name: "Admin",
+    phone_number: ENV.fetch("ADMIN_INITIAL_PHONE", "9876543210")
+  )
   puts "✅ [DEV ONLY] Admin user '#{admin_email}' ready with development password."
 end
 

@@ -46,7 +46,7 @@ describe('Logout Performance, In-Flight Deduplication & Session Lifecycle', () =
         let localStateClearedDuringRequest = false;
 
         const origDelete = apiService.delete;
-        apiService.delete = async (url) => {
+        apiService.delete = async () => {
             deleteCalled = true;
             // Inspect local state while request is in-flight
             if (!TokenManager.hasValidToken() && !globalThis.localStorage.getItem('shophub_current_user')) {
@@ -189,7 +189,6 @@ describe('Logout Performance, In-Flight Deduplication & Session Lifecycle', () =
         const logoutDelay = new Promise((resolve) => { finishLogout = resolve; });
 
         const origDelete = apiService.delete;
-        const origService = apiService.post;
 
         apiService.delete = async () => {
             await logoutDelay;

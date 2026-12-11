@@ -11,12 +11,6 @@ en:
     order_cancelled:
       message: "Order cancelled successfully"
       status: :ok
-    order_shipped:
-      message: "Order marked as shipped successfully"
-      status: :ok
-    order_delivered:
-      message: "Order marked as delivered successfully"
-      status: :ok
     return_requested:
       message: "Return request submitted successfully"
       status: :created

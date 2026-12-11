@@ -318,31 +318,6 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
   end
 
   # =========================================================================
-  # 3. MY REVIEW ENDPOINT
-  # =========================================================================
-
-  test "GET /api/v1/products/:product_id/reviews/my_review retrieves customer's own review" do
-    review = Review.create!(product: @product, user: @user, rating: 4, title: "My pending review", body: "In queue", status: "pending")
-
-    get "/api/v1/products/#{@product.id}/reviews/my_review",
-        headers: auth_headers_for(@user),
-        as: :json
-
-    assert_response :success
-    body = response.parsed_body
-    assert_equal review.id, body["data"]["id"]
-    assert_equal "pending", body["data"]["status"]
-  end
-
-  test "GET /my_review returns 404 if customer has not reviewed the product" do
-    get "/api/v1/products/#{@product.id}/reviews/my_review",
-        headers: auth_headers_for(@user),
-        as: :json
-
-    assert_response :not_found
-  end
-
-  # =========================================================================
   # 4. REVIEW EDIT & PERMISSION CHECKS
   # =========================================================================
 
@@ -487,7 +462,7 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_includes raw_json, "customer_name"
   end
 
-  test "customer self-review endpoint NEVER exposes author email address" do
+  test "the shopper's own review, shown on the review form, NEVER exposes author email address" do
     Review.create!(
       product: @product,
       user: @user,
@@ -497,9 +472,10 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
       status: "pending"
     )
 
-    get "/api/v1/products/#{@product.id}/reviews/my_review",
+    get "/api/v1/products/#{@product.id}/reviews/eligibility",
         headers: auth_headers_for(@user)
     assert_response :success
+    assert_equal "Private check", response.parsed_body.dig("data", "review", "body")
 
     raw_json = response.body
     assert_not_includes raw_json, @user.email_address

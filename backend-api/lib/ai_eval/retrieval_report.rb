@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "retrieval_metrics"
+
 module Ai
   # Turns the benchmark's rows into the numbers and tables that get reported.
   class RetrievalReport

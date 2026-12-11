@@ -4,6 +4,7 @@ import { FUTURE, mockOrders, order } from './accountMocks';
 import { PRODUCT_PATH } from './constants';
 import { openOrderAsOwner, orderCard, placeOrder } from './orders';
 import { newCustomer } from './customers';
+import { releaseRoutes } from './routes';
 
 // Confirmations of things that can't be undone (cancelling an order, recording cash collected)
 // are dialogs a screen reader announces and a keyboard can't leave: focus starts on the safe
@@ -26,6 +27,8 @@ async function cancelQuestion(page: Page) {
   await opener.click();
   return { orders, opener, openerHandle, dialog: page.getByRole('dialog', { name: 'Cancel Order' }) };
 }
+
+test.afterEach(releaseRoutes);
 
 test('the cancel confirmation is a dialog that keeps the keyboard inside and gives focus back', async ({ page }) => {
   const { opener, dialog } = await cancelQuestion(page);

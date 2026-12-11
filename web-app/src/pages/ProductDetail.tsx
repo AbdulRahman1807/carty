@@ -1,8 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
-  ShoppingCart, Heart, ChevronLeft, ChevronRight,
-  Minus, Plus, Shield, Truck, RotateCcw, ZoomIn
+  ShoppingCart, Minus, Plus, Shield, Truck, RotateCcw
 } from 'lucide-react';
 import { Product, ProductVariant } from '../types/product';
 import { useCart } from '../contexts/useCart';
@@ -12,19 +11,18 @@ import { toast } from 'react-toastify/unstyled';
 import { addWishlistListener, getWishlist, toggleWishlistItem } from '../utils/wishlist';
 import { getCategoryRoute, ROUTES } from '../config/routes.constants';
 import { SafeHtml } from '../components/common/SafeHtml';
-import ResponsiveImage from '../components/ui/ResponsiveImage';
 import { ResponsiveImageData, thumbnailUrl, toImageData, zoomSlide } from '../utils/images';
 import { formatMoney } from '../lib/money';
-import { activeVariants, defaultVariant, optionValues, quantityWithin, variantAfterChoice, variantGrid } from '../lib/productVariants';
+import { defaultVariant, quantityWithin } from '../lib/productVariants';
 import { apiErrorMessage } from '../utils/apiError';
 import ProductReviews from '../components/reviews/ProductReviews';
 import DeliveryEstimate from '../components/products/DeliveryEstimate';
 import MrpPrice from '../components/products/MrpPrice';
+import ProductGallery from '../components/products/ProductGallery';
+import VariantPicker from '../components/products/VariantPicker';
 import StarRating from '../components/reviews/StarRating';
 import type { ReviewsPage } from '../api/reviews';
 import { freeShippingThreshold as freeShippingFrom, returnWindowDays as returnWindowFrom } from '../lib/policies';
-
-const NO_IMAGE = 'https://placehold.co/600x600?text=No+Image';
 
 // The full-screen photo viewer downloads only when a shopper opens it.
 const ImageZoom = lazy(() => import('../components/products/ImageZoom'));
@@ -61,10 +59,6 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
   // Never more than the chosen variant has in stock, also after switching to one with fewer.
   const quantity = quantityWithin(chosenQuantity, selectedVariant?.stock);
   const [isWishlisted, setIsWishlisted] = useState(false);
-  const sizes = activeVariants(product.variants);
-  // A product chosen by colour and size shows a row for each; otherwise the sizes are one list.
-  const grid = variantGrid(product.variants, product.option_names);
-  const chosen = optionValues(selectedVariant?.name);
 
   // The wishlist is loaded in the browser after sign-in, so it is read after mount and when it changes.
   useEffect(() => {
@@ -136,9 +130,6 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
 
   const specifications = (product.product_attributes ?? []).filter((spec) => spec.key && spec.value);
 
-  const goNext = () => setCurrentImageIndex(prev => prev === images.length - 1 ? 0 : prev + 1);
-  const goPrev = () => setCurrentImageIndex(prev => prev === 0 ? images.length - 1 : prev - 1);
-
   return (
     <div className="min-h-screen bg-gray-50">
 
@@ -166,101 +157,15 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
         <div className="grid lg:grid-cols-12 gap-10 lg:gap-14">
 
           {/* ── LEFT: Image Gallery ── */}
-          <div className="lg:col-span-7 flex flex-col lg:pr-4">
-            <div className="relative aspect-square bg-white rounded-2xl overflow-hidden border border-gray-100 shadow-sm mb-4 group">
-              <button
-                onClick={handleWishlist}
-                className={`absolute top-4 right-4 z-10 w-12 h-12 rounded-xl border-2 flex items-center justify-center backdrop-blur-sm shadow-sm transition-all active:scale-90 ${isWishlisted
-                  ? 'border-red-300 bg-red-50/95 text-red-500'
-                  : 'border-white/80 bg-white/90 text-gray-400 hover:text-indigo-500 hover:border-indigo-200'
-                  }`}
-                aria-label="Toggle wishlist"
-              >
-                <Heart
-                  className={`w-5 h-5 transition-all duration-200 ${isWishlisted ? 'fill-red-500 text-red-500 scale-110' : ''
-                    }`}
-                />
-              </button>
-
-              {images[currentImageIndex] ? (
-                <button
-                  type="button"
-                  onClick={() => setZoomOpen(true)}
-                  className="block w-full h-full cursor-zoom-in focus:outline-none focus-visible:ring-4 focus-visible:ring-indigo-300"
-                  aria-label={`Zoom in on ${product.name}${images.length > 1 ? `, image ${currentImageIndex + 1} of ${images.length}` : ''}`}
-                >
-                  <ResponsiveImage
-                    key={currentImageIndex}
-                    image={images[currentImageIndex]}
-                    alt={product.name}
-                    sizes="(min-width: 1024px) 58vw, 100vw"
-                    priority={currentImageIndex === 0}
-                    placeholder={NO_IMAGE}
-                    className="w-full h-full object-cover transition-all duration-300"
-                  />
-                  <span aria-hidden="true" className="absolute bottom-3 left-3 flex items-center gap-1.5 px-2.5 py-1 bg-black/50 backdrop-blur-sm rounded-full text-white text-xs font-medium">
-                    <ZoomIn className="w-3.5 h-3.5" /> Zoom
-                  </span>
-                </button>
-              ) : (
-                <ResponsiveImage
-                  image={null}
-                  alt={product.name}
-                  sizes="(min-width: 1024px) 58vw, 100vw"
-                  placeholder={NO_IMAGE}
-                  className="w-full h-full object-cover"
-                />
-              )}
-
-              {images.length > 1 && (
-                <>
-                  <button
-                    onClick={goPrev}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 bg-white/90 backdrop-blur-sm hover:bg-white rounded-full w-10 h-10 flex items-center justify-center shadow-md opacity-0 group-hover:opacity-100 transition-all border border-gray-100"
-                  >
-                    <ChevronLeft className="w-5 h-5 text-gray-700" />
-                  </button>
-                  <button
-                    onClick={goNext}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 bg-white/90 backdrop-blur-sm hover:bg-white rounded-full w-10 h-10 flex items-center justify-center shadow-md opacity-0 group-hover:opacity-100 transition-all border border-gray-100"
-                  >
-                    <ChevronRight className="w-5 h-5 text-gray-700" />
-                  </button>
-                </>
-              )}
-
-              {/* Image counter */}
-              {images.length > 1 && (
-                <div className="absolute bottom-3 right-3 px-2.5 py-1 bg-black/50 backdrop-blur-sm rounded-full text-white text-xs font-medium">
-                  {currentImageIndex + 1} / {images.length}
-                </div>
-              )}
-            </div>
-
-            {/* Thumbnails */}
-            {images.length > 1 && (
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {images.map((img, index) => (
-                  <button
-                    key={img?.id ?? img?.url ?? index}
-                    onClick={() => setCurrentImageIndex(index)}
-                    className={`flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 transition-all ${currentImageIndex === index
-                      ? 'border-indigo-500 shadow-md shadow-indigo-100'
-                      : 'border-gray-200 hover:border-indigo-300'
-                      }`}
-                  >
-                    <img
-                      src={thumbnailUrl(img) ?? NO_IMAGE}
-                      alt={`${product.name}, image ${index + 1}`}
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover"
-                    />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <ProductGallery
+            productName={product.name}
+            images={images}
+            index={currentImageIndex}
+            onIndexChange={setCurrentImageIndex}
+            onZoom={() => setZoomOpen(true)}
+            isWishlisted={isWishlisted}
+            onToggleWishlist={handleWishlist}
+          />
 
           {/* ── RIGHT: Details ── */}
           <div className="lg:col-span-5 flex flex-col">
@@ -302,81 +207,12 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
               )}
             </div>
 
-            {/* Variants: a row of choices for each option name, e.g. Colour then Size */}
-            {grid && (
-              <div className="mb-6 space-y-4">
-                {([0, 1] as const).map((row) => (
-                  <div key={grid.names[row]} role="group" aria-label={grid.names[row]}>
-                    <p className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-3">
-                      {grid.names[row]}
-                      <span className="ml-2 normal-case tracking-normal font-semibold text-gray-700">{chosen[row]}</span>
-                    </p>
-                    <div className="flex gap-2 flex-wrap">
-                      {grid.rows[row].map((choice) => {
-                        const isSelected = chosen[row]?.toLowerCase() === choice.toLowerCase();
-                        // A colour is out when none of its sizes is in stock; a size, when the chosen colour
-                        // doesn't come in it. A size the colour has but is sold out stays pickable (struck
-                        // through), to ask to be emailed when it is back.
-                        const unavailable = row === 0
-                          ? variantAfterChoice(grid, 0, choice, selectedVariant) === null
-                          : !grid.find(chosen[0] ?? '', choice);
-                        const soldOut = row === 1 && !unavailable && (grid.find(chosen[0] ?? '', choice)?.stock ?? 0) === 0;
-                        return (
-                          <button
-                            key={choice}
-                            type="button"
-                            aria-pressed={isSelected}
-                            disabled={unavailable}
-                            onClick={() => {
-                              const next = variantAfterChoice(grid, row, choice, selectedVariant);
-                              if (next) setSelectedVariant(next);
-                            }}
-                            className={`px-4 py-2 rounded-xl border text-sm font-semibold transition-all ${isSelected
-                              ? 'border-indigo-500 bg-indigo-50 text-indigo-700 shadow-sm'
-                              : unavailable
-                                ? 'border-gray-200 text-gray-300 line-through cursor-not-allowed'
-                                : soldOut
-                                  ? 'border-gray-200 text-gray-400 line-through hover:border-gray-300'
-                                : 'border-gray-200 text-gray-700 hover:border-indigo-300 hover:text-indigo-600'
-                              }`}
-                          >
-                            {choice}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {!grid && sizes.length > 0 && (
-              <div className="mb-6">
-                <p className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-3">Options</p>
-                <div className="flex gap-2 flex-wrap">
-                  {sizes.map((variant) => {
-                    const isSelected = selectedVariant?.id === variant.id;
-                    const isOOS = variant.stock === 0;
-                    return (
-                      <button
-                        key={variant.id}
-                        onClick={() => setSelectedVariant(variant)}
-                        className={`px-4 py-2 rounded-xl border text-sm font-semibold transition-all ${isSelected
-                          ? 'border-indigo-500 bg-indigo-50 text-indigo-700 shadow-sm'
-                          : isOOS
-                            // Still pickable: a sold-out size offers "Email me when it's back".
-                            ? 'border-gray-200 text-gray-400 hover:border-gray-300'
-                            : 'border-gray-200 text-gray-700 hover:border-indigo-300 hover:text-indigo-600'
-                          }`}
-                      >
-                        {variant.name}
-                        {isOOS && <span className="ml-1 text-xs">(OOS)</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+            <VariantPicker
+              variants={product.variants}
+              optionNames={product.option_names}
+              selectedVariant={selectedVariant}
+              onSelect={setSelectedVariant}
+            />
 
             {/* Description */}
             {product.description && (

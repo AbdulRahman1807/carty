@@ -77,7 +77,9 @@ describe('MONEY-03 — where money is calculated', () => {
   // are lib/checkout.ts's placeOrderPayload and judgeQuote (tests/checkoutRules.test.mjs). What stays here
   // are bans: the cart and checkout code has no pricing arithmetic or pricing rules of its own.
   it('the cart and checkout add nothing up and hold no pricing rules', () => {
-    assert.doesNotMatch(read('src/contexts/CartContext.tsx'), /sumPaise|subtotalPaise|toFixed/);
+    for (const file of ['src/contexts/CartContext.tsx', 'src/contexts/useGuestCartPricing.ts']) {
+      assert.doesNotMatch(read(file), /sumPaise|subtotalPaise|toFixed/, file);
+    }
     assert.doesNotMatch(cartSource(), /toLocaleString|toFixed|Free shipping at ₹1,000|policies|flatRate/);
     assert.doesNotMatch(checkoutSource(), /toFixed\(|taxRate|flatRatePaise|thresholdPaise/);
   });

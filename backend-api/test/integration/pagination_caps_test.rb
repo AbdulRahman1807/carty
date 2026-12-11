@@ -20,7 +20,7 @@ class PaginationCapsTest < ActionDispatch::IntegrationTest
 
   test "admin lists cap per_page and fall back to the default for nonsense values" do
     headers = auth_headers_for(@admin)
-    %w[/api/v1/orders /api/v1/users /api/v1/categories /api/v1/reviews /api/v1/order_returns].each do |path|
+    %w[/api/v1/orders /api/v1/users /api/v1/categories /api/v1/reviews].each do |path|
       get path, params: { per_page: 100_000 }, headers: headers
       assert_response :success, "#{path}: #{response.body.truncate(200)}"
       assert_equal Paginatable::MAX_PER_PAGE, per_page_from(response.parsed_body), "#{path} must cap per_page"

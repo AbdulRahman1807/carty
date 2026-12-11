@@ -42,23 +42,6 @@ module Api
         render_success({ sent: true }, nil, "If an account with that email exists, verification instructions have been sent.")
       end
 
-      # GET /api/v1/email_verification/status
-      def status
-        unless current_user
-          return render_error("common.unauthorized", "Authentication required", :unauthorized)
-        end
-
-        render_success(
-          {
-            email: current_user.email_address,
-            email_verified: current_user.email_verified?,
-            email_verified_at: current_user.email_verified_at,
-          },
-          nil,
-          "Email verification status retrieved"
-        )
-      end
-
       private
 
       def resend_for(user)
