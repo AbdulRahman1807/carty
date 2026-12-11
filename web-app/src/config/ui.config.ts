@@ -80,7 +80,6 @@ export const AUTH = {
         forgotPassword: 'Forgot password?',
         noAccount: "Don't have an account?",
         createAccount: 'Create account',
-        rememberMe: 'Remember me',
         orContinueWith: 'Or continue with',
     },
 

@@ -3,13 +3,14 @@ import { Truck, MapPin, Clock, ShieldCheck, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router';
 import { ROUTES } from '../../config/routes.constants';
 import { formatMoney } from '../../lib/money';
+import { freeShippingThreshold as freeShippingFrom } from '../../lib/policies';
 
 export default function ShippingPolicy() {
   const { config: storefront } = useStorefront();
   const storeName = storefront?.store_name || 'Carty';
   const contact = storefront?.contact || {};
   const policies = storefront?.policies || {};
-  const freeShippingThreshold = policies.free_shipping_threshold ?? 999;
+  const freeShippingThreshold = freeShippingFrom(policies);
   const shippingFlatRate = policies.shipping_flat_rate ?? 50;
   const offersCashOnDelivery = Boolean(policies.cash_on_delivery);
   const codLimit = policies.cod_max_order_value;
@@ -46,15 +47,19 @@ export default function ShippingPolicy() {
         {/* Content Body */}
         <div className="bg-white rounded-3xl p-8 sm:p-10 shadow-sm border border-neutral-200/80 space-y-8 text-neutral-700 leading-relaxed text-sm">
           {/* Shipping Rates Highlight */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="p-5 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-center">
-              <span className="text-2xl font-black text-emerald-600 block">FREE SHIPPING</span>
-              <span className="text-xs font-bold text-emerald-950 mt-1 block">Orders {formatMoney(freeShippingThreshold)} & Above</span>
-              <p className="text-[11px] text-emerald-700 mt-0.5">Applied automatically at checkout</p>
-            </div>
+          <div className={`grid grid-cols-1 gap-4 ${freeShippingThreshold !== null ? 'sm:grid-cols-2' : ''}`}>
+            {freeShippingThreshold !== null && (
+              <div className="p-5 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-center">
+                <span className="text-2xl font-black text-emerald-600 block">FREE SHIPPING</span>
+                <span className="text-xs font-bold text-emerald-950 mt-1 block">Orders {formatMoney(freeShippingThreshold)} & Above</span>
+                <p className="text-[11px] text-emerald-700 mt-0.5">Applied automatically at checkout</p>
+              </div>
+            )}
             <div className="p-5 rounded-2xl bg-neutral-50 border border-neutral-200 text-center">
               <span className="text-2xl font-black text-neutral-900 block">{formatMoney(shippingFlatRate)} Flat Rate</span>
-              <span className="text-xs font-bold text-neutral-800 mt-1 block">Orders Below {formatMoney(freeShippingThreshold)}</span>
+              <span className="text-xs font-bold text-neutral-800 mt-1 block">
+                {freeShippingThreshold !== null ? `Orders Below ${formatMoney(freeShippingThreshold)}` : 'All Orders'}
+              </span>
               <p className="text-[11px] text-neutral-500 mt-0.5">Transparent rate across standard serviceable postal codes</p>
             </div>
           </div>

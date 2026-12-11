@@ -1,4 +1,5 @@
 import { useStorefront } from '../../contexts/useStorefront';
+import { returnWindowDays as returnWindowFrom } from '../../lib/policies';
 import { FileText, Shield, AlertCircle, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router';
 import { ROUTES } from '../../config/routes.constants';
@@ -9,7 +10,7 @@ export default function TermsOfService() {
   const contact = storefront?.contact || {};
   const legal = storefront?.legal || {};
   const policies = storefront?.policies || {};
-  const returnWindowDays = policies.return_window_days ?? 14;
+  const returnWindowDays = returnWindowFrom(policies);
 
   const isLegalConfigured = Boolean(storefront?.legal_disclosures_configured);
   const legalEntityName = legal.legal_entity_name || storeName;
@@ -197,9 +198,13 @@ export default function TermsOfService() {
                 </p>
               </div>
               <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200">
-                <h3 className="font-bold text-neutral-900 text-xs mb-1">{returnWindowDays}-Day Return Window</h3>
+                <h3 className="font-bold text-neutral-900 text-xs mb-1">{returnWindowDays !== null ? `${returnWindowDays}-Day Return Window` : 'No Returns'}</h3>
                 <p className="text-xs text-neutral-600">
-                  For delivered items, customers may submit a return request within <strong>{returnWindowDays} calendar days</strong> from delivery. Upon approval and physical receipt of the returned item, a refund is credited within 5–7 business days.
+                  {returnWindowDays !== null ? (
+                    <>For delivered items, customers may submit a return request within <strong>{returnWindowDays} calendar days</strong> from delivery. Upon approval and physical receipt of the returned item, a refund is credited within 5–7 business days.</>
+                  ) : (
+                    <>Delivered items can't be returned.</>
+                  )}
                 </p>
               </div>
             </div>

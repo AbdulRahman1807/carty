@@ -1,5 +1,6 @@
 import type { Order } from '../api/order';
 import type { ReorderResult } from '../services/cartService';
+import { formatMoney, type Money } from './money';
 
 // What the customer's account page decides about an order, with no screen in it: how its status
 // reads, what can still be done with it, and what "Buy again" tells the customer.
@@ -33,7 +34,7 @@ export const moreItemsLabel = (itemCount: number | undefined): string => {
 };
 
 /** An unpaid online order is held for the customer until it expires, as the API says or by its date. */
-export const isOrderExpired = (order: Pick<Order, 'is_expired' | 'expires_at'>, now: Date = new Date()): boolean =>
+export const isOrderExpired = (order: { is_expired?: boolean; expires_at?: string | null }, now: Date = new Date()): boolean =>
   Boolean(order.is_expired || (order.expires_at && new Date(order.expires_at) <= now));
 
 /** What an unpaid order offers for its payment: to pay now, a note that the time is up, or nothing. */
@@ -42,10 +43,21 @@ export const paymentAction = (order: Pick<Order, 'status' | 'payment_status' | '
   return isOrderExpired(order, now) ? 'expired' : 'pay';
 };
 
-/** A pending order that is still held, or a cash-on-delivery order the courier has not collected yet, can be cancelled. */
-export const canCancelOrder = (order: Pick<Order, 'status' | 'payment_method' | 'is_expired' | 'expires_at'>, now: Date = new Date()): boolean =>
-  (order.status === 'pending' && !isOrderExpired(order, now)) ||
-  (order.payment_method === 'cash_on_delivery' && ['confirmed', 'processing'].includes(order.status));
+/**
+ * A pending order that is still held, or a confirmed order that hasn't shipped, can be cancelled
+ * (Refund Policy, Terms); a paid one is refunded automatically. An order under payment review
+ * is the store's to settle.
+ */
+export const canCancelOrder = (order: { status: string; is_expired?: boolean; expires_at?: string | null }, now: Date = new Date()): boolean =>
+  (order.status === 'pending' && !isOrderExpired(order, now)) || ['confirmed', 'processing'].includes(order.status);
+
+/** The question asked before cancelling: a paid order says where its refund goes. */
+export const cancelQuestion = (order: { payment_status?: string; payment_method?: string; total?: Money }): string => {
+  const refund = order.payment_status === 'paid' && order.payment_method !== 'cash_on_delivery'
+    ? ` The ${formatMoney(order.total)} you paid will be refunded to your original payment method, usually within 5–7 business days.`
+    : '';
+  return `Are you sure you want to cancel this order?${refund} This can't be undone.`;
+};
 
 /** Only a delivered order can be bought again. */
 export const canBuyAgain = (order: Pick<Order, 'status'>): boolean => order.status === 'delivered';

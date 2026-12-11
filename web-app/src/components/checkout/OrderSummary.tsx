@@ -6,6 +6,7 @@ import { useStorefront } from '../../contexts/useStorefront';
 import type { OrderQuoteState } from '../../hooks/useOrderQuote';
 import type { CheckoutStep, SummaryLine } from '../../lib/checkout';
 import { formatMoney, formatPaise, paiseToDecimal } from '../../lib/money';
+import { returnWindowDays } from '../../lib/policies';
 import { includedGstNote } from '../../utils/tax';
 import CouponBox from './CouponBox';
 
@@ -20,6 +21,7 @@ export default function OrderSummary({ step, itemCount, lines, quote, signedIn, 
   actions: ReactNode;
 }) {
   const { config: storefront } = useStorefront();
+  const returnDays = returnWindowDays(storefront?.policies);
   const {
     authoritativeQuote, paymentMethod, couponCode, couponInput, setCouponInput, couponError, applyingCoupon, applyCoupon,
     subtotalShownPaise, discountPaise, shippingPaise, taxPaise, totalPaise, taxIsInclusive,
@@ -127,7 +129,8 @@ export default function OrderSummary({ step, itemCount, lines, quote, signedIn, 
             <Link to={ROUTES.REFUND_POLICY} target="_blank" className="text-indigo-600 underline font-medium">Return Policy</Link>.
           </p>
           <p className="text-neutral-500">
-            Pre-dispatch cancellation available without fees. Delivered orders include a {storefront?.policies?.return_window_days ?? 14}-day return window.
+            Pre-dispatch cancellation available without fees.
+            {returnDays !== null && ` Delivered orders include a ${returnDays}-day return window.`}
           </p>
         </div>
       </div>

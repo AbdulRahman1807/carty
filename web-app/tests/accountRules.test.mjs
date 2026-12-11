@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 const { ACCOUNT_TABS, tabFromSearchParams, profileNameError } = await import('../src/lib/account.ts');
 const {
-  orderStatusClass, orderStatusLabel, moreItemsLabel, isOrderExpired, paymentAction, canCancelOrder, canBuyAgain,
+  orderStatusClass, orderStatusLabel, moreItemsLabel, isOrderExpired, paymentAction, canCancelOrder, cancelQuestion, canBuyAgain,
   returnsClosedOn, reorderOutcome,
 } = await import('../src/lib/customerOrders.ts');
 
@@ -88,17 +88,26 @@ describe('What an order offers', () => {
     assert.equal(paymentAction(unpaid({ status: 'confirmed', is_expired: true }), NOW), null);
   });
 
-  it('lets a held order be cancelled, and a cash-on-delivery one until it ships', () => {
+  it('asks before cancelling, and says a paid order is refunded to how it was paid', () => {
+    assert.match(cancelQuestion({ payment_status: 'paid', payment_method: 'online', total: '1050.0' }), /₹1,050 you paid will be refunded to your original payment method/);
+    for (const order of [{ payment_status: 'unpaid', payment_method: 'online', total: '1050.0' }, { payment_status: 'unpaid', payment_method: 'cash_on_delivery', total: '1050.0' }]) {
+      assert.doesNotMatch(cancelQuestion(order), /refund/, order.payment_method);
+      assert.match(cancelQuestion(order), /can't be undone/);
+    }
+  });
+
+  it('lets a held order be cancelled, and any confirmed order until it ships', () => {
     assert.equal(canCancelOrder(unpaid({ expires_at: LATER }), NOW), true);
     assert.equal(canCancelOrder(unpaid({ payment_status: 'paid' }), NOW), true, 'whatever its payment status');
     assert.equal(canCancelOrder(unpaid({ is_expired: true }), NOW), false);
     assert.equal(canCancelOrder(unpaid({ expires_at: PAST }), NOW), false);
     for (const status of ['confirmed', 'processing']) {
       assert.equal(canCancelOrder({ status, payment_method: 'cash_on_delivery' }, NOW), true, status);
-      assert.equal(canCancelOrder({ status, payment_method: 'online' }, NOW), false, `online, ${status}`);
+      assert.equal(canCancelOrder({ status, payment_method: 'online' }, NOW), true, `online, ${status}`);
     }
-    for (const status of ['shipped', 'delivered', 'cancelled']) {
+    for (const status of ['shipped', 'delivered', 'cancelled', 'payment_requires_review']) {
       assert.equal(canCancelOrder({ status, payment_method: 'cash_on_delivery' }, NOW), false, status);
+      assert.equal(canCancelOrder({ status, payment_method: 'online' }, NOW), false, `online, ${status}`);
     }
     assert.equal(canCancelOrder({ status: 'pending', payment_method: 'cash_on_delivery', is_expired: true }, NOW), false);
   });

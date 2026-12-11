@@ -245,6 +245,12 @@ test.describe('store settings', () => {
     await expect(tab(page, 'Shipping & returns')).toHaveAttribute('aria-selected', 'true');
     expect(saves).toHaveLength(0);
   });
+});
+
+test.describe('store settings: shipping, tax, legal and publishing', () => {
+  test.beforeEach(async ({ page }) => {
+    await signIn(page, OWNER);
+  });
 
   test('the shipping and return numbers can be cleared and retyped, and settle when left', async ({ page }) => {
     const saves = await mockSettings(page);

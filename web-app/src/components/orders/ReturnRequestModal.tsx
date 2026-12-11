@@ -17,6 +17,8 @@ interface ReturnRequestModalProps {
         order_items: { id: number; product_name: string; variant_name?: string | null; quantity: number; price: number | string }[];
         return_options: ReturnOptions;
     };
+    /** A guest's order is returned with its guest token (from the receipt). */
+    guestToken?: string;
 }
 
 const formatDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -26,7 +28,7 @@ const formatDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { 
  * details. The store reviews it; the customer is emailed when it is approved (with the return
  * address) or declined, and refunded when the items are back.
  */
-export default function ReturnRequestModal({ isOpen, onClose, onRequested, order }: ReturnRequestModalProps) {
+export default function ReturnRequestModal({ isOpen, onClose, onRequested, order, guestToken }: ReturnRequestModalProps) {
     const returnable = useMemo(
         () => new Map(order.return_options.items.map((item) => [item.order_item_id, item.returnable_quantity])),
         [order.return_options.items],
@@ -56,7 +58,7 @@ export default function ReturnRequestModal({ isOpen, onClose, onRequested, order
                 reason,
                 notes: note.trim() || undefined,
                 items: selected.map(([id, quantity]) => ({ order_item_id: Number(id), quantity })),
-            });
+            }, guestToken);
             toast.success('Return requested. We’ll email you once the store has reviewed it.');
             onRequested();
             onClose();

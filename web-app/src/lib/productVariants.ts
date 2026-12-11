@@ -128,3 +128,7 @@ export function cardOffer(product: Pick<Product, 'variants' | 'price'>): CardOff
         mrp: lowest.mrp ?? null,
     };
 }
+
+/** The product page's quantity, kept between 1 and the chosen variant's stock. */
+export const quantityWithin = (quantity: number, stock: number | undefined): number =>
+  Math.max(1, Math.min(quantity, stock ?? 0));

@@ -88,10 +88,18 @@ class StorefrontConfigPayloadsTest < ActionDispatch::IntegrationTest
     get api_v1_storefront_config_url, as: :json
 
     assert_equal(
-      { "free_shipping_threshold" => "0.0", "shipping_flat_rate" => "50.0", "tax_rate" => "0.18", "prices_include_tax" => true,
+      { "free_shipping_threshold" => nil, "shipping_flat_rate" => "50.0", "tax_rate" => "0.18", "prices_include_tax" => true,
         "return_window_days" => 14, "cash_on_delivery" => false, "cod_max_order_value" => nil, },
       response.parsed_body.dig("data", "storefront_config", "policies")
     )
+  end
+
+  test "free shipping turned off (a threshold of 0) is sent as no threshold, as checkout charges it" do
+    @store.update!(business_settings: @store.business_settings.merge("free_shipping_threshold" => 0))
+
+    get api_v1_storefront_config_url, as: :json
+
+    assert_nil response.parsed_body.dig("data", "storefront_config", "policies", "free_shipping_threshold")
   end
 
   test "the public payload lists what is still missing before the store can be published" do

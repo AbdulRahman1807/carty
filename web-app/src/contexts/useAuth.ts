@@ -14,6 +14,8 @@ export interface AuthContextType {
     login: (identifier: string, password: string) => Promise<AuthResponse>;
     register: (userData: { name: string; email: string; password: string; phone?: string }) => Promise<AuthResponse>;
     logout: () => Promise<LogoutResult>;
+    /** Deletes the account (password confirmed) and signs out here; the server has ended every session. */
+    deleteAccount: (password: string) => Promise<void>;
     updateUser: (user: User) => void;
 }
 

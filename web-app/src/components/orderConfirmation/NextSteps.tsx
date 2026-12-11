@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { ChevronRight, FileText, ShoppingBag, Undo2 } from 'lucide-react';
+import { ChevronRight, FileText, ShoppingBag, Undo2, XCircle } from 'lucide-react';
 import { ROUTES } from '../../config/routes.constants';
 import Button from '../ui/Button';
 import { formatMoney } from '../../lib/money';
@@ -12,13 +12,19 @@ interface Props {
   /** The customer can ask to return items from here (not the store's own team). */
   canRequestReturn: boolean;
   onRequestReturn: () => void;
+  /** A guest can cancel the order from here until it ships (a paid one is refunded). */
+  canCancel: boolean;
+  cancelling: boolean;
+  onCancel: () => void;
   /** Which document is downloading: "invoice", or a credit note's id. */
   downloading: 'invoice' | number | null;
   onDownload: (target: 'invoice' | number) => void;
 }
 
 /** Shopping on, returns, order history, and the tax invoice and credit notes. */
-export default function NextSteps({ order, state, isAuthenticated, canRequestReturn, onRequestReturn, downloading, onDownload }: Props) {
+export default function NextSteps({
+  order, state, isAuthenticated, canRequestReturn, onRequestReturn, canCancel, cancelling, onCancel, downloading, onDownload,
+}: Props) {
   const { isCancelled, isCashOnDelivery } = state;
 
   return (
@@ -41,6 +47,19 @@ export default function NextSteps({ order, state, isAuthenticated, canRequestRet
             leftIcon={<Undo2 className="w-4 h-4" />}
           >
             Request return
+          </Button>
+        )}
+
+        {canCancel && (
+          <Button
+            variant="outline"
+            size="md"
+            onClick={onCancel}
+            isLoading={cancelling}
+            className="w-full text-red-600"
+            leftIcon={<XCircle className="w-4 h-4" />}
+          >
+            Cancel Order
           </Button>
         )}
 

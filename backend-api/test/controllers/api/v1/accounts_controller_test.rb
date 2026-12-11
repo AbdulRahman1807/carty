@@ -144,8 +144,8 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
   # 2. SECURE ACCOUNT DELETION & RETENTION POLICY
   # =========================================================================
 
-  test "DELETE /api/v1/account requires password reauthentication" do
-    delete "/api/v1/account",
+  test "DELETE /api/v1/me requires password reauthentication" do
+    delete "/api/v1/me",
            params: { password: "" },
            headers: auth_headers_for(@user),
            as: :json
@@ -156,7 +156,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_not @user.reload.deleted?
 
     # Wrong password
-    delete "/api/v1/account",
+    delete "/api/v1/me",
            params: { password: "wrong_password" },
            headers: auth_headers_for(@user),
            as: :json
@@ -167,7 +167,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_not @user.reload.deleted?
   end
 
-  test "DELETE /api/v1/account securely anonymizes user, cleans personal data, and preserves orders" do
+  test "DELETE /api/v1/me securely anonymizes user, cleans personal data, and preserves orders" do
     # Set up user's active cart
     cart = Cart.create!(user: @user, organization: @org)
     cart.cart_items.create!(product: @product, product_variant: @variant, price: 100, quantity: 1)
@@ -200,7 +200,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     valid_token = session_token_for(@user)
 
     # Delete account
-    delete "/api/v1/account",
+    delete "/api/v1/me",
            params: { password: "password123" },
            headers: { "Authorization" => "Bearer #{valid_token}" },
            as: :json
@@ -250,14 +250,14 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
 
     # Repeated deletion attempt with old token fails authentication
-    delete "/api/v1/account",
+    delete "/api/v1/me",
            params: { password: "password123" },
            headers: { "Authorization" => "Bearer #{valid_token}" },
            as: :json
     assert_response :unauthorized
   end
 
-  test "DELETE /api/v1/account does not touch other customers' order snapshots, payments, or addresses" do
+  test "DELETE /api/v1/me does not touch other customers' order snapshots, payments, or addresses" do
     # Create another customer
     other_user = User.create!(
       email_address: "bob_other@example.com",
@@ -302,7 +302,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     )
 
     # Delete @user
-    delete "/api/v1/account",
+    delete "/api/v1/me",
            params: { password: "password123" },
            headers: auth_headers_for(@user),
            as: :json
@@ -329,7 +329,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "bob_other@example.com", other_order.customer_email
   end
 
-  test "DELETE /api/v1/account scrubs payment metadata and notification deliveries" do
+  test "DELETE /api/v1/me scrubs payment metadata and notification deliveries" do
     saved_addr = Address.create!(
       user: @user, full_name: "Alice Smith", phone_number: "9876543210",
       address_line_1: "123 Elm St", city: "Mumbai", state: "Maharashtra",
@@ -366,7 +366,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
       status: "delivered"
     )
 
-    delete "/api/v1/account",
+    delete "/api/v1/me",
            params: { password: "password123" },
            headers: auth_headers_for(@user),
            as: :json
@@ -383,17 +383,14 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "anonymized@deleted.local", delivery.recipient
   end
 
-  test "DELETE /api/v1/me alias route performs secure account deletion" do
-    delete "/api/v1/me",
-           params: { password: "password123" },
-           headers: auth_headers_for(@user),
-           as: :json
+  test "an account is deleted through DELETE /api/v1/me only; there is no second route for it" do
+    delete "/api/v1/account", params: { password: "password123" }, headers: auth_headers_for(@user), as: :json
 
-    assert_response :success
-    assert @user.reload.deleted?
+    assert_response :not_found
+    assert_not @user.reload.deleted?
   end
 
-  test "DELETE /api/v1/account destroys user-authored reviews to ensure right to erasure" do
+  test "DELETE /api/v1/me destroys user-authored reviews to ensure right to erasure" do
     product = Product.create!(
       name: "Review Test Product #{SecureRandom.hex(4)}",
       status: "active",
@@ -411,7 +408,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     )
     assert Review.exists?(review.id)
 
-    delete "/api/v1/account",
+    delete "/api/v1/me",
            params: { password: "password123" },
            headers: auth_headers_for(@user),
            as: :json
@@ -438,7 +435,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     )
 
     # User deletes their account
-    delete "/api/v1/account",
+    delete "/api/v1/me",
            params: { password: "password123" },
            headers: auth_headers_for(@user),
            as: :json
@@ -483,7 +480,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
       payment_status: "paid"
     )
 
-    delete "/api/v1/account",
+    delete "/api/v1/me",
            params: { password: "password123" },
            headers: auth_headers_for(@user),
            as: :json
@@ -497,7 +494,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "DELETE /api/v1/account sanitizes customer OrderReturn records" do
+  test "DELETE /api/v1/me sanitizes customer OrderReturn records" do
     order = Order.create!(
       user: @user,
       organization: @org,
@@ -519,7 +516,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
       requested_at: Time.current
     )
 
-    delete "/api/v1/account",
+    delete "/api/v1/me",
            params: { password: "password123" },
            headers: auth_headers_for(@user),
            as: :json
@@ -557,7 +554,7 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
       status: "submitted"
     )
 
-    delete "/api/v1/account",
+    delete "/api/v1/me",
            params: { password: "password123" },
            headers: auth_headers_for(@user),
            as: :json

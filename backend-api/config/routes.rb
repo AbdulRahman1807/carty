@@ -16,7 +16,8 @@ Rails.application.routes.draw do
       delete "me",      to: "accounts#destroy"
 
       # Account Management
-      resource :account, only: [:show, :destroy] do
+      # Deleting the account is DELETE /me (above).
+      resource :account, only: [:show] do
         patch :password, action: :change_password
         put   :password, action: :change_password
       end

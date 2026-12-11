@@ -86,8 +86,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
     };
 
-    const logout = (): Promise<LogoutResult> => {
-        // 1. Immediately clear local authentication state (0ms)
+    // Forgets the signed-in customer in this browser.
+    const clearLocalSession = () => {
         setUser(null);
         TokenManager.clearTokenSync();
         PaymentAPI.clearAllRefundIntents();
@@ -99,6 +99,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 // Ignore storage restrictions
             }
         }
+    };
+
+    const logout = (): Promise<LogoutResult> => {
+        // 1. Immediately clear local authentication state (0ms)
+        clearLocalSession();
 
         // 2. Initiate backend logout request asynchronously without blocking UI navigation
         const logoutPromise = authService.logoutUser();
@@ -116,6 +121,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return logoutPromise;
     };
 
+    // No /logout afterwards: deleting the account already ended every session.
+    const deleteAccount = async (password: string) => {
+        await authService.deleteAccount(password);
+        clearLocalSession();
+        revalidate();
+    };
+
     const updateUser = (updatedUser: User) => {
         setUser(updatedUser);
     };
@@ -131,6 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         register,
         logout,
+        deleteAccount,
         updateUser,
     }}
 > 

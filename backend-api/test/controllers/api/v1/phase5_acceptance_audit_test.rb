@@ -72,7 +72,7 @@ class Api::V1::Phase5AcceptanceAuditTest < ActionDispatch::IntegrationTest
       shipping_address: saved_addr.to_order_snapshot.to_json
     )
 
-    delete "/api/v1/account",
+    delete "/api/v1/me",
            params: { password: "password123" },
            headers: auth_headers_for(@user),
            as: :json

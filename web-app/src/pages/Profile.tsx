@@ -107,7 +107,7 @@ export default function Profile() {
         onClose={cancelOrder.dismiss}
         onConfirm={cancelOrder.confirm}
         title="Cancel Order"
-        message="Are you sure you want to cancel this order? This action cannot be undone."
+        message={cancelOrder.question}
         confirmText="Cancel Order"
         cancelText="Keep Order"
         variant="danger"

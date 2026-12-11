@@ -2,6 +2,7 @@ import { Check, Mail, Pencil, User as UserIcon, X } from 'lucide-react';
 import type { useProfileEdit } from '../../hooks/useProfileEdit';
 import type { User } from '../../types';
 import ChangePasswordForm from '../auth/ChangePasswordForm';
+import DeleteAccount from './DeleteAccount';
 import Input from '../ui/Input';
 
 /** The Profile tab: the customer's details (the name can be edited) and the password form. */
@@ -106,6 +107,8 @@ export default function ProfileTab({ user, edit }: { user: User; edit: ReturnTyp
         </p>
         <ChangePasswordForm user={user} />
       </div>
+
+      <DeleteAccount />
     </>
   );
 }
