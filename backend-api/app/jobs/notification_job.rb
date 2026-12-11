@@ -3,15 +3,18 @@
 # Delivers one transactional email from Notifications::Catalog, at most once per type and record.
 #
 # Enqueue through Notifications.deliver_later. A failed send is recorded on its
-# NotificationDelivery and re-raised; RecoverStalledNotificationsJob retries failed and stalled
-# deliveries (up to NotificationDelivery::MAX_ATTEMPTS).
+# NotificationDelivery (not left as a failed job as well): RecoverStalledNotificationsJob retries
+# failed and stalled deliveries up to NotificationDelivery::MAX_ATTEMPTS, and FailedJobsCheckJob
+# reports the ones that gave up.
 class NotificationJob < ApplicationJob
   queue_as :default
 
   # Addresses left behind by account deletion (User#anonymize!); never emailed.
   ANONYMISED_ADDRESSES = /@anonymized\.local\z|\Aanonymized@deleted\.local\z/
 
-  def perform(notification_type, record_type, record_id, params = {})
+  # dedupe_key: which occurrence of a repeatable email this is (Notifications::Catalog); jobs
+  # enqueued before it existed run with "".
+  def perform(notification_type, record_type, record_id, params = {}, dedupe_key = "")
     entry = Notifications::Catalog.fetch(notification_type)
     return log("unknown record type #{record_type} for #{notification_type}") unless record_type == entry.record_class
 
@@ -22,7 +25,7 @@ class NotificationJob < ApplicationJob
     recipients = deliverable_recipients(entry, record)
     return log("no recipient for #{notification_type} on #{record_type}##{record_id}; skipped") if recipients.empty?
 
-    delivery = NotificationDelivery.claim(notification_type: entry.type, record: record, recipient: recipients.join(", "))
+    delivery = NotificationDelivery.claim(notification_type: entry.type, record: record, recipient: recipients.join(", "), dedupe_key: dedupe_key)
     return log("#{notification_type} for #{record_type}##{record_id} already sent or in progress; skipped") unless delivery
 
     params = remember_params(delivery, params)
@@ -35,7 +38,6 @@ class NotificationJob < ApplicationJob
     rescue StandardError => e
       delivery.mark_failed!(e.message)
       Rails.logger.error("[NotificationJob] Failed delivering #{notification_type} for #{record_type}##{record_id}: #{e.message}")
-      raise
     end
   end
 

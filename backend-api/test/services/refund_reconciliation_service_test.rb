@@ -233,7 +233,7 @@ class RefundReconciliationServiceTest < ActiveSupport::TestCase
   test "a refund left unresolved for 10 minutes tells the store team" do
     op = open_refund(status: "reconciliation_needed", gateway_refund_id: nil, created_at: 11.minutes.ago)
 
-    assert_enqueued_with(job: NotificationJob, args: ["staff_refund_attention", "RefundOperation", op.id, {}]) do
+    assert_enqueued_with(job: NotificationJob, args: ["staff_refund_attention", "RefundOperation", op.id, {}, ""]) do
       reconcile(op, with: gateway(fetch_all_payment_refunds: listing))
     end
   end

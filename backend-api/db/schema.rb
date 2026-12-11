@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -335,7 +335,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_120000) do
     t.integer "attempts_count", default: 0, null: false
     t.datetime "last_attempted_at"
     t.text "last_error"
-    t.index ["notification_type", "record_type", "record_id"], name: "index_notification_deliveries_unique", unique: true
+    t.string "dedupe_key", default: "", null: false
+    t.index ["notification_type", "record_type", "record_id", "dedupe_key"], name: "index_notification_deliveries_unique", unique: true
     t.index ["recipient"], name: "index_notification_deliveries_on_recipient"
     t.index ["record_type", "record_id"], name: "index_notification_deliveries_on_record_type_and_record_id"
     t.index ["status", "last_attempted_at"], name: "index_notification_deliveries_status_and_attempted"

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { BadgeCheck } from 'lucide-react';
 import { toast } from 'react-toastify/unstyled';
@@ -39,6 +39,8 @@ export default function ProductReviews({ productId, initial }: ProductReviewsPro
     const [loadingMore, setLoadingMore] = useState(false);
     const [listOptions, setListOptions] = useState<ReviewListOptions>({});
     const [relisting, setRelisting] = useState(false);
+    // The latest sort/filter request: an older one answering after it is ignored.
+    const listRequest = useRef(0);
     const [reportingId, setReportingId] = useState<number | null>(null);
     const [eligibility, setEligibility] = useState<ReviewEligibility | null>(null);
     const [writing, setWriting] = useState(false);
@@ -78,16 +80,19 @@ export default function ProductReviews({ productId, initial }: ProductReviewsPro
 
     // Sorting or filtering starts the list again from the first page.
     const changeListOptions = async (options: ReviewListOptions) => {
+        const request = ++listRequest.current;
         setListOptions(options);
         setRelisting(true);
         try {
             const first = await reviewsApi.list(productId, 1, options);
+            if (request !== listRequest.current) return;
             setReviews(first.data);
             setMeta(first.meta);
         } catch (err: unknown) {
+            if (request !== listRequest.current) return;
             toast.error(apiErrorMessage(err, "Couldn't load the reviews"));
         } finally {
-            setRelisting(false);
+            if (request === listRequest.current) setRelisting(false);
         }
     };
 

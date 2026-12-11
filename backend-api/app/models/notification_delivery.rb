@@ -55,18 +55,20 @@ class NotificationDelivery < ApplicationRecord
       .where(last_attempted_at: ...5.minutes.ago)
   }
 
-  def self.already_delivered?(notification_type, record)
-    exists?(notification_type: notification_type.to_s, record: record, status: "delivered")
+  def self.already_delivered?(notification_type, record, dedupe_key: "")
+    exists?(notification_type: notification_type.to_s, record: record, dedupe_key: dedupe_key.to_s, status: "delivered")
   end
 
   # Claims the delivery record for sending with concurrency lock, status tracking, and retry tracking.
   # Returns the locked NotificationDelivery instance if claiming was successful, or nil if already delivered or actively sending.
-  def self.claim_for_sending(notification_type:, record:, recipient:)
+  # dedupe_key: which occurrence of a repeatable email this is (Notifications::Catalog), "" for the rest.
+  def self.claim_for_sending(notification_type:, record:, recipient:, dedupe_key: "")
     transaction do
       delivery = find_or_initialize_by(
         notification_type: notification_type.to_s,
         record_type: record.class.name,
-        record_id: record.id
+        record_id: record.id,
+        dedupe_key: dedupe_key.to_s
       )
 
       # Acquire row lock if record already exists
@@ -99,12 +101,12 @@ class NotificationDelivery < ApplicationRecord
     end
   rescue ActiveRecord::RecordNotUnique
     # Handle race on initial insert
-    claim_for_sending(notification_type: notification_type, record: record, recipient: recipient)
+    claim_for_sending(notification_type: notification_type, record: record, recipient: recipient, dedupe_key: dedupe_key)
   end
 
   # Compatibility alias
-  def self.claim(notification_type:, record:, recipient:)
-    claim_for_sending(notification_type: notification_type, record: record, recipient: recipient)
+  def self.claim(notification_type:, record:, recipient:, dedupe_key: "")
+    claim_for_sending(notification_type: notification_type, record: record, recipient: recipient, dedupe_key: dedupe_key)
   end
 
   def mark_delivered!

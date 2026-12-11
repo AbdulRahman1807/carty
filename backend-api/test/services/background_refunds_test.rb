@@ -40,7 +40,7 @@ class BackgroundRefundsTest < ActiveSupport::TestCase
 
     op = @payment.refund_operations.sole
     assert_equal "failed", op.status
-    assert_enqueued_with(job: NotificationJob, args: ["staff_refund_attention", "RefundOperation", op.id, {}])
+    assert_enqueued_with(job: NotificationJob, args: ["staff_refund_attention", "RefundOperation", op.id, {}, ""])
   end
 
   test "a cancellation refund refused before it starts is reported" do

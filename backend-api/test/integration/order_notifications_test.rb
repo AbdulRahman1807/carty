@@ -178,6 +178,53 @@ class OrderNotificationsTest < ActiveSupport::TestCase
     assert_includes body_of(staff), "/admin/orders"
   end
 
+  # F41: each time an order is flagged for review the owner hears about it, even after an earlier
+  # flag was resolved; the same flag never emails twice.
+  def flag_and_alert(order, reason)
+    perform_enqueued_jobs do
+      Order.transaction do
+        order.flag_payment_review!(reason: reason)
+        Notifications.deliver_later("payment_requires_review", order, payment_id: order.payments.first.id, reason: reason)
+        Notifications.deliver_later("staff_payment_review", order, reason: reason)
+      end
+    end
+  end
+
+  def review_alerts(order, type = "staff_payment_review")
+    NotificationDelivery.where(notification_type: type, record: order, status: "delivered").count
+  end
+
+  test "an order flagged again after its review was resolved alerts the owner again" do
+    flag_and_alert(@order, "payment_mismatch")
+    @order.resolve_review!(:confirmed, actor: @admin)
+    flag_and_alert(@order, "refund_discrepancy")
+
+    assert_equal 2, review_alerts(@order)
+    assert_equal 2, review_alerts(@order, "payment_requires_review")
+    assert_includes body_of(ActionMailer::Base.deliveries.select { |m| m.subject.include?("Payment needs review") }.last), "refund"
+  end
+
+  test "the same flag alerted twice emails once" do
+    flag_and_alert(@order, "payment_mismatch")
+    perform_enqueued_jobs { Notifications.deliver_later("staff_payment_review", @order, reason: "payment_mismatch") }
+
+    assert_equal 1, review_alerts(@order)
+  end
+
+  test "a retried review alert reuses its delivery" do
+    Order.transaction { @order.flag_payment_review!(reason: "payment_mismatch") }
+    Notifications.deliver_later("staff_payment_review", @order, reason: "payment_mismatch")
+    StoreMailer.stub(:payment_review, ->(*) { raise Net::SMTPServerBusy, "busy" }) { perform_enqueued_jobs }
+    delivery = NotificationDelivery.find_by!(notification_type: "staff_payment_review", record: @order)
+    assert_equal "failed", delivery.status
+    delivery.update_columns(last_attempted_at: 10.minutes.ago)
+
+    perform_enqueued_jobs { RecoverStalledNotificationsJob.perform_now }
+
+    assert_equal 1, NotificationDelivery.where(notification_type: "staff_payment_review", record: @order).count
+    assert_equal "delivered", delivery.reload.status
+  end
+
   test "a late payment flags review and alerts staff with the reason" do
     late = Order.create!(user: @customer, organization: @store, shipping_address: { email: "riya@example.com" }.to_json)
     late.update_columns(status: "cancelled", inventory_released: true, total: 500)
