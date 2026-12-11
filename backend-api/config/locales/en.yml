@@ -39,6 +39,9 @@ en:
       uniqueness_error:
         message: "Record data already exists"
         status: :conflict
+      bad_request:
+        message: "Bad request"
+        status: :bad_request
       operation_failed:
         message: "Operation failed"
         status: :bad_request

@@ -243,7 +243,11 @@ class OrderPlacement
     end
 
     if @expected_total.present?
-      expected = BigDecimal(@expected_total.to_s).round(2, BigDecimal::ROUND_HALF_UP)
+      # The total the shopper was shown, as their client sent it; anything that isn't a finite
+      # amount (a formatted "₹1,299", "NaN") is refused rather than raising.
+      expected = BigDecimal(@expected_total.to_s, exception: false)
+      rollback!("The total shown at checkout couldn't be read. Please review your order and try again.") unless expected&.finite?
+      expected = expected.round(2, BigDecimal::ROUND_HALF_UP)
       actual = BigDecimal(pricing[:total].to_s).round(2, BigDecimal::ROUND_HALF_UP)
       if expected != actual
         rollback!("Price update detected: The total amount has changed from #{Inr.format(expected)} to #{Inr.format(actual)}. Please review the updated amount before completing payment.")

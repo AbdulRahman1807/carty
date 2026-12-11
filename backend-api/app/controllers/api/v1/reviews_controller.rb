@@ -131,6 +131,10 @@ module Api
         else
           render_record(@review)
         end
+      rescue ActiveRecord::RecordNotUnique
+        # Another request (a double click, a second tab) saved this customer's review between the
+        # checks above and this one's insert; the unique index refused the second.
+        render_error("reviews.already_reviewed", ReviewEligibilityService::MESSAGES.fetch(:already_reviewed), :unprocessable_entity)
       end
 
       # PATCH /api/v1/products/:product_id/reviews/:id

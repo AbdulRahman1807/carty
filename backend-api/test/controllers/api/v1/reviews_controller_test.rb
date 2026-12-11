@@ -276,6 +276,32 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     assert_includes body["error"], "You have already reviewed this product"
   end
 
+  # A double click: both requests pass every check, and only the database's unique index sees the
+  # second. The first tab's review is saved just as this one's INSERT starts.
+  test "POST answers a review saved at the same moment by another request as already reviewed, not a 500" do
+    order = receive_product!(@user)
+    product, user = @product, @user
+    other_tab = Object.new
+    other_tab.define_singleton_method(:finish) { |*| nil }
+    other_tab.define_singleton_method(:start) do |_name, _id, payload|
+      next unless payload[:sql].to_s.start_with?('INSERT INTO "reviews"') && !Thread.current[:other_tab_saved]
+
+      Thread.current[:other_tab_saved] = true
+      Review.new(product: product, user: user, order: order, org_id: product.org_id, rating: 5, body: "From the other tab").save!(validate: false)
+    end
+    subscription = ActiveSupport::Notifications.subscribe("sql.active_record", other_tab)
+
+    post "/api/v1/products/#{@product.id}/reviews", params: { review: { rating: 3, body: "Double click" } },
+                                                     headers: auth_headers_for(@user), as: :json
+
+    assert Thread.current[:other_tab_saved], "the other tab's review went in first"
+    assert_response :unprocessable_entity
+    assert_includes response.parsed_body["error"], "You have already reviewed this product"
+  ensure
+    ActiveSupport::Notifications.unsubscribe(subscription) if subscription
+    Thread.current[:other_tab_saved] = nil
+  end
+
   test "POST rejects cross-organization review attempt" do
     other_org = Organization.create!(name: "Other Org", slug: "other-org", is_active: true)
     other_cat = Category.create!(name: "Other Cat", organization: other_org)

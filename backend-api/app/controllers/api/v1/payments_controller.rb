@@ -41,7 +41,7 @@ module Api
 
         gateway = RazorpayGateway.for_store(payment.order.organization)
         unless gateway
-          return render_error("payments.gateway_not_configured", "Payment gateway is not configured for this store", :unprocessable_entity)
+          return render_error("payments.merchant_gateway_not_configured")
         end
 
         render_payment_result(

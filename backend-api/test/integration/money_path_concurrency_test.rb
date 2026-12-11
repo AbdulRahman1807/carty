@@ -13,7 +13,8 @@ class MoneyPathConcurrencyTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
 
   # What these tests write, children before parents, so foreign keys allow the deletes in this
-  # order. Only rows added during the test are deleted (ids above the mark taken in setup); the
+  # order. Only rows added during the test are deleted (ids not there at setup; fixture ids are
+  # hashes, larger than the ids new rows get, so "above the largest id" would miss them); the
   # fixtures the rest of the suite shares stay. A table missing from this list fails the test.
   WRITTEN_TABLES = %w[
     payment_events order_fulfillment_events notification_deliveries activity_events reconciliation_anomalies
@@ -29,19 +30,23 @@ class MoneyPathConcurrencyTest < ActiveSupport::TestCase
     end
   end
 
-  def id_marks
+  def ids_now
     connection = ActiveRecord::Base.connection
-    self.class.id_tables.index_with { |t| connection.select_value("SELECT COALESCE(MAX(id), 0) FROM #{connection.quote_table_name(t)}").to_i }
+    self.class.id_tables.index_with { |t| connection.select_values("SELECT id FROM #{connection.quote_table_name(t)}").to_set }
   end
 
-  setup { @marks = id_marks }
+  setup { @kept = ids_now }
 
   teardown do
-    next unless @marks # setup failed before marking
+    next unless @kept # setup failed before recording
 
     connection = ActiveRecord::Base.connection
-    WRITTEN_TABLES.each { |t| connection.delete("DELETE FROM #{connection.quote_table_name(t)} WHERE id > #{@marks.fetch(t)}") }
-    left = id_marks.select { |t, max| max > @marks.fetch(t) }.keys
+    WRITTEN_TABLES.each do |t|
+      kept = @kept.fetch(t)
+      condition = kept.empty? ? "" : " WHERE id NOT IN (#{kept.map(&:to_i).join(', ')})"
+      connection.delete("DELETE FROM #{connection.quote_table_name(t)}#{condition}")
+    end
+    left = ids_now.reject { |t, ids| ids.subset?(@kept.fetch(t)) }.keys
     assert_empty left, "rows left behind in tables missing from WRITTEN_TABLES"
   end
 

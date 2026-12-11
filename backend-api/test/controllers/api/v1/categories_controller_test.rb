@@ -95,6 +95,40 @@ module Api
         assert_response :success
         assert_not Category.exists?(category.id)
       end
+
+      # Moving a category: never under itself or anything under it, and back to the top level.
+      def move(category, parent_id)
+        # As the admin form sends it: multipart, with an empty parent for the top level.
+        patch api_v1_category_url(category), params: { category: { parent_id: parent_id } }, headers: auth_headers_for(users(:staff))
+      end
+
+      test "a category can't be put under itself or anything under it" do
+        top = new_category("Clothing")
+        child = new_category("Shirts", parent: top)
+        grandchild = new_category("Linen", parent: child)
+
+        [top, child, grandchild].each do |parent|
+          move(top, parent.id)
+
+          assert_response :unprocessable_entity
+          assert_match(/can't be this category or one of its subcategories/, response.parsed_body["error"])
+          assert_nil top.reload.parent_id
+        end
+      end
+
+      test "a category moves under another tree, and back to the top level" do
+        top = new_category("Clothing")
+        child = new_category("Shirts", parent: top)
+        other = new_category("Sale")
+
+        move(child, other.id)
+        assert_response :success
+        assert_equal other.id, child.reload.parent_id
+
+        move(child, "")
+        assert_response :success
+        assert_nil child.reload.parent_id
+      end
     end
   end
 end

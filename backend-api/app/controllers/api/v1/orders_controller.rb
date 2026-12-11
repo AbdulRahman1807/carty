@@ -31,13 +31,16 @@ module Api
           )
         end
 
+        # Whole days in India time, as the store's invoices and its bank count them (the app's
+        # own zone is UTC).
+        india = ActiveSupport::TimeZone["Asia/Kolkata"]
         if params[:from_date].present?
-          from_time = Time.zone.parse(params[:from_date]) rescue nil
-          scope = scope.where(orders: { created_at: from_time.. }) if from_time
+          from_time = india.parse(params[:from_date]) rescue nil
+          scope = scope.where(orders: { created_at: from_time.beginning_of_day.. }) if from_time
         end
 
         if params[:to_date].present?
-          to_time = Time.zone.parse(params[:to_date]) rescue nil
+          to_time = india.parse(params[:to_date]) rescue nil
           scope = scope.where(orders: { created_at: ..to_time.end_of_day }) if to_time
         end
 
