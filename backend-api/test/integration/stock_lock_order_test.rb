@@ -29,13 +29,21 @@ class StockLockOrderTest < ActionDispatch::IntegrationTest
   end
 
   # The ids of product_variants rows locked FOR UPDATE, in the order the locks were taken.
+  # Statements run in sequence; one statement locking several rows locks them in its ORDER BY
+  # order (Postgres locks after sorting), not in the order its IN list names them, which follows
+  # whatever order the caller's ids came in.
   def variant_lock_order(&)
     locked = []
     callback = lambda do |*, payload|
       sql = payload[:sql]
       next unless sql.include?(%("product_variants")) && sql.include?("FOR UPDATE")
 
-      locked.concat(Array(payload[:type_casted_binds]).flatten.grep(Integer).select { |id| [@low.id, @high.id].include?(id) })
+      ids = Array(payload[:type_casted_binds]).flatten.grep(Integer).select { |id| [@low.id, @high.id].include?(id) }
+      if ids.size > 1
+        assert_match(/ORDER BY "product_variants"."id" ASC FOR UPDATE/, sql, "several variants locked without ordering by id")
+        ids = ids.sort
+      end
+      locked.concat(ids)
     end
     ActiveSupport::Notifications.subscribed(callback, "sql.active_record", &)
     locked.uniq
