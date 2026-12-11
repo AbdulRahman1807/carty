@@ -4,7 +4,7 @@ import { ROUTES } from '../../config/routes.constants';
 import { UI_CONFIG } from '../../config/ui.config';
 import Input from '../../components/ui/Input';
 import AuthSidePanel from '../../components/auth/AuthSidePanel';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useAuth } from '../../contexts/useAuth';
 import { toast } from 'react-toastify/unstyled';
 import PasswordStrengthIndicator from '../../components/auth/PasswordStrengthIndicator';
@@ -28,6 +28,7 @@ export default function Register() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [duplicateEmailError, setDuplicateEmailError] = useState<string | null>(null);
+  const termsId = useId();
   const { register, isLoading } = useAuth();
   const navigate = useNavigate();
 
@@ -204,16 +205,17 @@ export default function Register() {
 
             <div className="flex items-start gap-2">
               <input
+                id={termsId}
                 type="checkbox"
                 className="w-4 h-4 mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
                 required
               />
-              <span className="text-sm text-gray-500">
+              <label htmlFor={termsId} className="text-sm text-gray-500">
                 I agree to the{' '}
                 <Link to={ROUTES.TERMS} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:text-indigo-700 font-medium">Terms of Service</Link>
                 {' '}and{' '}
                 <Link to={ROUTES.PRIVACY} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:text-indigo-700 font-medium">Privacy Policy</Link>
-              </span>
+              </label>
             </div>
 
             <button

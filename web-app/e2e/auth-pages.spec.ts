@@ -20,8 +20,7 @@ test('signing up with an address that already has an account offers to sign in i
   await page.getByRole('textbox', { name: 'Email Address', exact: true }).fill(CUSTOMER.email);
   await page.getByRole('textbox', { name: 'Password', exact: true }).fill('Fresh-Passw0rd!');
   await page.getByRole('textbox', { name: 'Confirm Password', exact: true }).fill('Fresh-Passw0rd!');
-  // The terms box (the form's only checkbox).
-  await page.getByRole('checkbox').check();
+  await page.getByRole('checkbox', { name: 'I agree to the Terms of Service and Privacy Policy' }).check();
   await page.getByRole('button', { name: 'Create Account' }).click();
 
   await expect(page.getByText('Account already exists')).toBeVisible();
