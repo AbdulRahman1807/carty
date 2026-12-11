@@ -31,11 +31,13 @@ module Api
       end
 
       def update
-        if @variant.update(variant_params)
-          render_success(@variant, "common.updated")
-        else
-          render_record(@variant)
+        saved = ProductVariant.transaction do
+          attributes = StockEdit.reconcile!(@product.variants, [variant_params.to_h.merge("id" => @variant.id)]).first.except("id")
+          @variant.update(attributes) || raise(ActiveRecord::Rollback)
         end
+        saved ? render_success(@variant, "common.updated") : render_record(@variant)
+      rescue StockEdit::Conflict => e
+        render_error("common.operation_failed", e.message, :conflict)
       end
 
       def destroy
@@ -73,7 +75,7 @@ module Api
 
       # The SKU is set when the variant is added and is not changed here.
       def variant_params
-        params.expect(variant: [:name, :price, :mrp, :stock])
+        params.expect(variant: [:name, :price, :mrp, :stock, :stock_was])
       end
     end
   end

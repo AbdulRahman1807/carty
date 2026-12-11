@@ -9,6 +9,8 @@ export interface ProductImportSummary {
     variants_created?: number;
     variants_updated?: number;
     categories_created?: number;
+    /** Saved variants whose stock in the file differs, left as they are (update stock not chosen). */
+    stock_ignored?: number;
 }
 
 /** A problem with the file: `row` is the spreadsheet row, or null for the whole file. */
@@ -39,10 +41,12 @@ export const ProductCsvAPI = {
         return { blob: res.data, filename: filenameFrom(res.headers?.["content-disposition"], "products.csv") };
     },
 
-    async import(file: File, preview: boolean): Promise<ProductImportResult> {
+    /** updateStock: write the file's stock over saved variants' (otherwise only new variants take it). */
+    async import(file: File, preview: boolean, updateStock = false): Promise<ProductImportResult> {
         const data = new FormData();
         data.append("file", file);
         data.append("preview", String(preview));
+        data.append("update_stock", String(updateStock));
         try {
             const res = await apiService.post<ProductImportResult>("/admin/product_import", data, { timeout: IMPORT_TIMEOUT_MS });
             if (!res.data) throw new Error("The import came back empty");

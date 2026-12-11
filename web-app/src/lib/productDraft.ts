@@ -138,10 +138,11 @@ export const visibleVariants = (draft: { variants?: Variant[] }) =>
 const toImageItem = (img: string | ImageItem): ImageItem =>
   typeof img === "string" ? { url: img } : img;
 
-/** The product as the form starts editing it. */
+/** The product as the form starts editing it, each saved variant remembering the stock it opened with. */
 export const draftFromProduct = (product: ProductFormValues): DraftProduct => ({
   ...product,
   images: (product.images ?? []).map(toImageItem),
+  variants: product.variants?.map((v) => (v.id && typeof v.stock === "number" ? { ...v, stock_was: v.stock } : v)),
 });
 
 /**
@@ -207,6 +208,7 @@ export const productPayload = (toSave: DraftProduct, newFiles: File[], deletedIm
       // Sent even when empty, so clearing the field clears the MRP.
       mrp: v.mrp.trim(),
       stock: v.stock === "" ? 0 : v.stock,
+      ...(v.stock_was === undefined ? {} : { stock_was: v.stock_was }),
       _destroy: v._destroy ?? false,
     }));
   }
