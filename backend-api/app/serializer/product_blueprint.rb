@@ -29,7 +29,7 @@ class ProductBlueprint < Blueprinter::Base
 
   # Uploaded images in responsive sizes and formats (ResponsiveImage). A product that only has
   # a legacy external image_url gets it as a single plain image.
-  field :images do |product|
+  def self.images(product)
     if product.images.attached?
       product.images.attachments.map { |attachment| ResponsiveImage.new(attachment, :product).as_json }
     elsif product.image_url.present?
@@ -38,4 +38,6 @@ class ProductBlueprint < Blueprinter::Base
       []
     end
   end
+
+  field(:images) { |product| images(product) }
 end

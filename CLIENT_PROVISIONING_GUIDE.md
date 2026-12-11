@@ -391,6 +391,7 @@ Deploy only release tags. Migrations run before the new code starts, so the API 
 - **PostgreSQL Connection Capacity:** The production database image (`pgvector/pgvector:pg15`) defaults to `max_connections = 100` with `superuser_reserved_connections = 3`, providing **97 connections** for application clients.
 - **Process Model & Concurrency:**
   - **Puma Web Server (`backend` container):** Uses `RAILS_MAX_THREADS` threads (defaults to 5 in production Compose, 3 in development).
+    One process by default; `WEB_CONCURRENCY` in `.env` runs more, each with its own threads, memory (about 150-250 MB, about 120 MB more with the local AI embedding model) and connection pool. At most `RAILS_MAX_THREADS` minus 2 shopping-assistant chats run at once in each process (at least 1), so checkout and payment webhooks always have threads; a chat beyond that is answered 503 with `Retry-After`.
   - **Solid Queue (`worker` container):** `bin/jobs` runs the Solid Queue supervisor with 3 worker threads, 1 dispatcher, and its heartbeat.
 - **Active Record Pool Resolution:**
   Each process (web and worker) maintains an independent Active Record connection pool configured in `config/database.yml`:

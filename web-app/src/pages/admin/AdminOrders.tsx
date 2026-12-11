@@ -1,16 +1,17 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Package, Plus, Clock, CheckCircle, TrendingUp } from "lucide-react";
 import { toast } from "react-toastify/unstyled";
 import Card from "../../components/ui/Card";
 import Modal from "../../components/ui/Modal";
 import { TableRowSkeleton } from "../../components/ui/Skeleton";
+import Spinner from "../../components/ui/Spinner";
 
 import { useOrders, useUpdateOrder, useCreateOrder } from "../../hooks/useOrder";
 import OrderDataGrid from "../../components/orders/OrderDataGrid";
 import OrderDetailsModal from "../../components/orders/OrderDetailsModal";
 import AddOrderModal from "../../components/orders/AddOrderModal";
-import OrderAPI, { Order, type StatusChange } from "../../api/order";
+import OrderAPI, { Order, type OrderSummary, type StatusChange } from "../../api/order";
 import { apiErrorMessage } from "../../utils/apiError";
 import { formatPaise, sumPaise, toPaise } from "../../lib/money";
 
@@ -18,7 +19,10 @@ export default function AdminOrders() {
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
     const queryClient = useQueryClient();
+    // The list row opened (for the title), then the whole order once it has loaded.
+    const [openedRow, setOpenedRow] = useState<OrderSummary | null>(null);
     const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+    const openedId = useRef<number | null>(null);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
     const [isAddOpen, setIsAddOpen] = useState(false);
 
@@ -51,6 +55,29 @@ export default function AdminOrders() {
         } catch {
             // The list refresh above still shows the new state.
         }
+    };
+
+    // The list carries one line per order; the details window needs the whole order.
+    const viewOrder = async (row: OrderSummary) => {
+        openedId.current = row.id;
+        setOpenedRow(row);
+        setSelectedOrder(null);
+        setIsDetailsOpen(true);
+        try {
+            const res = await OrderAPI.get(row.id);
+            if (openedId.current !== row.id) return; // closed, or another order opened meanwhile
+            if (!res.data) throw new Error(res.message);
+            setSelectedOrder(res.data);
+        } catch (error) {
+            if (openedId.current !== row.id) return;
+            toast.error(apiErrorMessage(error, "The order couldn't be loaded"));
+            closeDetails();
+        }
+    };
+
+    const closeDetails = () => {
+        openedId.current = null;
+        setIsDetailsOpen(false);
     };
 
     const handlePageSizeChange = (newPageSize: number) => {
@@ -160,27 +187,28 @@ export default function AdminOrders() {
                         loading={isLoading}
                         onPageChange={setPage}
                         onPageSizeChange={handlePageSizeChange}
-                        onView={(order) => {
-                            setSelectedOrder(order);
-                            setIsDetailsOpen(true);
-                        }}
+                        onView={viewOrder}
                     />
                 )}
             </Card>
 
             <Modal
                 isOpen={isDetailsOpen}
-                onClose={() => setIsDetailsOpen(false)}
-                title={`Order Details: ${selectedOrder?.order_number}`}
+                onClose={closeDetails}
+                title={`Order Details: ${openedRow?.order_number ?? ""}`}
                 size="lg"
             >
-                {selectedOrder && (
+                {selectedOrder ? (
                     <OrderDetailsModal
                         order={selectedOrder}
                         onUpdateStatus={handleUpdateStatus}
                         onChanged={reloadSelectedOrder}
                         isLoading={updateMutation.isPending}
                     />
+                ) : (
+                    <div className="flex justify-center py-12">
+                        <Spinner size="lg" label="Loading order" />
+                    </div>
                 )}
             </Modal>
 

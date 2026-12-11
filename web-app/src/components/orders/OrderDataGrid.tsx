@@ -1,10 +1,10 @@
 import { DataGrid, GridColDef } from "@mui/x-data-grid";
 import { Eye, Clock, CheckCircle, Truck, Check, XCircle, CreditCard, User } from "lucide-react";
-import { Order } from "../../api/order";
+import type { OrderSummary } from "../../api/order";
 import { formatMoney } from "../../lib/money";
 
 type Props = {
-    rows: Order[];
+    rows: OrderSummary[];
     page: number;
     pageSize: number;
     rowCount: number;
@@ -12,7 +12,7 @@ type Props = {
     autoHeight?: boolean;
     onPageChange: (page: number) => void;
     onPageSizeChange: (pageSize: number) => void;
-    onView: (order: Order) => void;
+    onView: (order: OrderSummary) => void;
 };
 
 const PAYMENT_LABELS: Record<string, string> = {

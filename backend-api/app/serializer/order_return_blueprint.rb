@@ -7,7 +7,10 @@ class OrderReturnBlueprint < Blueprinter::Base
   fields :order_id, :status, :reason, :customer_note, :refund_amount, :requested_at, :actioned_at, :received_at, :created_at
 
   field :return_items do |order_return|
-    order_return.order_return_items.includes(order_item: :product).map do |item|
+    # Preloaded with their order items by the order list; loaded here for a single order.
+    items = order_return.order_return_items
+    items = items.includes(:order_item) unless items.loaded?
+    items.map do |item|
       {
         id: item.id,
         order_item_id: item.order_item_id,

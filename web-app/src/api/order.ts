@@ -163,15 +163,19 @@ export interface Order {
     order_returns?: OrderReturn[];
 }
 
+/** One line of the store team's order list (GET /orders); the whole order comes from get(id). */
+export type OrderSummary = Pick<Order, "id" | "order_number" | "status" | "payment_status" | "payment_method" | "total"
+    | "created_at" | "shipping_address" | "user">;
+
 const BASE_PATH = "/orders";
 
 const OrderAPI = {
     /**
-     * GET /api/v1/orders?page=&per_page=
+     * GET /api/v1/orders?page=&per_page= (the store team's list)
      */
     list(params?: { page?: number; per_page?: number }) {
         return apiService.get<{
-            data: Order[];
+            data: OrderSummary[];
             meta: {
                 current_page: number;
                 per_page: number;

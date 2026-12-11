@@ -6,6 +6,13 @@ module Api
       include Authorization
       include OrderAccessControl
 
+      # What OrderBlueprint's customer view renders for each order.
+      CUSTOMER_LIST_PRELOADS = [
+        :user, :payments, :credit_notes,
+        { order_items: { product: { images_attachments: :blob } },
+          order_returns: { order_return_items: :order_item }, },
+      ].freeze
+
       allow_unauthenticated_access only: [:create, :preview, :show, :timeline, :cancel, :return_request, :invoice, :credit_note, :lookup]
       load_and_authorize_resource
       skip_load_and_authorize_resource only: [:create, :preview, :show, :timeline, :cancel, :return_request, :invoice, :credit_note, :lookup]
@@ -15,8 +22,13 @@ module Api
         visible_orders = Order.accessible_by(current_ability)
         # mine=true: only the signed-in user's own orders (the profile's My Orders). Without it the
         # store team gets every order in the store, as the admin order list needs.
-        visible_orders = visible_orders.where(user_id: current_user.id) if ActiveModel::Type::Boolean.new.cast(params[:mine])
-        scope = visible_orders.includes(:user, :payments, order_items: :product)
+        mine = ActiveModel::Type::Boolean.new.cast(params[:mine])
+        visible_orders = visible_orders.where(user_id: current_user.id) if mine
+        # The team's list shows one line per order (the full order is GET /orders/:id); My Orders
+        # shows each order as its customer sees it. Either way everything rendered is loaded up
+        # front, so a page costs the same queries however many orders it holds.
+        team_list = current_user.store_team? && !mine
+        scope = visible_orders.includes(team_list ? [:user] : CUSTOMER_LIST_PRELOADS)
 
         # Filters
         scope = scope.where(status: params[:status]) if params[:status].present?
@@ -46,11 +58,9 @@ module Api
 
         orders = paginate(scope.order(created_at: :desc))
 
-        view_mode = current_user&.store_team? ? :admin : :default
-
         render_success(
           {
-            data: OrderBlueprint.render_as_json(orders, view: view_mode),
+            data: team_list ? OrderSummaryBlueprint.render_as_json(orders) : OrderBlueprint.render_as_json(orders, view: :default),
             meta: {
               current_page: orders.current_page,
               per_page: orders.per_page,

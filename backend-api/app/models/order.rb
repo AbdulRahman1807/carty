@@ -277,7 +277,7 @@ class Order < ApplicationRecord
   # What the customer may still send back: per order item, the units not already in a return.
   # Empty unless the order is delivered and inside its return window.
   def return_options
-    items = can_return? ? OrderReturnService.returnable_quantities(order_items).map { |id, quantity| { order_item_id: id, returnable_quantity: quantity } } : []
+    items = can_return? ? OrderReturnService.returnable_quantities(self).map { |id, quantity| { order_item_id: id, returnable_quantity: quantity } } : []
     returnable = items.select { |item| item[:returnable_quantity].positive? }
     { eligible: returnable.any?, deadline: return_deadline, items: returnable }
   end
