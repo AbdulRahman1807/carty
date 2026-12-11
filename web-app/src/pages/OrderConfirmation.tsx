@@ -19,6 +19,9 @@ import PurchasedItems from '../components/orderConfirmation/PurchasedItems';
 import PaymentBreakdown from '../components/orderConfirmation/PaymentBreakdown';
 import ShippingDetails from '../components/orderConfirmation/ShippingDetails';
 import NextSteps from '../components/orderConfirmation/NextSteps';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
+import { useCancelOrder } from '../hooks/useCancelOrder';
+import { canCancelOrder } from '../lib/customerOrders';
 
 /*
  * The receipt a customer lands on after checkout (and comes back to from emails): how the order
@@ -32,6 +35,8 @@ export default function OrderConfirmation() {
   const [returnOpen, setReturnOpen] = useState(false);
   const { config: storefront, organization } = useStorefront();
   const { order, loading, errorCode, errorMessage, fetchOrder, getGuestToken } = useOrderConfirmation(orderNumber);
+  // A guest cancels from here with the order's guest token; a signed-in customer from their account.
+  const cancelOrder = useCancelOrder(async () => { await fetchOrder(true); }, getGuestToken);
 
   const [retryingPayment, setRetryingPayment] = useState(false);
   // Which document is downloading: "invoice", or a credit note's id.
@@ -167,8 +172,11 @@ export default function OrderConfirmation() {
               order={order}
               state={state}
               isAuthenticated={isAuthenticated}
-              canRequestReturn={Boolean(isAuthenticated && !isStoreTeam(user) && order.return_options?.eligible)}
+              canRequestReturn={Boolean(!isStoreTeam(user) && order.return_options?.eligible)}
               onRequestReturn={() => setReturnOpen(true)}
+              canCancel={!isAuthenticated && canCancelOrder(order)}
+              cancelling={cancelOrder.cancellingId !== null}
+              onCancel={() => cancelOrder.ask(order)}
               downloading={downloading}
               onDownload={downloadDocument}
             />
@@ -177,12 +185,25 @@ export default function OrderConfirmation() {
 
       </div>
 
+      <ConfirmDialog
+        isOpen={cancelOrder.isQuestionOpen}
+        onClose={cancelOrder.dismiss}
+        onConfirm={cancelOrder.confirm}
+        title="Cancel Order"
+        message={cancelOrder.question}
+        confirmText="Cancel Order"
+        cancelText="Keep Order"
+        variant="danger"
+        isLoading={cancelOrder.cancellingId !== null}
+      />
+
       {returnOpen && order.return_options && (
         <ReturnRequestModal
           isOpen
           order={{ ...order, return_options: order.return_options }}
           onClose={() => setReturnOpen(false)}
           onRequested={() => fetchOrder()}
+          guestToken={isAuthenticated ? undefined : getGuestToken()}
         />
       )}
     </div>

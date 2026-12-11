@@ -1,4 +1,5 @@
 import { useStorefront } from '../../contexts/useStorefront';
+import { returnWindowDays as returnWindowFrom } from '../../lib/policies';
 import { RotateCcw, Clock, AlertCircle, ArrowLeft, CheckCircle2, XCircle } from 'lucide-react';
 import { Link } from 'react-router';
 import { ROUTES } from '../../config/routes.constants';
@@ -8,7 +9,7 @@ export default function RefundPolicy() {
   const storeName = storefront?.store_name || 'Carty';
   const contact = storefront?.contact || {};
   const policies = storefront?.policies || {};
-  const returnWindowDays = policies.return_window_days ?? 14;
+  const returnWindowDays = returnWindowFrom(policies);
   const offersCashOnDelivery = Boolean(policies.cash_on_delivery);
 
   return (
@@ -45,9 +46,9 @@ export default function RefundPolicy() {
           {/* Quick Summary Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-5 rounded-2xl bg-neutral-50 border border-neutral-200 text-center">
-              <span className="text-2xl font-black text-primary-600 block">{returnWindowDays} Days</span>
+              <span className="text-2xl font-black text-primary-600 block">{returnWindowDays !== null ? `${returnWindowDays} Days` : 'None'}</span>
               <span className="text-xs font-bold text-neutral-900 mt-1 block">Return Window</span>
-              <p className="text-[11px] text-neutral-500 mt-0.5">From the date of physical delivery</p>
+              <p className="text-[11px] text-neutral-500 mt-0.5">{returnWindowDays !== null ? 'From the date of physical delivery' : "This store doesn't accept returns"}</p>
             </div>
             <div className="p-5 rounded-2xl bg-neutral-50 border border-neutral-200 text-center">
               <span className="text-2xl font-black text-emerald-600 block">₹0</span>
@@ -101,7 +102,11 @@ export default function RefundPolicy() {
               2. Return Policy & Eligibility
             </h2>
             <p>
-              You have <strong>{returnWindowDays} calendar days</strong> from the date of confirmed delivery to request a return for eligible products.
+              {returnWindowDays !== null ? (
+                <>You have <strong>{returnWindowDays} calendar days</strong> from the date of confirmed delivery to request a return for eligible products.</>
+              ) : (
+                <>{storeName} doesn't accept returns of delivered orders.</>
+              )}
             </p>
             <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2 text-xs">
               <h3 className="font-bold text-neutral-900">Eligibility Criteria for Returns:</h3>

@@ -18,12 +18,23 @@ export default function DeliveryEstimate() {
     setEstimate(result);
     setFailed(!result);
     setChecking(false);
-    if (result?.serviceable) localStorage.setItem(STORAGE_KEY, value);
+    if (result?.serviceable) {
+      try {
+        localStorage.setItem(STORAGE_KEY, value);
+      } catch {
+        // Storage blocked: the PIN just isn't remembered.
+      }
+    }
   };
 
   // Check the PIN used last time, if any. Reading storage waits for the browser so the server-rendered page matches.
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(STORAGE_KEY);
+    } catch {
+      // Storage blocked: nothing remembered.
+    }
     if (saved && /^[1-9]\d{5}$/.test(saved)) {
       setPin(saved);
       void check(saved);

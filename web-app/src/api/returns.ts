@@ -58,9 +58,10 @@ export interface ReturnRequestPayload {
 }
 
 export const ReturnsAPI = {
-    /** Customer: POST /orders/:id/return_request */
-    request(orderId: number, payload: ReturnRequestPayload) {
-        return apiService.post<OrderReturn>(`/orders/${orderId}/return_request`, payload);
+    /** Customer: POST /orders/:id/return_request. A guest sends their order's guest token. */
+    request(orderId: number, payload: ReturnRequestPayload, guestToken?: string) {
+        const headers = guestToken ? { 'X-Guest-Order-Token': guestToken } : undefined;
+        return apiService.post<OrderReturn>(`/orders/${orderId}/return_request`, payload, { headers });
     },
 
     /** Store team: approve; the customer is emailed the return address. */

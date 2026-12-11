@@ -78,7 +78,8 @@ class PublicStorefrontConfig
   def policies
     settings = @store.effective_business_settings
     {
-      free_shipping_threshold: decimal(settings["free_shipping_threshold"]),
+      # nil when free shipping is off (0), as ShippingCalculator charges it.
+      free_shipping_threshold: decimal(settings["free_shipping_threshold"]).then { |threshold| threshold if threshold.positive? },
       shipping_flat_rate: decimal(settings["shipping_flat_rate"]),
       tax_rate: decimal(settings["tax_rate"]),
       prices_include_tax: settings["prices_include_tax"].nil? ? true : ActiveModel::Type::Boolean.new.cast(settings["prices_include_tax"]),

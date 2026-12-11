@@ -79,7 +79,9 @@ export interface StorefrontLegal {
 
 export interface StorefrontPolicies {
   /** Amounts are rupees as exact decimal strings ("999.0"); read them with lib/money. */
-  free_shipping_threshold: Money;
+  /** Null when the store doesn't offer free shipping. Read it with lib/policies. */
+  free_shipping_threshold: Money | null;
+  /** 0 when the store takes no returns. Read it with lib/policies. */
   return_window_days: number;
   shipping_flat_rate?: Money;
   /** GST rate as a fraction ("0.18"). */

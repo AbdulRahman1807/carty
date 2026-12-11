@@ -15,13 +15,14 @@ import { SafeHtml } from '../components/common/SafeHtml';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
 import { ResponsiveImageData, thumbnailUrl, toImageData, zoomSlide } from '../utils/images';
 import { formatMoney } from '../lib/money';
-import { activeVariants, defaultVariant, optionValues, variantAfterChoice, variantGrid } from '../lib/productVariants';
+import { activeVariants, defaultVariant, optionValues, quantityWithin, variantAfterChoice, variantGrid } from '../lib/productVariants';
 import { apiErrorMessage } from '../utils/apiError';
 import ProductReviews from '../components/reviews/ProductReviews';
 import DeliveryEstimate from '../components/products/DeliveryEstimate';
 import MrpPrice from '../components/products/MrpPrice';
 import StarRating from '../components/reviews/StarRating';
 import type { ReviewsPage } from '../api/reviews';
+import { freeShippingThreshold as freeShippingFrom, returnWindowDays as returnWindowFrom } from '../lib/policies';
 
 const NO_IMAGE = 'https://placehold.co/600x600?text=No+Image';
 
@@ -50,13 +51,15 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
   const { addToCart, isLoading: isCartLoading } = useCart();
   const { isAuthenticated } = useAuth();
   const { config: storefront } = useStorefront();
-  const freeShippingThreshold = storefront?.policies?.free_shipping_threshold ?? 999;
-  const returnWindowDays = storefront?.policies?.return_window_days ?? 14;
+  const freeShippingThreshold = freeShippingFrom(storefront?.policies);
+  const returnWindowDays = returnWindowFrom(storefront?.policies);
 
-  const [quantity, setQuantity] = useState(1);
+  const [chosenQuantity, setQuantity] = useState(1);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(() => defaultVariant(product.variants));
+  // Never more than the chosen variant has in stock, also after switching to one with fewer.
+  const quantity = quantityWithin(chosenQuantity, selectedVariant?.stock);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const sizes = activeVariants(product.variants);
   // A product chosen by colour and size shows a row for each; otherwise the sizes are one list.
@@ -397,8 +400,9 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
                   </button>
                   <span className="w-12 text-center text-sm font-bold text-gray-800">{quantity}</span>
                   <button
-                    onClick={() => setQuantity(quantity + 1)}
-                    className="w-11 h-11 flex items-center justify-center text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+                    onClick={() => setQuantity(quantityWithin(quantity + 1, selectedVariant?.stock))}
+                    disabled={quantity >= (selectedVariant?.stock ?? 0)}
+                    className="w-11 h-11 flex items-center justify-center text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -446,12 +450,13 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
             <DeliveryEstimate />
 
             {/* Trust badges */}
+            {/* Free delivery and returns only when the store offers them (lib/policies). */}
             <div className="grid grid-cols-3 gap-3 border-t border-gray-100 pt-6">
               {[
-                { icon: Truck, label: 'Free Delivery', sub: `On orders over ${formatMoney(freeShippingThreshold)}`, color: 'text-indigo-500 bg-indigo-50' },
+                freeShippingThreshold !== null && { icon: Truck, label: 'Free Delivery', sub: `On orders over ${formatMoney(freeShippingThreshold)}`, color: 'text-indigo-500 bg-indigo-50' },
                 { icon: Shield, label: 'Secure Payment', sub: '100% protected', color: 'text-emerald-500 bg-emerald-50' },
-                { icon: RotateCcw, label: 'Easy Returns', sub: `${returnWindowDays}-day policy`, color: 'text-amber-500 bg-amber-50' },
-              ].map((b, i) => (
+                returnWindowDays !== null && { icon: RotateCcw, label: 'Easy Returns', sub: `${returnWindowDays}-day policy`, color: 'text-amber-500 bg-amber-50' },
+              ].filter((b) => b !== false).map((b, i) => (
                 <div key={i} className="flex flex-col items-center text-center gap-1.5">
                   <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${b.color}`}>
                     <b.icon className="w-4 h-4" />

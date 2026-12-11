@@ -107,14 +107,7 @@ export default function Login() {
               />
             </div>
 
-            <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-                />
-                <span className="text-sm text-gray-500">{auth.login.rememberMe}</span>
-              </label>
+            <div className="flex items-center justify-end">
               <Link
                 to={ROUTES.FORGOT_PASSWORD}
                 className="text-sm text-indigo-600 hover:text-indigo-700 font-medium"

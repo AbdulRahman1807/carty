@@ -6,10 +6,10 @@ module Api
       include Authorization
       include OrderAccessControl
 
-      allow_unauthenticated_access only: [:create, :preview, :show, :timeline, :cancel, :invoice, :credit_note, :lookup]
+      allow_unauthenticated_access only: [:create, :preview, :show, :timeline, :cancel, :return_request, :invoice, :credit_note, :lookup]
       load_and_authorize_resource
-      skip_load_and_authorize_resource only: [:create, :preview, :show, :timeline, :cancel, :invoice, :credit_note, :lookup]
-      before_action :set_order, only: [:show, :timeline, :cancel, :invoice, :credit_note]
+      skip_load_and_authorize_resource only: [:create, :preview, :show, :timeline, :cancel, :return_request, :invoice, :credit_note, :lookup]
+      before_action :set_order, only: [:show, :timeline, :cancel, :return_request, :invoice, :credit_note]
 
       def index
         visible_orders = Order.accessible_by(current_ability)
@@ -385,9 +385,13 @@ module Api
       end
 
       # POST /api/v1/orders/:id/return_request
+      # The customer's own order, or a guest order with its guest token (as for viewing and
+      # cancelling it). The store team doesn't request returns on a customer's behalf.
       def return_request
-        unless @order.user_id == current_user&.id
-          return render_error("common.forbidden", "Not authorized to request return for this order", :forbidden)
+        if current_user
+          return render_error("common.forbidden", "Not authorized to request return for this order", :forbidden) unless @order.user_id == current_user.id
+        else
+          return unless authorize_order_access!(@order)
         end
 
         reason = params[:reason].presence || params.dig(:order_return, :reason)
@@ -397,7 +401,7 @@ module Api
         begin
           ret = OrderReturnService.request_return!(
             order: @order,
-            user: current_user,
+            user: current_user || @order.user,
             reason: reason,
             items_payload: items_payload,
             notes: notes

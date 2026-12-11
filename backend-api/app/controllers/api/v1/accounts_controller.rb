@@ -51,7 +51,7 @@ module Api
         end
       end
 
-      # DELETE /api/v1/account
+      # DELETE /api/v1/me (password confirmation required)
       def destroy
         password = params[:password]
         if password.blank?

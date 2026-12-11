@@ -11,7 +11,7 @@ export interface OrderActionsProps {
   reorderingId: number | null;
   onBuyAgain: (order: Order) => void;
   cancellingId: number | null;
-  onCancel: (orderId: number) => void;
+  onCancel: (order: Order) => void;
   onRequestReturn: (order: Order) => void;
 }
 
@@ -75,11 +75,11 @@ export default function OrderActions({
         </span>
       )}
 
-      {/* An unpaid online checkout, or a cash-on-delivery order not yet shipped, can be cancelled. */}
+      {/* A held checkout, or any confirmed order not yet shipped, can be cancelled (a paid one is refunded). */}
       {canCancelOrder(order) && (
         <button
           disabled={cancellingId === order.id}
-          onClick={() => onCancel(order.id)}
+          onClick={() => onCancel(order)}
           className="text-xs font-bold text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 px-4 py-2 rounded-xl transition-colors disabled:opacity-50"
         >
           {cancellingId === order.id

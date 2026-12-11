@@ -153,11 +153,12 @@ test('which actions an order offers depends on its state', async ({ page }) => {
   await has('D', 'Complete Payment Now', false);
   await has('D', 'Cancel Order', true);
 
-  // Cash on delivery can be cancelled until it ships; an online order, once it is being processed, cannot.
+  // Any confirmed order can be cancelled until it ships (a paid one is refunded); one under payment review can't.
   await has('E', 'Cancel Order', true);
   await has('F', 'Cancel Order', true);
   await has('G', 'Cancel Order', false);
-  await has('H', 'Cancel Order', false);
+  await has('H', 'Cancel Order', true);
+  await has('N', 'Cancel Order', false);
   await expect(orderCard(page, 'ORD-E2E-E').getByText('Cash on delivery: pay ₹550 when it arrives')).toBeVisible();
   await expect(orderCard(page, 'ORD-E2E-A').getByText('Cash on delivery')).toHaveCount(0);
 
@@ -268,6 +269,15 @@ test('cancelling an order asks first, then cancels it', async ({ page }) => {
   await expect(orderCard(page, 'ORD-E2E-A').getByText('Cancelled', { exact: true })).toBeVisible();
   expect(orders.loads).toBeGreaterThan(loadsBefore);
   await expect(orderCard(page, 'ORD-E2E-A').getByRole('button', { name: 'Cancel Order' })).toHaveCount(0);
+});
+
+test('cancelling a paid online order says it will be refunded', async ({ page }) => {
+  await mockOrders(page, [order({ id: 8, order_number: 'ORD-E2E-H', status: 'processing', total: '1050.00' })]);
+  await openAccount(page, '/profile?tab=orders');
+
+  await orderCard(page, 'ORD-E2E-H').getByRole('button', { name: 'Cancel Order' }).click();
+
+  await expect(page.getByText('The ₹1,050 you paid will be refunded to your original payment method', { exact: false })).toBeVisible();
 });
 
 test('an order the store will not cancel is reported and the question closes', async ({ page }) => {
@@ -559,5 +569,52 @@ test.describe('saved addresses', () => {
     await page.route((url) => url.pathname === '/api/v1/addresses', (route) => route.fulfill({ status: 500, json: { success: false, message: 'down' } }));
     await openAccount(page, '/profile?tab=addresses');
     await expect(page.getByText('Failed to load saved addresses').first()).toBeVisible();
+  });
+});
+
+// Deleting the account (Privacy Policy: "Delete Account" with password verification). The API's
+// answer is mocked: the seeded customer is needed by the specs that follow.
+test.describe('deleting the account', () => {
+  const openDelete = async (page: Page) => {
+    await openAccount(page);
+    await page.getByRole('button', { name: 'Delete account' }).click();
+    return page.getByRole('dialog');
+  };
+
+  test('asks for the password, and a wrong one deletes nothing', async ({ page }) => {
+    await page.route('**/api/v1/me', (route) => route.request().method() === 'DELETE'
+      ? route.fulfill({ status: 422, json: { success: false, error: 'Password is incorrect', data: null } })
+      : route.fallback());
+    const dialog = await openDelete(page);
+
+    await expect(dialog.getByRole('button', { name: 'Delete my account' })).toBeDisabled();
+    await dialog.getByLabel('Password').fill('not-my-password');
+    await dialog.getByRole('button', { name: 'Delete my account' }).click();
+
+    await expect(dialog.getByText('Password is incorrect')).toBeVisible();
+    await expect(page).toHaveURL(/\/profile/);
+  });
+
+  test('with the password, deletes the account through DELETE /me and signs the customer out', async ({ page }) => {
+    const sent: unknown[] = [];
+    const logouts: string[] = [];
+    await page.route('**/api/v1/me', (route) => {
+      if (route.request().method() !== 'DELETE') return route.fallback();
+      sent.push(route.request().postDataJSON());
+      // The server ends every session; from now on the old cookie signs nobody in.
+      void page.route('**/api/v1/refresh', (refresh) => refresh.fulfill({ status: 401, json: { success: false, error: 'Signed out', data: null } }));
+      return route.fulfill({ json: { success: true, data: { deleted: true } } });
+    });
+    await page.route('**/api/v1/logout', (route) => { logouts.push(route.request().url()); return route.fulfill({ json: { success: true } }); });
+    const dialog = await openDelete(page);
+
+    await expect(dialog.getByText('Your orders are kept for the store\'s tax records')).toBeVisible();
+    await dialog.getByLabel('Password').fill('e2e-password-123');
+    await dialog.getByRole('button', { name: 'Delete my account' }).click();
+
+    await expect(page.getByText('Your account has been deleted')).toBeVisible();
+    await expect(page).not.toHaveURL(/\/profile/);
+    expect(sent).toEqual([{ password: 'e2e-password-123' }]);
+    expect(logouts).toEqual([]);
   });
 });

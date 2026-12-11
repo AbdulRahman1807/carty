@@ -150,6 +150,14 @@ export const authService = {
         }
     },
 
+    /**
+     * Deletes the signed-in customer's account (DELETE /me), confirmed with their password. The
+     * server removes their personal data, keeps their orders, and ends every session.
+     */
+    deleteAccount: async (password: string): Promise<void> => {
+        await apiService.delete('/me', { data: { password } });
+    },
+
     logoutUser: (): Promise<LogoutResult> => {
         // 1. Immediately wipe client credentials & storage hints (0ms latency)
         TokenManager.clearTokenSync();

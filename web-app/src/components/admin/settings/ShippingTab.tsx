@@ -33,6 +33,7 @@ export default function ShippingTab({ settings }: Props) {
             {...freeAbove}
             min={0}
             step={1}
+            helperText="0 turns free shipping off."
           />
         </div>
         <div>
@@ -43,6 +44,7 @@ export default function ShippingTab({ settings }: Props) {
             min={0}
             max={90}
             step={1}
+            helperText="0 means the store takes no returns."
           />
         </div>
         <div>
