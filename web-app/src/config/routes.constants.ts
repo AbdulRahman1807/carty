@@ -41,6 +41,7 @@ export const ROUTES = {
     ADMIN_CATEGORY: '/admin/category',
     ADMIN_COLLECTIONS: '/admin/collections',
     ADMIN_COUPONS: '/admin/coupons',
+    ADMIN_ATTENTION: '/admin/attention',
     ADMIN_REVIEWS: '/admin/reviews',
     ADMIN_ONLINE_STORE: '/admin/online-store',
     ADMIN_PRODUCTS: '/admin/products',
@@ -121,5 +122,11 @@ export const ADMIN_NAV_ITEMS = [
         path: ROUTES.ADMIN_CUSTOMERS,
         icon: 'Users',
         ownerOnly: false,
+    },
+    {
+        label: 'Needs attention',
+        path: ROUTES.ADMIN_ATTENTION,
+        icon: 'AlertTriangle',
+        ownerOnly: true,
     },
 ] as const;

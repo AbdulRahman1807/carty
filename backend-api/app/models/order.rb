@@ -320,6 +320,14 @@ class Order < ApplicationRecord
     status == "pending" && expires_at.present? && Time.current > expires_at
   end
 
+  # Which time this order was flagged for payment review: the id of the timeline entry that
+  # flagged it (a note added while it was already under review doesn't count). Review alerts are
+  # keyed on it, so each flag sends its own and the same flag never sends twice.
+  def payment_review_flag_id
+    order_fulfillment_events.where(to_status: "payment_requires_review")
+                            .where.not(from_status: "payment_requires_review").maximum(:id)
+  end
+
   # The customer has paid and the bank hasn't confirmed it yet: the order isn't paid, but it
   # mustn't be paid again (Payment#awaiting_capture?).
   def payment_awaiting_capture?

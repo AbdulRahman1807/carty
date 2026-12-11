@@ -83,6 +83,6 @@ class RecoverStalledNotificationsJob < ApplicationJob
   # so a retried email says the same thing as the original attempt would have.
   def redispatch(delivery)
     params = delivery.metadata.is_a?(Hash) ? delivery.metadata.fetch("params", {}) : {}
-    NotificationJob.perform_later(delivery.notification_type, delivery.record_type, delivery.record_id, params)
+    NotificationJob.perform_later(delivery.notification_type, delivery.record_type, delivery.record_id, params, delivery.dedupe_key)
   end
 end

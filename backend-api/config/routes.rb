@@ -198,6 +198,9 @@ Rails.application.routes.draw do
         resource :homepage, only: [:show, :update], controller: "homepage"
         resource :store_pages, only: [:show, :update]
         resources :payment_reviews, only: [:index]
+        resources :reconciliation_anomalies, only: [:index] do
+          member { post :resolve }
+        end
         resources :orders, only: [:create]
         resources :couriers, only: [:index]
         resources :coupons, only: [:index, :create, :update, :destroy]

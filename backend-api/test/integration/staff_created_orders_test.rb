@@ -30,7 +30,7 @@ class StaffCreatedOrdersTest < ActionDispatch::IntegrationTest
       assert_response :created
 
       order = Order.find(response.parsed_body.dig("data", "id"))
-      assert_enqueued_with(job: NotificationJob, args: ["order_payment_request", "Order", order.id, {}])
+      assert_enqueued_with(job: NotificationJob, args: ["order_payment_request", "Order", order.id, {}, ""])
       assert_equal @customer, order.user
       assert_equal %w[pending unpaid], [order.status, order.payment_status], "the team cannot mark an order paid or delivered"
       assert_equal BigDecimal("59.98"), order.subtotal, "catalogue prices, not the request's"

@@ -49,3 +49,25 @@ test('shoppers sort and filter reviews and report one, and the store replies in 
   await expect(page.getByText('Reply from Carty')).toBeVisible();
   await expect(page.getByText('Wash it cold and it will hold its size.')).toBeVisible();
 });
+
+// A shopper who changes the sort before the last one has loaded sees the order they picked last,
+// even when the earlier answer arrives later.
+test('a slow earlier sort does not overwrite the sort picked after it', async ({ page }) => {
+  await page.route(/\/reviews\?.*sort=lowest/, async (route) => {
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.fulfill({ response });
+  });
+  await open(page, PRODUCT_PATH);
+  const published = page.getByRole('list', { name: 'Published reviews' });
+  const titles = published.getByRole('listitem').locator('span.font-semibold');
+  await expect(titles).toHaveCount(2);
+
+  const slowLowest = page.waitForResponse(/\/reviews\?.*sort=lowest/);
+  await page.getByLabel('Sort reviews').selectOption('lowest');
+  await page.getByLabel('Sort reviews').selectOption('highest');
+  await expect(titles.first()).toHaveText('Great fit');
+  await slowLowest;
+  await page.waitForTimeout(300);
+  await expect(titles.first()).toHaveText('Great fit');
+});

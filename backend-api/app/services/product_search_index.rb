@@ -5,8 +5,11 @@
 # every other filter, sort and page. When Typesense is not configured or can't be reached, search
 # returns nil and callers use the Postgres search instead.
 #
-# Products are kept in step by SyncProductSearchIndexJob; `bin/rails search:reindex` rebuilds
-# the whole index (run it after first setting Typesense up).
+# Products are kept in step by SyncProductSearchIndexJob, and ProductSearchReconcileJob hourly
+# queues a sync for any product the index has missed. `bin/rails search:reindex` rebuilds the whole
+# index (run it after first setting Typesense up): it fills a new collection and then moves the
+# alias that search and sync read and write through (collection_name), so search keeps working
+# during a rebuild.
 module ProductSearchIndex
   # Typesense returns at most 250 hits a page; past MAX_RESULTS the rest are left out.
   PAGE_SIZE = 250
@@ -43,13 +46,14 @@ module ProductSearchIndex
       )
     end
 
+    # The alias everything reads and writes through; it names the live collection.
     def collection_name
       @collection_name || "products_#{Rails.env}"
     end
 
-    def schema
+    def schema(name = collection_name)
       {
-        name: collection_name,
+        name: name,
         # "T-Shirt" is indexed as "t" and "shirt", so "shirt" finds it.
         token_separators: ["-", "/"],
         fields: [
@@ -58,6 +62,9 @@ module ProductSearchIndex
           { name: "name", type: "string" },
           { name: "search_terms", type: "string", optional: true },
           { name: "description", type: "string", optional: true },
+          # When the product row it was built from was last changed (ms); ProductSearchReconcileJob
+          # compares it with the database.
+          { name: "indexed_at", type: "int64", optional: true, index: false },
         ],
       }
     end
@@ -115,22 +122,28 @@ module ProductSearchIndex
       nil
     end
 
-    # Drops and rebuilds the index from the database. Returns the number of products indexed.
+    # Rebuilds the index from the database into a new collection, then points the alias at it and
+    # drops the old one; if the rebuild fails, the old index stays live and the new one is dropped.
+    # Changes made while it runs are written to the old collection; the next
+    # ProductSearchReconcileJob run finds them missing or out of date in the new one and syncs them.
+    # Returns the number of products indexed.
     def reindex!
-      begin
-        client.collections[collection_name].delete
-      rescue Typesense::Error::ObjectNotFound
-        nil
-      end
-      create_collection
+      new_name = "#{collection_name}_#{Time.current.strftime('%Y%m%d%H%M%S%L')}"
+      client.collections.create(schema(new_name))
       count = 0
-      Product.find_in_batches(batch_size: 500) do |batch|
-        results = documents.import(batch.map { |product| document_for(product) }, action: "upsert")
-        failed = results.reject { |r| r["success"] }
-        raise "Typesense rejected #{failed.size} products: #{failed.first}" if failed.any?
+      begin
+        Product.find_in_batches(batch_size: 500) do |batch|
+          results = client.collections[new_name].documents.import(batch.map { |product| document_for(product) }, action: "upsert")
+          failed = results.reject { |r| r["success"] }
+          raise "Typesense rejected #{failed.size} products: #{failed.first}" if failed.any?
 
-        count += batch.size
+          count += batch.size
+        end
+      rescue StandardError
+        drop_collection(new_name)
+        raise
       end
+      switch_alias_to(new_name)
       count
     end
 
@@ -142,6 +155,7 @@ module ProductSearchIndex
         name: product.name.to_s,
         search_terms: product.search_terms.to_s,
         description: ActionController::Base.helpers.strip_tags(product.description.to_s).squish.first(DESCRIPTION_LIMIT),
+        indexed_at: (product.updated_at.to_f * 1000).to_i,
       }
     end
 
@@ -151,9 +165,23 @@ module ProductSearchIndex
       client.collections[collection_name].documents
     end
 
-    def create_collection
-      client.collections.create(schema)
-    rescue Typesense::Error::ObjectAlreadyExists
+    def switch_alias_to(new_name)
+      previous = begin
+        client.aliases[collection_name].retrieve["collection_name"]
+      rescue Typesense::Error::ObjectNotFound
+        # Before the first alias, the index was a collection with the alias's own name, and an
+        # alias can't share a collection's name: drop it first. Search falls back to Postgres for
+        # the moment in between.
+        drop_collection(collection_name)
+        nil
+      end
+      client.aliases.upsert(collection_name, collection_name: new_name) # rubocop:disable Rails/SkipsModelValidations -- Typesense API, not Active Record
+      drop_collection(previous) if previous && previous != new_name
+    end
+
+    def drop_collection(name)
+      client.collections[name].delete
+    rescue Typesense::Error::ObjectNotFound
       nil
     end
   end

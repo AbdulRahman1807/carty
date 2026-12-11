@@ -2,6 +2,10 @@
 # frozen_string_literal: true
 
 class ReconciliationAnomalyResolution < ApplicationRecord
+  # What the admin screen offers (fixed: records corrected or refunded; no_action_needed: checked,
+  # nothing wrong). Older entries may name other actions.
+  ACTIONS = %w[fixed no_action_needed].freeze
+
   belongs_to :reconciliation_anomaly
   belongs_to :admin_user, class_name: "User", optional: true
 

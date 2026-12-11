@@ -16,8 +16,10 @@ module Notifications
     record_type = record.class.name
     record_id = record.id
     job_params = params.to_h.deep_stringify_keys
+    # Decided now, from the record as this transaction sees it (e.g. the flag just recorded).
+    dedupe_key = entry.dedupe_key ? entry.dedupe_key.call(record, job_params).to_s : ""
     ActiveRecord.after_all_transactions_commit do
-      NotificationJob.perform_later(entry.type, record_type, record_id, job_params)
+      NotificationJob.perform_later(entry.type, record_type, record_id, job_params, dedupe_key)
     end
   end
 end

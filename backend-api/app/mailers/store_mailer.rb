@@ -11,6 +11,8 @@ class StoreMailer < ApplicationMailer
     "payment_mismatch" => "The payment's amount, currency or order didn't match what Razorpay reported, " \
                           "so the order was not confirmed automatically.",
     "refund_discrepancy" => "The refunds recorded at Razorpay don't match this order's refund records.",
+    "reconciliation_anomaly" => "Razorpay reported a refund for this order that is already recorded against another payment. " \
+                                "Check it under Needs attention in the admin panel, then mark it resolved.",
   }.freeze
 
   # A paid, confirmed order to pack.
