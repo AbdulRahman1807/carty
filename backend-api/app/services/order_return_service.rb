@@ -323,15 +323,21 @@ class OrderReturnService
     "return_rfnd_#{order_return.id}_#{payment.id}"
   end
 
-  # Units of each order item still free to return (not in a pending or finished return), as
-  # { order_item_id => units }, from one query however many items there are.
-  def self.returnable_quantities(order_items)
-    items = order_items.to_a
-    in_returns = OrderReturnItem.joins(:order_return)
-                                .where(order_item_id: items.map(&:id))
-                                .where(order_returns: { status: ACTIVE_RETURN_STATUSES })
-                                .group(:order_item_id).sum(:quantity)
-    items.to_h { |item| [item.id, item.quantity - in_returns.fetch(item.id, 0)] }
+  # Units of each of the order's items still free to return (not in a pending or finished
+  # return), as { order_item_id => units }. Uses the order's returns and their items when they
+  # are already loaded (the order list preloads them), so a page of orders runs no query per
+  # order; otherwise one query.
+  def self.returnable_quantities(order)
+    returns = order.association(:order_returns)
+    in_returns =
+      if returns.loaded? && returns.target.all? { |order_return| order_return.association(:order_return_items).loaded? }
+        returns.target.select { |order_return| ACTIVE_RETURN_STATUSES.include?(order_return.status) }
+               .flat_map(&:order_return_items)
+               .each_with_object(Hash.new(0)) { |item, units| units[item.order_item_id] += item.quantity }
+      else
+        returned_units(order)
+      end
+    order.order_items.to_h { |item| [item.id, item.quantity - in_returns.fetch(item.id, 0)] }
   end
 
   # Units of each of the order's items in returns that count (ACTIVE_RETURN_STATUSES), as

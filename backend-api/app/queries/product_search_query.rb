@@ -156,11 +156,15 @@ class ProductSearchQuery
     sanitized = ActiveRecord::Base.sanitize_sql_like(query_str)
     term = "%#{sanitized}%"
 
-    scope.where(
+    scope = scope.where(
       "products.name ILIKE :term OR products.description ILIKE :term OR word_similarity(:raw, products.name) >= 0.42",
       term: term,
       raw: query_str
-    ).order(
+    )
+    # Best match first, unless the shopper picked a sort (as with Typesense above).
+    return scope if sort_option.present?
+
+    scope.order(
       Arel.sql(
         ActiveRecord::Base.sanitize_sql_array([
           "CASE " \

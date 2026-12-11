@@ -98,6 +98,43 @@ class Api::V1::ChatControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The model is waited on inside the web request; chats must never take every web thread.
+  test "when every chat slot is taken, a chat is turned away at once and checkout keeps its threads" do
+    slots = Ai::ChatCapacity::SLOTS
+    assert slots.try_acquire(Ai::ChatCapacity.limit), "the chat slots were already in use"
+    begin
+      Ai::LlmProvider.with_provider(@fake_llm) do
+        Ai::EmbeddingProvider.with_provider(@fake_embedding) do
+          post api_v1_chat_url, params: { message: "Do you have any warm beanies?" }, as: :json
+        end
+      end
+      assert_response :service_unavailable
+      assert_equal "10", response.headers["Retry-After"]
+      assert_match(/busy/i, response.parsed_body["error"])
+      assert_equal 0, @fake_llm.calls.length
+    ensure
+      slots.release(Ai::ChatCapacity.limit)
+    end
+
+    Ai::LlmProvider.with_provider(@fake_llm) do
+      Ai::EmbeddingProvider.with_provider(@fake_embedding) do
+        post api_v1_chat_url, params: { message: "Do you have any warm beanies?" }, as: :json
+      end
+    end
+    assert_response :ok
+    assert_equal Ai::ChatCapacity.limit, slots.available_permits, "a chat kept its slot after answering"
+  end
+
+  test "chats may use all but two of the web threads, and always at least one" do
+    { "5" => 3, "3" => 1, "2" => 1, "16" => 14, nil => 1, "lots" => 1 }.each do |threads, chats|
+      previous = ENV.fetch("RAILS_MAX_THREADS", nil)
+      ENV["RAILS_MAX_THREADS"] = threads
+      assert_equal chats, Ai::ChatCapacity.limit, "RAILS_MAX_THREADS=#{threads.inspect}"
+    ensure
+      ENV["RAILS_MAX_THREADS"] = previous
+    end
+  end
+
   test "accepts and processes conversation history" do
     history = [
       { role: "user", content: "Hi, I am shopping for winter clothes." },

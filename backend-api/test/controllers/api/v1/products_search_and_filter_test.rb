@@ -421,6 +421,29 @@ module Api
         assert_equal @product_3.id, ids[3]
       end
 
+      # Without Typesense (or while it's backing off) search runs in Postgres; the shopper's sort
+      # must still decide the order, and only an unsorted search comes back best match first.
+      test "a search sorted by price comes back in price order, an unsorted one best match first" do
+        make = lambda do |name, price|
+          create_product({ name: name, status: "active", org_id: @org.id, category: @parent_category },
+                         [{ name: "#{name} M", sku: "SR-#{SecureRandom.hex(3)}", price: price, stock: 5 }])
+        end
+        exact = make.call("Kurta", 900)
+        prefix = make.call("Kurta Set", 500)
+        inside = make.call("Cotton Kurta Pyjama", 300)
+        assert_nil ProductSearchIndex.search_ids("kurta", org_id: @org.id), "Typesense answered: this checks the Postgres search"
+
+        ids_for = lambda do |params|
+          get api_v1_products_url, params: { search: "kurta" }.merge(params)
+          assert_response :success
+          response.parsed_body.dig("data", "data").pluck("id")
+        end
+
+        assert_equal [inside.id, prefix.id, exact.id], ids_for.call(sort: "price_asc")
+        assert_equal [exact.id, prefix.id, inside.id], ids_for.call(sort: "price_desc")
+        assert_equal [exact.id, prefix.id, inside.id], ids_for.call({})
+      end
+
       test "sorts by newest with deterministic id tie-breaker" do
         get api_v1_products_url, params: { sort: "newest" }
 

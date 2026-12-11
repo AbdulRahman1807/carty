@@ -11,5 +11,10 @@ class OrderItemBlueprint < Blueprinter::Base
     item.product_description
   end
 
-  association :product, blueprint: ProductBlueprint
+  # The product as it is now, for the line's picture and link to its page; not its whole
+  # catalogue record (variants, category, specifications), which no order screen shows.
+  field :product do |item|
+    product = item.product
+    { id: product.id, name: product.name, slug: product.slug, images: ProductBlueprint.images(product) } if product
+  end
 end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -454,8 +454,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_130000) do
     t.index ["coupon_id"], name: "index_orders_on_coupon_id"
     t.index ["guest_token_digest"], name: "index_orders_on_guest_token_digest"
     t.index ["order_number"], name: "index_orders_on_order_number", unique: true
+    t.index ["org_id", "created_at"], name: "index_orders_on_org_id_and_created_at"
     t.index ["org_id", "invoice_number"], name: "index_orders_on_org_id_and_invoice_number", unique: true, where: "(invoice_number IS NOT NULL)"
     t.index ["org_id", "status"], name: "index_orders_on_org_id_and_status"
+    t.index ["payment_status", "created_at"], name: "index_orders_on_payment_status_and_created_at"
+    t.index ["status", "payment_status", "expires_at"], name: "index_orders_on_status_and_payment_status_and_expires_at"
     t.index ["tracking_number"], name: "index_orders_on_tracking_number"
     t.index ["user_id", "status"], name: "index_orders_on_user_id_and_status"
     t.check_constraint "discount >= 0::numeric", name: "check_orders_discount_non_negative"

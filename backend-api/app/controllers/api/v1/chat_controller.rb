@@ -5,6 +5,9 @@ module Api
     # End-user AI Shopping Assistant API endpoint.
     # Exposes POST /api/v1/chat for grounded product discovery.
     class ChatController < ApplicationController
+      # Seconds a shopper turned away by a full assistant (Ai::ChatCapacity) is asked to wait.
+      BUSY_RETRY_AFTER = 10
+
       allow_unauthenticated_access only: [:create]
       before_action :refuse_draft_store
 
@@ -30,11 +33,18 @@ module Api
           return render_error("common.not_found", "Store context could not be resolved")
         end
 
-        result = Ai::ChatOrchestrationService.call(
-          message: message,
-          conversation_history: params[:messages] || [],
-          organization: target_store
-        )
+        result = nil
+        answered = Ai::ChatCapacity.run do
+          result = Ai::ChatOrchestrationService.call(
+            message: message,
+            conversation_history: params[:messages] || [],
+            organization: target_store
+          )
+        end
+        unless answered
+          response.set_header("Retry-After", BUSY_RETRY_AFTER.to_s)
+          return render_error(nil, "The shopping assistant is busy right now. Please try again in a moment.", :service_unavailable)
+        end
 
         if result.success?
           serialized_products = ProductBlueprint.render_as_json(result.products)
