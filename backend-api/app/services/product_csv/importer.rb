@@ -9,6 +9,9 @@ module ProductCsv
   # - A column left out of the file leaves that field unchanged. A blank cell clears Description, Variant MRP,
   #   GST rate and HSN code, and keeps the current Status, Variant name and Variant active (new
   #   products start active, new variants are named "Default" and active).
+  # - Variant stock is read for new variants only, unless update_stock is set: an exported file
+  #   carries the stock at export time, and writing it back would undo every sale made since. The
+  #   summary's stock_ignored counts the saved variants whose stock in the file differs.
   # - A category path that doesn't exist yet ("Clothing > Shirts") is created.
   # - Specifications ("Name: Value" per line) replace the product's list; a blank cell clears it.
   #
@@ -49,10 +52,11 @@ module ProductCsv
     end
 
     # file: an uploaded file (ActionDispatch::Http::UploadedFile) or anything with #read and #size.
-    def initialize(store:, actor:, file:)
+    def initialize(store:, actor:, file:, update_stock: false)
       @store = store
       @actor = actor
       @file = file
+      @update_stock = update_stock
     end
 
     def preview = run(commit: false)
@@ -327,10 +331,16 @@ module ProductCsv
     def assign_stock(variant, row, new_variant)
       return add_error(row.number, "Variant stock is needed for a new variant.") if new_variant && row[VARIANT_STOCK].blank?
       return unless row.column?(VARIANT_STOCK)
+      return count_ignored_stock(variant, row) unless new_variant || @update_stock
+
       return add_error(row.number, "Variant stock is empty.") if row[VARIANT_STOCK].blank?
       return add_error(row.number, "Variant stock \"#{row[VARIANT_STOCK]}\" must be a whole number, 0 or more.") unless row[VARIANT_STOCK].match?(STOCK_FORMAT)
 
       variant.stock = row[VARIANT_STOCK].to_i
+    end
+
+    def count_ignored_stock(variant, row)
+      @summary[:stock_ignored] += 1 if row[VARIANT_STOCK].to_s.match?(STOCK_FORMAT) && row[VARIANT_STOCK].to_i != variant.stock
     end
 
     def assign_active(variant, row)

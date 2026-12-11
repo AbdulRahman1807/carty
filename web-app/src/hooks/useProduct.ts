@@ -105,7 +105,9 @@ export const useUpdateProduct = () => {
 
       return res;
     },
-    onSuccess: (_, vars) => {
+    // Refetched after a refusal too: a stock conflict (409) means the list holds stale stock,
+    // and reopening the form must start from the current figures.
+    onSettled: (_, __, vars) => {
       qc.invalidateQueries({ queryKey: ['products'] });
       qc.invalidateQueries({ queryKey: ['products', vars.id] });
     },

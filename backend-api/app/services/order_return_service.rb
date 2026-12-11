@@ -216,14 +216,7 @@ class OrderReturnService
 
         # Restock inventory if appropriate
         if restock
-          order_return.order_return_items.includes(order_item: :product_variant).find_each do |ret_item|
-            variant = ret_item.order_item&.product_variant
-            next unless variant
-
-            variant.with_lock do
-              variant.update!(stock: variant.stock + ret_item.quantity)
-            end
-          end
+          ProductVariant.restock!(order_return.order_return_items.joins(:order_item).group("order_items.product_variant_id").sum(:quantity))
         end
 
         calculated_refund = order_return.refund_amount

@@ -20,6 +20,16 @@ class ProductVariant < ApplicationRecord
   after_commit :refresh_product_search_terms, on: [:create, :update, :destroy]
   after_commit :sync_parent_product_embedding, on: [:create, :update, :destroy]
 
+  # Puts units back into stock: quantities is { variant_id => units }. The rows are locked up front
+  # in ascending id order, as checkout locks them (OrderPlacement#reserve_items!), so a restock and a
+  # checkout touching the same variants can't each hold one row and wait for the other.
+  def self.restock!(quantities)
+    quantities = quantities.reject { |id, units| id.nil? || units.to_i.zero? }
+    where(id: quantities.keys).order(:id).lock.each do |variant|
+      variant.update!(stock: variant.stock + quantities.fetch(variant.id))
+    end
+  end
+
   # The choices this variant is named by: "Black / M" is ["Black", "M"].
   def option_values
     name.to_s.split(OPTION_SEPARATOR, -1).map(&:strip)

@@ -21,8 +21,8 @@ class ProductCsvTest < ActiveSupport::TestCase
     Rack::Test::UploadedFile.new(StringIO.new(text), "text/csv", original_filename: "products.csv")
   end
 
-  def importer(file)
-    ProductCsv::Importer.new(store: @store, actor: @owner, file: file)
+  def importer(file, update_stock: false)
+    ProductCsv::Importer.new(store: @store, actor: @owner, file: file, update_stock: update_stock)
   end
 
   def new_product_row(overrides = {})
@@ -104,7 +104,7 @@ class ProductCsvTest < ActiveSupport::TestCase
       { "Handle" => "classic-tee", "Variant SKU" => "TEE-XL", "Variant name" => "XL", "Variant price" => "39", "Variant stock" => "2" },
     ], headers: ["Handle", "Variant name", "Variant SKU", "Variant price", "Variant stock"])
 
-    result = importer(file).import!
+    result = importer(file, update_stock: true).import!
 
     assert result.ok?, messages(result).inspect
     assert_equal({ products_updated: 1, variants_updated: 1, variants_created: 1 }, result.summary)
@@ -233,10 +233,26 @@ class ProductCsvTest < ActiveSupport::TestCase
   end
 
   test "a blank price or stock on a known variant is an error, not a zero" do
-    file = csv_file([{ "Handle" => "classic-tee", "Variant SKU" => "TEE-M", "Variant price" => "", "Variant stock" => " " }],
-                    headers: ["Handle", "Variant SKU", "Variant price", "Variant stock"])
+    file = -> { csv_file([{ "Handle" => "classic-tee", "Variant SKU" => "TEE-M", "Variant price" => "", "Variant stock" => " " }],
+                         headers: ["Handle", "Variant SKU", "Variant price", "Variant stock"]) }
 
-    assert_equal [[2, "Variant price is empty."], [2, "Variant stock is empty."]], messages(importer(file).preview)
+    assert_equal [[2, "Variant price is empty."], [2, "Variant stock is empty."]], messages(importer(file.call, update_stock: true).preview)
+    assert_equal [[2, "Variant price is empty."]], messages(importer(file.call).preview), "the stock column isn't read for saved variants"
+  end
+
+  test "re-importing an export leaves units sold since the export sold, unless the admin asks to update stock" do
+    csv = ProductCsv::Exporter.new(@store).to_csv
+    variant = product_variants(:tshirt_medium)
+    variant.update_columns(stock: variant.stock - 3) # sold after the export
+
+    result = importer(upload(csv)).import!
+
+    assert result.ok?, messages(result).inspect
+    assert_equal 47, variant.reload.stock
+    assert_equal 1, result.summary[:stock_ignored], "the preview can say how many stock figures in the file were not used"
+
+    importer(upload(csv), update_stock: true).import!
+    assert_equal 50, variant.reload.stock
   end
 
   test "a new product needs a title, a category, a price and stock" do

@@ -139,6 +139,30 @@ class ImageUploadsTest < ActionDispatch::IntegrationTest
     assert_nil @store.reload.storefront_config["logo_url"]
   end
 
+  test "a photo removed in a save that fails keeps its file; a save that succeeds deletes it" do
+    product_with_images([generated_image_upload(800, 600), generated_image_upload(700, 500)])
+    assert_response :created
+    product = Product.find(response.parsed_body.dig("data", "id"))
+    attachment = product.images.attachments.first
+    blob = attachment.blob
+    variant = product.variants.first
+
+    patch api_v1_product_url(product), headers: @staff_headers, as: :json, params: {
+      product: { delete_image_ids: [attachment.id], variants_attributes: [{ id: variant.id, price: "-5" }] },
+    }
+    assert_response :unprocessable_entity
+    assert blob.reload.service.exist?(blob.key), "the file of a photo still attached is kept"
+    assert_equal 2, product.reload.images.count
+
+    perform_enqueued_jobs do
+      patch api_v1_product_url(product), headers: @staff_headers, as: :json, params: { product: { delete_image_ids: [attachment.id] } }
+    end
+    assert_response :success
+    assert_equal 1, product.reload.images.count
+    assert_not ActiveStorage::Blob.exists?(blob.id)
+    assert_not blob.service.exist?(blob.key)
+  end
+
   # ------------------------------------------------------------------ several files, hidden markup
 
   def product_with_images(images)

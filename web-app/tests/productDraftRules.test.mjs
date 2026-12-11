@@ -76,6 +76,16 @@ describe('productPayload', () => {
     assert.equal(payload.id, 7);
   });
 
+  it('sends the stock each saved variant had when the form opened, so the server keeps sales made since', () => {
+    const opened = draftFromProduct(draft({ variants: [variant({ id: 2, stock: 10 }), variant({ sku: 'NEW-1', stock: 4 })] }));
+    opened.variants[0].stock = 15;
+    const [saved, added] = productPayload(opened, [], []).variants_attributes;
+    assert.equal(saved.stock, 15);
+    assert.equal(saved.stock_was, 10);
+    assert.equal(added.stock, 4);
+    assert.equal('stock_was' in added, false);
+  });
+
   it('sends the photo changes and the order of the saved photos', () => {
     const file = { name: 'new.jpg' };
     const payload = productPayload(draft({ images: [{ id: 9, url: 'a' }, { url: 'blob:b' }, { id: 4, url: 'c' }] }), [file], [5]);

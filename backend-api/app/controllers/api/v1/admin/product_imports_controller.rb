@@ -8,12 +8,12 @@ module Api
       class ProductImportsController < ApplicationController
         before_action :require_store_team!
 
-        # POST /api/v1/admin/product_import (multipart: file, preview)
+        # POST /api/v1/admin/product_import (multipart: file, preview, update_stock)
         def create
           file = params.expect(:file)
           return render_error("common.validation_error", "Choose a CSV file to import.", :unprocessable_content) unless file.respond_to?(:read)
 
-          importer = ProductCsv::Importer.new(store: current_store, actor: current_user, file: file)
+          importer = ProductCsv::Importer.new(store: current_store, actor: current_user, file: file, update_stock: flag?(:update_stock))
           result = preview? ? importer.preview : importer.import!
           # A preview that finds errors still succeeded; an import that finds them saved nothing.
           if result.ok? || preview?
@@ -25,8 +25,10 @@ module Api
 
         private
 
-        def preview?
-          ActiveModel::Type::Boolean.new.cast(params[:preview]) == true
+        def preview? = flag?(:preview)
+
+        def flag?(name)
+          ActiveModel::Type::Boolean.new.cast(params[name]) == true
         end
       end
     end

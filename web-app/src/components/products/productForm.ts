@@ -12,6 +12,8 @@ export type Variant = {
   sku: string;
   /** Empty while the field is being edited. */
   stock: number | "";
+  /** A saved variant's stock when the form opened: the server keeps sales made since (StockEdit). */
+  stock_was?: number;
   _destroy?: boolean;
 };
 

@@ -28,7 +28,8 @@ function describe(summary: ProductImportSummary): string[] {
         summary.variants_updated && `${plural(summary.variants_updated, "variant")} updated`,
     ];
     const categories = [summary.categories_created && plural(summary.categories_created, "new category", "new categories")];
-    return [products, variants, categories].map((parts) => parts.filter(Boolean).join(", ")).filter(Boolean);
+    const stock = [summary.stock_ignored && `Stock not changed for ${plural(summary.stock_ignored, "variant")} whose stock in the file differs`];
+    return [products, variants, categories, stock].map((parts) => parts.filter(Boolean).join(", ")).filter(Boolean);
 }
 
 /**
@@ -40,12 +41,20 @@ export default function ProductImportModal({ isOpen, onClose, onExport }: Props)
     const [file, setFile] = useState<File | null>(null);
     const [preview, setPreview] = useState<ProductImportResult | null>(null);
     const [busy, setBusy] = useState<"checking" | "importing" | null>(null);
+    const [updateStock, setUpdateStock] = useState(false);
 
     const close = () => {
         if (busy) return;
         setFile(null);
         setPreview(null);
+        setUpdateStock(false);
         onClose();
+    };
+
+    // The check is redone after a change, so what is imported is what was checked.
+    const chooseUpdateStock = (checked: boolean) => {
+        setUpdateStock(checked);
+        setPreview(null);
     };
 
     const chooseFile = (chosen: File | null) => {
@@ -57,7 +66,7 @@ export default function ProductImportModal({ isOpen, onClose, onExport }: Props)
         if (!file) return;
         setBusy("checking");
         try {
-            setPreview(await ProductCsvAPI.import(file, true));
+            setPreview(await ProductCsvAPI.import(file, true, updateStock));
         } catch (err: unknown) {
             toast.error(apiErrorMessage(err, "The file couldn't be checked"));
         } finally {
@@ -69,7 +78,7 @@ export default function ProductImportModal({ isOpen, onClose, onExport }: Props)
         if (!file) return;
         setBusy("importing");
         try {
-            const result = await ProductCsvAPI.import(file, false);
+            const result = await ProductCsvAPI.import(file, false, updateStock);
             if (!result.ok) {
                 setPreview(result);
                 return;
@@ -81,6 +90,7 @@ export default function ProductImportModal({ isOpen, onClose, onExport }: Props)
             toast.success(`Imported: ${describe(result.summary).join("; ") || "nothing to change"}`);
             setFile(null);
             setPreview(null);
+            setUpdateStock(false);
             onClose();
         } catch (err: unknown) {
             toast.error(apiErrorMessage(err, "The import failed. Nothing was saved."));
@@ -135,6 +145,24 @@ export default function ProductImportModal({ isOpen, onClose, onExport }: Props)
                         className="block w-full text-sm text-transparent file:mr-3 file:rounded-lg file:border-0 file:bg-neutral-100 file:px-3 file:py-2 file:font-semibold file:text-neutral-800"
                     />
                     {file && <span className="mt-1 block text-neutral-600">{file.name}</span>}
+                </label>
+
+                <label className="flex items-start gap-2">
+                    <input
+                        type="checkbox"
+                        checked={updateStock}
+                        disabled={busy !== null}
+                        onChange={(e) => chooseUpdateStock(e.target.checked)}
+                        className="mt-0.5"
+                    />
+                    <span>
+                        <span className="font-semibold text-neutral-800">Update stock from file</span>
+                        <span className="block text-neutral-600">
+                            Leave this off unless you counted stock for this file. An exported file holds the stock at export
+                            time, so importing it with this on brings back units sold since. New variants always take the
+                            file's stock.
+                        </span>
+                    </span>
                 </label>
 
                 {preview?.ok && (

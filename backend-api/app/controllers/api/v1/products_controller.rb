@@ -132,13 +132,10 @@ module Api
         success = false
 
         Product.transaction do
+          # Destroyed, not purged: the file is deleted (purge_later) only once this save commits,
+          # so a save that fails keeps the photo and its file.
           delete_ids = resource_params[:delete_image_ids]
-          if delete_ids.present?
-            delete_ids.each do |id|
-              attachment = product.images.attachments.find_by(id: id)
-              attachment&.purge
-            end
-          end
+          product.images.attachments.where(id: delete_ids).find_each(&:destroy) if delete_ids.present?
 
           if resource_params[:image_order_ids].present?
             ordered_ids = resource_params[:image_order_ids].map(&:to_i)
@@ -153,7 +150,11 @@ module Api
           # All in one call: separate calls leave the earlier files unreadable to validation.
           product.images.attach(resource_params[:images].map { |img| ImageUpload.normalize(img) }) if resource_params[:images].present?
 
-          if product.errors.empty? && product.update(resource_params.except(:images, :delete_image_ids, :image_order_ids))
+          attributes = resource_params.except(:images, :delete_image_ids, :image_order_ids)
+          if attributes[:variants_attributes].present?
+            attributes[:variants_attributes] = StockEdit.reconcile!(product.variants, attributes[:variants_attributes])
+          end
+          if product.errors.empty? && product.update(attributes)
             success = true
           else
             raise ActiveRecord::Rollback
@@ -173,6 +174,8 @@ module Api
             :unprocessable_entity
           )
         end
+      rescue StockEdit::Conflict => e
+        render_error("common.operation_failed", e.message, :conflict)
       end
 
       # ✅ SAFE DESTROY (FIXED)
@@ -237,6 +240,8 @@ module Api
             :price,
             :mrp,
             :stock,
+            # The stock the form loaded, so a save never undoes sales made since (StockEdit).
+            :stock_was,
             :is_active,
             :_destroy,
           ]],

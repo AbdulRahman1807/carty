@@ -329,14 +329,7 @@ class Order < ApplicationRecord
     with_lock do
       return false if inventory_released?
 
-      order_items.includes(:product_variant).find_each do |item|
-        variant = item.product_variant
-        next unless variant
-
-        variant.with_lock do
-          variant.update!(stock: variant.stock + item.quantity)
-        end
-      end
+      ProductVariant.restock!(order_items.group(:product_variant_id).sum(:quantity))
 
       coupon_redemption&.release!
 
