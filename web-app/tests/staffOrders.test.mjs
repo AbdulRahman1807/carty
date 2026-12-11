@@ -53,9 +53,8 @@ describe('STAFF-ORDERS-02 — the form', () => {
     assert.match(form, /expected_total: String\(quote\.total\)/);
   });
 
-  it('cannot create an order without a customer, an address, items and a price', () => {
-    assert.match(form, /const canCreate = Boolean\(customer && deliveryAddress && lines\.length > 0 && quote && !quoting && !isLoading\);/);
-  });
+  // The create button stays disabled until there is a customer, an address, items and a price:
+  // e2e/staff-orders.spec.ts.
 
   it('creating an order goes to the admin endpoint, not checkout', () => {
     const hook = read('src/hooks/useOrder.ts');

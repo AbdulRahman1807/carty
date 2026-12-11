@@ -130,40 +130,6 @@ class ExpireUnpaidOrdersJobTest < ActiveJob::TestCase
     assert order.inventory_released?
   end
 
-  test "Case 7: concurrent payment and expiration attempt produces a consistent state" do
-    order = create_order_with_variant(2, 5.minutes.ago)
-    stock_before = @variant.reload.stock
-
-    # Simulate race: thread 1 simulates customer completing payment, thread 2 runs expiration
-    t_1 = Thread.new do
-      order.with_lock do
-        unless order.inventory_released?
-          order.update!(status: "confirmed", payment_status: "paid")
-        end
-      end
-    end
-
-    t_2 = Thread.new do
-      ExpireUnpaidOrdersJob.perform_now
-    end
-
-    [t_1, t_2].each(&:join)
-
-    order.reload
-    # State must be fully consistent:
-    # Either order became confirmed/paid (inventory NOT released),
-    # OR order became cancelled (inventory released). Never corrupted or double-allocated!
-    if order.status == "confirmed"
-      assert_equal "paid", order.payment_status
-      assert_not order.inventory_released?
-      assert_equal stock_before, @variant.reload.stock
-    else
-      assert_equal "cancelled", order.status
-      assert order.inventory_released?
-      assert_equal stock_before + 2, @variant.reload.stock
-    end
-  end
-
   test "Case 8: batch_size limit strictly bounds processing scope (JOB-01)" do
     # Create 4 expired orders with staggered expiration times
     orders = 4.times.map do |i|

@@ -2,13 +2,14 @@ import { expect, type APIRequestContext, type Browser, type Page } from '@playwr
 import { OWNER } from './constants';
 import { buyNow, fillShipping, open, openSignedIn, reviewOrder, shipping, signIn } from './checkout';
 import { stubRazorpayCheckout } from './razorpayStub';
+import type { Account } from './customers';
 
-// Signs in as the seeded customer, buys the seeded tee and returns the order number from the
+// Signs in as the customer, buys the seeded tee and returns the order number from the
 // confirmation page. The customer pays on delivery, or online through the stand-in Razorpay
 // (the order is then confirmed and paid, ready for a refund).
-export async function placeOrder(page: Page, { pay = 'on delivery' }: { pay?: 'on delivery' | 'online' } = {}): Promise<string> {
+export async function placeOrder(page: Page, customer: Account, { pay = 'on delivery' }: { pay?: 'on delivery' | 'online' } = {}): Promise<string> {
   if (pay === 'online') await stubRazorpayCheckout(page, 'pay');
-  await signIn(page);
+  await signIn(page, customer);
   const addresses = page.waitForResponse(
     (response) => response.url().includes('/api/v1/addresses') && response.request().method() === 'GET'
   );
@@ -19,7 +20,7 @@ export async function placeOrder(page: Page, { pay = 'on delivery' }: { pay?: 'o
   if (saved.length > 0) {
     await expect(page.getByText('Saved delivery addresses')).toBeVisible();
   } else {
-    await fillShipping(page, shipping({ fullName: 'E2E Customer', email: 'e2e.customer@example.com' }));
+    await fillShipping(page, shipping({ fullName: customer.name, email: customer.email }));
   }
   await reviewOrder(page);
   if (pay === 'on delivery') await page.getByRole('radio', { name: /Cash on delivery/ }).check();

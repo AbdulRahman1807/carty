@@ -67,10 +67,21 @@ jobs:
           # The disaster-recovery drill is timed. Shared runners vary a lot in disk speed, so the
           # budget here is looser than the 30 s a developer machine must meet.
           BACKUP_DRILL_RTO_SECONDS: 90
+          # Line and branch coverage; the run fails below the minimums in test/test_helper.rb.
+          COVERAGE: 1
         run: |
           cd backend-api
           bin/rails db:test:prepare
           bin/rails test
+
+      - name: Upload backend coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-coverage
+          path: backend-api/coverage/
+          include-hidden-files: true
+          retention-days: 7
 
   frontend:
     name: Frontend Tests & Production Build
@@ -98,10 +109,19 @@ jobs:
           cd web-app
           npm run lint
 
+      # With coverage of the code the tests load; fails below the floors in package.json.
       - name: Run Frontend Tests
         run: |
           cd web-app
-          npm test
+          npm run test:coverage
+
+      - name: Upload frontend coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-coverage
+          path: web-app/coverage/lcov.info
+          retention-days: 7
 
       - name: Typecheck Frontend
         run: |

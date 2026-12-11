@@ -16,10 +16,8 @@ describe('LIFECYCLE-01 — order status buttons', () => {
     assert.doesNotMatch(details, /value: "pending"|LOCKED_STATUSES/);
   });
 
-  it('shipping sends the carrier and tracking number, and needs both', () => {
-    assert.match(details, /status: "shipped",\s+carrier_name: shipping\.carrier_name\.trim\(\),\s+tracking_number: shipping\.tracking_number\.trim\(\)/);
-    assert.match(details, /disabled=\{!shipping\.carrier_name\.trim\(\) \|\| !shipping\.tracking_number\.trim\(\)\}/);
-  });
+  // Shipping needs the courier and the tracking number, and the customer sees both:
+  // e2e/fulfilment.spec.ts.
 
   it('cancelling asks first and says what happens to stock and money', () => {
     assert.match(details, /<ConfirmDialog\s+isOpen=\{cancelling\}/);

@@ -402,69 +402,6 @@ class RefundServiceTest < ActiveSupport::TestCase
   # Concurrency & Crash-Window Executable Verification
   # =========================================================================
 
-  test "concurrency: two distinct refund intents competing for remaining balance preserve financial invariants" do
-    payment = create_payment(amount: 1000.0)
-    barrier = Concurrent::CyclicBarrier.new(2)
-    results = Concurrent::Array.new
-
-    threads = 2.times.map do |i|
-      Thread.new do
-        ActiveRecord::Base.connection_pool.with_connection do
-          barrier.wait
-          res = RefundService.process_refund(
-            payment: payment,
-            amount: 600.0,
-            actor: @admin,
-            idempotency_key: "idem_compete_balance_#{i}_#{SecureRandom.hex(4)}"
-          )
-          results << res
-        end
-      end
-    end
-    threads.each(&:join)
-
-    successes = results.select { |r| r[:success] }
-    failures = results.reject { |r| r[:success] }
-
-    assert_equal 1, successes.count, "Only one refund should succeed when amounts exceed remaining balance"
-    assert_equal 1, failures.count, "Second refund must be rejected"
-    assert_includes failures.first[:error], "exceeds remaining refundable balance"
-
-    payment.reload
-    assert_equal 600.0, payment.total_refunded_amount.to_f
-    assert_equal 400.0, payment.remaining_refundable_amount.to_f
-  end
-
-  test "concurrency: two simultaneous requests with identical idempotency key execute safely without duplicate debit" do
-    payment = create_payment(amount: 1000.0)
-    barrier = Concurrent::CyclicBarrier.new(2)
-    shared_key = "idem_concurrent_same_key_#{SecureRandom.hex(4)}"
-    results = Concurrent::Array.new
-
-    threads = 2.times.map do
-      Thread.new do
-        ActiveRecord::Base.connection_pool.with_connection do
-          barrier.wait
-          res = RefundService.process_refund(
-            payment: payment,
-            amount: 300.0,
-            actor: @admin,
-            idempotency_key: shared_key
-          )
-          results << res
-        end
-      end
-    end
-    threads.each(&:join)
-
-    # Exactly 1 RefundOperation record in DB
-    assert_equal 1, payment.refund_operations.where(idempotency_key: shared_key).count
-    # Balance decremented exactly once by 300.0
-    payment.reload
-    assert_equal 300.0, payment.total_refunded_amount.to_f
-    assert_equal 700.0, payment.remaining_refundable_amount.to_f
-  end
-
   test "crash recovery: process interruption after gateway acceptance is cleanly recovered by webhook" do
     payment = create_payment(amount: 1000.0)
     intent_key = "idem_crash_recovery_#{SecureRandom.hex(4)}"

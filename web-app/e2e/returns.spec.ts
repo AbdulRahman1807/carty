@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openSignedIn } from './checkout';
 import { deliverOrder, openOrderAsOwner, orderCard, placeOrder, requestReturn } from './orders';
+import { newCustomer } from './customers';
 
 // A delivered order, a customer asking to send it back, and the store answering. The customer and
 // the owner use separate browsers.
@@ -12,7 +13,7 @@ async function returnsSection(admin: Page) {
 }
 
 test('a customer returns a delivered order and the store approves it and refunds it', async ({ page, request, browser, baseURL }) => {
-  const orderNumber = await placeOrder(page);
+  const orderNumber = await placeOrder(page, await newCustomer(request));
   await deliverOrder(request, orderNumber);
   await requestReturn(page, orderNumber);
 
@@ -40,7 +41,7 @@ test('a customer returns a delivered order and the store approves it and refunds
 });
 
 test('the store declines a return and the customer is told', async ({ page, request, browser, baseURL }) => {
-  const orderNumber = await placeOrder(page);
+  const orderNumber = await placeOrder(page, await newCustomer(request));
   await deliverOrder(request, orderNumber);
   await requestReturn(page, orderNumber);
 

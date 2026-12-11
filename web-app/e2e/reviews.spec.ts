@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { open, openSignedIn, signIn } from './checkout';
 import { OWNER, PRODUCT_PATH } from './constants';
+import { newCustomer } from './customers';
 
 // Two other shoppers' published reviews of the tee are seeded: 5 stars "Great fit" and 2 stars
 // "Shrank". A customer reads them, reports one, and the store, in another browser, replies.
-test('shoppers sort and filter reviews and report one, and the store replies in public', async ({ page, browser, baseURL }) => {
-  await signIn(page);
+test('shoppers sort and filter reviews and report one, and the store replies in public', async ({ page, request, browser, baseURL }) => {
+  await signIn(page, await newCustomer(request));
   await openSignedIn(page, PRODUCT_PATH);
   const published = page.getByRole('list', { name: 'Published reviews' });
   const titles = published.getByRole('listitem').locator('span.font-semibold');

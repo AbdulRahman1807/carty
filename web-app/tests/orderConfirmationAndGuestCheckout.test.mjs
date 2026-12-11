@@ -2,6 +2,11 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+// tsx compiles JSX to React.createElement, so components rendered here need React in scope.
+globalThis.React = React;
 
 const { checkoutSource, read } = await import('./support/checkoutSources.mjs');
 const { orderConfirmationSource } = await import('./support/orderConfirmationSources.mjs');
@@ -36,56 +41,16 @@ describe('UX-01 — Order Confirmation & Guest Checkout Receipt Architecture', (
     assert.deepEqual(route.ancestors, [STOREFRONT_LAYOUT, CLIENT_ONLY_LAYOUT]);
   });
 
-  it('checkout transitions to getOrderConfirmationRoute across successful, review, failed, and dismissed states', () => {
-    // Guest checkout must NOT blindly navigate guests to HOME
-    assert.doesNotMatch(
-      checkoutSource(),
-      /navigate\(isAuthenticated\s*\?\s*ROUTES\.ORDERS\s*:\s*ROUTES\.HOME\)/,
-      'Checkout must not redirect guest orders to HOME without confirmation'
-    );
+  // Where each ending of checkout lands (verified, under review, dismissed, verify failed) is
+  // checked in the browser: e2e/checkout-flow.spec.ts and e2e/checkout-online-payment.spec.ts.
 
-    // Every ending of an order goes to the dedicated confirmation route, with what happened
-    const placing = read('src/hooks/usePlaceOrder.ts');
-    assert.match(placing, /getOrderConfirmationRoute\(targetOrderNumber\)/);
-    assert.match(placing, /goToConfirmation\(end\.confirmation\)/, 'a verified payment, a payment under review');
-    assert.match(placing, /goToConfirmation\(\{ paymentDismissed: true \}\)/);
-    assert.match(placing, /goToConfirmation\(\{ paymentVerifyError: true \}\)/);
-    // ...and what a verified or reviewed payment tells it is decided in one place (tests/checkoutRules.test.mjs)
-    assert.match(read('src/lib/checkout.ts'), /confirmation: \{ paymentSuccess: true \}/);
-    assert.match(read('src/lib/checkout.ts'), /confirmation: \{ paymentReview: true \}/);
-  });
-
-  it('checkout and OrderConfirmation.tsx enforce security invariants for guest tokens', () => {
-    const checkoutContent = checkoutSource();
-    const confirmationContent = orderConfirmationSource();
-
-    // Never store guest order bearer tokens in persistent browser storage (localStorage)
-    assert.doesNotMatch(
-      checkoutContent,
-      /localStorage\.setItem\([^)]*guest_order_token/i,
-      'Must NOT persist guest order tokens in persistent localStorage'
-    );
-    assert.doesNotMatch(
-      confirmationContent,
-      /localStorage\.setItem\([^)]*guest_order_token/i,
-      'Must NOT persist guest order tokens in persistent localStorage'
-    );
-
-    // Uses ephemeral tab-scoped sessionStorage or router location state
-    assert.match(read('src/hooks/usePlaceOrder.ts'), /sessionStorage\.setItem\(`guest_order_token_\$\{targetOrderNumber\}`,\s*guestToken\)/);
-    assert.match(confirmationContent, /sessionStorage\.getItem\(`guest_order_token_\$\{orderNumber\}`\)/);
-
-    // Never appends raw guest tokens to URL query strings
-    assert.doesNotMatch(
-      checkoutContent,
-      /\?guest_token=/i,
-      'Guest token must not be placed in URL query strings'
-    );
-    assert.doesNotMatch(
-      confirmationContent,
-      /\?guest_token=/i,
-      'Guest token must not be placed in URL query strings'
-    );
+  it('guest order tokens never reach persistent storage or a URL', () => {
+    // Bans, not behaviour: the guest checkout files don't touch localStorage at all (a key built in a
+    // variable can't slip past), and never put a token in a query string.
+    for (const [file, source] of [['checkout', checkoutSource()], ['order confirmation', orderConfirmationSource()]]) {
+      assert.doesNotMatch(source, /localStorage/, `${file} must not use localStorage`);
+      assert.doesNotMatch(source, /[?&]guest_token=/i, `${file} must not put the guest token in a URL`);
+    }
   });
 
   it('orderService.getOrder sends X-Guest-Order-Token in request headers', () => {
@@ -97,40 +62,39 @@ describe('UX-01 — Order Confirmation & Guest Checkout Receipt Architecture', (
       'orderService.getOrder must transmit guestToken in X-Guest-Order-Token header'
     );
   });
+});
 
-  it('OrderConfirmation.tsx includes complete itemization, financial breakdown, tracking, and recovery actions', () => {
-    const confirmationContent = orderConfirmationSource();
+describe('The receipt\'s payment breakdown, rendered', () => {
+  const state = { isPaid: true, isCancelled: false, isCashOnDelivery: false, awaitingCashOnDelivery: false, isUnpaid: false,
+                  isConfirmingPayment: false, isRequiresReview: false, holdUntil: null };
+  const order = { subtotal: '1000.00', discount: '100.00', coupon_code: 'SAVE100', tax: '162.00', shipping_fee: '60.00', total: '1122.00',
+                  pricing_details: { tax_inclusive: false } };
 
-    // Header and status badges
-    assert.match(confirmationContent, /getStatusBadge/);
-    assert.match(confirmationContent, /getPaymentStatusBadge/);
-    assert.match(confirmationContent, /copyOrderNumber/);
+  const render = async (overrides = {}, stateOverrides = {}) => {
+    const { default: PaymentBreakdown } = await import('../src/components/orderConfirmation/PaymentBreakdown.tsx');
+    const html = renderToStaticMarkup(React.createElement(PaymentBreakdown, { order: { ...order, ...overrides }, state: { ...state, ...stateOverrides } }));
+    // Each row's label and amount, in order.
+    return [...html.matchAll(/<span[^>]*>([^<]+)<\/span>(?:<span[^>]*>)?(?:<span[^>]*>)?([^<]+)</g)].map(([, label, amount]) => [label.trim(), amount.trim()]);
+  };
 
-    // Itemized products and financial summary
-    assert.match(confirmationContent, /order\.order_items/);
-    assert.match(confirmationContent, /item\.product_name/);
-    assert.match(confirmationContent, /order\.subtotal/);
-    assert.match(confirmationContent, /order\.discount/);
-    assert.match(confirmationContent, /order\.tax/);
-    assert.match(confirmationContent, /order\.shipping_fee/);
-    assert.match(confirmationContent, /order\.total/);
+  it('shows each amount against its own label', async () => {
+    assert.deepEqual(await render(), [
+      ['Subtotal', '₹1,000.00'],
+      ['Discount (SAVE100)', '-₹100.00'],
+      ['GST', '₹162.00'],
+      ['Shipping &amp; Delivery', '₹60.00'],
+      ['Total Paid / Payable', '₹1,122.00'],
+    ]);
+  });
 
-    // Shipping address privacy and display
-    assert.match(confirmationContent, /order\.shipping_address/);
-    assert.match(confirmationContent, /order\.shipping_address\.full_name/);
-    assert.match(confirmationContent, /order\.shipping_address\.address/);
+  it('leaves out a zero discount and GST already in the prices, and says when delivery is free', async () => {
+    const rows = await render({ discount: '0.00', coupon_code: null, shipping_fee: '0.00', pricing_details: { tax_inclusive: true } });
+    assert.deepEqual(rows.map(([label]) => label), ['Subtotal', 'Shipping &amp; Delivery', 'Total Paid / Payable']);
+    assert.equal(rows[1][1], 'Free Shipping');
+  });
 
-    // Payment retry and refresh actions: paying again goes through the one payment flow
-    // (hooks/useResumePayment, then useRazorpayPayment), as from the account.
-    assert.match(confirmationContent, /useResumePayment\(refreshOrder/);
-    assert.match(read('src/hooks/useRazorpayPayment.ts'), /PaymentAPI\.createOrder\(orderId, guestToken\)/);
-    assert.match(confirmationContent, /Check for Updates/);
-
-    // Clear next actions
-    assert.match(confirmationContent, /Continue Shopping/);
-    // The GST tax invoice is the server's PDF, not a print of this page.
-    assert.match(confirmationContent, /Download tax invoice/);
-    assert.match(confirmationContent, /orderService\.downloadInvoice/);
-    assert.doesNotMatch(confirmationContent, /window\.print/);
+  it('a cash-on-delivery order says what to pay the courier', async () => {
+    const rows = await render({}, { isCashOnDelivery: true, awaitingCashOnDelivery: true });
+    assert.deepEqual(rows.at(-1), ['To pay on delivery', '₹1,122.00']);
   });
 });

@@ -66,9 +66,8 @@ describe('RETURNS-02 — where returns appear', () => {
     assert.match(details, /<OrderReturnsPanel returns=\{order\?\.order_returns \?\? \[\]\}/);
     // The buttons offer only the server's next statuses (Order#team_next_statuses), which never include returns.
     assert.match(details, /order\?\.next_statuses/);
-    const panel = read('src/components/orders/OrderReturnsPanel.tsx');
-    assert.match(panel, /!isOwner && toPaise\(refund\) > toPaise\(ret\.refund_amount\)/, 'staff cannot refund more than the items\' value');
-    assert.match(panel, /step\.kind === 'reject' && note\.trim\(\) === ''/, 'declining needs a reason for the customer');
+    // How much staff may refund is refundNotAllowed (tests/adminOrderRules.test.mjs); declining
+    // needs a reason for the customer (e2e/returns.spec.ts).
   });
 
   it('the refund policy describes the real process: the account button, a return address, no courier pickup', () => {

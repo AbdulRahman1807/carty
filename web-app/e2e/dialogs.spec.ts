@@ -3,6 +3,7 @@ import { open, openSignedIn, signIn } from './checkout';
 import { FUTURE, mockOrders, order } from './accountMocks';
 import { PRODUCT_PATH } from './constants';
 import { openOrderAsOwner, orderCard, placeOrder } from './orders';
+import { newCustomer } from './customers';
 
 // Confirmations of things that can't be undone (cancelling an order, recording cash collected)
 // are dialogs a screen reader announces and a keyboard can't leave: focus starts on the safe
@@ -76,8 +77,8 @@ test('while the cancellation runs, the dialog stays open', async ({ page }) => {
   await expect(page.getByText('Order cancelled successfully')).toBeVisible();
 });
 
-test('Escape in a confirmation opened from a window closes only the confirmation', async ({ page, browser, baseURL }) => {
-  const orderNumber = await placeOrder(page);
+test('Escape in a confirmation opened from a window closes only the confirmation', async ({ page, request, browser, baseURL }) => {
+  const orderNumber = await placeOrder(page, await newCustomer(request));
   const { admin, context } = await openOrderAsOwner(browser, baseURL, orderNumber);
 
   const details = admin.getByRole('dialog', { name: `Order Details: ${orderNumber}` });

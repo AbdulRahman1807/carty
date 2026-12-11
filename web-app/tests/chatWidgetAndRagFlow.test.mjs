@@ -200,70 +200,6 @@ describe('Storefront AI Chat UI & RAG Integration', () => {
         );
       }
     });
-
-    it('ChatProductCard calculates prices and stock exclusively from authoritative variant records', async () => {
-      // Mock catalog recommendation with authoritative variants
-      const sampleRecommendation = {
-        id: 42,
-        name: 'Alpine Thermal Parka',
-        description: 'Cold-weather thermal down jacket.',
-        category: { id: 1, name: 'Outerwear' },
-        variants: [
-          { id: 101, name: 'Small', sku: 'PRK-S', price: '199.99', stock: 5, is_active: true },
-          { id: 102, name: 'Medium', sku: 'PRK-M', price: '219.99', stock: 0, is_active: true },
-          { id: 103, name: 'Large', sku: 'PRK-L', price: '249.99', stock: 3, is_active: true }
-        ],
-        images: [{ id: 1, url: 'https://example.com/parka.jpg' }]
-      };
-
-      // Verify active variants and inventory
-      const activeVariants = sampleRecommendation.variants.filter((v) => v.is_active !== false);
-      const totalStock = activeVariants.reduce((sum, v) => sum + v.stock, 0);
-      assert.equal(totalStock, 8);
-
-      // Verify price range
-      const prices = activeVariants.map((v) => parseFloat(v.price));
-      const minPrice = Math.min(...prices);
-      const maxPrice = Math.max(...prices);
-      assert.equal(minPrice, 199.99);
-      assert.equal(maxPrice, 249.99);
-
-      // Multiple active variants must require shopper options selection
-      assert.equal(activeVariants.length > 1, true);
-    });
-
-    it('single-variant in-stock products identify direct add suitability while multi-variant require options', () => {
-      const singleVariantProduct = {
-        id: 10,
-        name: 'Classic Beanie',
-        variants: [{ id: 50, name: 'One Size', sku: 'BN-1', price: 29.99, stock: 12, is_active: true }]
-      };
-
-      const multiVariantProduct = {
-        id: 20,
-        name: 'Running Shoes',
-        variants: [
-          { id: 60, name: 'Size 9', sku: 'SH-9', price: 99.00, stock: 4, is_active: true },
-          { id: 61, name: 'Size 10', sku: 'SH-10', price: 99.00, stock: 2, is_active: true }
-        ]
-      };
-
-      const outOfStockProduct = {
-        id: 30,
-        name: 'Sold Out Fleece',
-        variants: [{ id: 70, name: 'Regular', sku: 'FL-1', price: 49.00, stock: 0, is_active: true }]
-      };
-
-      // Single variant
-      assert.equal(singleVariantProduct.variants.length, 1);
-      assert.equal(singleVariantProduct.variants[0].stock > 0, true);
-
-      // Multi variant
-      assert.equal(multiVariantProduct.variants.length > 1, true);
-
-      // Out of stock
-      assert.equal(outOfStockProduct.variants[0].stock <= 0, true);
-    });
   });
 
   describe('UI Architecture & Layout Integration', () => {
@@ -290,17 +226,6 @@ describe('Storefront AI Chat UI & RAG Integration', () => {
       }
     });
 
-    it('ChatPanel template includes proper accessibility roles, live regions, and IDs', () => {
-      const panelPath = path.resolve('src/components/chat/ChatPanel.tsx');
-      const content = fs.readFileSync(panelPath, 'utf-8');
-
-      assert.match(content, /role="region"/);
-      assert.match(content, /aria-labelledby="carty-chat-header-title"/);
-      assert.match(content, /aria-live="polite"/);
-      assert.match(content, /id="carty-chat-close-btn"/);
-      assert.match(content, /id="carty-chat-panel"/);
-    });
-
     it('ChatLauncher template includes aria-expanded, aria-controls, and button ID', () => {
       const launcherPath = path.resolve('src/components/chat/ChatLauncher.tsx');
       const content = fs.readFileSync(launcherPath, 'utf-8');
@@ -309,5 +234,71 @@ describe('Storefront AI Chat UI & RAG Integration', () => {
       assert.match(content, /aria-expanded=\{isOpen\}/);
       assert.match(content, /aria-controls="carty-chat-panel"/);
     });
+  });
+});
+
+// F50: the card and the panel, rendered, rather than their source text or a copy of their arithmetic.
+describe('The assistant\'s product card and panel, rendered', () => {
+  const variant = (id, price, stock, is_active = true) => ({ id, name: `Size ${id}`, sku: `SKU-${id}`, price, stock, is_active });
+  const product = (variants) => ({ id: 42, slug: 'alpine-parka', name: 'Alpine Parka', description: '<p>Warm</p>', category: { id: 1, name: 'Outerwear' }, variants, images: [] });
+  const cart = { addToCart: async () => {} };
+
+  let render;
+  beforeEach(async () => {
+    const [{ default: React }, { renderToStaticMarkup }, { MemoryRouter }, { CartContext }, { ChatProductCard }] = await Promise.all([
+      import('react'), import('react-dom/server'), import('react-router'), import('../src/contexts/useCart.ts'), import('../src/components/chat/ChatProductCard.tsx'),
+    ]);
+    globalThis.React = React;
+    render = (p) => renderToStaticMarkup(
+      React.createElement(MemoryRouter, null,
+        React.createElement(CartContext.Provider, { value: cart }, React.createElement(ChatProductCard, { product: p })))
+    );
+  });
+
+  it('prices a range from the lowest active size, ignoring a switched-off cheaper one', () => {
+    const html = render(product([variant(1, '99.00', 5, false), variant(2, '219.99', 0), variant(3, '199.99', 3)]));
+    assert.match(html, /From ₹199\.99/);
+    assert.doesNotMatch(html, /₹99/);
+    assert.match(html, /aria-label="View options for Alpine Parka"/, 'more than one size: the shopper picks one first');
+  });
+
+  it('a single size in stock is added straight to the cart', () => {
+    const html = render(product([variant(1, '29.99', 12)]));
+    assert.match(html, /aria-label="Add Alpine Parka to cart"/);
+    assert.match(html, />₹29\.99</);
+    assert.doesNotMatch(html, /From /);
+  });
+
+  it('nothing in stock, or no active size, is shown as unavailable', () => {
+    for (const variants of [[variant(1, '49.00', 0)], [variant(1, '49.00', 4, false)]]) {
+      const html = render(product(variants));
+      assert.match(html, /Out of Stock/);
+      assert.match(html, /<button disabled=""[^>]*>Unavailable<\/button>/);
+      assert.doesNotMatch(html, /Add Alpine Parka to cart/);
+    }
+  });
+
+  it('the panel is a labelled region with a live message list, and lists the products a reply grounded', async () => {
+    const [{ default: React }, { renderToStaticMarkup }, { MemoryRouter }, { CartContext }, { ChatContext }, { StorefrontContext }, { ChatPanel }] = await Promise.all([
+      import('react'), import('react-dom/server'), import('react-router'), import('../src/contexts/useCart.ts'), import('../src/contexts/useChat.ts'),
+      import('../src/contexts/useStorefront.ts'), import('../src/components/chat/ChatPanel.tsx'),
+    ]);
+    const chat = { messages: [
+      { id: 'u1', role: 'user', content: 'Warm jacket?', timestamp: 0 },
+      { id: 'a1', role: 'assistant', content: 'Try this one.', timestamp: 0, products: [product([variant(1, '199.99', 3)])], hasMatches: true },
+    ], isLoading: false, rateLimitCountdown: 0, liveAnnouncement: 'Assistant replied', sendMessage: async () => true, retryLastMessage: async () => true, clearChat: () => {} };
+    const html = renderToStaticMarkup(
+      React.createElement(MemoryRouter, null,
+        React.createElement(StorefrontContext.Provider, { value: { config: { store_name: 'Test Store' } } },
+          React.createElement(ChatContext.Provider, { value: chat },
+            React.createElement(CartContext.Provider, { value: cart }, React.createElement(ChatPanel, { onClose: () => {} })))))
+    );
+    assert.match(html, /id="carty-chat-panel"[^>]*role="region"|role="region"[^>]*id="carty-chat-panel"/);
+    assert.match(html, /aria-labelledby="carty-chat-header-title"/);
+    assert.match(html, /id="carty-chat-header-title"/);
+    assert.match(html, /aria-live="polite"/);
+    assert.match(html, /id="carty-chat-close-btn"/);
+    assert.match(html, /Verified Catalog Items \(1\)/);
+    assert.match(html, /Add Alpine Parka to cart/);
   });
 });

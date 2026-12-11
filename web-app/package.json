@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "typecheck": "react-router typegen && tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.e2e.json",
     "test": "npx tsx --test tests/*.test.mjs",
+    "test:coverage": "mkdir -p coverage && npx tsx --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-lines=57 --test-coverage-branches=85 --test-coverage-functions=69 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info tests/*.test.mjs",
     "check:bundle": "node scripts/check-bundle.mjs",
     "start": "react-router-serve ./build/server/index.js",
     "test:e2e": "playwright test"

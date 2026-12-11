@@ -5,6 +5,7 @@ import {
   ABROAD, HOME, MOCK_ORDER, OFFICE, QUOTE, changeQuote, confirmationState, failRequest, mockGatewayOrder, mockOnlinePayment,
   mockPlacedOrder, mockQuote, mockSavedAddresses, recordNavigations, recordRequests,
 } from './checkoutMocks';
+import { newCustomer, type Account } from './customers';
 
 // How the checkout page behaves, step by step: what it checks in the form, what it asks the API,
 // what it does with each answer, and what it hands to the confirmation page. The API answers that a
@@ -346,20 +347,12 @@ test.describe('placing the order', () => {
 
 // A signed-in customer: saved addresses, coupons, and a cart held by the API.
 test.describe('a signed-in customer', () => {
-  test.beforeEach(async ({ page }) => {
-    await signIn(page);
+  // Each test's own customer: Buy Now puts the tee in their real cart.
+  let customer: Account;
+  test.beforeEach(async ({ page, request }) => {
+    customer = await newCustomer(request);
+    await signIn(page, customer);
     await mockSavedAddresses(page, [HOME, OFFICE, ABROAD]);
-  });
-
-  test.afterEach(async ({ page }) => {
-    // Buy Now added the tee to the customer's real cart; leave it empty for the specs that follow.
-    // The API accepts a cookie-authenticated change only from the store's own page.
-    const own = { Origin: new URL(page.url()).origin, 'X-Requested-With': 'XMLHttpRequest' };
-    const cart = await page.request.get('/api/v1/cart');
-    expect(cart.ok()).toBe(true);
-    for (const item of (await cart.json()).data.items) {
-      expect((await page.request.delete(`/api/v1/cart/remove?item_id=${item.id}`, { headers: own })).ok()).toBe(true);
-    }
   });
 
   test('the default saved address is chosen, and the form stays hidden', async ({ page }) => {
@@ -380,7 +373,7 @@ test.describe('a signed-in customer', () => {
       address_id: 11,
       items: [{ product_id: expect.any(Number), product_variant_id: expect.any(Number), quantity: 1 }],
       shipping_address: {
-        full_name: 'Asha Home', email: 'e2e.customer@example.com', phone: '9876543210', address: '12 MG Road, Flat 4',
+        full_name: 'Asha Home', email: customer.email, phone: '9876543210', address: '12 MG Road, Flat 4',
         city: 'Mumbai', state: 'Maharashtra', zip_code: '400001', country: 'IN',
       },
     }]);
@@ -398,8 +391,8 @@ test.describe('a signed-in customer', () => {
 
     await page.getByRole('button', { name: 'Edit' }).click();
     await page.getByRole('button', { name: 'Enter a new address' }).click();
-    await expect(page.getByLabel('Full Name')).toHaveValue('E2E Customer');
-    await expect(page.getByLabel('Email')).toHaveValue('e2e.customer@example.com');
+    await expect(page.getByLabel('Full Name')).toHaveValue(customer.name);
+    await expect(page.getByLabel('Email')).toHaveValue(customer.email);
     await expect(page.getByRole('textbox', { name: 'Address' })).toHaveValue('');
     await expect(page.getByLabel('PIN Code')).toHaveValue('');
 

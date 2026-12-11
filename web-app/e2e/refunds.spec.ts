@@ -1,14 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openSignedIn } from './checkout';
 import { deliverOrder, openOrderAsOwner, placeOrder, requestReturn } from './orders';
+import { newCustomer } from './customers';
 
 // An order paid online is refunded through Razorpay (the stand-in in fake-razorpay.mjs). The
 // refund after a cancellation is made by a background job, so the admin list is read again
 // until the payment shows as refunded.
 const orderRow = (admin: Page, orderNumber: string) => admin.getByRole('row').filter({ hasText: orderNumber });
 
-test('cancelling an order paid online refunds the customer in full', async ({ page, browser, baseURL }) => {
-  const orderNumber = await placeOrder(page, { pay: 'online' });
+test('cancelling an order paid online refunds the customer in full', async ({ page, request, browser, baseURL }) => {
+  const orderNumber = await placeOrder(page, await newCustomer(request), { pay: 'online' });
   const { admin, context } = await openOrderAsOwner(browser, baseURL, orderNumber);
   await expect(admin.getByText(/Payment: Paid/i)).toBeVisible();
 
@@ -31,7 +32,7 @@ test('cancelling an order paid online refunds the customer in full', async ({ pa
 });
 
 test('a returned item on an order paid online is refunded through Razorpay', async ({ page, request, browser, baseURL }) => {
-  const orderNumber = await placeOrder(page, { pay: 'online' });
+  const orderNumber = await placeOrder(page, await newCustomer(request), { pay: 'online' });
   await deliverOrder(request, orderNumber);
   await requestReturn(page, orderNumber);
 

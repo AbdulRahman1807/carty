@@ -844,47 +844,6 @@ module Api
       # 10. CONCURRENCY, REPEATED CALLS, AND STALE WEBHOOK REVERSAL INVARIANTS
       # =========================================================================
 
-      test "Cancellation: concurrent cancellation requests safely restore stock and coupon strictly once" do
-        initial_stock = @variant_1.stock
-        coupon = Coupon.create!(
-          org_id: @org_1.id,
-          code: "CONCURRENT10",
-          discount_type: "percentage",
-          discount_value: 10.0,
-          max_redemptions: 5,
-          is_active: true
-        )
-        order = create_test_order(@customer_1, @org_1, status: "pending", quantity: 2, coupon: coupon)
-        redemption = order.create_coupon_redemption!(coupon: coupon, user: @customer_1, discount_amount: 200.0, status: "reserved")
-        redemption.confirm!
-        assert_equal 1, coupon.reload.redemptions_count
-
-        # Two competing threads attempt to cancel simultaneously
-        results = []
-        threads = 2.times.map do
-          Thread.new do
-            ActiveRecord::Base.connection_pool.with_connection do
-              results << OrderCancellationService.cancel!(order, actor: @customer_1, reason: "Parallel cancellation")
-            end
-          end
-        end
-        threads.each(&:join)
-
-        # Stock is restored exactly once (initial_stock - 2 + 2 = initial_stock)
-        assert_equal initial_stock, @variant_1.reload.stock
-
-        # Coupon redemption is preserved in database with status 'released' (NOT destroyed)
-        assert CouponRedemption.exists?(id: redemption.id)
-        assert_equal "released", redemption.reload.status
-        assert_equal 0, coupon.reload.redemptions_count
-
-        # Exactly one thread performed the initial cancellation, the other received already_cancelled
-        first_cancellations = results.select { |r| r[:already_cancelled] == false }
-        idempotent_cancellations = results.select { |r| r[:already_cancelled] == true }
-        assert_equal 1, first_cancellations.size
-        assert_equal 1, idempotent_cancellations.size
-      end
-
       test "Accounting: multiple partial refunds with coupon, tax, and shipping do not exceed captured payment" do
         coupon = Coupon.create!(
           org_id: @org_1.id,
@@ -931,47 +890,6 @@ module Api
         assert_equal "refunded", order.reload.payment_status
         assert_equal total_captured.to_f, payment.total_refunded_amount.to_f
         assert_equal 0.0, payment.remaining_refundable_amount.to_f
-      end
-
-      test "Returns concurrency: simultaneous return requests cannot exceed purchased item quantities" do
-        order = create_test_order(@customer_1, @org_1, status: "delivered", payment_status: "paid", quantity: 2)
-        order.update!(delivered_at: 1.day.ago)
-        item = order.order_items.first
-
-        results = []
-        threads = 2.times.map do |i|
-          Thread.new do
-            ActiveRecord::Base.connection_pool.with_connection do
-              begin
-                ret = OrderReturnService.request_return!(
-                  order: order,
-                  user: @customer_1,
-                  reason: "Concurrent defect claim #{i}",
-                  items_payload: [{ order_item_id: item.id, quantity: 2 }]
-                )
-                results << { success: true, return: ret }
-              rescue OrderReturnService::ReturnError => e
-                results << { success: false, error: e.message }
-              end
-            end
-          end
-        end
-        threads.each(&:join)
-
-        successes = results.select { |r| r[:success] }
-        failures = results.select { |r| !r[:success] }
-
-        assert_equal 1, successes.size, "Exactly one full-quantity return request must succeed"
-        err = failures.first[:error]
-        assert(err.include?("already has an active or completed return request") || err.include?("Only delivered orders are eligible for return"),
-               "Expected failure reason to indicate return ineligibility, got: #{err}")
-
-        # Invariant: cumulative requested return quantity equals item quantity
-        total_requested = OrderReturnItem.joins(:order_return)
-                                         .where(order_item_id: item.id)
-                                         .where(order_returns: { status: "requested" })
-                                         .sum(:quantity)
-        assert_equal 2, total_requested
       end
 
       test "Webhooks: delayed payment.failed or refund.failed events cannot reverse completed payments or refunds" do

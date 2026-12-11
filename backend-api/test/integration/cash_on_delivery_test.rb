@@ -116,6 +116,24 @@ class CashOnDeliveryTest < ActionDispatch::IntegrationTest
     assert_equal stock, @variant.reload.stock, "a refused order reserves nothing"
   end
 
+  # F49. Checkout refuses any delivery outside India before payment is considered, so these two
+  # are the service's own refusals, the ones checkout's preview shows.
+  test "cash on delivery is not offered for a delivery outside India" do
+    abroad = @address.merge(country: "US", city: "New York", state: "New York", zip_code: "10001")
+    availability = CashOnDelivery.availability(organization: @store, total: 500, address: abroad)
+    assert_not availability.available
+    assert_equal "Cash on delivery is only available for deliveries in India", availability.reason
+    assert CashOnDelivery.availability(organization: @store, total: 500, address: @address.merge(country: "IN")).available
+  end
+
+  # A ₹0 order can't be placed at all (PricingService refuses totals under ₹1).
+  test "cash on delivery is not offered when there is nothing to pay" do
+    availability = CashOnDelivery.availability(organization: @store, total: 0, address: @address)
+    assert_not availability.available
+    assert_equal "Nothing to pay on delivery for this order", availability.reason
+    assert CashOnDelivery.availability(organization: @store, total: 1, address: @address).available
+  end
+
   test "cash on delivery doesn't need Razorpay, and an online order still does" do
     ENV.delete("RAZORPAY_KEY_ID")
 

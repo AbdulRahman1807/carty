@@ -6,10 +6,9 @@ import { useAuth } from '../../contexts/useAuth';
 import { RETURN_STATUS_LABELS, ReturnsAPI, type OrderReturn } from '../../api/returns';
 import { formatMoney, paiseToDecimal, toPaise, type Money } from '../../lib/money';
 import { MANUAL_REFUND_METHODS, type ManualRefundMethod } from '../../api/order';
+import { refundNotAllowed } from '../../lib/adminOrder';
 
 const money = (value: Money) => formatMoney(value, { showPaise: true });
-// The refund field accepts rupees with at most two decimals.
-const REFUND_INPUT = /^\d+(\.\d{1,2})?$/;
 const when = (iso?: string | null) =>
     iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 
@@ -85,9 +84,7 @@ export default function OrderReturnsPanel({ returns, onChanged, paidInCash = fal
 
     const refundInvalid = (ret: OrderReturn) => {
         if (step?.kind !== 'receive') return false;
-        const refund = step.refund.trim();
-        if (!REFUND_INPUT.test(refund)) return true;
-        return !isOwner && toPaise(refund) > toPaise(ret.refund_amount);
+        return refundNotAllowed(step.refund, ret.refund_amount, isOwner);
     };
     // A cash-paid refund needs to say how the customer was paid back.
     const refundMethodMissing = () => paidInCash && step?.kind === 'receive' && toPaise(step.refund) > 0 && !step.refundMethod;

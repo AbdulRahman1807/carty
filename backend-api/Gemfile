@@ -89,4 +89,7 @@ group :test do
 
   # Minitest::Mock and #stub, which minitest 6 moved out into this gem.
   gem "minitest-mock", "~> 5.27"
+
+  # Line and branch coverage of the test suite (test/test_helper.rb starts it; coverage/ is ignored).
+  gem "simplecov", "~> 0.22", require: false
 end
