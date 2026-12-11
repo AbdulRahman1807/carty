@@ -120,6 +120,7 @@ class RazorpayWebhookProcessor
   end
 
   # The payment id, gateway order, amount and currency must all match what we hold.
+  # rubocop:todo Metrics/AbcSize, Metrics/CyclomaticComplexity
   def capture_mismatch
     entity = @event.payment_entity
     amount = entity["amount"]
@@ -139,6 +140,7 @@ class RazorpayWebhookProcessor
       Mismatch.new("Unexpected payment status '#{entity['status']}' on #{@event.type}", "amount_mismatch")
     end
   end
+  # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity
 
   def flag_for_review(order, mismatch)
     order.flag_payment_review!(reason: mismatch.reason, metadata: { "payment_id" => @payment.id, "source" => "webhook", "event" => @event.type })

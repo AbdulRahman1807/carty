@@ -4,93 +4,9 @@
 module Api
   module V1
     class OrderReturnsController < ApplicationController
-      include Paginatable
       include Authorization
 
-      before_action :set_order_return, only: [:show, :approve, :reject, :receive]
-
-      # GET /api/v1/order_returns
-      def index
-        if current_user.store_team?
-          scope = OrderReturn.where(org_id: current_user.org_id)
-                             .includes(:user, :actioned_by, :received_by, order_return_items: { order_item: :product })
-                             .recent_first
-
-          scope = scope.where(status: params[:status]) if params[:status].present?
-
-          returns = paginate(scope)
-
-          render_success(
-            {
-              data: OrderReturnBlueprint.render_as_json(returns, view: :admin),
-              meta: {
-                current_page: returns.current_page,
-                per_page: returns.per_page,
-                total_pages: returns.total_pages,
-                total_count: returns.total_entries,
-              },
-            }
-          )
-        else
-          scope = OrderReturn.where(user_id: current_user.id)
-                             .includes(order_return_items: { order_item: :product })
-                             .recent_first
-
-          scope = scope.where(status: params[:status]) if params[:status].present?
-
-          returns = paginate(scope)
-
-          render_success(
-            {
-              data: OrderReturnBlueprint.render_as_json(returns, view: :customer),
-              meta: {
-                current_page: returns.current_page,
-                per_page: returns.per_page,
-                total_pages: returns.total_pages,
-                total_count: returns.total_entries,
-              },
-            }
-          )
-        end
-      end
-
-      # GET /api/v1/order_returns/:id
-      def show
-        unless (current_user.store_team? && @order_return.org_id == current_user.org_id) || @order_return.user_id == current_user.id
-          return render_error("common.forbidden", "Not authorized to view this return", :forbidden)
-        end
-
-        view_mode = current_user.store_team? ? :admin : :customer
-        render_success(OrderReturnBlueprint.render_as_json(@order_return, view: view_mode))
-      end
-
-      # POST /api/v1/order_returns
-      def create
-        order_id = params[:order_id].presence || params.dig(:order_return, :order_id)
-        order = Order.where(org_id: current_user.org_id).find_by(id: order_id)
-        return render_error("common.not_found", "Order not found", :not_found) unless order
-
-        unless order.user_id == current_user.id
-          return render_error("common.forbidden", "Not authorized to return this order", :forbidden)
-        end
-
-        reason = params[:reason].presence || params.dig(:order_return, :reason)
-        items_payload = params[:items].presence || params.dig(:order_return, :items)
-        notes = params[:notes].presence || params.dig(:order_return, :notes)
-
-        begin
-          ret = OrderReturnService.request_return!(
-            order: order,
-            user: current_user,
-            reason: reason,
-            items_payload: items_payload,
-            notes: notes
-          )
-          render_success(OrderReturnBlueprint.render_as_json(ret, view: :customer), "return_requested", nil, :created)
-        rescue OrderReturnService::ReturnError => e
-          render_error("common.operation_failed", e.message, e.status_code)
-        end
-      end
+      before_action :set_order_return, only: [:approve, :reject, :receive]
 
       # PATCH /api/v1/order_returns/:id/approve
       def approve

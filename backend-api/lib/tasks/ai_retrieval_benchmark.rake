@@ -4,6 +4,8 @@ namespace :ai do
   namespace :retrieval do
     desc "Benchmark retrieval on the labelled datasets (no model calls): DATASETS=a,b MODES=keyword,dense,hybrid MAX_DISTANCE=0.19"
     task benchmark: :environment do
+      require Rails.root.join("lib/ai_eval/retrieval_benchmark").to_s
+      require Rails.root.join("lib/ai_eval/retrieval_report").to_s
       datasets = ENV["DATASETS"].to_s.split(",").presence
       modes = ENV.fetch("MODES", Ai::RetrievalBenchmark::MODES.keys.join(",")).split(",")
       max_distance = ENV["MAX_DISTANCE"]&.to_f

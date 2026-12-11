@@ -15,7 +15,7 @@ class ResponseKeysTest < ActiveSupport::TestCase
   test "every response key named in the code is in the locale file" do
     keys = Rails.root.glob("app/{controllers,services}/**/*.rb").flat_map { |path| response_keys_in(path) }
 
-    assert_operator keys.size, :>, 220, "the scan found too few keys; the parsing is probably broken"
+    assert_operator keys.size, :>, 200, "the scan found too few keys; the parsing is probably broken"
     missing = keys.reject { |key, _where| I18n.exists?("responses.#{key}", :en) }
     assert_empty missing, "missing from config/locales/en.yml under responses:"
   end

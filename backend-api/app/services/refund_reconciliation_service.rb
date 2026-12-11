@@ -93,6 +93,7 @@ class RefundReconciliationService
   end
 
   # Phase 2 & 3: Network GET outside locks, then converge under canonical locks
+  # rubocop:todo Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
   def self.process_claimed_operation!(refund_op, claim_token, captured_generation)
     # Phase 2: Gateway read outside database transactions and row locks
     gateway = RazorpayGateway.for_store(refund_op.payment.order.organization)
@@ -140,6 +141,7 @@ class RefundReconciliationService
     # Phase 3: State convergence under canonical locks
     converge_state!(refund_op, claim_token, captured_generation, gateway_resp, gateway_status)
   end
+  # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
 
   def self.resubmit!(refund_op, claim_token)
     released = RefundOperation.where(id: refund_op.id, claim_token: claim_token).update_all(claim_token: nil, claim_expires_at: nil)
@@ -183,6 +185,7 @@ class RefundReconciliationService
   end
 
   # Why this observation can't be applied yet (and what was done about it), or nil when it can.
+  # rubocop:todo Metrics/MethodLength
   def self.hold_back_outcome(refund_op, claim_token, captured_generation, gateway_status)
     # Validate lease ownership
     unless refund_op.claim_token == claim_token
@@ -217,8 +220,10 @@ class RefundReconciliationService
       :reconciliation_needed
     end
   end
+  # rubocop:enable Metrics/MethodLength
 
   # Map gateway status
+  # rubocop:todo Metrics/AbcSize, Metrics/MethodLength
   def self.apply_gateway_status!(refund_op, gateway_resp, gateway_status)
     case gateway_status
     when "processed"
@@ -271,12 +276,14 @@ class RefundReconciliationService
       :unknown_quarantined
     end
   end
+  # rubocop:enable Metrics/AbcSize, Metrics/MethodLength
 
   def self.gateway_refund_id_collision?(error)
     error.is_a?(ActiveRecord::RecordNotUnique) ||
       (error.is_a?(ActiveRecord::RecordInvalid) && error.record&.errors&.of_kind?(:gateway_refund_id, :taken))
   end
 
+  # rubocop:todo Metrics/MethodLength
   def self.quarantine_collision!(refund_op, payment:, order:, gateway_resp:, error:)
     gw_id = gateway_resp&.dig("id") || refund_op.gateway_refund_id
     existing_owner = RefundOperation.find_by(gateway_refund_id: gw_id)
@@ -312,6 +319,7 @@ class RefundReconciliationService
     end
     :collision_quarantined
   end
+  # rubocop:enable Metrics/MethodLength
   private_class_method :hold_back_outcome, :apply_gateway_status!, :gateway_refund_id_collision?, :quarantine_collision!
 
   def self.clear_lease!(refund_op)

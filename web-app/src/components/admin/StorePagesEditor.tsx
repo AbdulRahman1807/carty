@@ -21,13 +21,20 @@ export default function StorePagesEditor() {
     const [saving, setSaving] = useState(false);
 
     useEffect(() => {
+        // A load answered after this one was dropped (React runs it twice in development) must not
+        // overwrite what the owner has typed since.
+        let current = true;
         storePagesApi.get()
             .then((pages) => {
+                if (!current) return;
                 setAbout(pages.about);
                 setFaq(pages.faq);
             })
-            .catch((error) => toast.error(apiErrorMessage(error, "Couldn't load the pages")))
-            .finally(() => setLoading(false));
+            .catch((error) => current && toast.error(apiErrorMessage(error, "Couldn't load the pages")))
+            .finally(() => current && setLoading(false));
+        return () => {
+            current = false;
+        };
     }, []);
 
     const changeEntry = (index: number, changes: Partial<FaqEntry>) =>

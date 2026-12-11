@@ -7,6 +7,7 @@ class CategoryBlueprint < Blueprinter::Base
          :parent_id,
          :is_active,
          :position,
+         :products_count,
          :created_at,
          :updated_at
 
@@ -17,9 +18,5 @@ class CategoryBlueprint < Blueprinter::Base
 
   field :image_url do |category|
     ResponsiveImage.new(category.image.attachment, :category).as_json[:url] if category.image.attached?
-  end
-
-  field :products_count do |category|
-    category.products.size
   end
 end

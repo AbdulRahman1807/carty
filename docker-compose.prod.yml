@@ -166,6 +166,7 @@ services:
       API_ORIGIN: http://backend:3000
       # Error reporting for the storefront (server rendering and shoppers' browsers). Off when blank.
       SENTRY_DSN: ${STOREFRONT_SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
     depends_on:
       backend:
         condition: service_healthy

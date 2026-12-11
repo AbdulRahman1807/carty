@@ -6,16 +6,6 @@ class OrderFulfillmentEventBlueprint < Blueprinter::Base
 
   fields :event_type, :from_status, :to_status, :created_at
 
-  # Customer timeline view: Safe, curated, sanitized description; internal admin notes and metadata are hidden
-  view :customer do
-    field :message do |event|
-      event.customer_description
-    end
-    field :occurred_at do |event|
-      event.created_at
-    end
-  end
-
   # Admin view: Complete audit trail with actor details, internal notes, and raw metadata
   view :admin do
     fields :notes, :metadata

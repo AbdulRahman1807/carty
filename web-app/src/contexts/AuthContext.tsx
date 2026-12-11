@@ -4,7 +4,6 @@ import { useRevalidator } from 'react-router';
 import type { User } from '../types';
 import authService, { LogoutResult } from '../api/authService';
 import { TokenManager } from '../services/TokenManager';
-import PaymentAPI from '../api/payment';
 import { toast } from 'react-toastify/unstyled';
 import { isOwner, isStoreTeam } from '../utils/roles';
 import { clearWishlist, loadWishlist } from '../utils/wishlist';
@@ -90,7 +89,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const clearLocalSession = () => {
         setUser(null);
         TokenManager.clearTokenSync();
-        PaymentAPI.clearAllRefundIntents();
         clearRecentlyViewed();
         if (typeof window !== 'undefined') {
             try {

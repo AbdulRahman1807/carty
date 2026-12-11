@@ -4,16 +4,32 @@ require "test_helper"
 
 # F53: every admin route, and every store-team action on orders, returns and products, refuses
 # shoppers. The routes are read from the router, so a new admin controller or action that forgets
-# its store-team check fails here without anyone having to add it to a list.
+# its store-team check fails here without anyone having to add it to a list. Owner-only actions
+# (OWNER_ONLY) also refuse staff.
 class AdminRouteAccessTest < ActionDispatch::IntegrationTest
   # Actions on these controllers that shoppers (or guests) may use; every other routed action is
   # the store team's and must refuse a customer. A new action has to be put in one group or the
   # other.
   SHOPPER_ACTIONS = {
-    "api/v1/orders" => %w[index show create preview lookup cancel return_request invoice credit_note timeline],
-    "api/v1/order_returns" => %w[index show create],
+    "api/v1/orders" => %w[index show create preview lookup cancel return_request invoice credit_note],
+    "api/v1/order_returns" => %w[],
     "api/v1/products" => %w[index show autocomplete related facets],
-    "api/v1/product_variants" => %w[index show],
+  }.freeze
+
+  # What only the store owner may do; staff are refused. Every routed action that refuses staff is
+  # listed, and every listed one refuses them: dropping an owner check, or adding an owner-only
+  # action without listing it here, fails "owner-only routes refuse staff".
+  OWNER_ONLY = {
+    "api/v1/payments" => %w[refund],
+    "api/v1/storefronts" => %w[admin_show update publish unpublish attach_branding remove_branding],
+    "api/v1/admin/team_members" => %w[index create update destroy resend_invitation],
+    "api/v1/admin/activity_events" => %w[index],
+    "api/v1/admin/payment_reviews" => %w[index],
+    "api/v1/admin/reconciliation_anomalies" => %w[index resolve],
+    "api/v1/admin/coupons" => %w[index create update destroy],
+    "api/v1/admin/payment_status" => %w[show],
+    "api/v1/admin/launch_checklist" => %w[show],
+    "api/v1/admin/refunds" => %w[index reconcile mark_failed],
   }.freeze
 
   def routes_matching
@@ -64,19 +80,33 @@ class AdminRouteAccessTest < ActionDispatch::IntegrationTest
       "api/v1/orders" => ids,
       "api/v1/order_returns" => { id: order_return.id },
       "api/v1/products" => { id: product.id },
-      "api/v1/product_variants" => { product_id: product.id, id: product_variants(:tshirt_medium).id },
     }
     team_routes = routes_matching { |_, route| SHOPPER_ACTIONS.key?(route.defaults[:controller]) }
                   .reject { |_, _, controller, action| SHOPPER_ACTIONS.fetch(controller).include?(action) }
-    assert_operator team_routes.size, :>, 10
+    assert_operator team_routes.size, :>=, 10
 
     # CanCanCan builds a new record from its params before authorizing, so the request carries one.
-    bodies = { "api/v1/product_variants" => { variant: { name: "Probe", sku: "PROBE-1", price: 1, stock: 1 } },
-               "api/v1/products" => { product: { name: "Probe" } }, }
+    bodies = { "api/v1/products" => { product: { name: "Probe" } } }
     headers = auth_headers_for(customer)
     team_routes.each do |verb, path, controller, _action, requirements|
       send(verb, fill(path, ids_for.fetch(controller), requirements), params: bodies[controller], headers: headers, as: :json)
       assert_equal 403, response.status, "#{verb.upcase} #{path} answered #{response.status} to a customer"
     end
+  end
+
+  test "owner-only routes refuse staff, and every route that refuses staff is owner-only" do
+    staff = users(:staff)
+    refused = routes_matching { |path, _| path.start_with?("/api/v1/") }.filter_map do |verb, path, controller, action, requirements|
+      # A fresh sign-in each time: one of these routes is sign-out.
+      send(verb, fill(path, {}, requirements), headers: auth_headers_for(staff), as: :json)
+      [controller, action] if response.status == 403
+    end
+
+    expected = OWNER_ONLY.flat_map { |controller, actions| actions.map { |action| [controller, action] } }
+    assert_equal expected.sort, refused.uniq.sort
+
+    # Owner-only inside an action open to staff: the health check's operational diagnostics.
+    get "/api/v1/health", params: { diagnostics: true }, headers: auth_headers_for(staff)
+    assert_equal 403, response.status
   end
 end

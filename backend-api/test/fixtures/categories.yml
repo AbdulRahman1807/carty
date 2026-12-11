@@ -3,3 +3,5 @@ clothing:
   slug: clothing
   is_active: true
   organization: default
+  # Fixtures skip callbacks, so the counter cache is set here: the products in products.yml under it.
+  products_count: 1

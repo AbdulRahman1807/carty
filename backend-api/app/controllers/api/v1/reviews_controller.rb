@@ -74,20 +74,6 @@ module Api
         end
       end
 
-      # GET /api/v1/products/:product_id/reviews/my_review
-      def my_review
-        unless current_user
-          return render_error("common.unauthorized", "Authentication required", :unauthorized)
-        end
-
-        review = @product.reviews.find_by(user_id: current_user.id)
-        if review
-          render_success(ReviewBlueprint.render_as_json(review))
-        else
-          render_error("common.not_found", "No review found for this product", :not_found)
-        end
-      end
-
       # GET /api/v1/products/:product_id/reviews/eligibility
       # What the review form needs: whether this shopper can review the product (and if not,
       # why), and their own review if they've written one. Public, so a signed-out shopper

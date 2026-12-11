@@ -97,7 +97,7 @@ describe('Payment Credential Secrecy and Masking Rules', () => {
 
 describe('Publication Prerequisites Logic', () => {
   test('evaluates publish eligibility correctly based on email verification and payment config', () => {
-    const checkEligibility = (user, paymentConfig) => {
+    const checkEligibility = (user, _paymentConfig) => {
       const unmet = [];
       if (!user?.emailVerified) {
         unmet.push('EMAIL_NOT_VERIFIED');

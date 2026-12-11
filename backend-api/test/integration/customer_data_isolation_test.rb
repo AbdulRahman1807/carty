@@ -23,19 +23,17 @@ class CustomerDataIsolationTest < ActionDispatch::IntegrationTest
     [order, OrderReturnService.request_return!(order: order, user: @customer, reason: "Too small")]
   end
 
-  test "a return is shown to its customer only, and listed only for them" do
-    _order, order_return = returned_order
+  # A return is shown with its order (GET /orders/:id), so it follows the order's access.
+  test "a return is shown to its customer only" do
+    order, order_return = returned_order
 
-    get api_v1_order_return_url(order_return), headers: as(@other), as: :json
-    assert_response :forbidden
-    get api_v1_order_returns_url, headers: as(@other), as: :json
-    assert_response :success
-    assert_not_includes response.parsed_body.dig("data", "data").pluck("id"), order_return.id
+    get api_v1_order_url(order), headers: as(@other), as: :json
+    assert_not response.successful?, "another customer got #{response.status}"
+    assert_not_includes response.body, order_return.reason
 
-    get api_v1_order_return_url(order_return), headers: as(@customer), as: :json
+    get api_v1_order_url(order), headers: as(@customer), as: :json
     assert_response :success
-    get api_v1_order_returns_url, headers: as(@customer), as: :json
-    assert_includes response.parsed_body.dig("data", "data").pluck("id"), order_return.id
+    assert_equal [order_return.id], response.parsed_body.dig("data", "order_returns").pluck("id")
   end
 
   test "a customer's order list has only their own orders" do
@@ -60,12 +58,15 @@ class CustomerDataIsolationTest < ActionDispatch::IntegrationTest
 
   test "an order's fulfillment log is for the store team, not even its customer" do
     order = delivered_order(user: @customer)
+    assert order.order_fulfillment_events.exists?
 
-    get fulfillment_events_api_v1_order_url(order), headers: as(@customer), as: :json
-    assert_response :forbidden
-
-    get fulfillment_events_api_v1_order_url(order), headers: as(users(:staff)), as: :json
+    get api_v1_order_url(order), headers: as(@customer), as: :json
     assert_response :success
+    assert_not response.parsed_body["data"].key?("order_fulfillment_events")
+
+    get api_v1_order_url(order), headers: as(users(:staff)), as: :json
+    assert_response :success
+    assert_not_empty response.parsed_body.dig("data", "order_fulfillment_events")
   end
 
   test "deleting someone else's stock alert leaves it open" do

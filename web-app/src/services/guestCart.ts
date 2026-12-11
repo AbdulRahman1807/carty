@@ -1,4 +1,4 @@
-import type { CartResponse, CartMergeMergedItem, CartMergeRejectedItem } from './cartService';
+import type { CartResponse, CartMergeMergedItem, CartMergePayloadItem, CartMergeRejectedItem } from './cartService';
 import {
   consolidateGuestItems,
   lineTotal,
@@ -12,6 +12,7 @@ import {
   resolveGuestPendingMigrationKey,
   writeItems,
   type AddGuestCartItemInput,
+  type GuestCartItem,
   type MigrationNoticeRecord,
   type PendingMigrationRecord,
 } from './guestCartStorage';
@@ -29,6 +30,14 @@ export {
   resolveGuestPendingMigrationKey,
 };
 export type { GuestCartItem, MigrationNoticeRecord, PendingMigrationRecord } from './guestCartStorage';
+
+/** A merge of the guest cart, ready to send: its id and lines, and the pending record it resends, if any. */
+export interface PreparedMigration {
+  migrationId: string;
+  payloadItems: CartMergePayloadItem[];
+  isExplicitRetry: boolean;
+  pending: PendingMigrationRecord | null;
+}
 
 export const guestCart = {
   getCart(storeSlug?: string | null): CartResponse {
@@ -212,6 +221,29 @@ export const guestCart = {
     window.localStorage.setItem(key, JSON.stringify(notice));
   },
 
+  /**
+   * The saved merge notice, keeping only the refused lines still in the guest cart; when none
+   * are left the saved notice is cleared and there is none.
+   */
+  restoreNotice(storeSlug?: string | null): MigrationNoticeRecord | null {
+    const guest = this.getCart(storeSlug);
+    const savedNotice = this.getNotice(storeSlug);
+    if (savedNotice && guest.items.length > 0) {
+      const validRejected = savedNotice.rejectedItems.filter((rej) =>
+        guest.items.some(
+          (it) =>
+            Number(it.product_id) === Number(rej.product_id) &&
+            Number(it.product_variant_id || 0) === Number(rej.product_variant_id || 0)
+        )
+      );
+      if (validRejected.length > 0) {
+        return { mergedCount: savedNotice.mergedCount, rejectedItems: validRejected };
+      }
+    }
+    this.clearNotice(storeSlug);
+    return null;
+  },
+
   clearNotice(storeSlug?: string | null) {
     if (typeof window === 'undefined') {
       return;
@@ -285,6 +317,76 @@ export const guestCart = {
   hasPendingMigration(storeSlug?: string | null): boolean {
     const pending = this.getPendingMigration(storeSlug);
     return Boolean(pending && pending.migration_id && Array.isArray(pending.items) && pending.items.length > 0);
+  },
+
+  /**
+   * What to send to merge the guest cart, or null when there is nothing to send. A merge sent
+   * before without an answer is resent as it was (same id and lines). Otherwise an explicit
+   * retry sends every line under a fresh id, and an automatic merge sends only quantities not
+   * tried before (quantity - attempted_quantity); either is saved as pending before it is sent.
+   */
+  prepareMigration(isExplicitRetry: boolean, storeSlug?: string | null): PreparedMigration | null {
+    const guest = this.getCart(storeSlug);
+    const pending = this.getPendingMigration(storeSlug);
+
+    if (pending && pending.migration_id && pending.items?.length > 0) {
+      // Ambiguous failure recovery: resend exact original migration ID and payload
+      return {
+        migrationId: pending.migration_id,
+        payloadItems: pending.items,
+        isExplicitRetry: pending.is_explicit_retry ?? isExplicitRetry,
+        pending,
+      };
+    }
+
+    if (!guest.items || guest.items.length === 0) {
+      return null;
+    }
+
+    let migrationId: string;
+    let payloadItems: CartMergePayloadItem[];
+    if (isExplicitRetry) {
+      // Explicit retry: submit all residual quantities under a fresh migration ID
+      this.clearMigrationId(storeSlug);
+      this.clearPendingMigration(storeSlug);
+
+      migrationId = this.getMigrationId(storeSlug);
+      payloadItems = guest.items.map((item) => ({
+        product_id: Number(item.product_id),
+        product_variant_id: Number(item.product_variant_id || 0),
+        quantity: Number(item.quantity),
+      }));
+    } else {
+      // Automatic migration: submit only fresh additions (quantity - attempted_quantity)
+      payloadItems = guest.items
+        .map((item) => {
+          const freshQty = item.quantity - ((item as GuestCartItem).attempted_quantity || 0);
+          return {
+            product_id: Number(item.product_id),
+            product_variant_id: Number(item.product_variant_id || 0),
+            quantity: Math.max(0, freshQty),
+          };
+        })
+        .filter((item) => item.quantity > 0);
+
+      if (payloadItems.length === 0) {
+        return null;
+      }
+
+      migrationId = this.getMigrationId(storeSlug);
+    }
+
+    // Persist pending migration record before network dispatch
+    this.setPendingMigration(
+      {
+        migration_id: migrationId,
+        items: payloadItems,
+        created_at: Date.now(),
+        is_explicit_retry: isExplicitRetry,
+      },
+      storeSlug
+    );
+    return { migrationId, payloadItems, isExplicitRetry, pending };
   },
 
   setPendingMigration(record: PendingMigrationRecord, storeSlug?: string | null) {

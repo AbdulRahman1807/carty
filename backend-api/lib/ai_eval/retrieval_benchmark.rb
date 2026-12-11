@@ -2,6 +2,8 @@
 
 require "yaml"
 require "zlib"
+require_relative "eval_catalog"
+require_relative "replay_llm_provider"
 
 module Ai
   # Measures the retrieval stage on labelled datasets (lib/ai_eval/retrieval/*.yml), with no

@@ -24,14 +24,14 @@ if [ -f "$FULLCHAIN" ] && [ -f "$PRIVKEY" ]; then
     SERVER_NAMES="$SERVER_NAMES localhost"
 
     echo "[ssl-bootstrap] Activating production HTTPS Nginx configuration for: $SERVER_NAMES"
-    if [ -f /etc/nginx/nginx.server.conf ]; then
-        sed -e "s|\${SERVER_NAMES}|$SERVER_NAMES|g" \
-            -e "s|\${SSL_CERTIFICATE}|$FULLCHAIN|g" \
-            -e "s|\${SSL_CERTIFICATE_KEY}|$PRIVKEY|g" \
-            -e "s|/etc/letsencrypt/live/cartyshop.store/fullchain.pem|$FULLCHAIN|g" \
-            -e "s|/etc/letsencrypt/live/cartyshop.store/privkey.pem|$PRIVKEY|g" \
-            /etc/nginx/nginx.server.conf > /etc/nginx/conf.d/default.conf
+    if [ ! -f /etc/nginx/nginx.server.conf ]; then
+        echo "[ssl-bootstrap] /etc/nginx/nginx.server.conf is not mounted; refusing to start without the HTTPS configuration." >&2
+        exit 1
     fi
+    sed -e "s|\${SERVER_NAMES}|$SERVER_NAMES|g" \
+        -e "s|\${SSL_CERTIFICATE}|$FULLCHAIN|g" \
+        -e "s|\${SSL_CERTIFICATE_KEY}|$PRIVKEY|g" \
+        /etc/nginx/nginx.server.conf > /etc/nginx/conf.d/default.conf
 else
     echo "[ssl-bootstrap] Expected TLS certificate for '$CERT_NAME' not found at $FULLCHAIN."
     echo "[ssl-bootstrap] Remaining in ACME HTTP-01 bootstrap mode on port 80."

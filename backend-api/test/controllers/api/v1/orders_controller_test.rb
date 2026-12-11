@@ -755,7 +755,7 @@ module Api
         assert_response :unauthorized
       end
 
-      test "legitimate guest customer with valid token can view timeline, but unauthorized cannot" do
+      test "legitimate guest customer with valid token can view the order, but unauthorized cannot" do
         post api_v1_orders_url, params: {
           order: { shipping_address: @valid_address },
           items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
@@ -766,15 +766,13 @@ module Api
         valid_token = creation_data["guest_token"]
 
         # Without token -> unauthorized
-        get timeline_api_v1_order_url(order_id), as: :json
+        get api_v1_order_url(order_id), as: :json
         assert_response :unauthorized
 
         # With valid token -> success
-        get timeline_api_v1_order_url(order_id), headers: { "X-Guest-Order-Token" => valid_token }, as: :json
+        get api_v1_order_url(order_id), headers: { "X-Guest-Order-Token" => valid_token }, as: :json
         assert_response :ok
-        events = response.parsed_body["data"]
-        assert_kind_of Array, events
-        assert events.length >= 1
+        assert_equal order_id, response.parsed_body.dig("data", "id")
       end
 
       test "legitimate guest customer with valid token can cancel pending order, while unauthorized cannot" do
@@ -884,7 +882,7 @@ module Api
         assert_response :not_found
       end
 
-      test "cross-tenant guest order timeline and cancel requests are rejected with 404" do
+      test "cross-tenant guest order view and cancel requests are rejected with 404" do
         other_store = Organization.create!(
           name: "Other Boutique 2",
           slug: "other-boutique-2",
@@ -901,8 +899,8 @@ module Api
         )
         other_token = other_order.raw_guest_token
 
-        # Cross-tenant timeline request
-        get timeline_api_v1_order_url(other_order.id), headers: { "X-Guest-Order-Token" => other_token }, as: :json
+        # Cross-tenant view request
+        get api_v1_order_url(other_order.id), headers: { "X-Guest-Order-Token" => other_token }, as: :json
         assert_response :not_found
 
         # Cross-tenant cancel request

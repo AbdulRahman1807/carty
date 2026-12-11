@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "yaml"
+require_relative "eval_catalog"
 
 module Ai
   # Runs the shopping assistant's evaluation set (lib/ai_eval/chat_eval.yml) against a throwaway

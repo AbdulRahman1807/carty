@@ -16,6 +16,7 @@ namespace :ai do
     desc "Measure full retrieval latency at store sizes (a database whose name ends in _bench only). " \
          "SKIP_LOAD=1 reuses the stores already loaded; VOCABULARY=scan measures spell correction without the word list"
     task latency: :environment do
+      require Rails.root.join("lib/ai_eval/retrieval_metrics").to_s
       connection = ActiveRecord::Base.connection
       abort "Run this on a throwaway database whose name ends in _bench (now: #{connection.current_database})." unless connection.current_database.end_with?("_bench")
 

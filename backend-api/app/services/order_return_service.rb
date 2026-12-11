@@ -15,6 +15,7 @@ class OrderReturnService
   end
 
   # Customer submits a return request for eligible delivered order and items
+  # rubocop:todo Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
   def self.request_return!(order:, user:, reason:, items_payload: nil, notes: nil)
     raise ReturnError.new("Return reason is required", :unprocessable_entity) if reason.blank?
 
@@ -123,9 +124,11 @@ class OrderReturnService
       order_return
     end
   end
+  # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
 
   # Admin approves a customer's return request.
   # Critical Invariant: DOES NOT assume goods are received. DOES NOT restore inventory or issue refund!
+  # rubocop:todo Metrics/MethodLength
   def self.approve!(order_return:, admin:, notes: nil)
     authorize_store_team!(order_return, admin)
 
@@ -158,8 +161,10 @@ class OrderReturnService
       end
     end
   end
+  # rubocop:enable Metrics/MethodLength
 
   # Admin rejects a customer's return request.
+  # rubocop:todo Metrics/MethodLength
   def self.reject!(order_return:, admin:, reason: nil)
     authorize_store_team!(order_return, admin)
 
@@ -189,6 +194,7 @@ class OrderReturnService
       end
     end
   end
+  # rubocop:enable Metrics/MethodLength
 
   # The store team physically receives returned goods at the warehouse and restocks inventory. The refund is
   # queued as ReturnRefundJob in the same transaction (Solid Queue uses the primary database), so
@@ -197,6 +203,7 @@ class OrderReturnService
   # An order paid in cash on delivery can't be refunded through Razorpay: the team refunds the
   # customer itself (UPI, bank transfer or cash) and says how here, with the transfer's
   # reference, and the job records that refund (RefundService.record_manual_refund).
+  # rubocop:todo Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
   def self.receive_and_complete!(order_return:, admin:, restock: true, refund_amount: nil, notes: nil, refund_method: nil, refund_reference: nil)
     authorize_store_team!(order_return, admin)
 
@@ -279,10 +286,12 @@ class OrderReturnService
       end
     end
   end
+  # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
 
   # Refunds a received return's agreed amount. Runs in ReturnRefundJob, outside any order lock.
   # Safe to run more than once: it does nothing once this return's refund has been started.
   # refund_method / reference: how the team refunded a cash-on-delivery payment itself.
+  # rubocop:todo Metrics/MethodLength
   def self.issue_refund!(order_return, actor: nil, refund_method: nil, reference: nil)
     return nil unless order_return&.status == "completed"
 
@@ -310,6 +319,7 @@ class OrderReturnService
       order_return: order_return
     )
   end
+  # rubocop:enable Metrics/MethodLength
 
   # The order's own payment; a duplicate payment is refunded through its own flow.
   def self.refundable_payment(order)

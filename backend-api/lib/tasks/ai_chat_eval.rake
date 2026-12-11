@@ -4,6 +4,7 @@ namespace :ai do
   namespace :chat do
     desc "Run the shopping assistant's evaluation set with the configured model (spends real model calls; needs LIVE_LLM_EVAL=1)"
     task eval: :environment do
+      require Rails.root.join("lib/ai_eval/chat_evaluation").to_s
       unless ENV["LIVE_LLM_EVAL"] == "1"
         abort "This sends every case to the configured model (#{Ai.configuration.llm_provider}) and costs real calls. " \
               "Run it with LIVE_LLM_EVAL=1. ONLY=id1,id2 runs some cases; PAUSE=1 waits that many seconds between cases; " \

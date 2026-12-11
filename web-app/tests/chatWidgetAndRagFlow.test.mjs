@@ -6,7 +6,6 @@ import path from 'node:path';
 
 describe('Storefront AI Chat UI & RAG Integration', () => {
   let chatService;
-  let chatTypes;
 
   beforeEach(async () => {
     // Setup window mock for store resolution in Node environment

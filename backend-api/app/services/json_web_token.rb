@@ -3,6 +3,9 @@ class JsonWebToken
   MIN_SECRET_KEY_BYTES = 32
   MAX_REFRESH_GRACE_PERIOD = 7.days
   MAX_SESSION_LIFETIME = 90.days
+  # How far ahead of this server's clock a sign-in time may be: the signing server's clock may be
+  # a moment ahead (the usual JWT clock-skew allowance). Anything further is refused.
+  CLOCK_SKEW_LEEWAY = 5.seconds
 
   DISALLOWED_SECRETS = %w[
     secret
@@ -81,7 +84,7 @@ class JsonWebToken
       end
 
     return false if val <= 0
-    return false if val > now
+    return false if val > now + CLOCK_SKEW_LEEWAY.to_i
 
     true
   end

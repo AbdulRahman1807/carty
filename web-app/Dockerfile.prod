@@ -47,7 +47,7 @@ RUN apk add --no-cache openssl
 
 # The client bundle (hashed assets plus the files from public/), served directly by nginx.
 COPY --from=build /app/build/client /usr/share/nginx/html
-COPY ./nginx.conf /etc/nginx/conf.d/default.conf
+# No proxy config here: the TLS bootstrap below writes default.conf on every start.
 
 # Production ACME/TLS bootstrap and reload tooling
 COPY ./docker/40-ssl-bootstrap.sh /docker-entrypoint.d/40-ssl-bootstrap.sh

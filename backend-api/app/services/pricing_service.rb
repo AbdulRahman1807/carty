@@ -24,6 +24,7 @@ class PricingService
     # Central authoritative price calculation for an array of items and optional address/coupon/discount.
     # use_variant_prices: true enforces authoritative DB lookup on ProductVariant (used during cart, quote, checkout).
     # use_variant_prices: false preserves item snapshot prices (used when recalculating existing historical orders).
+    # rubocop:todo Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
     def calculate(items:, shipping_address: nil, coupon_code: nil, coupon: nil, user: nil, organization: nil, discount: nil, use_variant_prices: true, shipping_fee: nil, shipping_details: nil, tax_rate: nil, tax_inclusive: nil, tax_shipping: true)
       # 1. Lines at their authoritative prices
       items_breakdown = normalize_items(items).map { |item| price_line(item, use_variant_prices) }
@@ -75,9 +76,11 @@ class PricingService
       pricing_result(items_breakdown: items_breakdown, subtotal: subtotal_bd, discount: discount_bd, coupon_details: coupon_details,
                      applied_coupon: applied_coupon, shipping_result: shipping_result, tax_result: tax_result, total: total_bd)
     end
+    # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
 
     # Calculates authoritative pricing for an existing Order record.
     # Uses persisted order_item prices and order.discount to protect historical orders.
+    # rubocop:todo Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
     def calculate_order(order)
       items = if order.order_items.loaded?
         in_memory = order.order_items.reject(&:marked_for_destruction?)
@@ -145,6 +148,7 @@ class PricingService
         tax_shipping: !legacy_snapshot
       )
     end
+    # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
 
     # Public alias for cart or checkout pricing quotes
     def quote(items:, shipping_address: nil, coupon_code: nil, user: nil, organization: nil, discount: nil)
@@ -167,6 +171,7 @@ class PricingService
 
     # One line of the breakdown: the variant's current price (use_variant_prices) or the price
     # saved on the item, times the quantity, with what tax and the order snapshot need.
+    # rubocop:todo Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
     def price_line(item, use_variant_prices)
       variant_id = item[:product_variant_id] || item["product_variant_id"]
       variant = ProductVariant.find_by(id: variant_id) if variant_id.present?
@@ -207,10 +212,12 @@ class PricingService
         total: line_total_bd,
       }
     end
+    # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
 
     # Returns [applied_coupon, coupon_details, discount, discount_eligible_indexes]. A coupon is
     # validated when prices are current (cart, quote, checkout); a recalculated order keeps the
     # discount it was given (discount:), capped at the subtotal.
+    # rubocop:todo Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
     def apply_discount(items_breakdown:, subtotal:, coupon_code:, coupon:, user:, organization:, discount:, use_variant_prices:)
       if use_variant_prices && (coupon_code.present? || coupon.present?)
         validation = CouponValidator.validate(
@@ -260,6 +267,7 @@ class PricingService
         [nil, nil, BigDecimal("0.00"), nil]
       end
     end
+    # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
 
     # Shipping thresholds (e.g. Free Shipping threshold) are evaluated against the gross
     # merchandise subtotal before coupons, representing the qualifying cart value. A fee already
@@ -286,6 +294,7 @@ class PricingService
     end
 
     # The totals calculate returns, with the snapshot stored in order.pricing_details (step 7).
+    # rubocop:todo Metrics/MethodLength
     def pricing_result(items_breakdown:, subtotal:, discount:, coupon_details:, applied_coupon:, shipping_result:, tax_result:, total:)
       pricing_details = snapshot(
         currency: "INR",
@@ -329,6 +338,7 @@ class PricingService
         pricing_details: pricing_details,
       }
     end
+    # rubocop:enable Metrics/MethodLength
 
     # The order's pricing_details column is jsonb. Storing the snapshot in its JSON form (string
     # keys, BigDecimal amounts as decimal strings such as "1899.5") keeps the in-memory value

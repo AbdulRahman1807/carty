@@ -375,7 +375,10 @@ test.describe('completing the payment of a pending order', () => {
       return route.fulfill({ status: replies.verify?.status ?? 200, json: replies.verify?.json ?? { success: true, data: {} } });
     });
     await openAccount(page, '/profile?tab=orders');
-    return { orders, sent, pay: () => orderCard(page, 'ORD-E2E-A').getByRole('button', { name: 'Complete Payment Now' }).click() };
+    // The list has loaded: a test may change what the next load answers from here on.
+    const payButton = orderCard(page, 'ORD-E2E-A').getByRole('button', { name: 'Complete Payment Now' });
+    await expect(payButton).toBeVisible();
+    return { orders, sent, pay: () => payButton.click() };
   }
 
   test('a payment that goes through is verified and the list is read again', async ({ page }) => {

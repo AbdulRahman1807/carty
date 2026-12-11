@@ -101,17 +101,16 @@ module Api
         assert order.valid_status_transition?("processing")
 
         # 2. Mark processing
-        patch processing_api_v1_order_url(order), headers: @admin1_headers, params: { notes: "Packing batch 1" }, as: :json
+        change_status(order, "processing", @admin1_headers, notes: "Packing batch 1")
         assert_response :ok
         assert_equal "processing", order.reload.status
 
         # 3. Mark shipped with carrier metadata
-        patch ship_api_v1_order_url(order), headers: @admin1_headers, params: {
-          carrier_name: "Blue Dart",
-          tracking_number: "BLUDART12345678",
-          tracking_url: "https://bluedart.example.com/track/BLUDART12345678",
-          notes: "Dispatched via air express",
-        }, as: :json
+        change_status(order, "shipped", @admin1_headers,
+                      carrier_name: "Blue Dart",
+                      tracking_number: "BLUDART12345678",
+                      tracking_url: "https://bluedart.example.com/track/BLUDART12345678",
+                      notes: "Dispatched via air express")
         assert_response :ok
         order.reload
         assert_equal "shipped", order.status
@@ -120,7 +119,7 @@ module Api
         assert order.shipped_at.present?
 
         # 4. Mark delivered
-        patch deliver_api_v1_order_url(order), headers: @admin1_headers, params: { notes: "Handed to recipient" }, as: :json
+        change_status(order, "delivered", @admin1_headers, notes: "Handed to recipient")
         assert_response :ok
         order.reload
         assert_equal "delivered", order.status
@@ -139,15 +138,14 @@ module Api
         order = create_test_order(@customer_1, @org_1, status: "pending")
 
         # Attempt to mark pending order as shipped directly (out-of-order)
-        patch ship_api_v1_order_url(order), headers: @admin1_headers, params: {
-          carrier_name: "Blue Dart",
-          tracking_number: "BLU123456",
-        }, as: :json
+        change_status(order, "shipped", @admin1_headers,
+                      carrier_name: "Blue Dart",
+                      tracking_number: "BLU123456")
         assert_response :unprocessable_entity
         assert_equal "pending", order.reload.status
 
         # Attempt to mark pending order as delivered directly
-        patch deliver_api_v1_order_url(order), headers: @admin1_headers, as: :json
+        change_status(order, "delivered", @admin1_headers)
         assert_response :unprocessable_entity
         assert_equal "pending", order.reload.status
 
@@ -155,7 +153,7 @@ module Api
         order.update!(status: "confirmed")
 
         # Attempt to jump confirmed directly to delivered without shipping
-        patch deliver_api_v1_order_url(order), headers: @admin1_headers, as: :json
+        change_status(order, "delivered", @admin1_headers)
         assert_response :unprocessable_entity
         assert_equal "confirmed", order.reload.status
 
@@ -173,31 +171,29 @@ module Api
         order = create_test_order(@customer_1, @org_1, status: "confirmed", payment_status: "paid")
 
         # Mark processing once
-        patch processing_api_v1_order_url(order), headers: @admin1_headers, as: :json
+        change_status(order, "processing", @admin1_headers)
         assert_response :ok
         assert_equal "processing", order.reload.status
         events_count_1 = order.order_fulfillment_events.count
 
         # Mark processing again (idempotent no-op)
-        patch processing_api_v1_order_url(order), headers: @admin1_headers, as: :json
+        change_status(order, "processing", @admin1_headers)
         assert_response :ok
         assert_equal "processing", order.reload.status
         assert_equal events_count_1, order.order_fulfillment_events.count
 
         # Ship once
-        patch ship_api_v1_order_url(order), headers: @admin1_headers, params: {
-          carrier_name: "Delhivery",
-          tracking_number: "DEL12345",
-        }, as: :json
+        change_status(order, "shipped", @admin1_headers,
+                      carrier_name: "Delhivery",
+                      tracking_number: "DEL12345")
         assert_response :ok
         assert_equal "shipped", order.reload.status
         events_count_2 = order.order_fulfillment_events.count
 
         # Ship again with identical tracking info (idempotent no-op)
-        patch ship_api_v1_order_url(order), headers: @admin1_headers, params: {
-          carrier_name: "Delhivery",
-          tracking_number: "DEL12345",
-        }, as: :json
+        change_status(order, "shipped", @admin1_headers,
+                      carrier_name: "Delhivery",
+                      tracking_number: "DEL12345")
         assert_response :ok
         assert_equal "shipped", order.reload.status
         assert_equal events_count_2, order.order_fulfillment_events.count
@@ -211,21 +207,20 @@ module Api
         order = create_test_order(@customer_1, @org_1, status: "confirmed")
 
         # Customer attempts processing
-        patch processing_api_v1_order_url(order), headers: @cust1_headers, as: :json
+        change_status(order, "processing", @cust1_headers)
         assert_response :forbidden
         assert_equal "confirmed", order.reload.status
 
         # Customer attempts ship
-        patch ship_api_v1_order_url(order), headers: @cust1_headers, params: {
-          carrier_name: "Delhivery",
-          tracking_number: "DEL998877",
-        }, as: :json
+        change_status(order, "shipped", @cust1_headers,
+                      carrier_name: "Delhivery",
+                      tracking_number: "DEL998877")
         assert_response :forbidden
         assert_equal "confirmed", order.reload.status
 
         # Customer attempts deliver
         order.update!(status: "shipped", carrier_name: "FedEx", tracking_number: "FDX123", shipped_at: Time.current)
-        patch deliver_api_v1_order_url(order), headers: @cust1_headers, as: :json
+        change_status(order, "delivered", @cust1_headers)
         assert_response :forbidden
         assert_equal "shipped", order.reload.status
       end
@@ -251,15 +246,14 @@ module Api
         assert_includes [403, 404], response.status
 
         # Admin 1 attempts to process Org 2 order
-        patch processing_api_v1_order_url(org2_order), headers: @admin1_headers, as: :json
+        change_status(org2_order, "processing", @admin1_headers)
         assert_includes [403, 404], response.status
         assert_equal "confirmed", org2_order.reload.status
 
         # Admin 1 attempts to ship Org 2 order
-        patch ship_api_v1_order_url(org2_order), headers: @admin1_headers, params: {
-          carrier_name: "Blue Dart",
-          tracking_number: "BLU223344",
-        }, as: :json
+        change_status(org2_order, "shipped", @admin1_headers,
+                      carrier_name: "Blue Dart",
+                      tracking_number: "BLU223344")
         assert_includes [403, 404], response.status
         assert_equal "confirmed", org2_order.reload.status
       end
@@ -267,7 +261,8 @@ module Api
       test "Audit integrity: actor ID in audit events is securely derived and cannot be client-spoofed" do
         order = create_test_order(@customer_1, @org_1, status: "confirmed")
 
-        patch processing_api_v1_order_url(order), headers: @admin1_headers, params: {
+        patch api_v1_order_url(order), headers: @admin1_headers, params: {
+          order: { status: "processing" },
           user_id: @customer_2.id, # Attempted client injection of fake actor ID
           actor_id: 999999,
         }, as: :json
@@ -286,35 +281,31 @@ module Api
         order = create_test_order(@customer_1, @org_1, status: "confirmed")
 
         # Missing carrier
-        patch ship_api_v1_order_url(order), headers: @admin1_headers, params: {
-          carrier_name: "",
-          tracking_number: "TRK12345",
-        }, as: :json
+        change_status(order, "shipped", @admin1_headers,
+                      carrier_name: "",
+                      tracking_number: "TRK12345")
         assert_response :unprocessable_entity
         assert_includes response.parsed_body["error"], "Carrier name is required"
 
         # Missing tracking number
-        patch ship_api_v1_order_url(order), headers: @admin1_headers, params: {
-          carrier_name: "DHL",
-          tracking_number: "  ",
-        }, as: :json
+        change_status(order, "shipped", @admin1_headers,
+                      carrier_name: "DHL",
+                      tracking_number: "  ")
         assert_response :unprocessable_entity
         assert_includes response.parsed_body["error"], "Tracking number is required"
 
         # Tracking number too short (< 4 chars)
-        patch ship_api_v1_order_url(order), headers: @admin1_headers, params: {
-          carrier_name: "DHL",
-          tracking_number: "12",
-        }, as: :json
+        change_status(order, "shipped", @admin1_headers,
+                      carrier_name: "DHL",
+                      tracking_number: "12")
         assert_response :unprocessable_entity
         assert_includes response.parsed_body["error"], "Tracking number must be between 4 and 100 characters"
 
         # Malformed URL
-        patch ship_api_v1_order_url(order), headers: @admin1_headers, params: {
-          carrier_name: "DHL",
-          tracking_number: "DHL998877",
-          tracking_url: "javascript:alert(1)",
-        }, as: :json
+        change_status(order, "shipped", @admin1_headers,
+                      carrier_name: "DHL",
+                      tracking_number: "DHL998877",
+                      tracking_url: "javascript:alert(1)")
         assert_response :unprocessable_entity
         assert_includes response.parsed_body["error"], "Tracking URL must be a valid HTTP or HTTPS URL"
       end
@@ -323,7 +314,7 @@ module Api
       # 4. CUSTOMER ORDER TRACKING & TIMELINE PRIVACY
       # =========================================================================
 
-      test "Customer timeline: exposes milestones and tracking but hides internal administrative notes" do
+      test "Order view: the customer sees tracking but not internal administrative notes; the store team sees the log" do
         order = create_test_order(@customer_1, @org_1, status: "confirmed")
 
         # Admin processes order with sensitive internal warehouse note
@@ -339,31 +330,18 @@ module Api
           notes: "INTERNAL: Inspected by quality inspector #4"
         )
 
-        # 1. Customer accesses their timeline
-        get timeline_api_v1_order_url(order), headers: @cust1_headers, as: :json
+        # 1. The customer's view of the order shows the shipment, never the internal notes or who acted
+        get api_v1_order_url(order), headers: @cust1_headers, as: :json
         assert_response :ok
-        timeline_data = response.parsed_body["data"]
-        assert timeline_data.is_a?(Array)
-        assert timeline_data.size >= 2
+        assert_equal "BLU556677", response.parsed_body.dig("data", "tracking_number")
+        assert_not response.parsed_body["data"].key?("order_fulfillment_events")
+        assert_not_includes response.body, "CONFIDENTIAL"
+        assert_not_includes response.body, "INTERNAL: Inspected"
 
-        # Customer timeline MUST NOT expose notes or internal actor data
-        timeline_data.each do |item|
-          assert_nil item["notes"], "Internal notes must be hidden from customer timeline"
-          assert_nil item["actor"], "Admin actor details must be hidden from customer timeline"
-          assert item["message"].present?
-          assert item["occurred_at"].present?
-        end
-
-        # Shipped event displays customer-friendly message with carrier & tracking
-        shipped_entry = timeline_data.find { |e| e["event_type"] == "shipped" }
-        assert_not_nil shipped_entry
-        assert_includes shipped_entry["message"], "Blue Dart"
-        assert_includes shipped_entry["message"], "BLU556677"
-
-        # 2. Admin accesses full fulfillment events audit trail
-        get fulfillment_events_api_v1_order_url(order), headers: @admin1_headers, as: :json
+        # 2. The store team's view carries the full fulfillment log
+        get api_v1_order_url(order), headers: @admin1_headers, as: :json
         assert_response :ok
-        admin_events = response.parsed_body["data"]
+        admin_events = response.parsed_body.dig("data", "order_fulfillment_events")
 
         admin_shipped = admin_events.find { |e| e["event_type"] == "shipped" }
         assert_not_nil admin_shipped
@@ -700,17 +678,16 @@ module Api
       end
 
       # =========================================================================
-      # 9. ORDER RETURNS CONTROLLER DEDICATED ENDPOINTS
+      # 9. RETURN REQUEST AND REJECTION
       # =========================================================================
 
-      test "OrderReturnsController: customer submission and admin approval/rejection/receipt workflow" do
+      test "Returns: customer submission from the order, then the store team rejects it" do
         order = create_test_order(@customer_1, @org_1, status: "delivered", payment_status: "paid", quantity: 2)
         order.update!(delivered_at: 2.days.ago)
         create_completed_payment(order, amount: order.total)
 
-        # 1. Customer creates return via POST /api/v1/order_returns
-        post api_v1_order_returns_url, headers: @cust1_headers, params: {
-          order_id: order.id,
+        # 1. Customer requests the return from their order
+        post return_request_api_v1_order_url(order), headers: @cust1_headers, params: {
           reason: "Wrong color sent",
           notes: "Customer notes for return",
         }, as: :json
@@ -718,27 +695,13 @@ module Api
         assert_response :created
         ret_id = response.parsed_body["data"]["id"]
 
-        # 2. Admin lists returns via GET /api/v1/order_returns
-        get api_v1_order_returns_url, params: { status: "requested" }, headers: @admin1_headers
+        # 2. The store team sees it on the order
+        get api_v1_order_url(order), headers: @admin1_headers, as: :json
         assert_response :ok
-        ret_list = response.parsed_body["data"]["data"]
-        assert_equal 1, ret_list.size
-        assert_equal ret_id, ret_list.first["id"]
+        shown = response.parsed_body.dig("data", "order_returns").find { |r| r["id"] == ret_id }
+        assert_equal "requested", shown["status"]
 
-        # 3. Customer lists own returns
-        get api_v1_order_returns_url, headers: @cust1_headers
-        assert_response :ok
-        cust_ret_list = response.parsed_body["data"]["data"]
-        assert_equal 1, cust_ret_list.size
-
-        # 4. Show return details
-        get api_v1_order_return_url(ret_id), headers: @admin1_headers
-        assert_response :ok
-        show_data = response.parsed_body["data"]
-        assert_equal ret_id, show_data["id"]
-        assert_equal "requested", show_data["status"]
-
-        # 5. Admin rejects return
+        # 3. Admin rejects return
         patch reject_api_v1_order_return_url(ret_id), headers: @admin1_headers, params: { reason: "Return policy violation" }, as: :json
         assert_response :ok
         assert_equal "rejected", OrderReturn.find(ret_id).status
@@ -821,16 +784,15 @@ module Api
         initial_item_price = order.order_items.first.price
 
         # Progress through processing -> shipped -> delivered
-        patch processing_api_v1_order_url(order), headers: @admin1_headers, as: :json
+        change_status(order, "processing", @admin1_headers)
         assert_response :ok
 
-        patch ship_api_v1_order_url(order), headers: @admin1_headers, params: {
-          carrier_name: "Blue Dart",
-          tracking_number: "BLU778899",
-        }, as: :json
+        change_status(order, "shipped", @admin1_headers,
+                      carrier_name: "Blue Dart",
+                      tracking_number: "BLU778899")
         assert_response :ok
 
-        patch deliver_api_v1_order_url(order), headers: @admin1_headers, as: :json
+        change_status(order, "delivered", @admin1_headers)
         assert_response :ok
 
         order.reload
@@ -1009,6 +971,11 @@ module Api
           status: "completed",
           gateway_response: { "status" => "captured" }
         )
+      end
+
+      # A status change as the admin's order page sends it: PATCH /orders/:id with the status and its details.
+      def change_status(order, status, headers, **details)
+        patch api_v1_order_url(order), headers: headers, params: { order: { status: status, **details } }, as: :json
       end
 
       def auth_headers_for(user)

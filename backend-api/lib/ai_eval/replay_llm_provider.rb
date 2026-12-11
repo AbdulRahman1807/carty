@@ -3,8 +3,6 @@
 require "digest"
 require "json"
 require "zlib"
-require_relative "llm_provider"
-require_relative "rate_limit_retrying_llm_provider"
 
 module Ai
   # A language model for repeatable evaluation: answers come from a fixture file, keyed by a hash

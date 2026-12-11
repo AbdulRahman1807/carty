@@ -60,19 +60,6 @@ module Api
         assert_response :success
         assert_equal 7, @variant.reload.stock
       end
-
-      test "the variant endpoint follows the same rule" do
-        @variant.update_columns(stock: 7)
-        url = api_v1_product_variant_url(@product, @variant)
-
-        patch url, params: { variant: { stock: 10, stock_was: 10, name: "Medium" } }, headers: @headers, as: :json
-        assert_response :success
-        assert_equal 7, @variant.reload.stock
-
-        patch url, params: { variant: { stock: 20, stock_was: 10 } }, headers: @headers, as: :json
-        assert_response :conflict
-        assert_equal 7, @variant.reload.stock
-      end
     end
   end
 end

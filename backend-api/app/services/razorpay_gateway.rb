@@ -160,6 +160,7 @@ class RazorpayGateway
   end
 
   # Issues a refund via Razorpay API
+  # rubocop:todo Metrics/MethodLength
   def refund_payment(payment_id:, amount_paise: nil, notes: {}, idempotency_key: nil)
     raise GatewayError, "Payment ID is required" if payment_id.blank?
 
@@ -191,6 +192,7 @@ class RazorpayGateway
     Rails.logger.error("[RazorpayGateway] Refund failed: #{safe_error}")
     raise GatewayError, "Refund failed: #{safe_error}"
   end
+  # rubocop:enable Metrics/MethodLength
 
   # Fetches a single refund by ID
   def fetch_refund(refund_id)
@@ -265,6 +267,7 @@ class RazorpayGateway
   end
 
   # Fetches multiple refunds for a payment across pagination pages
+  # rubocop:todo Metrics/MethodLength
   def fetch_all_payment_refunds(payment_id:, anchor_to: nil, max_pages: 5, limit: 100)
     raise GatewayError, "Payment ID is required" if payment_id.blank?
 
@@ -317,6 +320,7 @@ class RazorpayGateway
       failure_reason: e.message
     )
   end
+  # rubocop:enable Metrics/MethodLength
 
   # One page of a payment's refunds (newest first, created at or before `to`), as an array
   # of string-keyed hashes. Raises GatewayError on an HTTP error, or the underlying network
@@ -336,6 +340,7 @@ class RazorpayGateway
 
   private
 
+  # rubocop:todo Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
   def handle_http_response(response, action_desc)
     raw_body = response.body.to_s
     body = JSON.parse(raw_body) rescue nil
@@ -378,6 +383,7 @@ class RazorpayGateway
       raise GatewayError.new("Failed to #{action_desc}: #{safe_msg}", http_code: response.code, error_data: body)
     end
   end
+  # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
 
   def sanitize_error(msg)
     msg.to_s

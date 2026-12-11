@@ -37,19 +37,20 @@ export async function deliverOrder(request: APIRequestContext, orderNumber: stri
   expect(login.ok()).toBe(true);
   const headers = { Authorization: `Bearer ${(await login.json()).data.token}` };
 
-  // The fulfilment endpoints take the order's id, the confirmation page shows its number.
+  // Status changes take the order's id, the confirmation page shows its number.
   const found = await request.get(`/api/v1/orders/${orderNumber}`, { headers });
   expect(found.ok()).toBe(true);
   const id = (await found.json()).data.id;
 
-  const steps: [string, Record<string, string>?][] = [
-    ['processing'],
-    ['ship', { carrier_name: 'E2E Couriers', tracking_number: 'E2E123456' }],
-    ['deliver'],
+  // The same request the admin's order page sends for each status.
+  const steps: Record<string, string>[] = [
+    { status: 'processing' },
+    { status: 'shipped', carrier_name: 'E2E Couriers', tracking_number: 'E2E123456' },
+    { status: 'delivered' },
   ];
-  for (const [step, data] of steps) {
-    const response = await request.patch(`/api/v1/orders/${id}/${step}`, { headers, data });
-    expect(response.ok(), `${step}: ${(await response.text()).slice(0, 300)}`).toBe(true);
+  for (const order of steps) {
+    const response = await request.patch(`/api/v1/orders/${id}`, { headers, data: { order } });
+    expect(response.ok(), `${order.status}: ${(await response.text()).slice(0, 300)}`).toBe(true);
   }
 }
 

@@ -99,7 +99,6 @@ describe('Production Nginx ACME / TLS Bootstrap & Domain Consistency (OPS-02)', 
   });
 
   it('regression: certificate for wrong domain leaves bootstrap mode active (fails closed)', () => {
-    const scriptPath = path.join(rootDir, 'web-app/docker/40-ssl-bootstrap.sh');
     const nginxTemplatePath = path.join(rootDir, 'nginx.server.conf');
 
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cert-test-'));
@@ -183,8 +182,19 @@ fi
     );
   });
 
-  it('both nginx configs cache Active Storage images, and only those', () => {
-    for (const file of ['nginx.server.conf', 'web-app/nginx.conf']) {
+  // F71: the TLS bootstrap always writes default.conf (the HTTPS config, or the ACME-only one), so
+  // the image carries no second hand-kept proxy config, and the bootstrap names no other store.
+  it('the edge image has one proxy config, and the bootstrap fails rather than serve without it', () => {
+    assert.ok(!fs.existsSync(path.join(rootDir, 'web-app/nginx.conf')), 'web-app/nginx.conf is never served');
+    const dockerfile = fs.readFileSync(path.join(rootDir, 'web-app/Dockerfile.prod'), 'utf8');
+    assert.doesNotMatch(dockerfile, /nginx\.conf/);
+    const script = fs.readFileSync(path.join(rootDir, 'web-app/docker/40-ssl-bootstrap.sh'), 'utf8');
+    assert.doesNotMatch(script, /cartyshop/);
+    assert.match(script, /if \[ ! -f \/etc\/nginx\/nginx\.server\.conf \]; then[^]*?exit 1/);
+  });
+
+  it('the nginx config caches Active Storage images, and only those', () => {
+    for (const file of ['nginx.server.conf']) {
       const content = fs.readFileSync(path.join(rootDir, file), 'utf8');
       assert.match(content, /^proxy_cache_path \/var\/cache\/nginx\/images .*keys_zone=images:/m, `${file} defines the image cache`);
       const block = content.match(/location ~ \^\/rails\/active_storage\/\(representations\|blobs\)\/proxy\/ \{([^}]*)\}/);
@@ -199,8 +209,8 @@ fi
     }
   });
 
-  it('both nginx configs send the connecting address, never a client-supplied X-Forwarded-For, to the app', () => {
-    for (const file of ['nginx.server.conf', 'web-app/nginx.conf']) {
+  it('the nginx config sends the connecting address, never a client-supplied X-Forwarded-For, to the app', () => {
+    for (const file of ['nginx.server.conf']) {
       const content = fs.readFileSync(path.join(rootDir, file), 'utf8');
       assert.doesNotMatch(content, /proxy_add_x_forwarded_for/, `${file} must not append to a client's X-Forwarded-For`);
       assert.match(content, /proxy_set_header X-Forwarded-For \$remote_addr;/, `${file} sets X-Forwarded-For to the peer address`);

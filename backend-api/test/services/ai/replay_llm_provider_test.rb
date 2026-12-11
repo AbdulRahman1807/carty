@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require Rails.root.join("lib/ai_eval/replay_llm_provider").to_s
 
 module Ai
   class ReplayLlmProviderTest < ActiveSupport::TestCase

@@ -15,6 +15,7 @@ class OrderCancellationService
   # order it queues CancellationRefundJob in the same transaction: the cancellation and the
   # refund intent commit together (Solid Queue uses the primary database), and the Razorpay call
   # happens in the job, never while this order's row lock is held.
+  # rubocop:todo Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
   def self.cancel!(order, actor:, reason: nil)
     authorize_actor!(order, actor)
 
@@ -105,6 +106,7 @@ class OrderCancellationService
       }
     end
   end
+  # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
 
   # Refunds what's left on a cancelled order's payment. Runs in CancellationRefundJob, outside
   # any order lock (RefundService takes its own short locks around the Razorpay call). Safe to

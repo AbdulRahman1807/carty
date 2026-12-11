@@ -35,5 +35,18 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  // The unit tests (tests/*.test.mjs) and the e2e helpers written in plain JavaScript.
+  {
+    extends: [js.configs.recommended],
+    files: ['**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: { ...globals.node, ...globals.browser },
+    },
+    rules: {
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true }],
+    },
   }
 );
