@@ -5,6 +5,7 @@ import {
   Eye, Folder, AlertCircle, Loader2
 } from "lucide-react";
 import type { CategoryPayload } from "../../api/category";
+import { parentChoices } from "../../lib/categoryForm";
 
 /** The category as the form edits it. */
 export type CategoryFormValues = {
@@ -70,7 +71,7 @@ interface Props {
   onClose: () => void;
   /** Saves the category; resolves true once saved (the form then closes), false if it wasn't. */
   onSave?: (payload: CategoryPayload) => Promise<boolean>;
-  categories?: { id: number; name: string }[];
+  categories?: { id: number; name: string; parent_id?: number | null }[];
   initialMode?: "view" | "edit";
 }
 
@@ -297,7 +298,7 @@ export default function CategoryModal({
                     className={selectCls(!!errors.parent_id)}
                   >
                     <option value="">No parent (Top Level)</option>
-                    {categories.filter(c => c.id !== draft.id).map(c => (
+                    {parentChoices(categories, draft.id).map(c => (
                       <option key={c.id} value={c.id}>{c.name}</option>
                     ))}
                   </select>

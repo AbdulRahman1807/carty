@@ -1,5 +1,6 @@
 import { apiService } from "./apiService";
 import type { ResponsiveImageData } from '../utils/images';
+import { categoryFormData } from '../lib/categoryForm';
 
 export interface Category {
   id: number;
@@ -29,33 +30,6 @@ export interface CategoryPayload {
 
 const BASE_PATH = "/categories";
 
-const categoryToFormData = (payload: Partial<CategoryPayload>) => {
-  const fd = new FormData();
-
-  if (payload.name !== undefined) {
-    fd.append("category[name]", payload.name);
-  }
-
-
-  if (payload.parent_id !== undefined && payload.parent_id !== null) {
-    fd.append("category[parent_id]", String(payload.parent_id));
-  }
-
-  if (payload.is_active !== undefined) {
-    fd.append("category[is_active]", String(payload.is_active));
-  }
-
-  if (payload.image) {
-    fd.append("category[image]", payload.image);
-  }
-
-  if (payload.remove_image !== undefined) {
-    fd.append("category[remove_image]", String(payload.remove_image));
-  }
-
-  return fd;
-};
-
 const CategoryAPI = {
   /**
    * GET /api/v1/categories?page=&per_page=
@@ -77,13 +51,13 @@ const CategoryAPI = {
   },
 
   create(payload: CategoryPayload) {
-    return apiService.post<Category>(BASE_PATH, categoryToFormData(payload));
+    return apiService.post<Category>(BASE_PATH, categoryFormData(payload));
   },
 
   update(id: number, payload: Partial<CategoryPayload>) {
   return apiService.patch<Category>(
     `${BASE_PATH}/${id}`,
-    categoryToFormData(payload)
+    categoryFormData(payload)
   );
 },
 

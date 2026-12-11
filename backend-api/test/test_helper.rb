@@ -82,6 +82,9 @@ module ActiveSupport
 
     teardown do
       FakeRazorpayGateway.reset!
+      # A test that sets shipping rates (ShippingCalculator.free_shipping_threshold = ...) must not
+      # change the next test's shipping.
+      ShippingCalculator.reset_configuration!
       RAZORPAY_TEST_ENV.each { |k, v| ENV[k] = v }
       if defined?(::Ai)
         ENV["AI_ENABLED"] ||= "true"

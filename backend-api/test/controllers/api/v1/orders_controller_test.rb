@@ -54,6 +54,27 @@ module Api
         assert_equal before + 200 + 600, revenue.call("?status=cancelled&search=nomatch&from_date=2000-01-01&to_date=2000-01-02")
       end
 
+      # The store's days are Indian days: 1 Dec starts at 00:00 IST (18:30 UTC on 30 Nov).
+      test "the order list's date filters count whole days in India time" do
+        tag = "ORD-DAY-#{SecureRandom.hex(3)}"
+        placed_at = {
+          "30 Nov 23:30 IST" => Time.utc(2026, 11, 30, 18, 0),
+          "1 Dec 00:30 IST" => Time.utc(2026, 11, 30, 19, 0),
+          "10 Dec 23:30 IST" => Time.utc(2026, 12, 10, 18, 0),
+          "11 Dec 03:00 IST" => Time.utc(2026, 12, 10, 21, 30),
+        }
+        placed_at.each do |label, time|
+          Order.create!(organization: @org, user: @user, order_number: "#{tag}-#{label.parameterize}", status: "confirmed",
+                        payment_status: "paid", total: 100, created_at: time)
+        end
+
+        get "/api/v1/orders?search=#{tag}&from_date=2026-12-01&to_date=2026-12-10&per_page=50", headers: auth_headers_for(@admin)
+
+        assert_response :success
+        listed = response.parsed_body.dig("data", "data").pluck("order_number")
+        assert_equal ["1 Dec 00:30 IST", "10 Dec 23:30 IST"].map { |label| "#{tag}-#{label.parameterize}" }.sort, listed.sort
+      end
+
       test "placing an order with valid items decrements stock and calculates server-side totals" do
         initial_stock = @variant.stock
 

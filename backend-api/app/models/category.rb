@@ -27,6 +27,7 @@ class Category < ApplicationRecord
 
   validates :name, presence: true
   validate :parent_belongs_to_same_organization
+  validate :parent_not_inside_itself, if: -> { persisted? && parent_id_changed? && parent_id }
   validate :validate_image_attachment
 
   # Only new records (or ones without a slug) get one; renaming keeps the URL.
@@ -86,6 +87,12 @@ class Category < ApplicationRecord
     if parent.org_id != org_id
       errors.add(:parent, "must belong to the same organization")
     end
+  end
+
+  # A category under itself or under one of its own subcategories would make a loop with no top,
+  # and the whole loop would drop out of the admin's category tree.
+  def parent_not_inside_itself
+    errors.add(:parent_id, "can't be this category or one of its subcategories") if self_and_descendant_ids.include?(parent_id)
   end
 
   def purge_image_if_requested
