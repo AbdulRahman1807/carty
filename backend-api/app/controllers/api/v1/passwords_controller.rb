@@ -18,7 +18,13 @@ module Api
         user = User.find_by_token_for(:password_reset, params[:token])
 
         if user.nil? || user.deleted?
-          return render_error("common.validation_error", "Invalid or expired reset token")
+          # Not found, as for a dead invitation link: the page then offers to send a new one.
+          return render_error("common.not_found", "Invalid or expired reset token", :not_found)
+        end
+        # has_secure_password ignores a blank password on update, which would save nothing and
+        # still answer success (and sign the person out everywhere).
+        if params[:password].blank?
+          return render_error("common.validation_error", "Choose a new password", :unprocessable_entity)
         end
 
         if user.update(params.permit(:password, :password_confirmation).merge(password_changed_at: Time.current))

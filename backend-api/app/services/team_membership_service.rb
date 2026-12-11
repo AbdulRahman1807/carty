@@ -98,6 +98,9 @@ class TeamMembershipService
   def self.accept_invitation!(token:, password:, password_confirmation:, name: nil)
     member = find_invited(token)
     raise TeamError.new("This invitation link is invalid or has expired. Ask the store owner to send a new one.", :not_found) unless member
+    # has_secure_password ignores a blank password, which would accept the invitation and leave the
+    # member with the random password set when they were invited.
+    raise TeamError, "Choose a password" if password.blank?
 
     User.transaction do
       member.name = name.to_s.strip if name.present?

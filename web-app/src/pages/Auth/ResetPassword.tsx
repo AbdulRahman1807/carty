@@ -11,6 +11,8 @@ import { validatePassword } from '../../utils/validators';
 import PasswordStrengthIndicator from '../../components/auth/PasswordStrengthIndicator';
 import ShowPasswordButton from '../../components/auth/ShowPasswordButton';
 import authService from '../../api/authService';
+import type { ApiError } from '../../api/apiService';
+import { apiErrorMessage } from '../../utils/apiError';
 
 export default function ResetPassword() {
     const { config: storefront } = useStorefront();
@@ -22,6 +24,8 @@ export default function ResetPassword() {
     const [showPassword, setShowPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [isSuccess, setIsSuccess] = useState(false);
+    // The link was made up, has expired (15 minutes) or was already used: only a new one helps.
+    const [deadLink, setDeadLink] = useState<string | null>(null);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -53,8 +57,12 @@ export default function ResetPassword() {
             } else {
                 toast.error(response.message);
             }
-        } catch {
-            toast.error('An error occurred. Please try again.');
+        } catch (error) {
+            if ((error as ApiError)?.status === 404) {
+                setDeadLink(apiErrorMessage(error, 'This reset link is invalid or has expired.'));
+            } else {
+                toast.error(apiErrorMessage(error, 'An error occurred. Please try again.'));
+            }
         } finally {
             setIsLoading(false);
         }
@@ -101,6 +109,15 @@ export default function ResetPassword() {
                             Create a new strong password for your account.
                         </p>
                     </div>
+
+                    {deadLink && (
+                        <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                            <p>{deadLink}</p>
+                            <Link to={ROUTES.FORGOT_PASSWORD} className="mt-1 inline-block font-semibold underline">
+                                Request a new link
+                            </Link>
+                        </div>
+                    )}
 
                     <form onSubmit={handleSubmit} className="space-y-6">
                         <div className="space-y-4">

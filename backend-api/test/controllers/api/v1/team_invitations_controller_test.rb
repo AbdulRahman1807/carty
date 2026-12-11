@@ -51,6 +51,20 @@ class Api::V1::TeamInvitationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "accepting without a password is refused, and the invitation stays open" do
+    ["", "   ", nil].each do |password|
+      accept(password: password)
+      assert_response :unprocessable_entity, password.inspect
+      assert_equal "Choose a password", response.parsed_body["error"]
+    end
+
+    @member.reload
+    assert @member.invitation_pending?
+    assert_not @member.email_verified?
+    accept
+    assert_response :success, "the link still works"
+  end
+
   test "expired, tampered and withdrawn links don't work" do
     travel User::INVITATION_TTL + 1.minute do
       get api_v1_team_invitation_url(@token), as: :json

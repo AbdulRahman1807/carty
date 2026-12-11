@@ -13,6 +13,10 @@ import { apiErrorMessage } from '../../utils/apiError';
 
 const { auth, messages } = UI_CONFIG;
 
+// The server's answer when the email has an account here ("Email address is already in use").
+// About the email only: a phone number in use says so in the message instead.
+const isDuplicateEmail = (message: string) => /email[^.]*already (in use|been taken|exists|registered)/i.test(message);
+
 export default function Register() {
   const [formData, setFormData] = useState({
     name: '',
@@ -65,14 +69,14 @@ export default function Register() {
         navigate(ROUTES.HOME, { replace: true });
       } else {
         const errorMsg = response.message || '';
-        if (/already (been taken|exists|registered)/i.test(errorMsg) || /email.*taken/i.test(errorMsg)) {
+        if (isDuplicateEmail(errorMsg)) {
           setDuplicateEmailError(formData.email);
         }
         toast.error(errorMsg);
       }
     } catch (err: unknown) {
       const errorMsg = apiErrorMessage(err, '');
-      if (/already (been taken|exists|registered)/i.test(errorMsg) || /email.*taken/i.test(errorMsg)) {
+      if (isDuplicateEmail(errorMsg)) {
         setDuplicateEmailError(formData.email);
       }
       toast.error(errorMsg || messages.error.genericError);
