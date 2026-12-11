@@ -115,7 +115,7 @@ class CustomerDataIsolationTest < ActionDispatch::IntegrationTest
 
   test "a password is reset only with a valid reset token" do
     put "/api/v1/passwords/not-a-token", params: { password: "newpassword123", password_confirmation: "newpassword123" }, as: :json
-    assert_response :unprocessable_entity
+    assert_response :not_found
     assert @customer.reload.authenticate("password123")
 
     put "/api/v1/passwords/#{@customer.generate_token_for(:password_reset)}",
