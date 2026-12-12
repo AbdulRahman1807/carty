@@ -1,5 +1,7 @@
 class ProductAttribute < ApplicationRecord
   belongs_to :product
+  # Set when the row holds the value of one of the store's fields; its name is then the field's label.
+  belongs_to :product_field, optional: true
 
   # Shown on the product page as Specifications ("Material: Cotton"); also read by search,
   # collection rules and the shopping assistant.
@@ -8,6 +10,9 @@ class ProductAttribute < ApplicationRecord
 
   normalizes :key, :value, with: ->(text) { text.to_s.squish }
 
+  before_validation :keep_in_step_with_field, if: :product_field
+
+  validate :field_belongs_to_the_products_store, if: :product_field
   validates :key, presence: true, length: { maximum: KEY_MAX_LENGTH }
   validates :value, presence: true, length: { maximum: VALUE_MAX_LENGTH }
 
@@ -15,6 +20,19 @@ class ProductAttribute < ApplicationRecord
   after_commit :sync_parent_product_embedding, on: [:create, :update, :destroy]
 
   private
+
+  # A linked row renamed by hand is no longer the field's value: it becomes an ordinary one.
+  def keep_in_step_with_field
+    if persisted? && key_changed? && !key.casecmp?(product_field.label)
+      self.product_field = nil
+    else
+      self.key = product_field.label
+    end
+  end
+
+  def field_belongs_to_the_products_store
+    errors.add(:product_field, "must belong to the same organization") if product && product_field.org_id != product.org_id
+  end
 
   # Attributes are part of the product's search terms.
   def refresh_product_search_terms

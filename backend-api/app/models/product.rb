@@ -193,6 +193,11 @@ class Product < ApplicationRecord
     WHERE p.id = t.id AND p.search_terms IS DISTINCT FROM t.terms
   SQL
 
+  # The store's fields this product offers, in the order they're shown (ProductField.applicable_to).
+  def applicable_fields
+    ProductField.applicable_to(org_id, category)
+  end
+
   def refresh_search_terms!
     self.class.refresh_search_terms(id)
   end

@@ -15,6 +15,7 @@ class Organization < ApplicationRecord
   has_many :orders, foreign_key: :org_id, dependent: :restrict_with_error, inverse_of: :organization
   has_many :users, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
   has_many :categories, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
+  has_many :product_fields, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
   has_many :products, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
   has_many :coupons, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization
   has_many :reviews, foreign_key: :org_id, dependent: :destroy, inverse_of: :organization

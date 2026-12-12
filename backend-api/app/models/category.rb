@@ -14,6 +14,8 @@ class Category < ApplicationRecord
   has_one_attached :image
   has_many :products, dependent: :restrict_with_error
   has_many :coupons, dependent: :restrict_with_error
+  # The store's product fields this category offers, in its own order (see ProductField).
+  has_many :category_product_fields, -> { order(:position, :id) }, dependent: :delete_all, inverse_of: :category
 
   # The order the store dragged them into: position counts from 0 among a parent's categories.
   scope :ordered, -> { order(:position, :name) }
@@ -54,6 +56,13 @@ class Category < ApplicationRecord
   # This category and every category under it, at any depth.
   def self_and_descendant_ids
     self.class.with_descendant_ids(id)
+  end
+
+  # The categories from the top one down to this one.
+  def lineage
+    chain = [self]
+    chain.unshift(chain.first.parent) while chain.first.parent && chain.exclude?(chain.first.parent)
+    chain
   end
 
   # This category's siblings: the store's other categories with the same parent.
