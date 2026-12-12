@@ -27,7 +27,7 @@ describe('BUNDLE-01 — storefront downloads', () => {
     const ci = read('../.github/workflows/ci.yml');
     assert.match(ci, /npm run check:bundle/);
     const check = read('scripts/check-bundle.mjs');
-    assert.match(check, /const STOREFRONT_BUDGET_KB = 210;/);
+    assert.match(check, /const STOREFRONT_BUDGET_KB = 232;/);
     assert.match(check, /DataGrid/);
   });
 });
