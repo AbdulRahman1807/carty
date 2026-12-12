@@ -42,9 +42,14 @@ namespace :e2e do
                       status: "active", category: category,
                       variants_attributes: [{ name: "One size", sku: "E2E-CAP-OS", price: 300, stock: 0, is_active: true }])
 
-    # Brands for the Brand filter; the jacket's Navy / L is the sold-out size "Email me when it's back" is for.
-    product.product_attributes.find_or_create_by!(key: "Brand", value: "Acme")
-    Product.find_by!(organization: store, slug: "e2e-jacket").product_attributes.find_or_create_by!(key: "Brand", value: "Zed")
+    # A shopper filter with a value on two products. (A database loaded from the schema has none:
+    # only migrating an existing store makes its Brand field.)
+    brand = ProductField.find_by(organization: store, label: "Brand") ||
+            ProductField.create!(organization: store, label: "Brand", kind: "pick_list", choices: %w[Acme Zed],
+                                 filterable: true, all_products: true)
+    { product => "Acme", Product.find_by!(organization: store, slug: "e2e-jacket") => "Zed" }.each do |branded, value|
+      branded.product_attributes.find_or_create_by!(product_field: brand) { |row| row.value = value }
+    end
 
     # Two other shoppers' published reviews of the tee, for sorting, reporting and replying.
     [["e2e.reviewer.one@example.com", "Rhea Verma", 5, "Great fit", "Fits well and the cotton is soft."],

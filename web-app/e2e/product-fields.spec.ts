@@ -151,3 +151,69 @@ test('a specification becomes a field, both are filled in on a product, and surv
     await request.delete(`/api/v1/categories/${other.id}`, { headers });
   }
 });
+
+test('the owner makes a filterable field, fills it on a product and a shopper filters by it', async ({ page, request }) => {
+  const stamp = Date.now().toString().slice(-6);
+  const finish = `Finish ${stamp}`;
+  // A comma in a value: it is still one value.
+  const picked = 'Mirror, polished';
+  const name = `Filter Probe ${stamp}`;
+
+  const login = await request.post('/api/v1/login', { data: { identifier: OWNER.email, password: OWNER.password } });
+  const headers = { Authorization: `Bearer ${(await login.json()).data.token}` };
+  const categories = (await (await request.get('/api/v1/categories?per_page=200', { headers })).json()).data.data as { id: number; name: string }[];
+  const clothing = categories.find((each) => each.name === 'E2E Clothing')!;
+  const made = await request.post('/api/v1/products', {
+    headers,
+    data: { product: { name, category_id: clothing.id, status: 'active',
+      variants_attributes: [{ name: 'One size', sku: `FILTER-${stamp}`, price: 100, stock: 5 }] } },
+  });
+  expect(made.ok()).toBe(true);
+  const product = (await made.json()).data as { id: number };
+
+  try {
+    await signIn(page, OWNER);
+    const dialog = page.getByRole('dialog');
+    await open(page, '/admin/product-fields');
+    await page.getByRole('button', { name: 'Add field' }).click();
+    await dialog.getByLabel('Name').fill(finish);
+    await dialog.getByLabel('Kind').selectOption('pick_list');
+    await dialog.getByLabel('Choices, one per line').fill(`Satin\n${picked}`);
+    await dialog.getByLabel('Let shoppers filter by it').check();
+    await dialog.getByRole('checkbox', { name: 'E2E Clothing', exact: true }).check();
+    await dialog.getByRole('button', { name: 'Save field' }).click();
+    await expect(dialog).toHaveCount(0);
+
+    await open(page, '/admin/products');
+    await page.getByRole('row').filter({ hasText: name }).getByTitle('Edit product').click();
+    await page.getByRole('button', { name: /^Specifications/ }).click();
+    await page.getByLabel(finish).selectOption(picked);
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('button', { name: /^Specifications/ })).toHaveCount(0);
+
+    await open(page, '/products');
+    const filter = page.getByRole('group', { name: finish });
+    // Only the value some product has is offered.
+    await expect(filter.getByRole('checkbox')).toHaveCount(1);
+    await filter.getByLabel(picked).click();
+    await expect(filter.getByLabel(picked)).toBeChecked();
+    await expect(page.getByRole('link', { name: new RegExp(name) }).first()).toBeVisible();
+    await expect(page.getByText('E2E Jacket')).toBeHidden();
+    await filter.getByLabel(picked).click();
+    await expect(page.getByText('E2E Jacket').first()).toBeVisible();
+
+    // A collection rule suggests the field and its choices, and still takes anything typed.
+    await open(page, '/admin/collections');
+    await page.getByRole('button', { name: 'New collection' }).click();
+    await page.getByText('Every active product that matches your rules').click();
+    const suggested = async (label: string) =>
+      page.locator(`datalist[id="${await page.getByLabel(label).getAttribute('list')}"] option`).evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+    await expect.poll(() => suggested('Attribute name')).toContain(finish);
+    await page.getByLabel('Attribute name').fill(finish.toLowerCase());
+    await expect.poll(() => suggested('Attribute value')).toEqual(['Satin', picked]);
+  } finally {
+    await request.delete(`/api/v1/products/${product.id}`, { headers });
+    const fields = (await (await request.get('/api/v1/admin/product_fields', { headers })).json()).data as { id: number; label: string }[];
+    for (const field of fields.filter((each) => each.label.endsWith(stamp))) await request.delete(`/api/v1/admin/product_fields/${field.id}`, { headers });
+  }
+});

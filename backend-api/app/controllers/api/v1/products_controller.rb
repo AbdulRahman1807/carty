@@ -12,10 +12,10 @@ module Api
       # database's unique index stops the second, which gets the same message as a plain duplicate.
       rescue_from ActiveRecord::RecordNotUnique, with: :render_duplicate_sku
 
-      # GET /api/v1/products/facets: the brands to filter by, counted among the other filters' results.
+      # GET /api/v1/products/facets: the fields to filter by, with their values counted among the other filters' results.
       def facets
         query = ::ProductSearchQuery.new(model_class.all, params, current_user: current_user, current_store: current_store)
-        render_success({ brands: query.brand_facets })
+        render_success({ fields: query.field_facets })
       end
 
       def index

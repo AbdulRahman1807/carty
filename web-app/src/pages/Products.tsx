@@ -6,7 +6,7 @@ import {
 import ProductCard from '../components/ProductCard';
 import ProductPager from '../components/ProductPager';
 import ListingFilterControls from '../components/products/ListingFilterControls';
-import { hasListingFilters, listingFilters, type BrandFacet, type ListingFilters } from '../lib/listing';
+import { changedQuery, hasListingFilters, listingFilters, pickedCount, type FieldFacet, type ListingFilters } from '../lib/listing';
 import type { Product } from '../types/product';
 import type { Category } from '../api/category';
 import type { Page } from '../api/content';
@@ -32,8 +32,8 @@ type FilterSidebarProps = {
   searchQuery: string;
   setSearchQuery: (v: string) => void;
   filters: ListingFilters;
-  brands: BrandFacet[];
-  changeFilters: (changes: Record<string, string | null>) => void;
+  facets: FieldFacet[];
+  changeFilters: (changes: Record<string, string | string[] | null>) => void;
   hasActiveFilters: boolean;
   clearAll: () => void;
   className?: string; // Add className to allow overriding styles (e.g., borders on mobile)
@@ -46,7 +46,7 @@ function FilterSidebar({
   searchQuery,
   setSearchQuery,
   filters,
-  brands,
+  facets,
   changeFilters,
   hasActiveFilters,
   clearAll,
@@ -130,7 +130,7 @@ function FilterSidebar({
         </div>
       </div>
 
-      <ListingFilterControls filters={filters} brands={brands} onChange={changeFilters} />
+      <ListingFilterControls filters={filters} facets={facets} onChange={changeFilters} />
 
       <div className="p-5 flex-1">
         <p className="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-4 flex items-center gap-2">
@@ -171,8 +171,8 @@ interface ProductListingProps {
   categories: Category[];
   /** On /categories/:slug, the category this page is about. */
   category?: Category | null;
-  /** Brands to filter by, counted among the other filters. */
-  brands?: BrandFacet[];
+  /** Product fields to filter by, their values counted among the other filters. */
+  facets?: FieldFacet[];
 }
 
 /**
@@ -180,7 +180,7 @@ interface ProductListingProps {
  * Filters live in the URL, so every filtered page is a real address the server renders, and
  * the API does the filtering and paging (not the browser).
  */
-export default function Products({ products: page, categories, category = null, brands = [] }: ProductListingProps) {
+export default function Products({ products: page, categories, category = null, facets = [] }: ProductListingProps) {
   const [showMobileFilters, setShowMobileFilters] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -210,15 +210,12 @@ export default function Products({ products: page, categories, category = null, 
   const filters = useMemo(() => listingFilters(query), [query]);
   const hasActiveFilters = selectedCategories.length > 0 || searchParam !== '' || hasListingFilters(filters);
   // What the mobile "Show Filters" button counts: each category, the price range and availability.
-  const filterCount = selectedCategories.length + Number(filters.minPrice !== null || filters.maxPrice !== null) + Number(filters.inStock) + Number(filters.topRated) + filters.brands.length;
+  const filterCount = selectedCategories.length + Number(filters.minPrice !== null || filters.maxPrice !== null) + Number(filters.inStock) + Number(filters.topRated) + pickedCount(filters.specs);
   const selectedNames = selectedCategories.map((slug) => categories.find((c) => c.slug === slug)?.name ?? slug);
 
   /** Same page (or /products), with these query parameters changed; always back to page 1. */
-  const go = (changes: Record<string, string | null>, pathname = location.pathname, replace = false) => {
-    const params = new URLSearchParams(location.search);
-    params.delete('page');
-    Object.entries(changes).forEach(([key, value]) => (value ? params.set(key, value) : params.delete(key)));
-    const qs = params.toString();
+  const go = (changes: Record<string, string | string[] | null>, pathname = location.pathname, replace = false) => {
+    const qs = changedQuery(location.search, changes).toString();
     navigate(`${pathname}${qs ? `?${qs}` : ''}`, { replace, preventScrollReset: replace });
   };
 
@@ -270,7 +267,7 @@ export default function Products({ products: page, categories, category = null, 
     searchQuery: searchText,
     setSearchQuery: setSearchText,
     filters,
-    brands,
+    facets,
     changeFilters: go,
     hasActiveFilters,
     clearAll

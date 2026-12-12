@@ -82,7 +82,7 @@ The MRP includes all taxes, so it is only shown while **Product prices include G
 
 ### Specifications, sizes and colours
 
-- **Specifications** tab: facts shown as a table on the product page, for example `Material: Cotton`. Up to 30 per product. A specification named **Brand** puts the product under the **Brand** filter in the shop, with a count for each brand. Spell each brand the same way everywhere.
+- **Specifications** tab: facts shown as a table on the product page, for example `Material: Cotton`. Up to 30 per product.
 - **Variants** tab → **Add option**: for a product that comes in sizes or colours, name the option (for example `Colour`) and add each value once (`Black`, `Navy`), pressing Enter after each. Add a second option (`Size`: `M`, `L`) and a variant is made for every combination, each with its own price, stock and SKU. Shoppers pick a colour, then a size. A product with no options has a single price and stock.
 - To correct a value, edit it where it is listed: its variants are renamed and keep their stock and SKUs. Removing a value removes its variants. If you don't sell one combination, remove just that variant; it is listed under **Not sold**, where you can add it back. A variant that has been ordered can't be removed: set its stock to 0.
 - A size or colour with no stock can still be picked. It is crossed out, **Add to Cart** stays off, and a signed-in shopper can ask to be emailed when it is back (see below).
@@ -95,6 +95,8 @@ The MRP includes all taxes, so it is only shown while **Product prices include G
 You fill the values in on each product's **Specifications** tab, which asks for the fields of the product's category first and lists anything else under **Other specs**. If you change a product's category, values for fields the new one doesn't offer are kept under **Not used by this category** until you remove them. On the product page, field values come first, in order, and numbers show their unit (type the number without it).
 
 Already typed something as a specification on many products? Under **Other specs in use**, **Make this a field** turns those into a field's values (or **Add to field**, when the field exists). **Preview** shows what would change and which values stay as they are.
+
+A pick list can also be a shop filter: tick **Let shoppers filter by it**, and the filter panel on the product pages lists its choices, with a count for each. Only values filled in on the field count: something typed under **Other specs** isn't filtered until you turn it into a field.
 
 Renaming a field renames its values and the collection rules that use it. Changing a field's kind, or removing a choice, is refused while a product has a value that wouldn't fit. Deleting a field keeps its values, as ordinary specifications.
 
