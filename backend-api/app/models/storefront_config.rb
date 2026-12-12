@@ -113,19 +113,24 @@ class StorefrontConfig
   end
   private_class_method :clean
 
+  # strip_tags writes &, <, apostrophes and non-breaking spaces as entities, and these values are
+  # kept and shown as text, so they are read back as text. Repeated until nothing changes, so that
+  # markup typed as entities is removed too instead of coming back as markup.
   def self.plain_text(value)
-    ActionController::Base.helpers.strip_tags(value).strip
+    loop do
+      text = Nokogiri::HTML5.fragment(ActionController::Base.helpers.strip_tags(value)).text.strip
+      return text if text == value
+
+      value = text
+    end
   end
   private_class_method :plain_text
 
-  # Wording is shown as text, never as HTML, so the entities strip_tags writes for &, < and
-  # apostrophes are turned back into what the owner typed.
   def self.clean_wording(wording)
-    return unless wording.is_a?(Hash)
+    clean(wording, text: %w[review_prompt chat_placeholder])
+    return unless wording.is_a?(Hash) && wording["return_reasons"].is_a?(Array)
 
-    unescaped = ->(value) { value.is_a?(String) ? CGI.unescapeHTML(plain_text(value)) : value }
-    %w[review_prompt chat_placeholder].each { |key| wording[key] = unescaped.call(wording[key]) if wording.key?(key) }
-    wording["return_reasons"] = wording["return_reasons"].map(&unescaped) if wording["return_reasons"].is_a?(Array)
+    wording["return_reasons"] = wording["return_reasons"].map { |reason| reason.is_a?(String) ? plain_text(reason) : reason }
   end
   private_class_method :clean_wording
 

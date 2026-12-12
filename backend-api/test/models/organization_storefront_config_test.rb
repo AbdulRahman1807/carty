@@ -92,6 +92,30 @@ class OrganizationStorefrontConfigTest < ActiveSupport::TestCase
     assert_equal "kept", config["custom_key"], "keys the defaults don't know are kept"
   end
 
+  # --- text is kept as typed -------------------------------------------------------------------
+
+  test "text keeps what was typed: ampersands, apostrophes, quotes and comparisons are not turned into entities" do
+    typed = {
+      "store_name" => "Smith & Sons", "tagline" => "Men's tools, \"made\" to last", "description" => "Blades 5 < 6 mm, from ₹99 > ₹0",
+      "contact" => { "address" => "Unit 2 & 3, King's Road" },
+      "legal" => { "legal_entity_name" => "Smith & Sons LLP", "grievance_officer" => { "name" => "D'Souza" } },
+    }
+
+    assert_equal typed, sanitized(typed.deep_dup)
+    assert_equal "Smith & Sons LLP", InvoiceSeller.details_for(@org)["legal_name"], "as a tax invoice prints it"
+  end
+
+  test "a non-breaking space, as pasted from a document, stays a space" do
+    assert_equal "10\u00a0mm blades", sanitized("tagline" => "10\u00a0mm blades")["tagline"]
+  end
+
+  test "markup is removed even when typed as entities, and cleaning again changes nothing" do
+    config = sanitized("tagline" => "<b>Bold</b> & co", "description" => "&lt;img src=x onerror=alert(1)&gt;Hello", "store_name" => "A &amp;amp; B")
+
+    assert_equal({ "tagline" => "Bold & co", "description" => "Hello", "store_name" => "A & B" }, config)
+    assert_equal config, sanitized(config.deep_dup)
+  end
+
   # --- the store's own wording -----------------------------------------------------------------
 
   test "wording is saved as plain text, without HTML and without escaping what was typed" do

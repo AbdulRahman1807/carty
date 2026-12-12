@@ -205,12 +205,12 @@ test.describe('store settings', () => {
     await openSettings(page);
     const original = await page.getByLabel('Tagline').inputValue();
     try {
-      await page.getByLabel('Tagline').fill('Settings spec tagline');
+      await page.getByLabel('Tagline').fill("Smith & Sons' tools");
       await save(page).click();
       await expect(page.getByText('Settings saved')).toBeVisible();
 
       await openSettings(page);
-      await expect(page.getByLabel('Tagline')).toHaveValue('Settings spec tagline');
+      await expect(page.getByLabel('Tagline')).toHaveValue("Smith & Sons' tools");
     } finally {
       // The API accepts a cookie-authenticated change only from the store's own page.
       const own = { Origin: new URL(page.url()).origin, 'X-Requested-With': 'XMLHttpRequest' };
