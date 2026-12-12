@@ -3,7 +3,10 @@ import React, {
   useState,
   useCallback,
   useRef,
-  useEffect
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+  type SetStateAction
 } from 'react';
 import {
   ChatMessage,
@@ -22,26 +25,38 @@ function generateMessageId(): string {
 
 const CHAT_SESSION_STORAGE_KEY = 'carty_chat_messages';
 
-function loadInitialMessages(): ChatMessage[] {
+function readStoredConversation(): string | null {
   try {
-    const raw = sessionStorage.getItem(CHAT_SESSION_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
+    return sessionStorage.getItem(CHAT_SESSION_STORAGE_KEY);
   } catch {
-    // Ignore storage errors
+    return null; // Ignore storage errors
+  }
+}
+
+function parseConversation(raw: string | null): ChatMessage[] {
+  try {
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(parsed)) return parsed;
+  } catch {
+    // A damaged copy: start afresh
   }
   return [];
 }
 
+const noSubscription = () => () => {};
+
 export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Restored after mount: session storage only exists in the browser, and the server-rendered
-  // page must match the first client render.
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  useEffect(() => {
-    const stored = loadInitialMessages();
-    if (stored.length) setMessages(stored);
+  // The conversation so far in this tab, from session storage: browser-only, so the server-rendered
+  // page and the first client render have none. Once anything changes it, this tab's copy is used.
+  const storedRaw = useSyncExternalStore(noSubscription, readStoredConversation, () => null);
+  const stored = useMemo(() => parseConversation(storedRaw), [storedRaw]);
+  const [edited, setEdited] = useState<ChatMessage[] | null>(null);
+  const messages = edited ?? stored;
+  const setMessages = useCallback((update: SetStateAction<ChatMessage[]>) => {
+    setEdited((current) => {
+      const base = current ?? parseConversation(readStoredConversation());
+      return typeof update === 'function' ? update(base) : update;
+    });
   }, []);
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -114,20 +129,22 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
     lastUserMessageRef.current = null;
     sessionStorage.removeItem(CHAT_SESSION_STORAGE_KEY);
     setLiveAnnouncement('Conversation cleared.');
-  }, []);
+  }, [setMessages]);
 
   // Synchronize messages with sessionStorage so conversation persists across page navigation
+  // (only once changed here: the stored copy is what was read).
   useEffect(() => {
+    if (edited === null) return;
     try {
-      if (messages.length > 0) {
-        sessionStorage.setItem(CHAT_SESSION_STORAGE_KEY, JSON.stringify(messages.slice(-20)));
+      if (edited.length > 0) {
+        sessionStorage.setItem(CHAT_SESSION_STORAGE_KEY, JSON.stringify(edited.slice(-20)));
       } else {
         sessionStorage.removeItem(CHAT_SESSION_STORAGE_KEY);
       }
     } catch {
       // Ignore storage errors
     }
-  }, [messages]);
+  }, [edited]);
 
   const sendMessage = useCallback(
     async (content: string): Promise<boolean> => {
@@ -255,7 +272,7 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
     },
-    [messages, isLoading, isOpen, rateLimitCountdown, startCountdown]
+    [messages, isLoading, isOpen, rateLimitCountdown, startCountdown, setMessages]
   );
 
   const retryLastMessage = useCallback(async (): Promise<boolean> => {

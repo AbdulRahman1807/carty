@@ -1,7 +1,7 @@
 
 import { ShoppingCart, Menu, X, User as UserIcon, Heart, Package, LogOut, Settings, ChevronDown } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useSyncExternalStore } from 'react';
 import { ROUTES } from '../config/routes.constants';
 import { useAuth } from '../contexts/useAuth';
 import { useCart } from '../contexts/useCart';
@@ -20,7 +20,8 @@ export default function Navbar() {
   const { user, logout, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [wishlistCount, setWishlistCount] = useState(0);
+  // The hearts saved in this browser's copy of the wishlist (none while the page is server-rendered).
+  const wishlistCount = useSyncExternalStore(addWishlistListener, getWishlistCount, () => 0);
 
   const navLinks = storefront?.navigation && storefront.navigation.length > 0
     ? storefront.navigation
@@ -38,17 +39,6 @@ export default function Navbar() {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      setWishlistCount(0);
-      return;
-    }
-
-    const syncWishlist = () => setWishlistCount(getWishlistCount());
-    syncWishlist();
-    return addWishlistListener(syncWishlist);
-  }, [isAuthenticated]);
 
   const handleLogout = () => {
     setIsUserMenuOpen(false);

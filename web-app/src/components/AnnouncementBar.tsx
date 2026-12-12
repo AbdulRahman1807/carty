@@ -1,16 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { X } from 'lucide-react';
 import { useStorefront } from '../contexts/useStorefront';
 import StoreLink from './ui/StoreLink';
 
 const DISMISSED_KEY = 'carty_dismissed_announcement';
 
+// The message closed in this tab: kept in session storage, and here too in case storage is unavailable.
+let dismissedHere: string | null = null;
+const listeners = new Set<() => void>();
+
 const readDismissed = (): string | null => {
+    if (dismissedHere) return dismissedHere;
     try {
         return sessionStorage.getItem(DISMISSED_KEY);
     } catch {
         return null;
     }
+};
+
+const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => {
+        listeners.delete(listener);
+    };
 };
 
 /**
@@ -20,9 +32,8 @@ const readDismissed = (): string | null => {
 export default function AnnouncementBar() {
     const { config } = useStorefront();
     const announcement = config?.announcement;
-    // Read after mount (session storage is browser-only), so server and first client render agree.
-    const [dismissed, setDismissed] = useState<string | null>(null);
-    useEffect(() => setDismissed(readDismissed()), []);
+    // Session storage is browser-only: the server and the first client render see none closed.
+    const dismissed = useSyncExternalStore(subscribe, readDismissed, () => null);
 
     if (!announcement) return null;
     // Keyed by id and text, so editing the message shows it again.
@@ -30,12 +41,13 @@ export default function AnnouncementBar() {
     if (dismissed === key) return null;
 
     const dismiss = () => {
-        setDismissed(key);
+        dismissedHere = key;
         try {
             sessionStorage.setItem(DISMISSED_KEY, key);
         } catch {
             // Storage unavailable: it stays hidden until the page reloads.
         }
+        listeners.forEach((listener) => listener());
     };
 
     return (
