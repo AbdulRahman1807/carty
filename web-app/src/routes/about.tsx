@@ -13,7 +13,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     return { about: pages.about };
 }
 
-export const meta: Route.MetaFunction = ({ data: loaderData, matches }) => {
+export const meta: Route.MetaFunction = ({ loaderData, matches }) => {
     const site = siteFromMatches(matches);
     return pageMeta(site, { title: 'About us', description: plainText(loaderData?.about), path: '/about' });
 };

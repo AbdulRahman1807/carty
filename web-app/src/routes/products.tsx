@@ -7,9 +7,9 @@ import { pageMeta } from '../lib/seo';
 import { siteFromMatches } from '../lib/site';
 
 /** /products: every product, with optional search, sort, filters and several categories (?categories=a,b). */
-export async function loader({ request }: Route.LoaderArgs) {
-    const categorySlugs = (new URL(request.url).searchParams.get('categories') ?? '').split(',').filter(Boolean);
-    const [products, categories, brands] = await Promise.all([listingProducts(request, categorySlugs), activeCategories(request), listingBrands(request, categorySlugs)]);
+export async function loader({ request, url }: Route.LoaderArgs) {
+    const categorySlugs = (url.searchParams.get('categories') ?? '').split(',').filter(Boolean);
+    const [products, categories, brands] = await Promise.all([listingProducts(request, url, categorySlugs), activeCategories(request), listingBrands(request, url, categorySlugs)]);
     return { products, categories, brands };
 }
 

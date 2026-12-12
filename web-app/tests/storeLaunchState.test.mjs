@@ -53,21 +53,21 @@ describe('LAUNCH-02 — the root loader for open, draft and closed stores', () =
 
   it('a published store loads normally', async () => {
     respond(200, { data: { ...BRANDING, organization: { ...BRANDING.organization, status: 'published' } } });
-    const result = await loadRootData(request('/'));
+    const result = await loadRootData(request('/'), new URL('/', 'https://shop.example.com'));
     assert.equal(result.draft, false);
     assert.equal(result.closed, false);
   });
 
   it('the store team sees a draft store (marked draft, so it is never indexed)', async () => {
     respond(200, { data: BRANDING });
-    const result = await loadRootData(request('/products'));
+    const result = await loadRootData(request('/products'), new URL('/products', 'https://shop.example.com'));
     assert.equal(result.draft, true);
     assert.equal(result.closed, false);
   });
 
   it('the public gets "coming soon" with 503 and Retry-After on shopper pages of a draft store', async () => {
     respond(403, { success: false, error: 'draft', data: BRANDING });
-    const error = await thrown(loadRootData(request('/products/linen-shirt')));
+    const error = await thrown(loadRootData(request('/products/linen-shirt'), new URL('/products/linen-shirt', 'https://shop.example.com')));
     assert.equal(error.init.status, 503);
     assert.equal(new Headers(error.init.headers).get('Retry-After'), '3600');
     assert.equal(error.data.comingSoon.storefront_config.store_name, 'Acme');
@@ -75,15 +75,22 @@ describe('LAUNCH-02 — the root loader for open, draft and closed stores', () =
 
   it('the public can still reach sign-in on a draft store, with its branding', async () => {
     respond(403, { success: false, error: 'draft', data: BRANDING });
-    const result = await loadRootData(request('/login'));
+    const result = await loadRootData(request('/login'), new URL('/login', 'https://shop.example.com'));
     assert.equal(result.closed, true);
     assert.equal(result.draft, true);
     assert.equal(result.storefront.storefront_config.store_name, 'Acme');
   });
 
+  it('judges the page by its address, not the data request the app sends for it', async () => {
+    // Moving to sign-in inside the app asks for /login.data; React Router passes the page's own URL.
+    respond(403, { success: false, error: 'draft', data: BRANDING });
+    const result = await loadRootData(request('/login.data'), new URL('/login', 'https://shop.example.com'));
+    assert.equal(result.closed, true);
+  });
+
   it('an unreachable API is "temporarily unavailable", not "coming soon"', async () => {
     respond(500, { success: false });
-    const error = await thrown(loadRootData(request('/')));
+    const error = await thrown(loadRootData(request('/'), new URL('/', 'https://shop.example.com')));
     assert.equal(error.init.status, 503);
     assert.equal(typeof error.data, 'string');
   });

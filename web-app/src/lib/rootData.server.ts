@@ -15,7 +15,7 @@ const RETRY_AFTER_SECONDS = '3600';
  * closed; sign-in and the admin stay open so the team can finish and publish. The store team,
  * signed in, gets the full settings and sees the store as it will look.
  */
-export async function loadRootData(request: Request): Promise<RootLoaderData> {
+export async function loadRootData(request: Request, url: URL): Promise<RootLoaderData> {
     let storefront: RootStorefront;
     try {
         storefront = await apiGet<RootStorefront>(request, '/storefront/config');
@@ -24,7 +24,7 @@ export async function loadRootData(request: Request): Promise<RootLoaderData> {
             throw data('The store is temporarily unavailable. Please try again in a moment.', { status: 503 });
         }
         const branding = closedStorefront(error.data);
-        if (!openWhileClosed(new URL(request.url).pathname)) {
+        if (!openWhileClosed(url.pathname)) {
             throw data<ComingSoonData>({ comingSoon: branding }, { status: 503, headers: { 'Retry-After': RETRY_AFTER_SECONDS } });
         }
         return { storefront: branding, draft: true, closed: true };

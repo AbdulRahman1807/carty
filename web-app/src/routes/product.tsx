@@ -14,10 +14,9 @@ import { activeVariants } from '../lib/productVariants';
  * /products/:slug. The API also accepts an old slug or an id; those answer with a permanent
  * redirect to the product's current address, so there is one URL per product.
  */
-export async function loader({ request, params }: Route.LoaderArgs) {
+export async function loader({ request, params, url }: Route.LoaderArgs) {
     const product = await apiGetOrNotFound<Product>(request, `/products/${encodeURIComponent(params.slug)}`);
     if (product.slug !== params.slug) {
-        const url = new URL(request.url);
         throw redirect(`${getProductRoute(product.slug)}${url.search}`, 301);
     }
     // The first page of approved reviews is part of the page (and its rating is in the structured
@@ -32,7 +31,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return { product, reviews, related };
 }
 
-export const meta: Route.MetaFunction = ({ data, matches }) => {
+export const meta: Route.MetaFunction = ({ loaderData: data, matches }) => {
     const site = siteFromMatches(matches);
     if (!data) return privatePageMeta(site.storeName, 'Page not found');
     const { product } = data;

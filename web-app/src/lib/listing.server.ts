@@ -13,8 +13,7 @@ export async function activeCategories(request: Request): Promise<Category[]> {
 }
 
 /** One page of products for a listing URL: its search, sort, category, price and availability filters. */
-export async function listingProducts(request: Request, categorySlugs: string[]): Promise<Page<Product>> {
-    const url = new URL(request.url);
+export async function listingProducts(request: Request, url: URL, categorySlugs: string[]): Promise<Page<Product>> {
     const filters = listingFilters(url.searchParams);
     try {
         return await apiGet<Page<Product>>(request, '/products', {
@@ -35,8 +34,7 @@ export async function listingProducts(request: Request, categorySlugs: string[])
 }
 
 /** The brands to filter this listing by, counted among its other filters (none if it has no brands or the API is down). */
-export async function listingBrands(request: Request, categorySlugs: string[]): Promise<BrandFacet[]> {
-    const url = new URL(request.url);
+export async function listingBrands(request: Request, url: URL, categorySlugs: string[]): Promise<BrandFacet[]> {
     const filters = listingFilters(url.searchParams);
     const result = await apiGetOr<{ brands: BrandFacet[] }>(request, '/products/facets', { brands: [] }, {
         search: url.searchParams.get('search') ?? undefined,
