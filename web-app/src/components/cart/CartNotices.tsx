@@ -6,8 +6,8 @@ import type { FreeShippingStatus } from '../../lib/cart';
 /** A guest cart is still being merged into the account. */
 export function SyncNotice() {
   return (
-    <div className="bg-blue-50 border border-blue-200 rounded-3xl p-4 shadow-sm text-blue-900 flex items-center gap-3">
-      <div className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse flex-shrink-0" />
+    <div className="bg-blue-50 border border-blue-200 rounded-3xl p-4 shadow-xs text-blue-900 flex items-center gap-3">
+      <div className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse shrink-0" />
       <p className="text-sm font-medium text-blue-800">
         A cart update is currently synchronizing with your account...
       </p>
@@ -18,9 +18,9 @@ export function SyncNotice() {
 /** Prices changed since the items were added; checkout waits until the shopper accepts them. */
 export function PriceChangeNotice({ isAccepting, onAccept }: { isAccepting: boolean; onAccept: () => void }) {
   return (
-    <div className="bg-amber-50 border border-amber-200 rounded-3xl p-5 shadow-sm text-amber-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div className="bg-amber-50 border border-amber-200 rounded-3xl p-5 shadow-xs text-amber-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
       <div className="flex items-start gap-3.5">
-        <div className="w-9 h-9 rounded-xl bg-amber-100 flex items-center justify-center flex-shrink-0 text-amber-700">
+        <div className="w-9 h-9 rounded-xl bg-amber-100 flex items-center justify-center shrink-0 text-amber-700">
           <AlertTriangle className="w-5 h-5" />
         </div>
         <div>
@@ -34,7 +34,7 @@ export function PriceChangeNotice({ isAccepting, onAccept }: { isAccepting: bool
         type="button"
         disabled={isAccepting}
         onClick={onAccept}
-        className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl transition-colors whitespace-nowrap shadow-sm self-end sm:self-center disabled:opacity-50"
+        className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl transition-colors whitespace-nowrap shadow-xs self-end sm:self-center disabled:opacity-50"
       >
         {isAccepting ? 'Updating...' : 'I Accept Updated Prices'}
       </button>
@@ -45,9 +45,9 @@ export function PriceChangeNotice({ isAccepting, onAccept }: { isAccepting: bool
 /** Some lines can't be bought any more; checkout waits until they are removed. */
 export function UnavailableNotice({ onRemove }: { onRemove: () => void }) {
   return (
-    <div className="bg-rose-50 border border-rose-200 rounded-3xl p-5 shadow-sm text-rose-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div className="bg-rose-50 border border-rose-200 rounded-3xl p-5 shadow-xs text-rose-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
       <div className="flex items-start gap-3.5">
-        <div className="w-9 h-9 rounded-xl bg-rose-100 flex items-center justify-center flex-shrink-0 text-rose-700">
+        <div className="w-9 h-9 rounded-xl bg-rose-100 flex items-center justify-center shrink-0 text-rose-700">
           <AlertCircle className="w-5 h-5" />
         </div>
         <div>
@@ -60,7 +60,7 @@ export function UnavailableNotice({ onRemove }: { onRemove: () => void }) {
       <button
         type="button"
         onClick={onRemove}
-        className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl transition-colors whitespace-nowrap shadow-sm self-end sm:self-center"
+        className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl transition-colors whitespace-nowrap shadow-xs self-end sm:self-center"
       >
         Remove Unavailable
       </button>
@@ -90,7 +90,7 @@ export function FreeShippingBanner({ summary, status }: { summary: CartSummary |
 
         <div className="h-2 bg-neutral-100 rounded-full overflow-hidden">
           <div
-            className="h-full bg-gradient-to-r from-primary-500 to-accent-500 rounded-full transition-all duration-1000 ease-out relative"
+            className="h-full bg-linear-to-r from-primary-500 to-accent-500 rounded-full transition-all duration-1000 ease-out relative"
             style={{ width: `${progress}%` }}
           >
             <div className="absolute inset-0 bg-white/20 w-full animate-[shimmer_2s_infinite]" />
@@ -102,8 +102,8 @@ export function FreeShippingBanner({ summary, status }: { summary: CartSummary |
 
   if (summary && qualifiesForFreeShipping) {
     return (
-      <div className="bg-gradient-to-r from-green-500/10 to-emerald-500/10 border border-emerald-200/50 rounded-3xl p-5 shadow-sm flex items-center gap-4 text-emerald-800 font-bold">
-        <div className="w-10 h-10 rounded-full bg-emerald-500 shadow-lg shadow-emerald-500/30 flex items-center justify-center text-white flex-shrink-0">
+      <div className="bg-linear-to-r from-green-500/10 to-emerald-500/10 border border-emerald-200/50 rounded-3xl p-5 shadow-xs flex items-center gap-4 text-emerald-800 font-bold">
+        <div className="w-10 h-10 rounded-full bg-emerald-500 shadow-lg shadow-emerald-500/30 flex items-center justify-center text-white shrink-0">
           <Check className="w-5 h-5" />
         </div>
         <p>You've unlocked Free Shipping!</p>

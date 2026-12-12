@@ -27,7 +27,7 @@ export default function AuthSidePanel({ intro }: AuthSidePanelProps) {
     }
 
     return (
-        <div className="hidden lg:flex flex-1 relative overflow-hidden bg-gradient-to-br from-neutral-900 via-primary-950 to-neutral-900">
+        <div className="hidden lg:flex flex-1 relative overflow-hidden bg-linear-to-br from-neutral-900 via-primary-950 to-neutral-900">
             <div className="absolute -top-32 -right-32 w-[500px] h-[500px] bg-primary-600/20 rounded-full blur-3xl pointer-events-none" />
             <div className="relative z-10 flex flex-col justify-center px-14 text-white">
                 <h2 className="text-5xl font-bold leading-tight mb-4 text-white">{config.store_name}</h2>
@@ -37,7 +37,7 @@ export default function AuthSidePanel({ intro }: AuthSidePanelProps) {
                 <ul className="space-y-5">
                     {benefits.map(({ icon: Icon, title, text }) => (
                         <li key={title} className="flex items-start gap-4">
-                            <div className="w-10 h-10 bg-primary-500/20 border border-primary-500/30 rounded-xl flex items-center justify-center flex-shrink-0">
+                            <div className="w-10 h-10 bg-primary-500/20 border border-primary-500/30 rounded-xl flex items-center justify-center shrink-0">
                                 <Icon className="w-5 h-5 text-primary-200" aria-hidden="true" />
                             </div>
                             <div>

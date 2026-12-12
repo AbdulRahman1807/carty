@@ -14,8 +14,8 @@ export default function ToastProvider() {
             pauseOnHover
             limit={3}
             theme="light"
-            toastClassName="!bg-white !shadow-xl !rounded-lg"
-            progressClassName="!bg-gradient-to-r !from-primary-600 !to-accent-600"
+            toastClassName="bg-white! shadow-xl! rounded-lg!"
+            progressClassName="bg-linear-to-r! from-primary-600! to-accent-600!"
         />
     );
 }

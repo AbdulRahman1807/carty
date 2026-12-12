@@ -93,7 +93,7 @@ export const ChatProductCard: React.FC<ChatProductCardProps> = ({
       className="group relative flex flex-col bg-white border border-neutral-200/90 rounded-xl overflow-hidden hover:border-primary-400 hover:shadow-md transition-all duration-200 cursor-pointer text-left"
     >
       {/* Product Image & Badges */}
-      <div className="relative aspect-[4/3] w-full bg-neutral-100 overflow-hidden flex items-center justify-center">
+      <div className="relative aspect-4/3 w-full bg-neutral-100 overflow-hidden flex items-center justify-center">
         {imageUrl ? (
           <ResponsiveImage
             image={cardImage}
@@ -110,14 +110,14 @@ export const ChatProductCard: React.FC<ChatProductCardProps> = ({
 
         {/* Category tag */}
         {product.category?.name && (
-          <span className="absolute top-2 left-2 bg-neutral-900/70 backdrop-blur-sm text-white text-[10px] font-medium px-2 py-0.5 rounded-full">
+          <span className="absolute top-2 left-2 bg-neutral-900/70 backdrop-blur-xs text-white text-[10px] font-medium px-2 py-0.5 rounded-full">
             {product.category.name}
           </span>
         )}
 
         {/* Stock status badge */}
         {isOutOfStock && (
-          <span className="absolute top-2 right-2 bg-error-600/90 backdrop-blur-sm text-white text-[10px] font-medium px-2 py-0.5 rounded-full flex items-center gap-1">
+          <span className="absolute top-2 right-2 bg-error-600/90 backdrop-blur-xs text-white text-[10px] font-medium px-2 py-0.5 rounded-full flex items-center gap-1">
             <AlertCircle className="w-3 h-3" />
             Out of Stock
           </span>

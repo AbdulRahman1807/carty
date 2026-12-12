@@ -94,7 +94,7 @@ export default function ActivityLog() {
   const totalPages = result?.meta.total_pages ?? 1;
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-neutral-200/80 overflow-hidden">
+    <div className="bg-white rounded-2xl shadow-xs border border-neutral-200/80 overflow-hidden">
       <div className="p-6 sm:px-8 border-b border-neutral-100 space-y-4">
         <div>
           <h2 className="text-lg font-bold text-neutral-900 flex items-center gap-2">
@@ -153,7 +153,7 @@ export default function ActivityLog() {
                     {changes.map(([path, change]) => (
                       <div key={path} className="contents">
                         <dt className="text-neutral-500">{fieldLabel(path)}</dt>
-                        <dd className="text-neutral-800 break-words">
+                        <dd className="text-neutral-800 wrap-break-word">
                           <span className="line-through text-neutral-400">{formatValue(change.from)}</span>
                           {' → '}
                           <span className="font-medium">{formatValue(change.to)}</span>

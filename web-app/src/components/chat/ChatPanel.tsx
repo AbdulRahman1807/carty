@@ -61,10 +61,10 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ onClose, launcherRef }) =>
       </div>
 
       {/* Header */}
-      <header className="px-4 py-3 bg-white border-b border-neutral-100 flex items-center justify-between shadow-xs">
+      <header className="px-4 py-3 bg-white border-b border-neutral-100 flex items-center justify-between shadow-2xs">
         <div className="flex items-center gap-2.5">
           <div className="relative">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-primary-600 to-accent-500 flex items-center justify-center text-white shadow-sm">
+            <div className="w-8 h-8 rounded-xl bg-linear-to-tr from-primary-600 to-accent-500 flex items-center justify-center text-white shadow-xs">
               <Bot className="w-4 h-4" />
             </div>
             {/* Live indicator dot */}

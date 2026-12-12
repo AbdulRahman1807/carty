@@ -26,7 +26,7 @@ export default function PrivacyPolicy() {
         </div>
 
         {/* Header Banner */}
-        <div className="bg-white rounded-3xl p-8 sm:p-10 shadow-sm border border-neutral-200/80 mb-8">
+        <div className="bg-white rounded-3xl p-8 sm:p-10 shadow-xs border border-neutral-200/80 mb-8">
           <div className="flex items-center gap-3 text-primary-600 mb-3">
             <div className="p-2.5 rounded-xl bg-primary-50 border border-primary-100">
               <ShieldCheck className="w-6 h-6 text-primary-600" />
@@ -42,7 +42,7 @@ export default function PrivacyPolicy() {
         </div>
 
         {/* Content Body */}
-        <div className="bg-white rounded-3xl p-8 sm:p-10 shadow-sm border border-neutral-200/80 space-y-8 text-neutral-700 leading-relaxed text-sm">
+        <div className="bg-white rounded-3xl p-8 sm:p-10 shadow-xs border border-neutral-200/80 space-y-8 text-neutral-700 leading-relaxed text-sm">
           {/* Introduction */}
           <section className="space-y-3">
             <h2 className="text-base font-bold text-neutral-900 border-b border-neutral-100 pb-2">

@@ -22,15 +22,15 @@ export const STATUS_CONFIG: Record<
 };
 
 export const inputCls = (err?: boolean) =>
-  `w-full rounded-xl border px-4 py-3 text-sm outline-none transition-all duration-300 focus:ring-4 focus:ring-offset-0 disabled:cursor-default disabled:border-slate-100 disabled:bg-slate-50/50 disabled:text-slate-500 shadow-sm ${
+  `w-full rounded-xl border px-4 py-3 text-sm outline-hidden transition-all duration-300 focus:ring-4 focus:ring-offset-0 disabled:cursor-default disabled:border-slate-100 disabled:bg-slate-50/50 disabled:text-slate-500 shadow-xs ${
     err
       ? "border-rose-300 bg-rose-50/50 text-rose-900 placeholder:text-rose-400 focus:border-rose-500 focus:ring-rose-500/20 shadow-rose-100"
-      : "border-slate-200 bg-white/50 backdrop-blur-sm text-slate-800 placeholder:text-slate-400 focus:border-primary-500 focus:ring-primary-500/20 hover:border-primary-300 hover:bg-white"
+      : "border-slate-200 bg-white/50 backdrop-blur-xs text-slate-800 placeholder:text-slate-400 focus:border-primary-500 focus:ring-primary-500/20 hover:border-primary-300 hover:bg-white"
   }`;
 
 export const selectCls = (err?: boolean) =>
-  `w-full rounded-xl border px-4 py-3 text-sm outline-none appearance-none transition-all duration-300 focus:ring-4 focus:ring-offset-0 cursor-pointer disabled:cursor-default disabled:border-slate-100 disabled:bg-slate-50/50 disabled:text-slate-500 shadow-sm ${
+  `w-full rounded-xl border px-4 py-3 text-sm outline-hidden appearance-none transition-all duration-300 focus:ring-4 focus:ring-offset-0 cursor-pointer disabled:cursor-default disabled:border-slate-100 disabled:bg-slate-50/50 disabled:text-slate-500 shadow-xs ${
     err
       ? "border-rose-300 bg-rose-50/50 text-rose-900 focus:border-rose-500 focus:ring-rose-500/20 shadow-rose-100"
-      : "border-slate-200 bg-white/50 backdrop-blur-sm text-slate-800 focus:border-primary-500 focus:ring-primary-500/20 hover:border-primary-300 hover:bg-white"
+      : "border-slate-200 bg-white/50 backdrop-blur-xs text-slate-800 focus:border-primary-500 focus:ring-primary-500/20 hover:border-primary-300 hover:bg-white"
   }`;

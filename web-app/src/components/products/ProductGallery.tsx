@@ -24,10 +24,10 @@ export default function ProductGallery({
 
   return (
     <div className="lg:col-span-7 flex flex-col lg:pr-4">
-      <div className="relative aspect-square bg-white rounded-2xl overflow-hidden border border-gray-100 shadow-sm mb-4 group">
+      <div className="relative aspect-square bg-white rounded-2xl overflow-hidden border border-gray-100 shadow-xs mb-4 group">
         <button
           onClick={onToggleWishlist}
-          className={`absolute top-4 right-4 z-10 w-12 h-12 rounded-xl border-2 flex items-center justify-center backdrop-blur-sm shadow-sm transition-all active:scale-90 ${isWishlisted
+          className={`absolute top-4 right-4 z-10 w-12 h-12 rounded-xl border-2 flex items-center justify-center backdrop-blur-xs shadow-xs transition-all active:scale-90 ${isWishlisted
             ? 'border-red-300 bg-red-50/95 text-red-500'
             : 'border-white/80 bg-white/90 text-gray-400 hover:text-indigo-500 hover:border-indigo-200'
             }`}
@@ -43,7 +43,7 @@ export default function ProductGallery({
           <button
             type="button"
             onClick={onZoom}
-            className="block w-full h-full cursor-zoom-in focus:outline-none focus-visible:ring-4 focus-visible:ring-indigo-300"
+            className="block w-full h-full cursor-zoom-in focus:outline-hidden focus-visible:ring-4 focus-visible:ring-indigo-300"
             aria-label={`Zoom in on ${productName}${images.length > 1 ? `, image ${index + 1} of ${images.length}` : ''}`}
           >
             <ResponsiveImage
@@ -55,7 +55,7 @@ export default function ProductGallery({
               placeholder={NO_IMAGE}
               className="w-full h-full object-cover transition-all duration-300"
             />
-            <span aria-hidden="true" className="absolute bottom-3 left-3 flex items-center gap-1.5 px-2.5 py-1 bg-black/50 backdrop-blur-sm rounded-full text-white text-xs font-medium">
+            <span aria-hidden="true" className="absolute bottom-3 left-3 flex items-center gap-1.5 px-2.5 py-1 bg-black/50 backdrop-blur-xs rounded-full text-white text-xs font-medium">
               <ZoomIn className="w-3.5 h-3.5" /> Zoom
             </span>
           </button>
@@ -73,13 +73,13 @@ export default function ProductGallery({
           <>
             <button
               onClick={goPrev}
-              className="absolute left-3 top-1/2 -translate-y-1/2 bg-white/90 backdrop-blur-sm hover:bg-white rounded-full w-10 h-10 flex items-center justify-center shadow-md opacity-0 group-hover:opacity-100 transition-all border border-gray-100"
+              className="absolute left-3 top-1/2 -translate-y-1/2 bg-white/90 backdrop-blur-xs hover:bg-white rounded-full w-10 h-10 flex items-center justify-center shadow-md opacity-0 group-hover:opacity-100 transition-all border border-gray-100"
             >
               <ChevronLeft className="w-5 h-5 text-gray-700" />
             </button>
             <button
               onClick={goNext}
-              className="absolute right-3 top-1/2 -translate-y-1/2 bg-white/90 backdrop-blur-sm hover:bg-white rounded-full w-10 h-10 flex items-center justify-center shadow-md opacity-0 group-hover:opacity-100 transition-all border border-gray-100"
+              className="absolute right-3 top-1/2 -translate-y-1/2 bg-white/90 backdrop-blur-xs hover:bg-white rounded-full w-10 h-10 flex items-center justify-center shadow-md opacity-0 group-hover:opacity-100 transition-all border border-gray-100"
             >
               <ChevronRight className="w-5 h-5 text-gray-700" />
             </button>
@@ -88,7 +88,7 @@ export default function ProductGallery({
 
         {/* Image counter */}
         {images.length > 1 && (
-          <div className="absolute bottom-3 right-3 px-2.5 py-1 bg-black/50 backdrop-blur-sm rounded-full text-white text-xs font-medium">
+          <div className="absolute bottom-3 right-3 px-2.5 py-1 bg-black/50 backdrop-blur-xs rounded-full text-white text-xs font-medium">
             {index + 1} / {images.length}
           </div>
         )}
@@ -101,7 +101,7 @@ export default function ProductGallery({
             <button
               key={img?.id ?? img?.url ?? position}
               onClick={() => onIndexChange(position)}
-              className={`flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 transition-all ${index === position
+              className={`shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 transition-all ${index === position
                 ? 'border-indigo-500 shadow-md shadow-indigo-100'
                 : 'border-gray-200 hover:border-indigo-300'
                 }`}

@@ -80,7 +80,7 @@ function StatCard({ label, value, icon, gradient, iconBg, href, delay = 0 }: Sta
       style={{ animationDelay: `${delay}ms` }}
     >
       {/* Subtle gradient accent at top */}
-      <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${gradient} opacity-80`} />
+      <div className={`absolute top-0 left-0 right-0 h-1 bg-linear-to-r ${gradient} opacity-80`} />
 
       <div className="flex items-start justify-between">
         <div>
@@ -124,7 +124,7 @@ function QuickAction({
       onClick={onClick}
       className="group flex items-center gap-4 p-4 rounded-xl bg-white border border-neutral-100 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 text-left w-full"
     >
-      <div className={`p-3 rounded-xl bg-gradient-to-br ${gradient} transition-transform duration-300 group-hover:scale-110`}>
+      <div className={`p-3 rounded-xl bg-linear-to-br ${gradient} transition-transform duration-300 group-hover:scale-110`}>
         {icon}
       </div>
       <div className="flex-1 min-w-0">
@@ -221,7 +221,7 @@ export default function Dashboard() {
     <div className="space-y-8 animate-fade-in">
 
       {/* ══ HEADER ══ */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary-600 via-primary-500 to-accent-500 p-8 text-white shadow-xl">
+      <div className="relative overflow-hidden rounded-2xl bg-linear-to-br from-primary-600 via-primary-500 to-accent-500 p-8 text-white shadow-xl">
         <div className="relative z-10">
           <p className="text-primary-100 text-sm font-medium mb-1 flex items-center gap-2">
             <Clock className="w-4 h-4" /> {today}
@@ -423,7 +423,7 @@ export default function Dashboard() {
               <p className="text-xs text-neutral-300 mt-1 mb-4">Start by adding your first product.</p>
               <button
                 onClick={() => navigate(ROUTES.ADMIN_PRODUCTS)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-gradient-to-r from-primary-600 to-primary-500 text-white hover:from-primary-700 hover:to-primary-600 shadow-md transition-all"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-linear-to-r from-primary-600 to-primary-500 text-white hover:from-primary-700 hover:to-primary-600 shadow-md transition-all"
               >
                 <Plus className="w-4 h-4" /> Add Product
               </button>

@@ -31,7 +31,7 @@ export default function SettingsTabs({ activeTab, onSelect }: Props) {
             onClick={() => onSelect(tab.id)}
             className={`flex items-center gap-2 px-5 py-3 text-sm font-semibold rounded-t-xl transition-all whitespace-nowrap border-b-2 ${
               isActive
-                ? 'border-primary-600 text-primary-600 bg-white shadow-sm'
+                ? 'border-primary-600 text-primary-600 bg-white shadow-xs'
                 : 'border-transparent text-neutral-500 hover:text-neutral-900 hover:bg-neutral-50'
             }`}
           >

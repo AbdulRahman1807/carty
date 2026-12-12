@@ -90,7 +90,7 @@ export default function CustomerForm({ customer, onSubmit, isLoading = false }: 
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full flex items-center justify-center gap-2 px-6 py-3 font-bold text-white transition-all duration-300 bg-gradient-to-r from-accent-600 to-pink-600 rounded-xl hover:from-accent-500 hover:to-pink-500 hover:shadow-lg hover:shadow-accent-500/25 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-70 disabled:cursor-not-allowed"
+          className="w-full flex items-center justify-center gap-2 px-6 py-3 font-bold text-white transition-all duration-300 bg-linear-to-r from-accent-600 to-pink-600 rounded-xl hover:from-accent-500 hover:to-pink-500 hover:shadow-lg hover:shadow-accent-500/25 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-70 disabled:cursor-not-allowed"
         >
           {isLoading ? (
             <span className="flex items-center gap-2">
@@ -142,7 +142,7 @@ function Field({ label, children, required, error, hint }: FieldProps) {
 
 function inputClass(hasError: boolean) {
   return [
-    "w-full rounded-xl border px-4 py-3 text-sm outline-none transition-all duration-300 shadow-sm",
+    "w-full rounded-xl border px-4 py-3 text-sm outline-hidden transition-all duration-300 shadow-xs",
     hasError
       ? "border-rose-300 bg-rose-50/50 text-rose-900 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
       : "border-slate-200 bg-white text-slate-900 hover:border-slate-300 focus:border-accent-500 focus:ring-2 focus:ring-accent-500/20",

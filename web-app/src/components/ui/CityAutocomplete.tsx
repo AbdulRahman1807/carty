@@ -151,7 +151,7 @@ export const CityAutocomplete: React.FC<CityAutocompleteProps> = ({
           role="combobox"
           aria-expanded={isOpen}
           aria-autocomplete="list"
-          className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-sm transition-all shadow-sm focus:outline-none focus:ring-2 ${
+          className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-sm transition-all shadow-xs focus:outline-hidden focus:ring-2 ${
             error
               ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
               : 'border-gray-300 hover:border-gray-400 focus:border-indigo-500 focus:ring-indigo-100'

@@ -93,7 +93,7 @@ export default function AdminHeader() {
                             className="flex items-center gap-1.5 p-1 rounded-lg hover:bg-neutral-50 border border-transparent hover:border-neutral-200 transition-all"
                             aria-label="Account menu"
                         >
-                            <div className="w-9 h-9 bg-gradient-to-br from-primary-600 to-accent-600 rounded-full flex items-center justify-center text-white font-bold text-sm">
+                            <div className="w-9 h-9 bg-linear-to-br from-primary-600 to-accent-600 rounded-full flex items-center justify-center text-white font-bold text-sm">
                                 {getUserInitial()}
                             </div>
                             <ChevronDown

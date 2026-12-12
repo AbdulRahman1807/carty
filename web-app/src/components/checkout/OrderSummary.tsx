@@ -28,7 +28,7 @@ export default function OrderSummary({ step, itemCount, lines, quote, signedIn, 
   } = quote;
 
   return (
-    <div className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden sticky top-24">
+    <div className="bg-white border border-gray-100 rounded-2xl shadow-xs overflow-hidden sticky top-24">
       <div className="px-6 py-5 border-b border-gray-100">
         <h3 className="text-base font-bold text-gray-900">Order Summary</h3>
         <p className="text-xs text-gray-400 mt-0.5">{itemCount} item{itemCount !== 1 ? 's' : ''}</p>
@@ -44,7 +44,7 @@ export default function OrderSummary({ step, itemCount, lines, quote, signedIn, 
                 {item.variant_name ? ` · ${item.variant_name}` : ''}
               </p>
             </div>
-            <p className="text-sm font-bold text-gray-900 flex-shrink-0">{formatMoney(item.total)}</p>
+            <p className="text-sm font-bold text-gray-900 shrink-0">{formatMoney(item.total)}</p>
           </div>
         ))}
       </div>
@@ -108,7 +108,7 @@ export default function OrderSummary({ step, itemCount, lines, quote, signedIn, 
 
       <div className="px-6 py-4 space-y-3">
         <div className="flex items-start gap-2.5 p-3 bg-emerald-50 border border-emerald-100 rounded-xl">
-          <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 flex-shrink-0" />
+          <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" />
           <div>
             <p className="text-xs font-bold text-emerald-900">100% Secure Checkout</p>
             <p className="text-xs text-emerald-600">

@@ -71,7 +71,7 @@ export default function DeliveryEstimate() {
           placeholder="Enter 6-digit PIN code"
           value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-          className="flex-1 h-10 px-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-400"
+          className="flex-1 h-10 px-3 text-sm border border-gray-200 rounded-xl focus:outline-hidden focus:border-indigo-400"
         />
         <button
           type="submit"

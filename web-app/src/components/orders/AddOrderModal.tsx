@@ -48,7 +48,7 @@ const MAX_PER_LINE = 25; // Order::MAX_QUANTITY_PER_LINE
 const NEW_ADDRESS = "new";
 const EMPTY_ADDRESS: TypedAddress = { full_name: "", phone: "", address: "", city: "", state: "", zip_code: "", country: "IN" };
 
-const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-100";
+const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-hidden focus:border-slate-400 focus:ring-2 focus:ring-slate-100";
 
 function Section({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
     return (
@@ -261,7 +261,7 @@ function AddOrderForm({ isOpen, onClose, onSave, isLoading }: Props) {
                     <Section icon={<MapPin className="h-3.5 w-3.5" />} title="Deliver to">
                         <div className="space-y-2">
                             {(savedAddresses.data ?? []).map((a) => (
-                                <label key={a.id} className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 px-4 py-3 text-sm has-[:checked]:border-slate-900">
+                                <label key={a.id} className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 px-4 py-3 text-sm has-checked:border-slate-900">
                                     <input type="radio" name="address" className="mt-1" checked={addressChoice === String(a.id)} onChange={() => setAddressChoice(String(a.id))} />
                                     <span>
                                         <span className="font-medium text-slate-900">{a.full_name}</span>
@@ -271,7 +271,7 @@ function AddOrderForm({ isOpen, onClose, onSave, isLoading }: Props) {
                                     </span>
                                 </label>
                             ))}
-                            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 text-sm has-[:checked]:border-slate-900">
+                            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 text-sm has-checked:border-slate-900">
                                 <input type="radio" name="address" checked={addressChoice === NEW_ADDRESS} onChange={() => setAddressChoice(NEW_ADDRESS)} />
                                 <span className="font-medium text-slate-900">{(savedAddresses.data ?? []).length ? "Another address" : "Enter the delivery address"}</span>
                             </label>
@@ -320,7 +320,7 @@ function AddOrderForm({ isOpen, onClose, onSave, isLoading }: Props) {
                                     const maxQty = Math.min(variant.stock, MAX_PER_LINE);
                                     return (
                                         <li key={`${line.productId}-${index}`} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
-                                            <span className="min-w-[8rem] flex-1 font-medium text-slate-900">{line.productName}</span>
+                                            <span className="min-w-32 flex-1 font-medium text-slate-900">{line.productName}</span>
                                             {line.variants.length > 1 && (
                                                 <select className={`${inputCls} w-auto`} aria-label="Variant" value={line.variantId} onChange={(e) => updateLine(index, { variantId: Number(e.target.value), quantity: 1 })}>
                                                     {line.variants.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}

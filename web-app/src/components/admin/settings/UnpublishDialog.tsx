@@ -9,7 +9,7 @@ interface Props {
 /** Asks the owner to confirm before the store is returned to draft. */
 export default function UnpublishDialog({ onCancel, onConfirm }: Props) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
       <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-4">
         <div className="w-12 h-12 bg-amber-100 rounded-2xl flex items-center justify-center text-amber-600">
           <RotateCcw className="w-6 h-6" />

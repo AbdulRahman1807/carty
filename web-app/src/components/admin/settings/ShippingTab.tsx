@@ -14,7 +14,7 @@ export default function ShippingTab({ settings }: Props) {
   const freeAbove = useNumberDraft(businessSettings.free_shipping_threshold, (value) => setBusinessSettings({ ...businessSettings, free_shipping_threshold: value }), { min: 0 });
   const returnWindow = useNumberDraft(businessSettings.return_window_days, (value) => setBusinessSettings({ ...businessSettings, return_window_days: value }), { min: 0, max: 90, integer: true });
   return (
-    <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 space-y-6">
+    <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-neutral-200/80 space-y-6">
       <h2 className="text-lg font-bold text-neutral-900 border-b pb-3">Shipping & returns</h2>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
@@ -78,7 +78,7 @@ export default function ShippingTab({ settings }: Props) {
           value={blockedPins}
           onChange={(e) => setBlockedPins(e.target.value)}
           placeholder="560001, 7440"
-          className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-300 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
+          className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-300 bg-white focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
         />
         {pinListError(blockedPins) ? (
           <p className="text-xs text-red-600 mt-1">{pinListError(blockedPins)}</p>

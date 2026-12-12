@@ -38,7 +38,7 @@ export default function OrdersTab({ orders, loading, expandedIds, onToggle, acti
                 When you place an order, it will appear here so you can track its progress securely.
               </p>
               <Link to={ROUTES.PRODUCTS}>
-                <button className="px-8 py-3.5 bg-gradient-to-r from-primary-600 to-accent-600 hover:from-primary-500 hover:to-accent-500 text-white rounded-2xl font-bold transition-all shadow-md">
+                <button className="px-8 py-3.5 bg-linear-to-r from-primary-600 to-accent-600 hover:from-primary-500 hover:to-accent-500 text-white rounded-2xl font-bold transition-all shadow-md">
                   Start Shopping
                 </button>
               </Link>

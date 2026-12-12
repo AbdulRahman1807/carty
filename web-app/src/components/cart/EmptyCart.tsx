@@ -19,7 +19,7 @@ export default function EmptyCart() {
       </p>
 
       <Link to={ROUTES.PRODUCTS} className="block">
-        <button className="w-full py-4 px-6 bg-gradient-to-r from-primary-600 to-accent-600 hover:from-primary-500 hover:to-accent-500 text-white font-bold rounded-2xl shadow-lg shadow-primary-500/25 transition-all duration-300 hover:-translate-y-0.5 flex justify-center items-center gap-2">
+        <button className="w-full py-4 px-6 bg-linear-to-r from-primary-600 to-accent-600 hover:from-primary-500 hover:to-accent-500 text-white font-bold rounded-2xl shadow-lg shadow-primary-500/25 transition-all duration-300 hover:-translate-y-0.5 flex justify-center items-center gap-2">
           Start Shopping
           <ArrowRight className="w-5 h-5" />
         </button>

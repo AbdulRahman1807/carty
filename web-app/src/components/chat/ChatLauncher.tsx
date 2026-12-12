@@ -24,7 +24,7 @@ export const ChatLauncher = forwardRef<HTMLButtonElement, ChatLauncherProps>(
         aria-label={isOpen ? 'Close AI Shopping Assistant' : 'Open AI Shopping Assistant'}
         aria-expanded={isOpen}
         aria-controls="carty-chat-panel"
-        className="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-2xl bg-gradient-to-tr from-primary-600 to-accent-600 text-white shadow-xl shadow-primary-600/30 hover:shadow-2xl hover:shadow-primary-600/40 hover:scale-105 active:scale-95 transition-all duration-200 flex items-center justify-center focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/30"
+        className="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-2xl bg-linear-to-tr from-primary-600 to-accent-600 text-white shadow-xl shadow-primary-600/30 hover:shadow-2xl hover:shadow-primary-600/40 hover:scale-105 active:scale-95 transition-all duration-200 flex items-center justify-center focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-primary-500/30"
       >
         {isOpen ? (
           <X className="w-6 h-6 transition-transform duration-200" />

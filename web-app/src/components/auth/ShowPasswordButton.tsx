@@ -11,7 +11,7 @@ export default function ShowPasswordButton({ shown, onToggle }: ShowPasswordButt
         <button
             type="button"
             onClick={onToggle}
-            className="focus:outline-none"
+            className="focus:outline-hidden"
             aria-label={shown ? 'Hide password' : 'Show password'}
         >
             {shown ? (

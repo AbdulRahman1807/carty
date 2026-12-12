@@ -46,7 +46,7 @@ export default function LaunchChecklistCard({ compact = false }: { compact?: boo
   return (
     <div
       data-testid="launch-checklist"
-      className={`bg-white rounded-2xl p-5 sm:p-6 shadow-sm border ${checklist.ready ? 'border-neutral-200/80' : 'border-red-200'}`}
+      className={`bg-white rounded-2xl p-5 sm:p-6 shadow-xs border ${checklist.ready ? 'border-neutral-200/80' : 'border-red-200'}`}
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-3">

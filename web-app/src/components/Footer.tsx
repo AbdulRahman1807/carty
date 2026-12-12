@@ -22,7 +22,7 @@ export default function Footer() {
           {/* Brand */}
           <div>
             <Link to={ROUTES.HOME} className="flex items-center gap-2 mb-4">
-              <div className="w-10 h-10 bg-gradient-to-br from-primary-600 to-accent-600 rounded-lg flex items-center justify-center">
+              <div className="w-10 h-10 bg-linear-to-br from-primary-600 to-accent-600 rounded-lg flex items-center justify-center">
                 <Package className="w-6 h-6 text-white" />
               </div>
               <span className="text-2xl font-bold text-white">{brandName}</span>
@@ -132,19 +132,19 @@ export default function Footer() {
             <ul className="space-y-3 text-sm">
               {contact.email && (
                 <li className="flex items-start gap-2">
-                  <Mail className="w-5 h-5 text-primary-400 flex-shrink-0 mt-0.5" />
+                  <Mail className="w-5 h-5 text-primary-400 shrink-0 mt-0.5" />
                   <a href={`mailto:${contact.email}`} className="hover:text-primary-400 transition-colors">{contact.email}</a>
                 </li>
               )}
               {contact.phone && (
                 <li className="flex items-start gap-2">
-                  <Phone className="w-5 h-5 text-primary-400 flex-shrink-0 mt-0.5" />
+                  <Phone className="w-5 h-5 text-primary-400 shrink-0 mt-0.5" />
                   <span>{contact.phone}</span>
                 </li>
               )}
               {contact.address && (
                 <li className="flex items-start gap-2">
-                  <MapPin className="w-5 h-5 text-primary-400 flex-shrink-0 mt-0.5" />
+                  <MapPin className="w-5 h-5 text-primary-400 shrink-0 mt-0.5" />
                   <span>{contact.address}</span>
                 </li>
               )}

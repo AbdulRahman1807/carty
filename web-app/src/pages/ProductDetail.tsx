@@ -134,7 +134,7 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
     <div className="min-h-screen bg-gray-50">
 
       {/* ── Breadcrumb / Back Bar ── */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-neutral-900 via-primary-950 to-neutral-900 text-white">
+      <div className="relative overflow-hidden bg-linear-to-br from-neutral-900 via-primary-950 to-neutral-900 text-white">
         <div className="absolute -top-16 -right-16 w-72 h-72 bg-primary-600/20 rounded-full blur-3xl pointer-events-none" />
         <div className="relative max-w-[1400px] mx-auto px-4 lg:px-8 py-6 lg:py-8">
           <nav aria-label="Breadcrumb" className="text-sm text-primary-300">
@@ -226,7 +226,7 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
             <div className="mb-8">
               <p className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-3">Quantity & Actions</p>
               <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
-                <div className="flex items-center bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
+                <div className="flex items-center bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-xs">
                   <button
                     type="button"
                     aria-label="Decrease quantity"
@@ -254,7 +254,7 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
                     disabled={isCartLoading || !selectedVariant || selectedVariant.stock === 0}
                     className="flex-1 h-12 flex items-center justify-center gap-2 text-sm font-bold
                                bg-indigo-600 hover:bg-indigo-500 text-white rounded-2xl
-                               transition-all shadow-sm hover:shadow-indigo-200 hover:shadow-md
+                               transition-all shadow-xs hover:shadow-indigo-200 hover:shadow-md
                                disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
                   >
                     {isCartLoading ? (
@@ -273,7 +273,7 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
                     disabled={isCartLoading || !selectedVariant || selectedVariant.stock === 0}
                     className="sm:min-w-[150px] h-12 px-6 flex items-center justify-center gap-2 text-sm font-bold
                                bg-white border border-indigo-200 text-indigo-700 hover:border-indigo-300 hover:bg-indigo-50
-                               rounded-2xl transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                               rounded-2xl transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Buy Now
                   </button>
@@ -312,11 +312,11 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
         {specifications.length > 0 && (
           <section aria-labelledby="specifications-heading" className="mt-14 max-w-3xl">
             <h2 id="specifications-heading" className="text-xl font-bold text-gray-900 mb-4">Specifications</h2>
-            <dl className="divide-y divide-gray-100 rounded-2xl border border-gray-100 bg-white shadow-sm">
+            <dl className="divide-y divide-gray-100 rounded-2xl border border-gray-100 bg-white shadow-xs">
               {specifications.map((spec) => (
                 <div key={spec.id ?? spec.key} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 px-5 py-3 text-sm">
                   <dt className="font-semibold text-gray-600">{spec.key}</dt>
-                  <dd className="text-gray-900 break-words">{spec.value}</dd>
+                  <dd className="text-gray-900 wrap-break-word">{spec.value}</dd>
                 </div>
               ))}
             </dl>

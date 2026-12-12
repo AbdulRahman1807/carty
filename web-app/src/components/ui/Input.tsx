@@ -72,7 +72,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
             aria-describedby={error ? errorId : helperText ? helperId : undefined}
             className={`
               w-full border bg-white text-neutral-900 placeholder:text-neutral-400
-              transition-all duration-200 focus:outline-none focus-visible:ring-2
+              transition-all duration-200 focus:outline-hidden focus-visible:ring-2
               disabled:bg-neutral-100 disabled:text-neutral-400 disabled:cursor-not-allowed
               ${sizeClasses[sizeVariant]}
               ${

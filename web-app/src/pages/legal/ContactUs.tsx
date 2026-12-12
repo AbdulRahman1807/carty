@@ -22,7 +22,7 @@ export default function ContactUs() {
         </div>
 
         {/* Header Banner */}
-        <div className="bg-white rounded-3xl p-8 sm:p-10 shadow-sm border border-neutral-200/80 mb-8">
+        <div className="bg-white rounded-3xl p-8 sm:p-10 shadow-xs border border-neutral-200/80 mb-8">
           <div className="flex items-center gap-3 text-primary-600 mb-3">
             <div className="p-2.5 rounded-xl bg-primary-50 border border-primary-100">
               <MessageSquare className="w-6 h-6 text-primary-600" />
@@ -39,7 +39,7 @@ export default function ContactUs() {
 
         {/* Channels Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
-          <div className="bg-white rounded-2xl p-6 shadow-sm border border-neutral-200/80 flex flex-col items-center text-center">
+          <div className="bg-white rounded-2xl p-6 shadow-xs border border-neutral-200/80 flex flex-col items-center text-center">
             <div className="w-12 h-12 rounded-2xl bg-primary-50 text-primary-600 flex items-center justify-center mb-4">
               <Mail className="w-6 h-6" />
             </div>
@@ -57,7 +57,7 @@ export default function ContactUs() {
             )}
           </div>
 
-          <div className="bg-white rounded-2xl p-6 shadow-sm border border-neutral-200/80 flex flex-col items-center text-center">
+          <div className="bg-white rounded-2xl p-6 shadow-xs border border-neutral-200/80 flex flex-col items-center text-center">
             <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4">
               <Phone className="w-6 h-6" />
             </div>
@@ -75,7 +75,7 @@ export default function ContactUs() {
             )}
           </div>
 
-          <div className="bg-white rounded-2xl p-6 shadow-sm border border-neutral-200/80 flex flex-col items-center text-center">
+          <div className="bg-white rounded-2xl p-6 shadow-xs border border-neutral-200/80 flex flex-col items-center text-center">
             <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
               <MapPin className="w-6 h-6" />
             </div>
@@ -88,7 +88,7 @@ export default function ContactUs() {
         </div>
 
         {/* Detailed Information */}
-        <div className="bg-white rounded-3xl p-8 sm:p-10 shadow-sm border border-neutral-200/80 space-y-8 text-neutral-700 leading-relaxed text-sm">
+        <div className="bg-white rounded-3xl p-8 sm:p-10 shadow-xs border border-neutral-200/80 space-y-8 text-neutral-700 leading-relaxed text-sm">
           {/* Section 1: Customer Care Operating Hours */}
           <section className="space-y-3">
             <h2 className="text-base font-bold text-neutral-900 border-b border-neutral-100 pb-2 flex items-center gap-2">

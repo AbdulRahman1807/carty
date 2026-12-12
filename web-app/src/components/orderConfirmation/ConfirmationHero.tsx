@@ -63,7 +63,7 @@ export default function ConfirmationHero({ order, state, retryingPayment, onComp
   };
 
   return (
-    <div className="bg-white rounded-3xl p-6 sm:p-10 border border-neutral-200/80 shadow-sm text-center relative overflow-hidden">
+    <div className="bg-white rounded-3xl p-6 sm:p-10 border border-neutral-200/80 shadow-xs text-center relative overflow-hidden">
       {/* Subtle background decoration */}
       <div className="absolute -top-20 -right-20 w-60 h-60 bg-primary-100/40 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-20 -left-20 w-60 h-60 bg-emerald-100/40 rounded-full blur-3xl pointer-events-none" />
@@ -71,20 +71,20 @@ export default function ConfirmationHero({ order, state, retryingPayment, onComp
       {/* Icon Badge */}
       <div className="inline-flex items-center justify-center mb-4">
         {isPaid || awaitingCashOnDelivery ? (
-          <div className="w-16 h-16 sm:w-20 sm:h-20 bg-emerald-50 text-emerald-600 rounded-3xl flex items-center justify-center ring-8 ring-emerald-50/60 shadow-sm animate-in zoom-in-90 duration-300">
-            <CheckCircle2 className="w-9 h-9 sm:w-11 sm:h-11 stroke-[2]" />
+          <div className="w-16 h-16 sm:w-20 sm:h-20 bg-emerald-50 text-emerald-600 rounded-3xl flex items-center justify-center ring-8 ring-emerald-50/60 shadow-xs animate-in zoom-in-90 duration-300">
+            <CheckCircle2 className="w-9 h-9 sm:w-11 sm:h-11 stroke-2" />
           </div>
         ) : isCancelled ? (
-          <div className="w-16 h-16 sm:w-20 sm:h-20 bg-rose-50 text-rose-600 rounded-3xl flex items-center justify-center ring-8 ring-rose-50/60 shadow-sm">
-            <AlertCircle className="w-9 h-9 sm:w-11 sm:h-11 stroke-[2]" />
+          <div className="w-16 h-16 sm:w-20 sm:h-20 bg-rose-50 text-rose-600 rounded-3xl flex items-center justify-center ring-8 ring-rose-50/60 shadow-xs">
+            <AlertCircle className="w-9 h-9 sm:w-11 sm:h-11 stroke-2" />
           </div>
         ) : isRequiresReview ? (
-          <div className="w-16 h-16 sm:w-20 sm:h-20 bg-amber-50 text-amber-600 rounded-3xl flex items-center justify-center ring-8 ring-amber-50/60 shadow-sm">
-            <AlertTriangle className="w-9 h-9 sm:w-11 sm:h-11 stroke-[2]" />
+          <div className="w-16 h-16 sm:w-20 sm:h-20 bg-amber-50 text-amber-600 rounded-3xl flex items-center justify-center ring-8 ring-amber-50/60 shadow-xs">
+            <AlertTriangle className="w-9 h-9 sm:w-11 sm:h-11 stroke-2" />
           </div>
         ) : (
-          <div className="w-16 h-16 sm:w-20 sm:h-20 bg-amber-50 text-amber-600 rounded-3xl flex items-center justify-center ring-8 ring-amber-50/60 shadow-sm">
-            <Clock className="w-9 h-9 sm:w-11 sm:h-11 stroke-[2]" />
+          <div className="w-16 h-16 sm:w-20 sm:h-20 bg-amber-50 text-amber-600 rounded-3xl flex items-center justify-center ring-8 ring-amber-50/60 shadow-xs">
+            <Clock className="w-9 h-9 sm:w-11 sm:h-11 stroke-2" />
           </div>
         )}
       </div>

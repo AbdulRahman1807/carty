@@ -47,7 +47,7 @@ export default function OrderActions({
           type="button"
           disabled={payingOrderId === order.id}
           onClick={() => onPay(order)}
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-xl transition-colors shadow-sm disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-xl transition-colors shadow-xs disabled:opacity-50"
         >
           <CreditCard className="w-3.5 h-3.5" />
           {payingOrderId === order.id ? "Launching..." : "Complete Payment Now"}

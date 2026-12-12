@@ -34,7 +34,7 @@ export default function CustomerDataGrid({
             minWidth: 250,
             renderCell: (params) => (
                 <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gradient-to-br from-primary-600 to-accent-600 rounded-full flex items-center justify-center text-white font-semibold shadow-sm">
+                    <div className="w-10 h-10 bg-linear-to-br from-primary-600 to-accent-600 rounded-full flex items-center justify-center text-white font-semibold shadow-xs">
                         {params.value?.charAt(0)?.toUpperCase() || "?"}
                     </div>
                     <div>

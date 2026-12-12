@@ -78,7 +78,7 @@ export default function Badge({
             onRemove();
           }}
           aria-label={removeAriaLabel}
-          className="ml-0.5 -mr-1 p-0.5 rounded-full hover:bg-black/10 focus:outline-none focus-visible:ring-1 focus-visible:ring-current transition-colors"
+          className="ml-0.5 -mr-1 p-0.5 rounded-full hover:bg-black/10 focus:outline-hidden focus-visible:ring-1 focus-visible:ring-current transition-colors"
         >
           <X className="w-3 h-3" />
         </button>

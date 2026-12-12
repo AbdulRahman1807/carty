@@ -13,7 +13,7 @@ interface Props {
 /** The statutory disclosures: the operating entity, GST registration, the registered office and the grievance officer. */
 export default function LegalDisclosuresCard({ legal, setLegal, contact }: Props) {
   return (
-    <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 space-y-8">
+    <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-neutral-200/80 space-y-8">
       <div className="border-b pb-4">
         <div className="flex items-center gap-2 text-primary-600 mb-1">
           <ShieldCheck className="w-5 h-5" />
@@ -42,7 +42,7 @@ export default function LegalDisclosuresCard({ legal, setLegal, contact }: Props
               id="entity-structure"
               value={legal.entity_structure || 'sole_proprietorship'}
               onChange={(e) => setLegal({ ...legal, entity_structure: e.target.value as EntityStructure })}
-              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-300 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
+              className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-300 bg-white focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
             >
               <option value="sole_proprietorship">Sole Proprietorship (Individual / Merchant Owned)</option>
               <option value="partnership">Partnership Firm (Indian Partnership Act, 1932)</option>

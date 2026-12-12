@@ -16,7 +16,7 @@ export default function AddressCard({ addr, isDeleting, onSetDefault, onEdit, on
       key={addr.id}
       className={`rounded-2xl border p-5 flex flex-col justify-between transition-all ${
         addr.is_default
-          ? 'border-indigo-600 bg-indigo-50/20 shadow-sm'
+          ? 'border-indigo-600 bg-indigo-50/20 shadow-xs'
           : 'border-neutral-200 hover:border-neutral-300 bg-white'
       }`}
     >

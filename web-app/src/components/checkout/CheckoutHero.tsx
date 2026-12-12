@@ -3,7 +3,7 @@ import { Sparkles } from 'lucide-react';
 /** The dark banner at the top of the checkout page. */
 export default function CheckoutHero() {
   return (
-    <div className="relative overflow-hidden bg-gradient-to-br from-neutral-900 via-primary-950 to-neutral-900 text-white">
+    <div className="relative overflow-hidden bg-linear-to-br from-neutral-900 via-primary-950 to-neutral-900 text-white">
       <div className="absolute -top-24 -right-24 w-80 h-80 bg-primary-600/20 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-0 left-1/4 w-64 h-64 bg-accent-500/10 rounded-full blur-2xl pointer-events-none" />
       <div
@@ -15,7 +15,7 @@ export default function CheckoutHero() {
         }}
       />
       <div className="relative max-w-[1400px] mx-auto px-4 lg:px-8 py-10 lg:py-14">
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-white/10 backdrop-blur-sm border border-white/10 rounded-full mb-4 shadow-sm">
+        <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-white/10 backdrop-blur-xs border border-white/10 rounded-full mb-4 shadow-xs">
           <Sparkles className="w-3.5 h-3.5 text-primary-300" />
           <span className="text-xs font-bold tracking-wider uppercase text-primary-200">Secure Checkout</span>
         </div>

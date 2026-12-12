@@ -95,7 +95,7 @@ export default function ResetPassword() {
                 {/* Logo */}
                 <div className="flex justify-center mb-8">
                     <Link to={ROUTES.HOME} className="flex items-center gap-2">
-                        <div className="w-10 h-10 bg-gradient-to-br from-primary-600 to-accent-600 rounded-lg flex items-center justify-center">
+                        <div className="w-10 h-10 bg-linear-to-br from-primary-600 to-accent-600 rounded-lg flex items-center justify-center">
                             <Package className="w-6 h-6 text-white" />
                         </div>
                         <span className="text-2xl font-bold gradient-text">{storefront?.store_name || BRAND.name}</span>

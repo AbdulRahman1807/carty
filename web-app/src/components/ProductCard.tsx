@@ -133,7 +133,7 @@ export default function ProductCard({ product }: ProductCardProps) {
   const cardImage = firstImage(product.images) ?? firstImage([product.image_url]);
 
   return (
-    <div className="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden
+    <div className="group bg-white rounded-2xl shadow-xs border border-gray-100 overflow-hidden
                     hover:shadow-xl hover:border-gray-200 transition-all duration-300
                     hover:-translate-y-1
                     h-full flex flex-col">
@@ -160,19 +160,19 @@ export default function ProductCard({ product }: ProductCardProps) {
           {/* Category badge */}
           <div className="absolute top-3 left-3 flex flex-col items-start gap-2">
             {category && (
-              <span className="px-2.5 py-1 bg-white/90 backdrop-blur-sm text-[11px] font-bold text-indigo-700 rounded-full border border-indigo-100">
+              <span className="px-2.5 py-1 bg-white/90 backdrop-blur-xs text-[11px] font-bold text-indigo-700 rounded-full border border-indigo-100">
                 {category}
               </span>
             )}
             {isOutOfStock && (
-              <span className="px-2.5 py-1 bg-red-50/95 backdrop-blur-sm text-[11px] font-bold text-red-600 rounded-full border border-red-200">
+              <span className="px-2.5 py-1 bg-red-50/95 backdrop-blur-xs text-[11px] font-bold text-red-600 rounded-full border border-red-200">
                 Out of Stock
               </span>
             )}
           </div>
 
           {/* Hover overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-indigo-900/50 via-transparent to-transparent
+          <div className="absolute inset-0 bg-linear-to-t from-indigo-900/50 via-transparent to-transparent
                         opacity-0 group-hover:opacity-100
                         transition-opacity duration-300
                         flex items-end justify-center pb-4">
@@ -185,9 +185,9 @@ export default function ProductCard({ product }: ProductCardProps) {
         {/* Like / Wishlist button */}
         <button
           onClick={handleWishlist}
-          className="absolute top-3 right-3 z-10 p-2 bg-white/90 backdrop-blur-sm
+          className="absolute top-3 right-3 z-10 p-2 bg-white/90 backdrop-blur-xs
                      rounded-full hover:bg-white transition-all duration-200
-                     shadow-sm hover:shadow-md
+                     shadow-xs hover:shadow-md
                      opacity-100 sm:opacity-100
                      sm:scale-100
                      sm:group-hover:opacity-100
@@ -205,7 +205,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       </div>
 
       {/* ── CONTENT ── */}
-      <div className="p-4 flex flex-col flex-grow">
+      <div className="p-4 flex flex-col grow">
 
         <Link to={getProductRoute(slug)} className="block mb-3">
           <h3 className="text-sm font-bold text-gray-900
@@ -272,7 +272,7 @@ export default function ProductCard({ product }: ProductCardProps) {
               className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold
                          bg-indigo-600 hover:bg-indigo-500 text-white
                          rounded-xl transition-all duration-200
-                         shadow-sm hover:shadow-indigo-200 hover:shadow-md
+                         shadow-xs hover:shadow-indigo-200 hover:shadow-md
                          disabled:opacity-60 disabled:cursor-not-allowed
                          active:scale-95"
             >

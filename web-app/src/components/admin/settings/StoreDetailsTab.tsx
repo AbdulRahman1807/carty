@@ -21,7 +21,7 @@ export default function StoreDetailsTab({ settings }: Props) {
   return (
     <>
       {/* ── Brand ── */}
-      <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 space-y-6">
+      <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-neutral-200/80 space-y-6">
         <h2 className="text-lg font-bold text-neutral-900 border-b pb-3">Brand Identity</h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -53,7 +53,7 @@ export default function StoreDetailsTab({ settings }: Props) {
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
               placeholder="Briefly describe your store for customers and search engines..."
-              className="w-full px-4 py-2.5 text-sm rounded-xl border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
+              className="w-full px-4 py-2.5 text-sm rounded-xl border border-neutral-300 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
             />
           </div>
 
@@ -66,7 +66,7 @@ export default function StoreDetailsTab({ settings }: Props) {
       </div>
 
       {/* ── Contact ── */}
-      <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 space-y-6">
+      <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-neutral-200/80 space-y-6">
         <h2 className="text-lg font-bold text-neutral-900 border-b pb-3">Public Storefront Contact</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
@@ -100,7 +100,7 @@ export default function StoreDetailsTab({ settings }: Props) {
       </div>
 
       {/* ── Order notifications (staff emails) ── */}
-      <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 space-y-4">
+      <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-neutral-200/80 space-y-4">
         <h2 className="text-lg font-bold text-neutral-900 border-b pb-3">Order notifications</h2>
         <Input
           label="Order notification emails"

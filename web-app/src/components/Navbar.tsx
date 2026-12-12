@@ -68,11 +68,11 @@ export default function Navbar() {
                   alt={storefront.store_name || BRAND.name}
                   sizes="160px"
                   priority
-                  className="h-10 w-auto max-w-[10rem] object-contain"
+                  className="h-10 w-auto max-w-40 object-contain"
                 />
               ) : (
                 <>
-                  <div className="w-10 h-10 bg-gradient-to-br from-primary-600 to-accent-600 rounded-lg flex items-center justify-center">
+                  <div className="w-10 h-10 bg-linear-to-br from-primary-600 to-accent-600 rounded-lg flex items-center justify-center">
                     <Package className="w-6 h-6 text-white" />
                   </div>
                   <span className="text-2xl font-bold gradient-text hidden sm:block">{storefront?.store_name || BRAND.name}</span>
@@ -89,7 +89,7 @@ export default function Navbar() {
                   className="text-neutral-700 hover:text-primary-600 font-medium transition-colors relative group"
                 >
                   {link.label}
-                  <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-gradient-to-r from-primary-600 to-accent-600 group-hover:w-full transition-all duration-300" />
+                  <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-linear-to-r from-primary-600 to-accent-600 group-hover:w-full transition-all duration-300" />
                 </Link>
               ))}
             </div>
@@ -109,7 +109,7 @@ export default function Navbar() {
             >
               <Heart className="w-5 h-5 text-neutral-700" />
               {isAuthenticated && wishlistCount > 0 && (
-                <span className="absolute -top-1 -right-1 bg-gradient-to-r from-primary-600 to-accent-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-semibold">
+                <span className="absolute -top-1 -right-1 bg-linear-to-r from-primary-600 to-accent-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-semibold">
                   {wishlistCount}
                 </span>
               )}
@@ -122,7 +122,7 @@ export default function Navbar() {
             >
               <ShoppingCart className="w-5 h-5 text-neutral-700" />
               {cartCount > 0 && (
-                <span className="absolute -top-1 -right-1 bg-gradient-to-r from-primary-600 to-accent-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-semibold">
+                <span className="absolute -top-1 -right-1 bg-linear-to-r from-primary-600 to-accent-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-semibold">
                   {cartCount}
                 </span>
               )}
@@ -135,7 +135,7 @@ export default function Navbar() {
                   onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                   className="hidden sm:flex items-center gap-2 p-1.5 pr-3 rounded-lg hover:bg-neutral-50 border border-transparent hover:border-neutral-200 transition-all"
                 >
-                  <div className="w-8 h-8 bg-gradient-to-br from-primary-600 to-accent-600 rounded-full flex items-center justify-center text-white font-bold text-sm">
+                  <div className="w-8 h-8 bg-linear-to-br from-primary-600 to-accent-600 rounded-full flex items-center justify-center text-white font-bold text-sm">
                     {getUserInitial()}
                   </div>
                   <span className="font-medium text-sm text-neutral-700 max-w-[100px] truncate">
@@ -204,7 +204,7 @@ export default function Navbar() {
             ) : (
               <Link
                 to={ROUTES.LOGIN}
-                className="hidden sm:flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-primary-600 to-primary-500 text-white rounded-lg hover:from-primary-700 hover:to-primary-600 transition-all shadow-md hover:shadow-lg"
+                className="hidden sm:flex items-center gap-2 px-4 py-2 bg-linear-to-r from-primary-600 to-primary-500 text-white rounded-lg hover:from-primary-700 hover:to-primary-600 transition-all shadow-md hover:shadow-lg"
               >
                 <UserIcon className="w-4 h-4" />
                 <span className="font-semibold">{NAVBAR.login}</span>
@@ -299,7 +299,7 @@ export default function Navbar() {
             ) : (
               <Link
                 to={ROUTES.LOGIN}
-                className="block px-4 py-3 bg-gradient-to-r from-primary-600 to-primary-500 text-white rounded-lg font-semibold text-center"
+                className="block px-4 py-3 bg-linear-to-r from-primary-600 to-primary-500 text-white rounded-lg font-semibold text-center"
                 onClick={() => setIsMobileMenuOpen(false)}
               >
                 {NAVBAR.login}

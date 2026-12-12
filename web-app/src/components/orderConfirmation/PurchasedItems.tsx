@@ -15,7 +15,7 @@ interface Props {
 /** The order's lines. */
 export default function PurchasedItems({ order, isAuthenticated }: Props) {
   return (
-    <div className="bg-white rounded-3xl p-6 sm:p-8 border border-neutral-200/80 shadow-sm space-y-5">
+    <div className="bg-white rounded-3xl p-6 sm:p-8 border border-neutral-200/80 shadow-xs space-y-5">
       <div className="flex items-center justify-between border-b border-neutral-100 pb-4">
         <div className="flex items-center gap-2">
           <Package className="w-5 h-5 text-primary-600" />

@@ -15,7 +15,7 @@ interface Props {
 export default function StoreStatusTab({ isPublished, isEmailVerified, publishing, onPublish, onRequestUnpublish }: Props) {
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-neutral-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold text-neutral-900">{isPublished ? 'Your store is published' : 'Your store is in draft'}</h2>
           <p className="text-sm text-neutral-500 mt-1">

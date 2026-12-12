@@ -41,14 +41,14 @@ export default function ImagePanel({ images, name, activeImg, setActiveImg, isEd
             <button
               onClick={() => setActiveImg((i) => Math.max(0, i - 1))}
               disabled={activeImg === 0}
-              className="absolute left-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-slate-700 opacity-0 shadow-sm transition group-hover:opacity-100 disabled:!opacity-0 hover:bg-white"
+              className="absolute left-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-slate-700 opacity-0 shadow-xs transition group-hover:opacity-100 disabled:opacity-0! hover:bg-white"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
             </button>
             <button
               onClick={() => setActiveImg((i) => Math.min(images.length - 1, i + 1))}
               disabled={activeImg === images.length - 1}
-              className="absolute right-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-slate-700 opacity-0 shadow-sm transition group-hover:opacity-100 disabled:!opacity-0 hover:bg-white"
+              className="absolute right-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-slate-700 opacity-0 shadow-xs transition group-hover:opacity-100 disabled:opacity-0! hover:bg-white"
             >
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
@@ -58,7 +58,7 @@ export default function ImagePanel({ images, name, activeImg, setActiveImg, isEd
         {isEdit && heroSrc && (
           <button
             onClick={() => onDelete(activeImg)}
-            className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-lg bg-white/90 text-slate-400 opacity-0 shadow-sm transition group-hover:opacity-100 hover:bg-red-50 hover:text-red-500"
+            className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-lg bg-white/90 text-slate-400 opacity-0 shadow-xs transition group-hover:opacity-100 hover:bg-red-50 hover:text-red-500"
           >
             <Trash2 className="h-3 w-3" />
           </button>
@@ -78,7 +78,7 @@ export default function ImagePanel({ images, name, activeImg, setActiveImg, isEd
             key={i}
             onClick={() => setActiveImg(i)}
             className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${activeImg === i
-              ? "border-slate-900 shadow-sm"
+              ? "border-slate-900 shadow-xs"
               : "border-transparent hover:border-slate-300"
               }`}
           >
@@ -86,7 +86,7 @@ export default function ImagePanel({ images, name, activeImg, setActiveImg, isEd
           </button>
         ))}
         {isEdit && (
-            <button className="flex items-center justify-center w-12 h-12 rounded-lg border-2 border-dashed border-slate-300 text-slate-400 hover:text-primary-500 hover:border-primary-300 hover:bg-primary-50/50 transition-all duration-300 shrink-0 relative overflow-hidden group shadow-sm bg-white">
+            <button className="flex items-center justify-center w-12 h-12 rounded-lg border-2 border-dashed border-slate-300 text-slate-400 hover:text-primary-500 hover:border-primary-300 hover:bg-primary-50/50 transition-all duration-300 shrink-0 relative overflow-hidden group shadow-xs bg-white">
               <Plus className="w-4 h-4 group-hover:scale-125 transition-transform duration-300" />
               <input
                 type="file"

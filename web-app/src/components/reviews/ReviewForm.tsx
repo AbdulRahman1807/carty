@@ -59,7 +59,7 @@ export default function ReviewForm({ review, submit, onSaved, onCancel }: Review
                     maxLength={BODY_LIMIT}
                     rows={5}
                     placeholder="How is the quality, fit and value? Please don't include phone numbers or addresses."
-                    className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
                 />
                 <p className="text-right text-xs text-gray-400">{body.length} / {BODY_LIMIT}</p>
             </div>

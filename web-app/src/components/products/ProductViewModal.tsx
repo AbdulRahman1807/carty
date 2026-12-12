@@ -237,7 +237,7 @@ export default function ProductModal({
         <div className="shrink-0 bg-white border-b border-slate-100/80 px-4 sm:px-8 py-4 flex items-center gap-4 sm:gap-6 sticky top-0 z-10">
           
           <div className="flex items-center gap-4 flex-1 min-w-0 group cursor-pointer">
-            <div className="w-12 h-12 bg-gradient-to-br from-primary-500 to-secondary-500 rounded-2xl flex items-center justify-center shrink-0 shadow-lg shadow-primary-500/20 group-hover:shadow-primary-500/40 group-hover:scale-105 transition-all duration-300 ring-4 ring-primary-50">
+            <div className="w-12 h-12 bg-linear-to-br from-primary-500 to-secondary-500 rounded-2xl flex items-center justify-center shrink-0 shadow-lg shadow-primary-500/20 group-hover:shadow-primary-500/40 group-hover:scale-105 transition-all duration-300 ring-4 ring-primary-50">
               <Package className="w-6 h-6 text-white" />
             </div>
             <div className="flex-1 min-w-0">
@@ -261,7 +261,7 @@ export default function ProductModal({
                 <button
                   onClick={discardChanges}
                   disabled={saving}
-                  className="disabled:cursor-not-allowed disabled:opacity-50 px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl transition-all shadow-sm flex items-center gap-2"
+                  className="disabled:cursor-not-allowed disabled:opacity-50 px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl transition-all shadow-xs flex items-center gap-2"
                 >
                   <X className="w-4 h-4" />
                   Discard
@@ -270,7 +270,7 @@ export default function ProductModal({
                   <button
                     onClick={() => handleSave("draft")}
                     disabled={saving}
-                    className="disabled:cursor-not-allowed disabled:opacity-50 px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl transition-all shadow-sm flex items-center gap-2"
+                    className="disabled:cursor-not-allowed disabled:opacity-50 px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl transition-all shadow-xs flex items-center gap-2"
                   >
                     Save as draft
                   </button>
@@ -279,7 +279,7 @@ export default function ProductModal({
                   onClick={() => handleSave()}
                   disabled={saving}
                   aria-busy={saving}
-                  className="disabled:cursor-wait disabled:opacity-70 disabled:hover:translate-y-0 px-5 py-2 text-sm font-semibold text-white bg-gradient-to-r from-primary-600 to-indigo-600 hover:from-primary-700 hover:to-indigo-700 rounded-xl transition-all shadow-md shadow-primary-500/20 hover:shadow-lg hover:shadow-primary-500/40 hover:-translate-y-0.5 flex items-center gap-2 active:scale-95"
+                  className="disabled:cursor-wait disabled:opacity-70 disabled:hover:translate-y-0 px-5 py-2 text-sm font-semibold text-white bg-linear-to-r from-primary-600 to-indigo-600 hover:from-primary-700 hover:to-indigo-700 rounded-xl transition-all shadow-md shadow-primary-500/20 hover:shadow-lg hover:shadow-primary-500/40 hover:-translate-y-0.5 flex items-center gap-2 active:scale-95"
                 >
                   {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                   {saving ? "Saving…" : "Save changes"}
@@ -288,7 +288,7 @@ export default function ProductModal({
             ) : (
               <button
                 onClick={() => setMode("edit")}
-                className="px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl transition-all shadow-sm flex items-center gap-2"
+                className="px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl transition-all shadow-xs flex items-center gap-2"
               >
                 <Pencil className="w-4 h-4" /> Edit
               </button>
@@ -314,7 +314,7 @@ export default function ProductModal({
               <button
                 key={t.id}
                 onClick={() => setTab(t.id as ProductTab)}
-                className={`relative py-4 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 rounded-sm ${
+                className={`relative py-4 text-sm font-medium transition-colors outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500/50 rounded-sm ${
                   tab === t.id
                     ? "text-primary-700 font-semibold"
                     : "text-slate-500 hover:text-slate-800"

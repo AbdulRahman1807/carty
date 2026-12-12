@@ -21,12 +21,12 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
     const baseStyles = 'rounded-2xl transition-all duration-250 overflow-hidden';
 
     const variants = {
-      default: 'bg-white border border-neutral-200/80 shadow-sm',
+      default: 'bg-white border border-neutral-200/80 shadow-xs',
       elevated: 'bg-white border border-neutral-100 shadow-md',
       outlined: 'bg-white border-2 border-neutral-200 shadow-none',
       glass: 'bg-white/85 backdrop-blur-md border border-white/40 shadow-card',
       interactive:
-        'bg-white border border-neutral-200 shadow-sm hover:shadow-card-hover hover:border-primary-300 hover:-translate-y-1 cursor-pointer active:scale-[0.99]',
+        'bg-white border border-neutral-200 shadow-xs hover:shadow-card-hover hover:border-primary-300 hover:-translate-y-1 cursor-pointer active:scale-[0.99]',
     };
 
     const paddings = {
