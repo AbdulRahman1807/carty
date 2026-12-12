@@ -143,6 +143,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     // Initial fetch, auth state changes, and tenant changes
     useEffect(() => {
+        // Keeping the cart in step with sign-in and the store is what this effect is for: the guest
+        // cart lives in browser storage (unreadable while server-rendering) and the merge/refresh are
+        // async calls, so neither deriving during render nor a query fits without rewriting the cart.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setIsMigrationPending(guestCart.hasPendingMigration(storeSlug));
 
         if (isAuthenticated) {
