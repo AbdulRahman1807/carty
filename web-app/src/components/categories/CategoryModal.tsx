@@ -243,7 +243,7 @@ export default function CategoryModal({
                 {isEdit ? (
                   <div>
                     <input
-                      ref={(el) => (inputRefs.current.name = el)}
+                      ref={(el) => { inputRefs.current.name = el; }}
                       type="text"
                       placeholder="Category name..."
                       value={draft.name}
