@@ -45,7 +45,8 @@ const BLOCK_TAG = /<\/?(?:p|div|br|li|ul|ol|h[1-6]|blockquote|tr|td|th|table|sec
 export function plainText(html: string | null | undefined, max = DESCRIPTION_LENGTH): string {
     const text = (html ?? '')
         .replace(BLOCK_TAG, ' ')
-        .replace(/<[^>]*>/g, '')
+        // Only what HTML reads as a tag: "5 < 6 > 4", typed as plain text, is kept.
+        .replace(/<[a-z/!][^>]*>/gi, '')
         .replace(/&nbsp;/g, ' ')
         .replace(/&amp;/g, '&')
         .replace(/&lt;/g, '<')

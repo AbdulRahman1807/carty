@@ -97,6 +97,16 @@ class Api::V1::ReviewsControllerTest < ActionDispatch::IntegrationTest
     Review.create!(product: @product, user: user, rating: rating, body: "Decent", status: "approved")
   end
 
+  test "a report's note is kept as typed, without HTML entities" do
+    review = published_review
+
+    post "/api/v1/products/#{@product.id}/reviews/#{review.id}/report", params: { report: { reason: "abusive", note: "Copied from M&S, <3" } },
+                                                                        headers: auth_headers_for(@other_user), as: :json
+
+    assert_response :created
+    assert_equal "Copied from M&S, <3", review.reports.sole.note
+  end
+
   test "a signed-in shopper can report a published review, once, but not their own" do
     review = published_review
     path = "/api/v1/products/#{@product.id}/reviews/#{review.id}/report"

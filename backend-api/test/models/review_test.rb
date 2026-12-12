@@ -26,6 +26,28 @@ class ReviewTest < ActiveSupport::TestCase
     assert_not review.is_verified_purchase
   end
 
+  test "the title, body and reply are kept as typed, without HTML entities, and saving again changes nothing" do
+    typed = "M&S <3, didn't \"fit\", 5 < 6"
+    review = Review.create!(product: @product, user: @user, rating: 4, title: typed, body: typed)
+    assert review.reply!(typed, @admin)
+
+    assert_equal [typed, typed, typed], [review.title, review.body, review.reply_body]
+    review.save!
+    assert_equal [typed, typed, typed], review.reload.values_at(:title, :body, :reply_body)
+  end
+
+  test "markup is removed from a review even when typed as entities" do
+    review = Review.create!(product: @product, user: @user, rating: 4, body: "&lt;script&gt;alert(1)&lt;/script&gt;Nice &lt;b&gt;knife&lt;/b&gt;")
+
+    assert_equal "Nice knife", review.body
+  end
+
+  test "a reply at the length limit isn't refused for the characters it contains" do
+    review = Review.create!(product: @product, user: @user, rating: 4, body: "Good")
+
+    assert review.reply!("&" * Review::REPLY_MAX_LENGTH, @admin), review.errors.full_messages.to_sentence
+  end
+
   test "destroying a product removes its reviews" do
     product = Product.new(name: "Short-lived tee", status: "active", org_id: @org.id, category: categories(:clothing))
     product.variants.build(name: "Short-lived tee M", sku: "GONE-#{SecureRandom.hex(3)}", price: 100, stock: 1)

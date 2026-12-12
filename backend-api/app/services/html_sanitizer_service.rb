@@ -72,5 +72,17 @@ class HtmlSanitizerService
 
       Rails::Html::FullSanitizer.new.sanitize(fragment.to_html).squish
     end
+
+    # What someone typed, kept to be shown as text: tags removed as above, without the entities
+    # that leaves for & and <. Repeated until nothing changes, so that markup typed as entities
+    # is removed too instead of coming back as markup.
+    def plain_text(raw_html)
+      loop do
+        text = Nokogiri::HTML5.fragment(strip_tags(raw_html)).text
+        return text if text == raw_html
+
+        raw_html = text
+      end
+    end
   end
 end
