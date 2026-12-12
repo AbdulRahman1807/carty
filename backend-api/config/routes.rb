@@ -168,6 +168,9 @@ Rails.application.routes.draw do
         resources :product_fields, only: [:index, :create, :update, :destroy] do
           collection do
             put :reorder
+            get :applicable
+            get :other_specs
+            post :from_spec
           end
         end
         get "categories/:category_id/product_fields", to: "category_product_fields#show"

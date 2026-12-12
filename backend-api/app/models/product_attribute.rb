@@ -12,7 +12,8 @@ class ProductAttribute < ApplicationRecord
 
   before_validation :keep_in_step_with_field, if: :product_field
 
-  validate :field_belongs_to_the_products_store, if: :product_field
+  validate :field_still_exists, if: :product_field_id
+  validate :field_belongs_to_the_products_store, :value_fits_the_field, if: :product_field
   validates :key, presence: true, length: { maximum: KEY_MAX_LENGTH }
   validates :value, presence: true, length: { maximum: VALUE_MAX_LENGTH }
 
@@ -22,12 +23,26 @@ class ProductAttribute < ApplicationRecord
   private
 
   # A linked row renamed by hand is no longer the field's value: it becomes an ordinary one.
+  # A linked one takes the field's name, and its spelling of the value.
   def keep_in_step_with_field
+    self.value = product_field.stored_value(value) || value
     if persisted? && key_changed? && !key.casecmp?(product_field.label)
       self.product_field = nil
     else
       self.key = product_field.label
     end
+  end
+
+  def field_still_exists
+    errors.add(:base, "That product field no longer exists") unless product_field
+  end
+
+  # Whether the field applies to the product's category is not checked: a value kept from the
+  # category the product was in before stays.
+  def value_fits_the_field
+    return if value.blank? || product_field.stored_value(value)
+
+    errors.add(:value, "for #{product_field.label} #{product_field.requirement}")
   end
 
   def field_belongs_to_the_products_store

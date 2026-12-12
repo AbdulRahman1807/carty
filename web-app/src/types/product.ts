@@ -5,6 +5,10 @@ export interface ProductAttribute {
     id?: number | string;
     key: string;
     value: string;
+    /** Set when the row holds the value of one of the store's fields. */
+    product_field_id?: number | null;
+    /** A number field's unit, sent for the product page. */
+    unit?: string | null;
     _destroy?: boolean;
 }
 

@@ -49,6 +49,7 @@ class ActivityEvent < ApplicationRecord
     "product_field.updated" => "Changed a product field",
     "product_field.deleted" => "Removed a product field",
     "product_fields.reordered" => "Reordered product fields",
+    "product_field.specifications_linked" => "Turned specifications into field values",
     "products.imported" => "Imported products from a spreadsheet",
     "customer.deleted" => "Deleted a customer account",
   }.freeze

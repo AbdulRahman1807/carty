@@ -11,6 +11,9 @@ import ImagePanel from "./productModal/ImagePanel";
 import DetailsTab from "./productModal/DetailsTab";
 import VariantsTab from "./productModal/VariantsTab";
 import SpecsTab from "./productModal/SpecsTab";
+import { useApplicableFields } from "../../hooks/useProductFields";
+import { adoptSpecs } from "../../lib/specFields";
+import { useSpecRows } from "./productModal/useSpecRows";
 
 interface Props {
   product: ProductFormValues | null;
@@ -47,6 +50,15 @@ export default function ProductModal({
 
 
   const isEdit = mode === "edit";
+
+  // The fields a product in the chosen category has.
+  const categoryId = Number(draft?.category_id ?? draft?.category?.id) || null;
+  const applicable = useApplicableFields(categoryId, isOpen && Boolean(draft));
+  const fields = applicable.data ?? [];
+  const savedSpecs = product?.product_attributes ?? [];
+  const clearErr = (field: string) =>
+    setErrors((p) => { if (!p[field]) return p; const n = { ...p }; delete n[field]; return n; });
+  const { addSpec, updateSpec, deleteSpec, changeFieldValue } = useSpecRows({ setDraft, setErrors, clearErr, fields, savedSpecs });
 
   // The form as `product` has it: unsaved changes, new photos and problems dropped.
   const startOver = () => {
@@ -96,7 +108,7 @@ export default function ProductModal({
 
   /* ── Validation ── */
   const validate = (target: DraftProduct = draft) => {
-    const { errors: errs, firstTab } = validateDraft(target);
+    const { errors: errs, firstTab } = validateDraft(target, fields);
     if (Object.keys(errs).length === 0) { setErrors({}); return true; }
     // Show the tab the first problem is on.
     setTab(firstTab);
@@ -106,9 +118,6 @@ export default function ProductModal({
     }, 50);
     return false;
   };
-
-  const clearErr = (field: string) =>
-    setErrors((p) => { if (!p[field]) return p; const n = { ...p }; delete n[field]; return n; });
 
   /* ── Handlers ── */
 
@@ -123,7 +132,9 @@ export default function ProductModal({
     const toSave = draftToSave(draft, status);
     setDraft(toSave);
     if (!validate(toSave)) return;
-    const payload = productPayload(toSave, newFiles, deletedImageIds);
+    // Saved specifications that are shown in a field are linked to it.
+    const linked = { ...toSave, product_attributes: adoptSpecs(toSave.product_attributes ?? [], fields, savedSpecs) };
+    const payload = productPayload(linked, newFiles, deletedImageIds);
     if (!onSave) return;
     // Stay in the form until the server has accepted the product: if it refuses (the reason
     // is shown as a toast), everything typed is still here to fix.
@@ -178,25 +189,6 @@ export default function ProductModal({
       const v = p.variants[idx];
       if (v.id) return { ...p, variants: p.variants.map((x, i) => i === idx ? { ...x, _destroy: true } : x) };
       return { ...p, variants: p.variants.filter((_, i) => i !== idx) };
-    });
-
-  /* ── Specifications ── */
-  const addSpec = () =>
-    setDraft((p) => p ? { ...p, product_attributes: [...(p.product_attributes ?? []), { key: "", value: "" }] } : p);
-
-  const updateSpec = (idx: number, field: "key" | "value", val: string, visIdx: number) => {
-    setDraft((p) =>
-      p ? { ...p, product_attributes: p.product_attributes?.map((a, i) => i === idx ? { ...a, [field]: val } : a) } : p
-    );
-    clearErr(`specs.${visIdx}.${field}`);
-  };
-
-  const deleteSpec = (idx: number) =>
-    setDraft((p) => {
-      if (!p?.product_attributes) return p;
-      const spec = p.product_attributes[idx];
-      if (spec.id) return { ...p, product_attributes: p.product_attributes.map((a, i) => i === idx ? { ...a, _destroy: true } : a) };
-      return { ...p, product_attributes: p.product_attributes.filter((_, i) => i !== idx) };
     });
 
   /* ── Images ── */
@@ -369,7 +361,8 @@ export default function ProductModal({
               />
             )}
             {tab === "specs" && (
-              <SpecsTab draft={draft} isEdit={isEdit} errors={errors} onAdd={addSpec} onUpdate={updateSpec} onDelete={deleteSpec} />
+              <SpecsTab draft={draft} isEdit={isEdit} errors={errors} onAdd={addSpec} onUpdate={updateSpec} onDelete={deleteSpec}
+                fields={applicable.data} failed={applicable.isError} saved={savedSpecs} onFieldValue={changeFieldValue} />
             )}
           </div>
         </div>

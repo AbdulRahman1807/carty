@@ -53,3 +53,9 @@ export function categoryNames(categories: Node[]): { id: number; name: string }[
     };
     return categories.map((category) => ({ id: category.id, name: path(category) })).sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** The values a refused save says a pick list lacks (none for any other failure). */
+export function missingChoices(error: unknown): string[] {
+    const values = (error as { response?: { data?: { data?: { missing_choices?: unknown } } } } | null)?.response?.data?.data?.missing_choices;
+    return Array.isArray(values) ? values.filter((value): value is string => typeof value === 'string') : [];
+}

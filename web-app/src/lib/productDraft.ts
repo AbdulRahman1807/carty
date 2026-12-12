@@ -1,8 +1,10 @@
 import { z } from "zod";
 import type { ImageItem, ProductFormValues, Variant } from "../components/products/productForm";
 import type { ProductPayload } from "../services/productService";
+import type { ProductField } from "../api/productFields";
 import type { ProductAttribute } from "../types/product";
 import { OPTION_SEPARATOR, optionValues } from "./productVariants";
+import { storedValue } from "./specFields";
 
 /**
  * The rules of the admin product form (ProductViewModal) that need no screen: what makes a
@@ -150,7 +152,7 @@ export const draftFromProduct = (product: ProductFormValues): DraftProduct => ({
  * "specs.1.key"), each field's first problem only, and the tab the first one is on. No errors:
  * the draft can be saved.
  */
-export const validateDraft = (target: DraftProduct): { errors: ValidationErrors; firstTab: ProductTab } => {
+export const validateDraft = (target: DraftProduct, fields: ProductField[] = []): { errors: ValidationErrors; firstTab: ProductTab } => {
   const catId = target.category_id ?? target.category?.id;
   const result = productSchema.safeParse({
     name: target.name,
@@ -165,6 +167,13 @@ export const validateDraft = (target: DraftProduct): { errors: ValidationErrors;
     ...(result.success ? [] : result.error.issues),
     ...(specs.success ? [] : specs.error.issues.map((i) => ({ ...i, path: ["specs", ...i.path] }))),
   ];
+  // A number field takes digits only; the other kinds can't be typed wrong.
+  visibleSpecs(target).forEach((spec, index) => {
+    const field = fields.find((each) => each.id === spec.product_field_id);
+    if (field?.kind === "number" && storedValue(field, spec.value) === null) {
+      issues.push({ code: "custom", path: ["specs", index, "value"], message: "Enter a number, without the unit", input: spec.value });
+    }
+  });
   const errors: ValidationErrors = {};
   issues.forEach((i) => {
     const k = i.path.join(".");
@@ -215,7 +224,15 @@ export const productPayload = (toSave: DraftProduct, newFiles: File[], deletedIm
   // Rows never saved and then removed, or left completely empty, aren't sent.
   payload.product_attributes_attributes = (toSave.product_attributes ?? [])
     .filter((a) => a.id || (!a._destroy && (a.key.trim() || a.value.trim())))
-    .map((a) => ({ id: a.id, key: a.key.trim(), value: a.value.trim(), _destroy: a._destroy ?? false }));
+    // A field value is sent without its name: the server takes the field's, so a field renamed
+    // since the form opened doesn't turn it into an ordinary specification.
+    .map((a) => ({
+      id: a.id,
+      ...(a.product_field_id ? {} : { key: a.key.trim() }),
+      value: a.value.trim(),
+      ...(a.product_field_id ? { product_field_id: a.product_field_id } : {}),
+      _destroy: a._destroy ?? false,
+    }));
   delete payload.product_attributes;
   payload.option_names = (toSave.option_names ?? []).map((name) => name.trim()).filter(Boolean);
   return { ...payload, id: toSave.id };

@@ -198,6 +198,16 @@ class Product < ApplicationRecord
     ProductField.applicable_to(org_id, category)
   end
 
+  # Specifications as the product page lists them: values of the category's fields in field order,
+  # then the rest as stored. The association's own order is left alone: the shopping assistant's
+  # text is built from it.
+  def specifications_in_field_order
+    places = applicable_fields.each_with_index.to_h { |field, index| [field.id, index] }
+    rows = product_attributes.to_a
+    ActiveRecord::Associations::Preloader.new(records: rows, associations: :product_field).call
+    rows.sort_by.with_index { |row, index| [places.fetch(row.product_field_id, places.size), index] }
+  end
+
   def refresh_search_terms!
     self.class.refresh_search_terms(id)
   end

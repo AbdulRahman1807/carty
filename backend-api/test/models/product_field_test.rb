@@ -194,12 +194,12 @@ class ProductFieldTest < ActiveSupport::TestCase
 
   # --- Changes that would leave values behind --------------------------------------------------
 
-  test "the kind can't change while products have a value for the field" do
+  test "the kind can't change while a value wouldn't fit the new one" do
     material = field("Material")
     spec("Material", "Linen", field: material)
 
     assert_not material.update(kind: "number")
-    assert_includes material.errors[:kind].to_sentence, "1 product"
+    assert_includes material.errors[:kind].to_sentence, "Linen wouldn't fit, on Classic Tee"
     assert_equal "text", material.reload.kind
 
     assert field("Note").update(kind: "number")

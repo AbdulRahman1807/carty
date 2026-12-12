@@ -3,7 +3,8 @@ import { open, signIn } from './checkout';
 import { OWNER } from './constants';
 
 // The store's own product fields: the team makes them on their own page, gives them to a category,
-// orders them there, renames and deletes them. Everything made here is deleted again.
+// orders them there, renames and deletes them, fills them in on a product and turns a
+// specification into one. Everything made here is deleted again.
 
 test('a field is made, given to a category, ordered there, renamed and deleted', async ({ page }) => {
   await signIn(page, OWNER);
@@ -62,5 +63,91 @@ test('a field is made, given to a category, ordered there, renamed and deleted',
     await page.getByRole('button', { name: `Delete ${name}` }).click();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(fields.getByText(name, { exact: true })).toHaveCount(0);
+  }
+});
+
+test('a specification becomes a field, both are filled in on a product, and survive a change of category', async ({ page, request }) => {
+  const stamp = Date.now().toString().slice(-6);
+  const height = `Height ${stamp}`;
+  const warranty = `Warranty ${stamp}`;
+  const origin = `Made in ${stamp}`;
+  const name = `Field Probe ${stamp}`;
+
+  const login = await request.post('/api/v1/login', { data: { identifier: OWNER.email, password: OWNER.password } });
+  const headers = { Authorization: `Bearer ${(await login.json()).data.token}` };
+  const categories = (await (await request.get("/api/v1/categories?per_page=200", { headers })).json()).data.data as { id: number; name: string }[];
+  const clothing = categories.find((each) => each.name === 'E2E Clothing')!;
+  const other = (await (await request.post('/api/v1/categories', { headers, data: { category: { name: `Probe ${stamp}`, is_active: true } } })).json()).data;
+  const made = await request.post('/api/v1/products', {
+    headers,
+    data: { product: { name, category_id: clothing.id, status: 'active',
+      variants_attributes: [{ name: 'One size', sku: `PROBE-${stamp}`, price: 100, stock: 5 }],
+      product_attributes_attributes: [{ key: warranty, value: '1 year' }] } },
+  });
+  expect(made.ok()).toBe(true);
+  const product = (await made.json()).data as { id: number; slug: string };
+
+  try {
+    await signIn(page, OWNER);
+    const dialog = page.getByRole('dialog');
+
+    await open(page, '/admin/product-fields');
+    await page.getByRole('button', { name: 'Add field' }).click();
+    await dialog.getByLabel('Name').fill(height);
+    await dialog.getByLabel('Kind').selectOption('number');
+    await dialog.getByLabel('Unit (optional)').fill('cm');
+    await dialog.getByRole('checkbox', { name: 'E2E Clothing', exact: true }).check();
+    await dialog.getByRole('button', { name: 'Save field' }).click();
+    await expect(dialog).toHaveCount(0);
+
+    // The specification typed on the product becomes a field, after a look at what would happen.
+    await page.getByRole('button', { name: `Make this a field: ${warranty}` }).click();
+    await dialog.getByRole('checkbox', { name: 'E2E Clothing', exact: true }).check();
+    await dialog.getByRole('button', { name: 'Preview' }).click();
+    await expect(dialog.getByText(`1 value will become ${warranty}.`)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Make field' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole('list', { name: 'Product fields' }).getByText(warranty, { exact: true })).toBeVisible();
+
+    const openSpecs = async () => {
+      await open(page, '/admin/products');
+      await page.getByRole('row').filter({ hasText: name }).getByTitle('Edit product').click();
+      await page.getByRole('button', { name: /^Specifications/ }).click();
+    };
+    await openSpecs();
+    await expect(page.getByLabel(warranty)).toHaveValue('1 year');
+    await page.getByLabel(`${height} (cm)`).fill('7 cm');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('Enter a number, without the unit')).toBeVisible();
+    await page.getByLabel(`${height} (cm)`).fill('7');
+    await page.getByRole('button', { name: 'Add specification' }).click();
+    await page.getByLabel('Specification 1 name').fill(origin);
+    await page.getByLabel('Specification 1 value').fill('UK');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('button', { name: /^Specifications/ })).toHaveCount(0);
+
+    // Field values first, in the order the category lists them, the number with its unit.
+    const listed = page.getByRole('region', { name: 'Specifications' });
+    await open(page, `/products/${product.slug}`);
+    await expect(listed.locator('dt')).toHaveText([height, warranty, origin]);
+    await expect(listed.locator('dd')).toHaveText(['7 cm', '1 year', 'UK']);
+
+    // A category without these fields keeps their values, apart.
+    await openSpecs();
+    await page.getByRole('button', { name: 'Details' }).click();
+    await page.locator('select').filter({ hasText: 'Select category' }).selectOption(String(other.id));
+    await page.getByRole('button', { name: /^Specifications/ }).click();
+    await expect(page.getByRole('list', { name: 'Not used by this category' }).getByRole('listitem')).toContainText([`${warranty}: 1 year`, `${height}: 7`]);
+    await expect(page.getByLabel('Specification 1 value')).toHaveValue('UK');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('button', { name: /^Specifications/ })).toHaveCount(0);
+
+    await open(page, `/products/${product.slug}`);
+    await expect(listed.locator('dt')).toHaveCount(3);
+  } finally {
+    await request.delete(`/api/v1/products/${product.id}`, { headers });
+    const fields = (await (await request.get('/api/v1/admin/product_fields', { headers })).json()).data as { id: number; label: string }[];
+    for (const field of fields.filter((each) => each.label.endsWith(stamp))) await request.delete(`/api/v1/admin/product_fields/${field.id}`, { headers });
+    await request.delete(`/api/v1/categories/${other.id}`, { headers });
   }
 });
