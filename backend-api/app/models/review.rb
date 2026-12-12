@@ -130,7 +130,7 @@ class Review < ApplicationRecord
   end
 
   def sanitize_content
-    self.title = HtmlSanitizerService.plain_text(title) if title.present?
+    self.title = HtmlSanitizerService.plain_text(title).squish if title.present?
     self.body = HtmlSanitizerService.plain_text(body) if body.present?
   end
 

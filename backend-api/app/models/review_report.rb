@@ -8,7 +8,7 @@ class ReviewReport < ApplicationRecord
   belongs_to :review
   belongs_to :user
 
-  before_validation { self.note = HtmlSanitizerService.plain_text(note).strip.presence if note }
+  before_validation { self.note = HtmlSanitizerService.plain_text(note).squish.presence if note }
 
   validates :reason, inclusion: { in: REASONS }
   validates :note, length: { maximum: 500 }, allow_nil: true

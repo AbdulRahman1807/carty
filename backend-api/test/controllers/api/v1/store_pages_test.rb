@@ -23,6 +23,15 @@ class Api::V1::StorePagesTest < ActionDispatch::IntegrationTest
     assert_equal [{ "question" => "Is 5 < 6?", "answer" => "Yes & no" }], response.parsed_body.dig("data", "faq")
   end
 
+  test "the About text and FAQ answers keep their paragraphs; questions stay on one line" do
+    save_pages(about: "We began in 2019.\n\nWe ship from Pune.", faq: [{ question: "Do you\nship?", answer: "Yes.\nWithin India." }])
+
+    assert_response :success
+    get "/api/v1/store_pages", as: :json
+    assert_equal "We began in 2019.\n\nWe ship from Pune.", response.parsed_body.dig("data", "about")
+    assert_equal [{ "question" => "Do you ship?", "answer" => "Yes.\nWithin India." }], response.parsed_body.dig("data", "faq")
+  end
+
   test "nothing is published until something is written" do
     get "/api/v1/store_pages", as: :json
 
