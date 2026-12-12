@@ -33,8 +33,8 @@ import ComingSoon from './components/ComingSoon';
  * The store's settings for every page; a closed store's shopper pages throw "coming soon". Also
  * the storefront's error-reporting DSN, if any, for shoppers' browsers (entry.client.tsx).
  */
-export async function loader({ request }: Route.LoaderArgs): Promise<RootLoaderData & { sentryDsn: string | null }> {
-    return { ...await loadRootData(request), sentryDsn: SENTRY_DSN };
+export async function loader({ request, url }: Route.LoaderArgs): Promise<RootLoaderData & { sentryDsn: string | null }> {
+    return { ...await loadRootData(request, url), sentryDsn: SENTRY_DSN };
 }
 
 // A thrown response's headers (Retry-After on "coming soon") reach the page response only through here.
@@ -50,7 +50,7 @@ export const links: Route.LinksFunction = () => [
     { rel: 'stylesheet', href: toastStylesheet },
 ];
 
-export const meta: Route.MetaFunction = ({ data: rootData, error, location }) => {
+export const meta: Route.MetaFunction = ({ loaderData: rootData, error, location }) => {
     if (isComingSoon(error)) {
         return privatePageMeta(error.data.comingSoon?.storefront_config.store_name || DEFAULT_STOREFRONT_CONFIG.store_name, 'Coming soon');
     }

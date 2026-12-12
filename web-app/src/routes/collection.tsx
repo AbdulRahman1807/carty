@@ -9,16 +9,16 @@ import { privatePageMeta, breadcrumbJsonLd, itemListJsonLd, pageMeta, plainText 
 import { siteFromMatches } from '../lib/site';
 
 /** /collections/:slug: a collection's page, with ?page=N for the next products. */
-export async function loader({ request, params }: Route.LoaderArgs) {
+export async function loader({ request, params, url }: Route.LoaderArgs) {
     const result = await apiGetOrNotFound<Page<Product> & { collection: Collection }>(
         request,
         `/collections/${encodeURIComponent(params.slug)}`,
-        { page: pageNumber(new URL(request.url)), per_page: LISTING_PAGE_SIZE }
+        { page: pageNumber(url), per_page: LISTING_PAGE_SIZE }
     );
     return { collection: result.collection, products: { data: result.data, meta: result.meta } };
 }
 
-export const meta: Route.MetaFunction = ({ data: loaderData, matches, location }) => {
+export const meta: Route.MetaFunction = ({ loaderData, matches, location }) => {
     if (!loaderData) return privatePageMeta(siteFromMatches(matches).storeName, 'Page not found');
     const site = siteFromMatches(matches);
     const { collection, products } = loaderData;

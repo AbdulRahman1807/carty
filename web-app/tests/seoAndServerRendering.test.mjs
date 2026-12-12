@@ -253,7 +253,7 @@ describe('SEO-05 — one address per page (permanent redirects and real 404s)', 
       'https://shop.example.com/merchant/signup': '/login',
     };
     for (const [url, target] of Object.entries(cases)) {
-      const response = await thrown(Promise.resolve().then(() => loader({ request: new Request(url), params: {} })));
+      const response = await thrown(Promise.resolve().then(() => loader({ request: new Request(url), url: new URL(url), params: {} })));
       assert.equal(response.status, 301, url);
       assert.equal(response.headers.get('Location'), target, url);
     }
@@ -263,11 +263,15 @@ describe('SEO-05 — one address per page (permanent redirects and real 404s)', 
     const { loader } = await import('../src/routes/product.tsx');
     globalThis.fetch = async () => jsonResponse(200, { success: true, data: product() });
 
-    const response = await thrown(loader({ request: new Request('https://shop.example.com/products/old-name?ref=mail'), params: { slug: 'old-name' } }));
+    const response = await thrown(loader({ request: new Request('https://shop.example.com/products/old-name?ref=mail'), url: new URL('https://shop.example.com/products/old-name?ref=mail'), params: { slug: 'old-name' } }));
     assert.equal(response.status, 301);
     assert.equal(response.headers.get('Location'), '/products/linen-shirt?ref=mail');
 
-    const current = await loader({ request: new Request('https://shop.example.com/products/linen-shirt'), params: { slug: 'linen-shirt' } });
+    // Opened inside the app, the request is the data request; its internal parameters stay out.
+    const fromApp = await thrown(loader({ request: new Request('https://shop.example.com/products/old-name.data?ref=mail&_routes=routes%2Fproduct'), url: new URL('https://shop.example.com/products/old-name?ref=mail'), params: { slug: 'old-name' } }));
+    assert.equal(fromApp.headers.get('Location'), '/products/linen-shirt?ref=mail');
+
+    const current = await loader({ request: new Request('https://shop.example.com/products/linen-shirt'), url: new URL('https://shop.example.com/products/linen-shirt'), params: { slug: 'linen-shirt' } });
     assert.equal(current.product.slug, 'linen-shirt');
   });
 
@@ -275,7 +279,7 @@ describe('SEO-05 — one address per page (permanent redirects and real 404s)', 
     const { loader } = await import('../src/routes/product.tsx');
     for (const status of [404, 403]) {
       globalThis.fetch = async () => jsonResponse(status, { success: false, error: 'nope' });
-      const error = await thrown(loader({ request: new Request('https://shop.example.com/products/x'), params: { slug: 'x' } }));
+      const error = await thrown(loader({ request: new Request('https://shop.example.com/products/x'), url: new URL('https://shop.example.com/products/x'), params: { slug: 'x' } }));
       assert.equal(error.init?.status, 404, `API ${status}`);
     }
   });

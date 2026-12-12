@@ -10,8 +10,8 @@ const REDIRECTS: Record<string, string> = {
     '/admin/users': '/admin/customers',
 };
 
-export function loader({ request }: Route.LoaderArgs) {
-    const path = new URL(request.url).pathname.replace(/\/$/, '') || '/';
+export function loader({ url }: Route.LoaderArgs) {
+    const path = url.pathname.replace(/\/$/, '') || '/';
     throw redirect(REDIRECTS[path] ?? '/', 301);
 }
 

@@ -48,11 +48,11 @@ export function siteInfo(rootData: RootLoaderData | undefined): SiteInfo {
 }
 
 /** The root loader's data from a route's `meta` matches. */
-export function rootDataFrom(matches: ReadonlyArray<{ id: string; data?: unknown } | undefined>): RootLoaderData | undefined {
-    return matches.find((match) => match?.id === 'root')?.data as RootLoaderData | undefined;
+export function rootDataFrom(matches: ReadonlyArray<{ id: string; loaderData?: unknown } | undefined>): RootLoaderData | undefined {
+    return matches.find((match) => match?.id === 'root')?.loaderData as RootLoaderData | undefined;
 }
 
-export const siteFromMatches = (matches: ReadonlyArray<{ id: string; data?: unknown } | undefined>): SiteInfo =>
+export const siteFromMatches = (matches: ReadonlyArray<{ id: string; loaderData?: unknown } | undefined>): SiteInfo =>
     siteInfo(rootDataFrom(matches));
 
 export type { MetaDescriptor };

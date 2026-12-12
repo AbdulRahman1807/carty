@@ -8,15 +8,15 @@ import { siteFromMatches } from '../lib/site';
 import { getCategoryRoute } from '../config/routes.constants';
 
 /** /categories/:slug: one category's products (and its subcategories'), with search, sort and filters. */
-export async function loader({ request, params }: Route.LoaderArgs) {
+export async function loader({ request, params, url }: Route.LoaderArgs) {
     const categories = await activeCategories(request);
     const category = categories.find((c) => c.slug === params.slug);
     if (!category) throw data('Not found', { status: 404 });
-    const [products, brands] = await Promise.all([listingProducts(request, [category.slug]), listingBrands(request, [category.slug])]);
+    const [products, brands] = await Promise.all([listingProducts(request, url, [category.slug]), listingBrands(request, url, [category.slug])]);
     return { products, categories, category, brands };
 }
 
-export const meta: Route.MetaFunction = ({ data: loaderData, matches, location }) => {
+export const meta: Route.MetaFunction = ({ loaderData, matches, location }) => {
     if (!loaderData) return privatePageMeta(siteFromMatches(matches).storeName, 'Page not found');
     const site = siteFromMatches(matches);
     const { category, products } = loaderData;
