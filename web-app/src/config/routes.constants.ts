@@ -39,6 +39,7 @@ export const ROUTES = {
     ADMIN_STOREFRONT: '/admin/storefront',
     ADMIN_PAYMENTS: '/admin/payments',
     ADMIN_CATEGORY: '/admin/category',
+    ADMIN_PRODUCT_FIELDS: '/admin/product-fields',
     ADMIN_COLLECTIONS: '/admin/collections',
     ADMIN_COUPONS: '/admin/coupons',
     ADMIN_ATTENTION: '/admin/attention',
@@ -79,6 +80,12 @@ export const ADMIN_NAV_ITEMS = [
         label: 'Categories',
         path: ROUTES.ADMIN_CATEGORY,
         icon: 'Tags',
+        ownerOnly: false,
+    },
+    {
+        label: 'Product fields',
+        path: ROUTES.ADMIN_PRODUCT_FIELDS,
+        icon: 'ListChecks',
         ownerOnly: false,
     },
     {

@@ -9,7 +9,7 @@ There are two kinds of admin account.
 | Task | Owner | Staff |
 |---|---|---|
 | Orders, shipping, returns | Yes | Yes |
-| Products, categories, collections, online store (including the About and FAQ pages) | Yes | Yes |
+| Products, categories, product fields, collections, online store (including the About and FAQ pages) | Yes | Yes |
 | Reviews: publish, reject, reply | Yes | Yes |
 | Customers | Yes | Yes |
 | Settings, team, activity log | Yes | No |
@@ -86,6 +86,12 @@ The MRP includes all taxes, so it is only shown while **Product prices include G
 - **Variants** tab → **Options**: if a product is chosen by two things, name them (for example `Colour` and `Size`) and name each variant like `Black / M`. Shoppers then pick a colour, then a size, and only combinations you have are offered. Leave Options empty for a plain list of variants.
 - A size or colour with no stock can still be picked. It is crossed out, **Add to Cart** stays off, and a signed-in shopper can ask to be emailed when it is back (see below).
 - To hide a size from shoppers without deleting it, set **Variant active** to `FALSE` in the spreadsheet (see below) and import. Shoppers no longer see it; you still do, and you can switch it back on the same way.
+
+### Product fields
+
+**Product fields** (owners and staff) is where you say what your products can have, for example size, blade steel or warranty. A field is text, a number with an optional unit, or a pick list. Offer it on all products or on chosen categories; subcategories get it too. The category editor shows a category's fields and lets you set their order.
+
+Renaming a field renames its values and the collection rules that use it. Deleting a field keeps its values, as ordinary specifications.
 
 ### Back-in-stock emails
 

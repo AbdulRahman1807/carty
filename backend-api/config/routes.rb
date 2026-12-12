@@ -165,6 +165,13 @@ Rails.application.routes.draw do
           end
         end
         resources :activity_events, only: [:index]
+        resources :product_fields, only: [:index, :create, :update, :destroy] do
+          collection do
+            put :reorder
+          end
+        end
+        get "categories/:category_id/product_fields", to: "category_product_fields#show"
+        put "categories/:category_id/product_fields", to: "category_product_fields#update"
         resources :collections, only: [:index, :show, :create, :update, :destroy] do
           collection do
             post :preview

@@ -2,8 +2,9 @@ import { useState, useRef } from "react";
 import { z } from "zod";
 import {
   X, Pencil, Check,
-  Eye, Folder, AlertCircle, Loader2
+  Eye, Folder, AlertCircle, ListChecks, Loader2
 } from "lucide-react";
+import CategoryFields from "./CategoryFields";
 import type { CategoryPayload } from "../../api/category";
 import { parentChoices } from "../../lib/categoryForm";
 
@@ -318,6 +319,14 @@ export default function CategoryModal({
               )}
             </InfoCard>
           </section>
+
+          {/* Product fields: only a saved category has them */}
+          {draft.id && (
+            <section>
+              <SectionLabel icon={<ListChecks className="w-4 h-4" />}>Product fields</SectionLabel>
+              <CategoryFields categoryId={draft.id} />
+            </section>
+          )}
 
           {/* Image */}
           <section>

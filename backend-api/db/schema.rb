@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_100100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -193,6 +193,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_150000) do
     t.index ["org_id", "slug"], name: "index_categories_on_org_id_and_slug", unique: true
     t.index ["org_id"], name: "index_categories_on_org_id"
     t.index ["parent_id"], name: "index_categories_on_parent_id"
+  end
+
+  create_table "category_product_fields", force: :cascade do |t|
+    t.bigint "category_id", null: false
+    t.bigint "product_field_id", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["category_id", "product_field_id"], name: "idx_on_category_id_product_field_id_302e3a56c6", unique: true
+    t.index ["product_field_id"], name: "index_category_product_fields_on_product_field_id"
   end
 
   create_table "collection_products", force: :cascade do |t|
@@ -532,8 +542,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_150000) do
     t.string "value", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "product_field_id"
+    t.index ["product_field_id"], name: "index_product_attributes_on_product_field_id"
     t.index ["product_id", "key"], name: "index_product_attributes_on_product_id_and_key"
+    t.index ["product_id", "product_field_id"], name: "index_product_attributes_on_product_id_and_product_field_id", unique: true, where: "(product_field_id IS NOT NULL)"
     t.index ["product_id"], name: "index_product_attributes_on_product_id"
+  end
+
+  create_table "product_fields", force: :cascade do |t|
+    t.bigint "org_id", null: false
+    t.string "key", null: false
+    t.string "label", null: false
+    t.string "kind", null: false
+    t.string "choices", default: [], null: false, array: true
+    t.string "unit"
+    t.boolean "filterable", default: false, null: false
+    t.boolean "all_products", default: false, null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "org_id, lower((label)::text)", name: "index_product_fields_on_org_id_and_lower_label", unique: true
+    t.index ["org_id", "key"], name: "index_product_fields_on_org_id_and_key", unique: true
   end
 
   create_table "product_variants", force: :cascade do |t|
@@ -935,6 +964,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_150000) do
   add_foreign_key "catalog_words", "organizations", column: "org_id", on_delete: :cascade
   add_foreign_key "categories", "categories", column: "parent_id"
   add_foreign_key "categories", "organizations", column: "org_id"
+  add_foreign_key "category_product_fields", "categories", on_delete: :cascade
+  add_foreign_key "category_product_fields", "product_fields", on_delete: :cascade
   add_foreign_key "collection_products", "collections", on_delete: :cascade
   add_foreign_key "collection_products", "products", on_delete: :cascade
   add_foreign_key "collections", "organizations", column: "org_id"
@@ -968,7 +999,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_150000) do
   add_foreign_key "payment_events", "payments"
   add_foreign_key "payments", "orders"
   add_foreign_key "payments", "payments", column: "duplicate_of_payment_id"
+  add_foreign_key "product_attributes", "product_fields", on_delete: :nullify
   add_foreign_key "product_attributes", "products"
+  add_foreign_key "product_fields", "organizations", column: "org_id"
   add_foreign_key "product_variants", "products"
   add_foreign_key "products", "categories"
   add_foreign_key "products", "organizations", column: "org_id"

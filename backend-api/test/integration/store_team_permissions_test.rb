@@ -75,6 +75,9 @@ class StoreTeamPermissionsTest < ActionDispatch::IntegrationTest
     banners = Array.new(2) { banner }
     announcement = Announcement.create!(organization: @org, message: "Sale")
     new_name = "New #{SecureRandom.hex(3)}"
+    kept, dropped = Array.new(2) { ProductField.create!(organization: @org, label: "Field #{SecureRandom.hex(3)}", kind: "text") }
+    categories(:clothing).category_product_fields.find_or_create_by!(product_field: kept)
+    field_ids = ProductField.where(org_id: @org.id).ids
 
     [
       [:post, "/api/v1/categories", { category: { name: new_name } }, -> { assert_not Category.exists?(name: new_name) }],
@@ -93,6 +96,13 @@ class StoreTeamPermissionsTest < ActionDispatch::IntegrationTest
       [:delete, "/api/v1/admin/announcements/#{announcement.id}", nil, -> { assert Announcement.exists?(announcement.id) }],
       [:get, "/api/v1/admin/homepage"],
       [:get, "/api/v1/admin/store_pages"],
+      [:get, "/api/v1/admin/product_fields"],
+      [:put, "/api/v1/admin/product_fields/reorder", { ids: field_ids.reverse }, -> { assert_equal field_ids.sort, ProductField.where(org_id: @org.id).ordered.ids.sort }],
+      [:post, "/api/v1/admin/product_fields", { product_field: { label: new_name, kind: "text" } }, -> { assert_not ProductField.exists?(label: new_name) }],
+      [:patch, "/api/v1/admin/product_fields/#{kept.id}", { product_field: { label: "#{new_name} 2" } }, -> { assert_not_equal "#{new_name} 2", kept.reload.label }],
+      [:delete, "/api/v1/admin/product_fields/#{dropped.id}", nil, -> { assert ProductField.exists?(dropped.id) }],
+      [:get, "/api/v1/admin/categories/#{categories(:clothing).id}/product_fields"],
+      [:put, "/api/v1/admin/categories/#{categories(:clothing).id}/product_fields", { ids: categories(:clothing).category_product_fields.map(&:product_field_id) }],
     ]
   end
 

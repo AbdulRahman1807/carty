@@ -44,6 +44,11 @@ class ActivityEvent < ApplicationRecord
     "homepage.updated" => "Rearranged the homepage",
     "store_content.updated" => "Changed the About or FAQ page",
     "categories.reordered" => "Reordered categories",
+    "category.fields_reordered" => "Reordered a category's product fields",
+    "product_field.created" => "Added a product field",
+    "product_field.updated" => "Changed a product field",
+    "product_field.deleted" => "Removed a product field",
+    "product_fields.reordered" => "Reordered product fields",
     "products.imported" => "Imported products from a spreadsheet",
     "customer.deleted" => "Deleted a customer account",
   }.freeze
@@ -105,7 +110,7 @@ class ActivityEvent < ApplicationRecord
     when Order then "Order #{subject.order_number}"
     when Payment then "Payment #{subject.gateway_payment_id || subject.id} on order #{subject.order&.order_number}"
     when OrderReturn then "Return ##{subject.id} on order #{subject.order&.order_number}"
-    when Organization then subject.name
+    when Organization, ProductField then subject.name
     when Collection then "Collection “#{subject.name}”"
     when Coupon then "Coupon #{subject.code}"
     when Review then "Review on “#{subject.product&.name}”"

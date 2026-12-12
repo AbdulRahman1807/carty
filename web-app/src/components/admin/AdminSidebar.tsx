@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router';
-import { LayoutDashboard, Package, ShoppingBag, Users, ChevronLeft, ChevronRight, Tags, Settings, Layers, Store, TicketPercent, Star, AlertTriangle } from 'lucide-react';
+import { LayoutDashboard, Package, ShoppingBag, Users, ChevronLeft, ChevronRight, Tags, Settings, Layers, Store, TicketPercent, Star, AlertTriangle, ListChecks } from 'lucide-react';
 import { ROUTES, ADMIN_NAV_ITEMS } from '../../config/routes.constants';
 import { useAuth } from '../../contexts/useAuth';
 import { usePendingReviewCount } from '../../hooks/useReviews';
@@ -12,6 +12,7 @@ interface AdminSidebarProps {
 const iconMap = {
     LayoutDashboard,
     Tags,
+    ListChecks,
     Package,
     ShoppingBag,
     Users,
