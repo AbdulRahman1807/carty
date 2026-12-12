@@ -11,7 +11,7 @@ export function useCustomerOrders(isActive: boolean) {
     queryKey: ['account', 'orders'],
     queryFn: async () => (await orderService.getOrders()).data?.data ?? [],
     enabled: isActive,
-    meta: { errorMessage: 'Failed to load orders' },
+    meta: { errorMessage: 'Failed to load orders', alwaysErrorMessage: true },
   });
   const reload = async () => {
     await refetch();

@@ -1,4 +1,4 @@
-import { useState, useEffect, ReactNode } from 'react';
+import { useState, useEffect, useCallback, ReactNode } from 'react';
 import { AuthContext } from './useAuth';
 import { useRevalidator } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -18,6 +18,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // store, the public sees "coming soon"), so they are reloaded when that changes.
     const { revalidate } = useRevalidator();
     const queryClient = useQueryClient();
+    // Nothing loaded for this person may show to whoever signs in next in this tab (the public
+    // store config is the same for everyone).
+    const forgetLoadedData = useCallback(
+        () => queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== STOREFRONT_CONFIG_KEY[0] }),
+        [queryClient],
+    );
 
     // Restore session ONCE on mount
     useEffect(() => {
@@ -52,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         const handleAuthLogout = () => {
             setUser(null);
+            forgetLoadedData();
             clearRecentlyViewed();
             revalidate();
         };
@@ -59,7 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return () => {
             window.removeEventListener('auth-logout', handleAuthLogout);
         };
-    }, [revalidate]);
+    }, [revalidate, forgetLoadedData]);
 
     const login = async (identifier: string, password: string) => {
         setIsLoading(true);
@@ -91,8 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Forgets the signed-in customer in this browser.
     const clearLocalSession = () => {
         setUser(null);
-        // Nothing loaded for this person may show to whoever signs in next in this tab.
-        queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== STOREFRONT_CONFIG_KEY[0] });
+        forgetLoadedData();
         TokenManager.clearTokenSync();
         clearRecentlyViewed();
         if (typeof window !== 'undefined') {
