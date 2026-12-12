@@ -5,8 +5,9 @@ import { apiErrorMessage } from '../utils/apiError';
 
 declare module '@tanstack/react-query' {
     interface Register {
-        // What to tell the person when the query fails (the server's message wins when it has one).
-        queryMeta: { errorMessage?: string };
+        // What to tell the person when the query fails: the server's message when it has one,
+        // unless `alwaysErrorMessage` (pages whose load failures always said the same thing).
+        queryMeta: { errorMessage?: string; alwaysErrorMessage?: boolean };
     }
 }
 
@@ -21,7 +22,7 @@ export const createQueryClient = () =>
         queryCache: new QueryCache({
             onError: (error, query) => {
                 const message = query.meta?.errorMessage;
-                if (message) toast.error(apiErrorMessage(error, message));
+                if (message) toast.error(query.meta?.alwaysErrorMessage ? message : apiErrorMessage(error, message));
             },
         }),
         defaultOptions: {

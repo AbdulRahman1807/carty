@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { productService } from '../../services/productService';
 import { getRecentlyViewed, recordRecentlyViewed, RECENTLY_VIEWED_LIMIT } from '../../utils/recentlyViewed';
@@ -6,15 +7,19 @@ import ProductShelf from './ProductShelf';
 
 /**
  * The products this shopper looked at before this one. The product being shown is recorded here
- * too, after the others are read, so it heads the list on the next page. It lives in the browser,
- * so it appears after the page loads (queries don't run while the page is server-rendered).
+ * too, so it heads the list on the next page. It lives in the browser, so it appears after the page
+ * loads (queries don't run while the page is server-rendered).
  */
 export default function RecentlyViewed({ productId }: { productId: string }) {
+  useEffect(() => {
+    recordRecentlyViewed(productId);
+  }, [productId]);
+
   const { data: products = [] } = useQuery({
     queryKey: ['recently-viewed', productId],
     queryFn: async (): Promise<Product[]> => {
-      const earlier = getRecentlyViewed().filter((id) => id !== productId);
-      recordRecentlyViewed(productId);
+      // The others, whether or not this one has been recorded yet (it would push the oldest out).
+      const earlier = getRecentlyViewed().filter((id) => id !== productId).slice(0, RECENTLY_VIEWED_LIMIT - 1);
       if (earlier.length === 0) return [];
       try {
         const { data } = await productService.getProducts({ ids: earlier.join(','), per_page: RECENTLY_VIEWED_LIMIT });

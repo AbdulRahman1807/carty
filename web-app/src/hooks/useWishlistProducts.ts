@@ -13,7 +13,7 @@ export function useWishlistProducts(isActive: boolean) {
     queryKey: WISHLIST_KEY,
     queryFn: async () => (await wishlistApi.list()).data ?? [],
     enabled: isActive,
-    meta: { errorMessage: 'Failed to load wishlist' },
+    meta: { errorMessage: 'Failed to load wishlist', alwaysErrorMessage: true },
   });
 
   useEffect(() => {

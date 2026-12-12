@@ -14,7 +14,7 @@ export function useAddressBook(isActive: boolean) {
     queryKey: ['account', 'addresses'],
     queryFn: async () => (await addressService.getAddresses()).data ?? [],
     enabled: isActive,
-    meta: { errorMessage: 'Failed to load saved addresses' },
+    meta: { errorMessage: 'Failed to load saved addresses', alwaysErrorMessage: true },
   });
   const load = () => refetch();
   const [deletingId, setDeletingId] = useState<number | null>(null);
