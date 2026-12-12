@@ -1,6 +1,7 @@
 import { useState, useEffect, ReactNode } from 'react';
 import { AuthContext } from './useAuth';
 import { useRevalidator } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import type { User } from '../types';
 import authService, { LogoutResult } from '../api/authService';
 import { TokenManager } from '../services/TokenManager';
@@ -8,6 +9,7 @@ import { toast } from 'react-toastify/unstyled';
 import { isOwner, isStoreTeam } from '../utils/roles';
 import { clearWishlist, loadWishlist } from '../utils/wishlist';
 import { clearRecentlyViewed } from '../utils/recentlyViewed';
+import { STOREFRONT_CONFIG_KEY } from './useStorefront';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
@@ -15,6 +17,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // The store settings loaded with the page depend on who is signed in (the team sees a draft
     // store, the public sees "coming soon"), so they are reloaded when that changes.
     const { revalidate } = useRevalidator();
+    const queryClient = useQueryClient();
 
     // Restore session ONCE on mount
     useEffect(() => {
@@ -88,6 +91,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Forgets the signed-in customer in this browser.
     const clearLocalSession = () => {
         setUser(null);
+        // Nothing loaded for this person may show to whoever signs in next in this tab.
+        queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== STOREFRONT_CONFIG_KEY[0] });
         TokenManager.clearTokenSync();
         clearRecentlyViewed();
         if (typeof window !== 'undefined') {

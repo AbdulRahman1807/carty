@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import TeamSettings from '../../components/admin/TeamSettings';
 import ActivityLog from '../../components/admin/ActivityLog';
@@ -13,7 +14,8 @@ import StoreStatusTab from '../../components/admin/settings/StoreStatusTab';
 import UnpublishDialog from '../../components/admin/settings/UnpublishDialog';
 import { useAuth } from '../../contexts/useAuth';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
-import { EDITABLE_TABS, tabFromParam, type SettingsTab } from '../../lib/storeSettings';
+import { storefrontApi } from '../../api/storefront';
+import { EDITABLE_TABS, settingsFromAdminConfig, tabFromParam, type LoadedSettings, type SettingsTab } from '../../lib/storeSettings';
 
 /**
  * Store settings for the client. The visual theme (colours, fonts, layout) isn't here on purpose:
@@ -22,21 +24,16 @@ import { EDITABLE_TABS, tabFromParam, type SettingsTab } from '../../lib/storeSe
  * useStoreSettings, and each tab is a component in components/admin/settings.
  */
 export default function AdminSettings() {
-  const { user } = useAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
+  // The forms start from what is loaded here. Nothing is kept after leaving the page, so coming
+  // back never starts them from settings read before a save.
+  const { data, isPending } = useQuery({
+    queryKey: ['admin', 'storefront-settings'],
+    queryFn: () => storefrontApi.getAdminConfig(),
+    gcTime: 0,
+    meta: { errorMessage: 'Failed to load storefront settings' },
+  });
 
-  const activeTab = tabFromParam(searchParams.get('tab'));
-  const setActiveTab = (tab: SettingsTab) => setSearchParams(tab === 'store' ? {} : { tab }, { replace: true });
-
-  const settings = useStoreSettings({ emailVerified: Boolean(user?.emailVerified), showTab: setActiveTab });
-  const [showUnpublishModal, setShowUnpublishModal] = useState(false);
-
-  const handleUnpublish = () => {
-    setShowUnpublishModal(false);
-    settings.unpublish();
-  };
-
-  if (settings.loading) {
+  if (isPending) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[500px]">
         <div className="w-10 h-10 border-4 border-primary-600/30 border-t-primary-600 rounded-full animate-spin mb-4" />
@@ -44,6 +41,24 @@ export default function AdminSettings() {
       </div>
     );
   }
+
+  return <SettingsForms loaded={data ? settingsFromAdminConfig(data) : null} />;
+}
+
+function SettingsForms({ loaded }: { loaded: LoadedSettings | null }) {
+  const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const activeTab = tabFromParam(searchParams.get('tab'));
+  const setActiveTab = (tab: SettingsTab) => setSearchParams(tab === 'store' ? {} : { tab }, { replace: true });
+
+  const settings = useStoreSettings({ emailVerified: Boolean(user?.emailVerified), showTab: setActiveTab, loaded });
+  const [showUnpublishModal, setShowUnpublishModal] = useState(false);
+
+  const handleUnpublish = () => {
+    setShowUnpublishModal(false);
+    settings.unpublish();
+  };
 
   const isEditableTab = EDITABLE_TABS.includes(activeTab);
 

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
 import { ROUTES, getProductRoute } from '../config/routes.constants';
-import { orderReviewsApi, type OrderReviewItem, type OrderReviewPage } from '../api/orderReviews';
+import { orderReviewsApi, type OrderReviewItem } from '../api/orderReviews';
 import { REVIEW_RULES } from '../lib/reviewRules';
 import { apiErrorMessage } from '../utils/apiError';
 import { firstImage } from '../utils/images';
@@ -93,24 +94,12 @@ function ReviewItem({ item, token, onReload }: ItemProps) {
  */
 export default function ReviewOrder() {
     const { token = '' } = useParams<{ token: string }>();
-    const [page, setPage] = useState<OrderReviewPage | null>(null);
-    const [problem, setProblem] = useState<string | null>(null);
-    const [loading, setLoading] = useState(true);
-
-    const load = useCallback(async () => {
-        try {
-            setPage(await orderReviewsApi.get(token));
-            setProblem(null);
-        } catch (err: unknown) {
-            setProblem(apiErrorMessage(err, "We couldn't open this review link."));
-        } finally {
-            setLoading(false);
-        }
-    }, [token]);
-
-    useEffect(() => {
-        load();
-    }, [load]);
+    const { data: page, error, isPending: loading, refetch } = useQuery({
+        queryKey: ['order-review', token],
+        queryFn: () => orderReviewsApi.get(token),
+    });
+    const problem = error ? apiErrorMessage(error, "We couldn't open this review link.") : null;
+    const load = () => refetch();
 
     return (
         <div className="min-h-[70vh] bg-neutral-50 px-4 py-12">

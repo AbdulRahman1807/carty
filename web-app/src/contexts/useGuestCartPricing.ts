@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { cartService, type CartResponse, type CartSummary } from '../services/cartService';
 
 /**
@@ -7,32 +8,27 @@ import { cartService, type CartResponse, type CartSummary } from '../services/ca
  * and availability from that answer.
  */
 export function useGuestCartPricing(cart: CartResponse | null, isAuthenticated: boolean) {
-    const [guestSummary, setGuestSummary] = useState<CartSummary | null>(null);
-    const guestSummaryRequest = useRef(0);
-
     // A guest's cart lives in the browser, so the server prices it on request; a signed-in
-    // cart arrives with its summary. Only the latest request's answer is kept.
-    const guestLinesKey = !isAuthenticated
-        ? JSON.stringify((cart?.items ?? []).map((item) => [item.product_variant_id, item.quantity]))
-        : '';
-    useEffect(() => {
-        if (isAuthenticated) return;
-        const lines = (JSON.parse(guestLinesKey || '[]') as [number | undefined, number][])
-            .filter(([variantId]) => variantId)
-            .map(([variantId, quantity]) => ({ product_variant_id: Number(variantId), quantity }));
-        const request = ++guestSummaryRequest.current;
-        if (lines.length === 0) {
-            setGuestSummary(null);
-            return;
-        }
-        cartService.summary(lines)
-            .then((response) => {
-                if (request === guestSummaryRequest.current && response.success && response.data) setGuestSummary(response.data);
-            })
-            .catch(() => {
-                if (request === guestSummaryRequest.current) setGuestSummary(null);
-            });
-    }, [isAuthenticated, guestLinesKey]);
+    // cart arrives with its summary. The last answer stays on screen while the next is asked for.
+    const guestLines = isAuthenticated
+        ? []
+        : (cart?.items ?? [])
+            .filter((item) => item.product_variant_id)
+            .map((item) => ({ product_variant_id: Number(item.product_variant_id), quantity: item.quantity }));
+    const { data: pricedSummary } = useQuery({
+        queryKey: ['guest-cart-summary', guestLines],
+        queryFn: async (): Promise<CartSummary | null> => {
+            try {
+                const response = await cartService.summary(guestLines);
+                return response.success && response.data ? response.data : null;
+            } catch {
+                return null;
+            }
+        },
+        enabled: guestLines.length > 0,
+        placeholderData: keepPreviousData,
+    });
+    const guestSummary = guestLines.length > 0 ? pricedSummary ?? null : null;
 
     const summary = isAuthenticated ? cart?.summary ?? null : guestSummary;
 

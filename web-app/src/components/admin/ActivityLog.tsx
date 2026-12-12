@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, History } from 'lucide-react';
-import { toast } from 'react-toastify/unstyled';
 import Button from '../ui/Button';
 import { formatMoney, type Money } from '../../lib/money';
-import { activityApi, ActivityCategory, ActivityEvent, ActivityPage } from '../../api/activity';
-import { apiErrorMessage } from '../../utils/apiError';
+import { activityApi, ActivityCategory, ActivityEvent } from '../../api/activity';
 import { ROLE_LABELS } from '../../utils/roles';
 import { REJECTION_REASONS, type RejectionReason } from '../../lib/reviewRules';
 import type { UserRole } from '../../types';
@@ -83,27 +82,13 @@ const actorLabel = (event: ActivityEvent): string => {
 export default function ActivityLog() {
   const [filter, setFilter] = useState<ActivityCategory | 'all'>('all');
   const [page, setPage] = useState(1);
-  const [result, setResult] = useState<ActivityPage | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    activityApi
-      .list({ page, per_page: PER_PAGE, category: filter === 'all' ? undefined : filter })
-      .then((data) => {
-        if (!cancelled) setResult(data);
-      })
-      .catch((error) => {
-        if (!cancelled) toast.error(apiErrorMessage(error, "Couldn't load the activity log"));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [filter, page]);
+  // The page on screen stays (dimmed) while the next one loads.
+  const { data: result, isFetching: loading } = useQuery({
+    queryKey: ['admin', 'activity', filter, page],
+    queryFn: () => activityApi.list({ page, per_page: PER_PAGE, category: filter === 'all' ? undefined : filter }),
+    placeholderData: keepPreviousData,
+    meta: { errorMessage: "Couldn't load the activity log" },
+  });
 
   const events = result?.data ?? [];
   const totalPages = result?.meta.total_pages ?? 1;

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { CheckCircle } from 'lucide-react';
 import { toast } from 'react-toastify/unstyled';
 import Button from '../../components/ui/Button';
@@ -35,29 +36,17 @@ const RESOLUTIONS: [AnomalyResolution, string, string][] = [
  * emailed to the store team when it happens.
  */
 export default function AdminAttention() {
-    const [reviews, setReviews] = useState<PaymentReview[]>([]);
-    const [anomalies, setAnomalies] = useState<ReconciliationAnomaly[]>([]);
-    const [loading, setLoading] = useState(true);
+    const { data, isPending: loading, refetch } = useQuery({
+        queryKey: ['admin', 'attention'],
+        queryFn: () => Promise.all([adminAttentionApi.paymentReviews(), adminAttentionApi.anomalies()]),
+        meta: { errorMessage: "Couldn't load what needs attention" },
+    });
+    const [reviews, anomalies] = data ?? [[], []];
+    const load = () => refetch();
     const [resolving, setResolving] = useState<ReconciliationAnomaly | null>(null);
     const [resolution, setResolution] = useState<AnomalyResolution>('fixed');
     const [notes, setNotes] = useState('');
     const [saving, setSaving] = useState(false);
-
-    const load = useCallback(async () => {
-        try {
-            const [nextReviews, nextAnomalies] = await Promise.all([adminAttentionApi.paymentReviews(), adminAttentionApi.anomalies()]);
-            setReviews(nextReviews);
-            setAnomalies(nextAnomalies);
-        } catch (error) {
-            toast.error(apiErrorMessage(error, "Couldn't load what needs attention"));
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        load();
-    }, [load]);
 
     const openResolve = (anomaly: ReconciliationAnomaly) => {
         setResolution('fixed');

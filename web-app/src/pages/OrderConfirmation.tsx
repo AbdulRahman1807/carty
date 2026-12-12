@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { useLocation, useParams } from 'react-router';
 import { useAuth } from '../contexts/useAuth';
 import { useOrderConfirmation } from '../hooks/useOrderConfirmation';
@@ -34,7 +34,7 @@ export default function OrderConfirmation() {
   const [returnOpen, setReturnOpen] = useState(false);
   const { order, loading, errorCode, errorMessage, fetchOrder, getGuestToken } = useOrderConfirmation(orderNumber);
   // A guest cancels from here with the order's guest token; a signed-in customer from their account.
-  const cancelOrder = useCancelOrder(async () => { await fetchOrder(true); }, getGuestToken);
+  const cancelOrder = useCancelOrder(fetchOrder, getGuestToken);
 
   // Checkout just heard that the bank is still confirming the payment, or couldn't check it:
   // the customer has been charged, so the receipt waits for the bank instead of offering to pay
@@ -42,10 +42,9 @@ export default function OrderConfirmation() {
   const location = useLocation();
   const navigation = location.state as { paymentProcessing?: boolean; paymentVerifyError?: boolean } | null;
   const [paymentPending, setPaymentPending] = useState(Boolean(navigation?.paymentProcessing || navigation?.paymentVerifyError));
-  const refreshOrder = useCallback(() => fetchOrder(true), [fetchOrder]);
-  const payment = useResumePayment(refreshOrder, { getGuestToken, onPaymentPending: () => setPaymentPending(true) });
+  const payment = useResumePayment(fetchOrder, { getGuestToken, onPaymentPending: () => setPaymentPending(true) });
   const confirmingPayment = Boolean(order && confirmationState(order, new Date(), { paymentPending }).isConfirmingPayment);
-  const confirmationWait = usePaymentConfirmationWait(confirmingPayment, refreshOrder);
+  const confirmationWait = usePaymentConfirmationWait(confirmingPayment, fetchOrder);
   // Which document is downloading: "invoice", or a credit note's id.
   const [downloading, setDownloading] = useState<'invoice' | number | null>(null);
 
@@ -84,7 +83,7 @@ export default function OrderConfirmation() {
           state={state}
           retryingPayment={payment.payingOrderId === order.id}
           onCompletePayment={() => payment.resumePayment(order)}
-          onCheckForUpdates={confirmingPayment ? confirmationWait.checkAgain : refreshOrder}
+          onCheckForUpdates={confirmingPayment ? confirmationWait.checkAgain : fetchOrder}
           gaveUpWaiting={confirmationWait.gaveUp}
         />
 

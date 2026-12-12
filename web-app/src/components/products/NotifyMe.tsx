@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
 import { Bell } from 'lucide-react';
 import { toast } from 'react-toastify/unstyled';
@@ -17,17 +18,17 @@ interface NotifyMeProps {
 export default function NotifyMe({ productId, variantId }: NotifyMeProps) {
     const { isAuthenticated } = useAuth();
     const location = useLocation();
-    const [alerts, setAlerts] = useState<StockAlert[] | null>(null);
     const [busy, setBusy] = useState(false);
-
-    useEffect(() => {
-        if (!isAuthenticated) return setAlerts(null);
-        let current = true;
-        stockAlertsApi.forProduct(productId).then((found) => current && setAlerts(found)).catch(() => current && setAlerts([]));
-        return () => {
-            current = false;
-        };
-    }, [isAuthenticated, productId]);
+    const queryClient = useQueryClient();
+    const alertsKey = ['account', 'stock-alerts', String(productId)];
+    // This shopper's alerts on this product; none known if they can't be read.
+    const { data: alerts = null } = useQuery({
+        queryKey: alertsKey,
+        queryFn: () => stockAlertsApi.forProduct(productId).catch((): StockAlert[] => []),
+        enabled: isAuthenticated,
+    });
+    const setAlerts = (update: (current: StockAlert[]) => StockAlert[]) =>
+        queryClient.setQueryData<StockAlert[]>(alertsKey, (current) => update(current ?? []));
 
     if (!isAuthenticated) {
         return (
@@ -45,10 +46,10 @@ export default function NotifyMe({ productId, variantId }: NotifyMeProps) {
         try {
             if (following) {
                 await stockAlertsApi.remove(following.id);
-                setAlerts((current) => (current ?? []).filter((alert) => alert.id !== following.id));
+                setAlerts((current) => current.filter((alert) => alert.id !== following.id));
             } else {
                 const created = await stockAlertsApi.create(variantId);
-                setAlerts((current) => [...(current ?? []).filter((alert) => alert.product_variant_id !== Number(variantId)), created]);
+                setAlerts((current) => [...current.filter((alert) => alert.product_variant_id !== Number(variantId)), created]);
                 toast.success("We'll email you once, when it's back.");
             }
         } catch (err: unknown) {

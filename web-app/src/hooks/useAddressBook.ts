@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { toast } from 'react-toastify/unstyled';
 import { addressService, type Address, type AddressPayload } from '../services/addressService';
 import { apiErrorMessage } from '../utils/apiError';
@@ -9,29 +10,16 @@ import { apiErrorMessage } from '../utils/apiError';
  * edited, or none for a new one).
  */
 export function useAddressBook(isActive: boolean) {
-  const [addresses, setAddresses] = useState<Address[]>([]);
-  const [loading, setLoading] = useState(false);
+  const { data: addresses = [], isFetching: loading, refetch } = useQuery({
+    queryKey: ['account', 'addresses'],
+    queryFn: async () => (await addressService.getAddresses()).data ?? [],
+    enabled: isActive,
+    meta: { errorMessage: 'Failed to load saved addresses' },
+  });
+  const load = () => refetch();
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Address | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await addressService.getAddresses();
-      if (res.success && res.data) {
-        setAddresses(res.data);
-      }
-    } catch {
-      toast.error('Failed to load saved addresses');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (isActive) load();
-  }, [isActive, load]);
 
   const startAdding = () => {
     setEditing(null);
