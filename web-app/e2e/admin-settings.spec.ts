@@ -118,6 +118,9 @@ test.describe('store settings', () => {
 
     await page.getByLabel('Store Name').fill('  Acme Stores Ltd ');
     await page.getByLabel('Tagline').fill('Better goods');
+    await page.getByLabel('Return reasons').fill('Arrived late\n\n  Other ');
+    await page.getByLabel('Review question').fill('  How did it cut? ');
+    await page.getByLabel('Chat box hint').fill('');
     await page.getByLabel('Customer Support Email', { exact: true }).fill('support@acme.test');
     await page.getByLabel('Physical / Registered Address').fill('');
     await page.getByLabel('Order notification emails').fill('x@acme.test; y@acme.test, z@acme.test');
@@ -156,6 +159,7 @@ test.describe('store settings', () => {
         store_name: 'Acme Stores Ltd',
         tagline: 'Better goods',
         description: 'We sell things',
+        wording: { return_reasons: ['Arrived late', 'Other'], review_prompt: 'How did it cut?', chat_placeholder: null },
         contact: { email: 'support@acme.test', phone: '+91 98765 43210' },
         legal: {
           legal_entity_name: 'Acme Retail LLP',

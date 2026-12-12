@@ -109,7 +109,7 @@ const productSchema = z.object({
 export const isBlankVariant = (v: Variant) =>
   !v.id && !v.name?.trim() && !v.sku.trim() && !v.price.trim() && !v.mrp.trim() && (v.stock === 0 || v.stock === "");
 
-// Specifications ("Material: Cotton"). The same limits as the server (Product, ProductAttribute).
+// Specifications ("Warranty: 1 year"). The same limits as the server (Product, ProductAttribute).
 export const MAX_SPECIFICATIONS = 30;
 const specificationSchema = z.object({
   key: z.string().trim().min(1, "Name is required").max(60, "At most 60 characters"),

@@ -24,6 +24,13 @@ export interface StorefrontLayout {
   product_grid_columns: number;
 }
 
+/** What shoppers are asked and offered, in the store's own words (Settings › Store details). */
+export interface StorefrontWording {
+  return_reasons: string[];
+  review_prompt: string;
+  chat_placeholder: string;
+}
+
 export interface StorefrontContact {
   email?: string | null;
   phone?: string | null;
@@ -112,6 +119,7 @@ export interface StorefrontConfig {
   colors: StorefrontColors;
   typography: StorefrontTypography;
   layout: StorefrontLayout;
+  wording: StorefrontWording;
   contact: StorefrontContact;
   legal?: StorefrontLegal;
   legal_disclosures_configured?: boolean;

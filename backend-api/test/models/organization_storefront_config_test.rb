@@ -30,7 +30,7 @@ class OrganizationStorefrontConfigTest < ActiveSupport::TestCase
       assert_equal(
         {
           "store_name" => "Acme Retail",
-          "tagline" => "Modern Fashion and Lifestyle",
+          "tagline" => "",
           "description" => "",
           "logo_url" => "/logo.svg",
           "favicon_url" => "/favicon.ico",
@@ -38,6 +38,11 @@ class OrganizationStorefrontConfigTest < ActiveSupport::TestCase
           "colors" => { "primary" => "#7c3aed", "accent" => "#ec4899", "secondary" => "#14b8a6", "neutral" => "#171717" },
           "typography" => { "font_family" => "Inter", "heading_font" => "Outfit" },
           "layout" => { "banner_style" => "standard", "product_grid_columns" => 4 },
+          "wording" => {
+            "return_reasons" => ["Damaged or defective", "Wrong item received", "Not what I expected", "Not as described", "Changed my mind", "Other"],
+            "review_prompt" => "How is the quality and value?",
+            "chat_placeholder" => "Ask about products, prices, delivery...",
+          },
           "contact" => { "email" => nil, "phone" => nil, "address" => nil },
           "legal" => {
             "legal_entity_name" => "Acme Retail",
@@ -81,10 +86,45 @@ class OrganizationStorefrontConfigTest < ActiveSupport::TestCase
     }
     config = @org.effective_storefront_config
 
-    assert_equal "Modern Fashion and Lifestyle", config["tagline"], "nil keeps the default"
+    assert_equal "", config["tagline"], "nil keeps the default"
     assert_equal "", config["description"], "an empty string is a value"
     assert_equal({ "primary" => "#111111", "accent" => "#ec4899", "secondary" => "#14b8a6", "neutral" => "#171717" }, config["colors"])
     assert_equal "kept", config["custom_key"], "keys the defaults don't know are kept"
+  end
+
+  # --- the store's own wording -----------------------------------------------------------------
+
+  test "wording is saved as plain text, without HTML and without escaping what was typed" do
+    wording = sanitized("wording" => {
+      "return_reasons" => ["  <b>Didn't</b> work  ", "Size & finish"],
+      "review_prompt" => " <i>How's</i> it, 5 < 6? ",
+      "chat_placeholder" => "Ask us \"anything\"",
+    })["wording"]
+
+    assert_equal ["Didn't work", "Size & finish"], wording["return_reasons"]
+    assert_equal "How's it, 5 < 6?", wording["review_prompt"]
+    assert_equal "Ask us \"anything\"", wording["chat_placeholder"]
+    assert_empty @org.errors[:storefront_config]
+  end
+
+  test "there must be one to ten return reasons, each given, short and listed once" do
+    size_message = "wording.return_reasons must be 1 to 10 reasons of up to 60 characters each"
+    reasons = ->(list) { config_errors("wording" => { "return_reasons" => list }) }
+
+    assert_empty reasons.call((1..10).map { |n| "Reason #{n}" })
+    assert_empty reasons.call(["a" * 60])
+    [[], (1..11).map { |n| "Reason #{n}" }, ["a" * 61], ["Other", " "], ["Other", 5], "Other"].each do |list|
+      assert_equal [size_message], reasons.call(list), list.inspect
+    end
+    assert_equal ["wording.return_reasons must not repeat a reason"], reasons.call(["Other", "other"])
+  end
+
+  test "the review prompt and chat placeholder are short text" do
+    assert_empty config_errors("wording" => { "review_prompt" => "a" * 150, "chat_placeholder" => "a" * 80 })
+    assert_equal ["wording.review_prompt must be 150 characters or fewer", "wording.chat_placeholder must be 80 characters or fewer"],
+                 config_errors("wording" => { "review_prompt" => "a" * 151, "chat_placeholder" => "a" * 81 })
+    assert_equal ["wording.review_prompt must be text"], config_errors("wording" => { "review_prompt" => 5 })
+    assert_equal ["wording must be an object"], config_errors("wording" => "plain")
   end
 
   test "a saved list replaces the default list whole" do

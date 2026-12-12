@@ -16,7 +16,7 @@ module Api
       def create
         variant = ProductVariant.joins(:product).where(products: { org_id: current_store&.id, status: "active" })
                                 .find_by(id: params[:product_variant_id], is_active: true)
-        return render_error("common.not_found", "Size not found", :not_found) unless variant
+        return render_error("common.not_found", "Item not found", :not_found) unless variant
         return render_error("common.operation_failed", "It's in stock now", :unprocessable_entity) if variant.stock.positive?
 
         alert = current_user.stock_alerts.open.find_by(product_variant: variant)
@@ -33,7 +33,7 @@ module Api
       # DELETE /api/v1/stock_alerts/:id
       def destroy
         current_user.stock_alerts.open.where(id: params[:id]).destroy_all
-        render_success({ id: params[:id].to_i }, nil, "You won't be emailed about this size")
+        render_success({ id: params[:id].to_i }, nil, "You won't be emailed about this item")
       end
 
       private

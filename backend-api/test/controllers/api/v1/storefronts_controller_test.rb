@@ -256,4 +256,29 @@ class Api::V1::StorefrontsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/shipping_flat_rate must be a non-negative amount/i, json["error"])
     assert_match(/return_window_days must be a whole number between 0 and 90/i, json["error"])
   end
+
+  test "the owner writes the store's wording, shoppers receive it, and clearing a prompt restores the default" do
+    patch_wording = lambda do |wording|
+      patch "/api/v1/admin/storefront/config", params: { storefront_config: { wording: wording } },
+                                               as: :json, headers: auth_headers_for(@admin_a)
+    end
+    public_wording = lambda do
+      get api_v1_storefront_config_url, as: :json
+      response.parsed_body.dig("data", "storefront_config", "wording")
+    end
+
+    patch_wording.call(return_reasons: ["Arrived late", "Other"], review_prompt: "How did it cut?", chat_placeholder: "Ask about steels...")
+    assert_response :ok
+    assert_equal({ "return_reasons" => ["Arrived late", "Other"], "review_prompt" => "How did it cut?", "chat_placeholder" => "Ask about steels..." },
+                 public_wording.call)
+
+    patch_wording.call(review_prompt: nil)
+    assert_response :ok
+    assert_equal StorefrontConfig::DEFAULTS.dig("wording", "review_prompt"), public_wording.call["review_prompt"]
+    assert_equal ["Arrived late", "Other"], public_wording.call["return_reasons"], "what wasn't sent is kept"
+
+    patch_wording.call(return_reasons: [])
+    assert_response :unprocessable_entity
+    assert_equal ["Arrived late", "Other"], public_wording.call["return_reasons"]
+  end
 end

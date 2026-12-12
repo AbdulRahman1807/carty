@@ -288,7 +288,7 @@ describe('The assistant\'s product card and panel, rendered', () => {
     ], isLoading: false, rateLimitCountdown: 0, liveAnnouncement: 'Assistant replied', sendMessage: async () => true, retryLastMessage: async () => true, clearChat: () => {} };
     const html = renderToStaticMarkup(
       React.createElement(MemoryRouter, null,
-        React.createElement(StorefrontContext.Provider, { value: { config: { store_name: 'Test Store' } } },
+        React.createElement(StorefrontContext.Provider, { value: { config: { store_name: 'Test Store', wording: { chat_placeholder: 'Ask us' } } } },
           React.createElement(ChatContext.Provider, { value: chat },
             React.createElement(CartContext.Provider, { value: cart }, React.createElement(ChatPanel, { onClose: () => {} })))))
     );

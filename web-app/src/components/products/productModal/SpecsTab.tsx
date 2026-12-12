@@ -12,7 +12,7 @@ interface Props {
   onDelete: (idx: number) => void;
 }
 
-/** The product form's specifications ("Material: Cotton"). */
+/** The product form's specifications ("Warranty: 1 year"). */
 export default function SpecsTab({ draft, isEdit, errors, onAdd, onUpdate, onDelete }: Props) {
   const specs = visibleSpecs(draft);
 
@@ -20,7 +20,7 @@ export default function SpecsTab({ draft, isEdit, errors, onAdd, onUpdate, onDel
     <div>
       <SectionHeading icon={<ListChecks className="h-4 w-4" />}>Specifications</SectionHeading>
       <p className="-mt-3 mb-5 text-xs text-slate-500">
-        Shown on the product page as a table, e.g. Material: Cotton. Search and collection rules use them too. A specification named Brand is listed under the Brand filter in the shop.
+        Shown on the product page as a table, e.g. Warranty: 1 year. Search and collection rules use them too. A specification named Brand is listed under the Brand filter in the shop.
       </p>
 
       {specs.length === 0 ? (

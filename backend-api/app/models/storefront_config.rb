@@ -10,7 +10,7 @@
 class StorefrontConfig
   DEFAULTS = {
     "store_name" => nil,
-    "tagline" => "Modern Fashion and Lifestyle",
+    "tagline" => "",
     # Left empty rather than filled with stock copy: it is the store's search description.
     "description" => "",
     "logo_url" => "/logo.svg",
@@ -30,6 +30,12 @@ class StorefrontConfig
     "layout" => {
       "banner_style" => "standard",
       "product_grid_columns" => 4,
+    },
+    # What shoppers are asked and offered, in the store's own words. Plain text only.
+    "wording" => {
+      "return_reasons" => ["Damaged or defective", "Wrong item received", "Not what I expected", "Not as described", "Changed my mind", "Other"],
+      "review_prompt" => "How is the quality and value?",
+      "chat_placeholder" => "Ask about products, prices, delivery...",
     },
     "contact" => {
       "email" => nil,
@@ -88,6 +94,7 @@ class StorefrontConfig
     clean(config, text: %w[store_name tagline description])
     config["colors"].each { |key, color| config["colors"][key] = color.strip.downcase if color.is_a?(String) } if config["colors"].is_a?(Hash)
     clean(config["contact"], text: %w[email phone address])
+    clean_wording(config["wording"])
 
     legal = config["legal"]
     clean(legal, text: %w[legal_entity_name registered_address customer_support_phone],
@@ -110,6 +117,17 @@ class StorefrontConfig
     ActionController::Base.helpers.strip_tags(value).strip
   end
   private_class_method :plain_text
+
+  # Wording is shown as text, never as HTML, so the entities strip_tags writes for &, < and
+  # apostrophes are turned back into what the owner typed.
+  def self.clean_wording(wording)
+    return unless wording.is_a?(Hash)
+
+    unescaped = ->(value) { value.is_a?(String) ? CGI.unescapeHTML(plain_text(value)) : value }
+    %w[review_prompt chat_placeholder].each { |key| wording[key] = unescaped.call(wording[key]) if wording.key?(key) }
+    wording["return_reasons"] = wording["return_reasons"].map(&unescaped) if wording["return_reasons"].is_a?(Array)
+  end
+  private_class_method :clean_wording
 
   # saved: the organization's storefront_config column. organization_name: the store's own
   # name, used where the document leaves the display name blank and for the copyright line.

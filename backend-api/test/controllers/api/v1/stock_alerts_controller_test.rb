@@ -59,5 +59,15 @@ class Api::V1::StockAlertsControllerTest < ActionDispatch::IntegrationTest
     post "/api/v1/stock_alerts", params: { product_variant_id: @sold_out.id }, headers: @headers, as: :json
 
     assert_response :unprocessable_entity
+    assert_equal "You can follow at most #{StockAlert::MAX_OPEN_PER_USER} items at a time", response.parsed_body["error"]
+  end
+
+  test "the messages about one item don't call it a size" do
+    post "/api/v1/stock_alerts", params: { product_variant_id: 0 }, headers: @headers, as: :json
+    assert_equal "Item not found", response.parsed_body["error"]
+
+    alert = @user.stock_alerts.create!(product: @product, product_variant: @sold_out)
+    delete "/api/v1/stock_alerts/#{alert.id}", headers: @headers, as: :json
+    assert_equal "You won't be emailed about this item", response.parsed_body["message"]
   end
 end

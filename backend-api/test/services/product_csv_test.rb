@@ -215,7 +215,7 @@ class ProductCsvTest < ActiveSupport::TestCase
     sku = @tee.variants.first.sku
     file = ->(value) { csv_file([{ "Handle" => "classic-tee", "Variant SKU" => sku, "Specifications" => value }], headers: ["Handle", "Variant SKU", "Specifications"]) }
 
-    assert_equal [[2, "Specification \"Cotton\" should be a name and a value, like Material: Cotton."]], messages(importer(file.call("Cotton")).import!)
+    assert_equal [[2, "Specification \"Cotton\" should be a name and a value, like Warranty: 1 year."]], messages(importer(file.call("Cotton")).import!)
     assert_equal [[2, "Specification Material is listed more than once."]], messages(importer(file.call("Material: Cotton\nMATERIAL: Linen")).import!)
     assert_empty @tee.reload.product_attributes
   end
@@ -253,6 +253,13 @@ class ProductCsvTest < ActiveSupport::TestCase
 
     importer(upload(csv), update_stock: true).import!
     assert_equal 50, variant.reload.stock
+  end
+
+  test "a category path with an empty level is an error that shows how to write one" do
+    file = csv_file([{ "Handle" => "classic-tee", "Category" => "Kitchen > > Knives", "Variant SKU" => @tee.variants.first.sku }],
+                    headers: ["Handle", "Category", "Variant SKU"])
+
+    assert_equal [[2, "Category \"Kitchen > > Knives\" has an empty level. Write it like Kitchen > Knives."]], messages(importer(file).import!)
   end
 
   test "a new product needs a title, a category, a price and stock" do

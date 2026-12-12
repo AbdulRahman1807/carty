@@ -204,7 +204,7 @@ module ProductCsv
       wanted = row[SPECIFICATIONS].to_s.lines.map(&:strip).reject(&:empty?).filter_map do |line|
         name, separator, value = line.partition(SPECIFICATION_SEPARATOR)
         if separator.empty? || name.strip.empty? || value.strip.empty?
-          add_error(row.number, "Specification \"#{line}\" should be a name and a value, like Material: Cotton.")
+          add_error(row.number, "Specification \"#{line}\" should be a name and a value, like Warranty: 1 year.")
           next
         end
         [name.squish, value.squish]
@@ -252,7 +252,7 @@ module ProductCsv
     def find_or_create_category(path, row_number)
       names = path.split(">").map(&:strip)
       if names.any?(&:empty?)
-        add_error(row_number, "Category \"#{path}\" has an empty level. Write it like Clothing > Shirts.")
+        add_error(row_number, "Category \"#{path}\" has an empty level. Write it like Kitchen > Knives.")
         return nil
       end
 

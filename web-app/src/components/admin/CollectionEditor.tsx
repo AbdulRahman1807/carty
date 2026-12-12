@@ -266,8 +266,8 @@ export default function CollectionEditor({ collection, categories, sortOrders, o
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <Input label="Price from (₹)" type="number" min={0} value={rules.min_price ?? ''} onChange={(e) => setRule('min_price', e.target.value || undefined)} />
                         <Input label="Price up to (₹)" type="number" min={0} value={rules.max_price ?? ''} onChange={(e) => setRule('max_price', e.target.value || undefined)} />
-                        <Input label="Attribute name" value={rules.attribute_key ?? ''} onChange={(e) => setRule('attribute_key', e.target.value || undefined)} placeholder="Material" />
-                        <Input label="Attribute value" value={rules.attribute_value ?? ''} onChange={(e) => setRule('attribute_value', e.target.value || undefined)} placeholder="Linen" />
+                        <Input label="Attribute name" value={rules.attribute_key ?? ''} onChange={(e) => setRule('attribute_key', e.target.value || undefined)} placeholder="Warranty" />
+                        <Input label="Attribute value" value={rules.attribute_value ?? ''} onChange={(e) => setRule('attribute_value', e.target.value || undefined)} placeholder="1 year" />
                         <Input label="Added in the last (days)" type="number" min={1} max={365} value={rules.added_within_days ?? ''}
                             onChange={(e) => setRule('added_within_days', e.target.value ? Number(e.target.value) : undefined)} />
                         <label className="flex items-center gap-2 text-sm text-neutral-800 self-end pb-2 col-span-2">

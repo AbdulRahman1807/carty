@@ -34,16 +34,6 @@ export interface ReturnOptions {
     items: { order_item_id: number; returnable_quantity: number }[];
 }
 
-/** The reasons shoppers choose from (kept short; details go in the note). */
-export const RETURN_REASONS = [
-    'Damaged or defective',
-    'Wrong item received',
-    'Doesn’t fit',
-    'Not as described',
-    'Changed my mind',
-    'Other',
-] as const;
-
 export const RETURN_STATUS_LABELS: Record<OrderReturn['status'], string> = {
     requested: 'Return requested',
     approved: 'Return approved',

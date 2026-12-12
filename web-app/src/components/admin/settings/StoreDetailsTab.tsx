@@ -1,5 +1,6 @@
 import BrandingUploader from '../BrandingUploader';
 import Input from '../../ui/Input';
+import { WORDING_LIMITS } from '../../../contexts/storefrontDefaults';
 import { MAX_NOTIFICATION_EMAILS, notificationEmailsError } from '../../../utils/emailList';
 import type { StoreSettingsState } from '../../../hooks/useStoreSettings';
 
@@ -9,6 +10,7 @@ interface Props {
     | 'storeName' | 'setStoreName' | 'tagline' | 'setTagline' | 'description' | 'setDescription'
     | 'branding' | 'changeBranding' | 'contact' | 'setContact'
     | 'notificationEmails' | 'setNotificationEmails' | 'businessSettings' | 'setBusinessSettings'
+    | 'returnReasons' | 'setReturnReasons' | 'reviewPrompt' | 'setReviewPrompt' | 'chatPlaceholder' | 'setChatPlaceholder'
   >;
 }
 
@@ -17,6 +19,7 @@ export default function StoreDetailsTab({ settings }: Props) {
   const {
     storeName, setStoreName, tagline, setTagline, description, setDescription, branding, changeBranding,
     contact, setContact, notificationEmails, setNotificationEmails, businessSettings, setBusinessSettings,
+    returnReasons, setReturnReasons, reviewPrompt, setReviewPrompt, chatPlaceholder, setChatPlaceholder,
   } = settings;
   return (
     <>
@@ -41,7 +44,7 @@ export default function StoreDetailsTab({ settings }: Props) {
               label="Tagline"
               value={tagline}
               onChange={(e) => setTagline(e.target.value)}
-              placeholder="e.g. Modern Fashion and High-Performance Gear"
+              placeholder="e.g. Everyday essentials, delivered"
             />
           </div>
 
@@ -63,6 +66,40 @@ export default function StoreDetailsTab({ settings }: Props) {
             <BrandingUploader asset="favicon" branding={branding} onChange={changeBranding} />
           </div>
         </div>
+      </div>
+
+      {/* ── Wording ── */}
+      <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-neutral-200/80 space-y-6">
+        <h2 className="text-lg font-bold text-neutral-900 border-b pb-3">Shopper wording</h2>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="return-reasons" className="text-xs sm:text-sm font-medium text-neutral-700">Return reasons</label>
+          <textarea
+            id="return-reasons"
+            value={returnReasons}
+            onChange={(e) => setReturnReasons(e.target.value)}
+            rows={6}
+            aria-describedby="return-reasons-help"
+            className="w-full px-4 py-2.5 text-sm rounded-xl border border-neutral-300 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
+          />
+          <p id="return-reasons-help" className="text-xs text-neutral-500">
+            What a customer chooses from when returning an order. One per line, up to {WORDING_LIMITS.returnReasons}.
+          </p>
+        </div>
+        <Input
+          label="Review question"
+          value={reviewPrompt}
+          onChange={(e) => setReviewPrompt(e.target.value)}
+          maxLength={WORDING_LIMITS.reviewPrompt}
+          helperText="Shown in the empty review box. Left empty, the standard question is used."
+        />
+        <Input
+          label="Chat box hint"
+          value={chatPlaceholder}
+          onChange={(e) => setChatPlaceholder(e.target.value)}
+          maxLength={WORDING_LIMITS.chatPlaceholder}
+          helperText="Shown in the shopping assistant's empty message box. Left empty, the standard hint is used."
+        />
       </div>
 
       {/* ── Contact ── */}

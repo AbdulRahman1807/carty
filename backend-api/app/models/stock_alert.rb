@@ -27,6 +27,6 @@ class StockAlert < ApplicationRecord
   end
 
   def under_the_limit
-    errors.add(:base, "You can follow at most #{MAX_OPEN_PER_USER} sizes at a time") if user && user.stock_alerts.open.count >= MAX_OPEN_PER_USER
+    errors.add(:base, "You can follow at most #{MAX_OPEN_PER_USER} items at a time") if user && user.stock_alerts.open.count >= MAX_OPEN_PER_USER
   end
 end

@@ -20,7 +20,7 @@ const STATES: Record<CouponState, { label: string; className: string }> = {
     off: { label: 'Off', className: 'bg-neutral-100 text-neutral-500' },
 };
 
-/** "10% off, up to ₹200 · orders over ₹999 · Clothing only" */
+/** "10% off, up to ₹200 · orders over ₹999 · Kitchen only" */
 function describeDiscount(coupon: AdminCoupon): string {
     const amount = coupon.discount_type === 'percentage'
         ? `${coupon.discount_value.replace(/\.00$/, '')}% off${coupon.max_discount ? `, up to ${formatMoney(coupon.max_discount)}` : ''}`
