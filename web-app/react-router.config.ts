@@ -5,12 +5,10 @@ import type { Config } from '@react-router/dev/config';
 export default {
     appDirectory: 'src',
     ssr: true,
-    // React Router 8's behaviour, turned on ahead of the upgrade.
     future: {
-        v8_middleware: true,
-        v8_splitRouteModules: true,
-        v8_viteEnvironmentApi: true,
-        v8_passThroughRequests: true,
-        v8_trailingSlashAwareDataRequests: true,
+        // In development, Vite pre-bundles the dependencies of the client entry and every route
+        // module at startup. Without it Vite finds them only as a page asks for them, rebuilds,
+        // and the first page after a cold start never hydrates (504 "Outdated Optimize Dep").
+        unstable_optimizeDeps: true,
     },
 } satisfies Config;
