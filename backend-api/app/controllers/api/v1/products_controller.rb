@@ -88,7 +88,7 @@ module Api
       # GET /api/v1/products/:slug (an id still works for old links; the response has the slug)
       def show
         authorize! :read, @resource
-        render_success(ProductBlueprint.render_as_json(@resource, include_inactive: store_team?), success_response_key)
+        render_success(ProductBlueprint.render_as_json(@resource, include_inactive: store_team?, product_page: true), success_response_key)
       end
 
       RELATED_LIMIT = 8
@@ -246,7 +246,7 @@ module Api
             :_destroy,
           ]],
           # Specifications, sent the same way (product_attributes_attributes[0][key]).
-          product_attributes_attributes: [[:id, :key, :value, :_destroy]],
+          product_attributes_attributes: [[:id, :key, :value, :product_field_id, :_destroy]],
         ])
       end
 

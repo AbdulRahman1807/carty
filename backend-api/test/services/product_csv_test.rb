@@ -35,6 +35,64 @@ class ProductCsvTest < ActiveSupport::TestCase
     result.errors.map { |e| [e.row, e.message] }
   end
 
+  def material_field
+    ProductField.create!(organization: @store, label: "Material", kind: "pick_list", choices: %w[Cotton Linen])
+  end
+
+  def tee_specs(text)
+    importer(csv_file([{ "Handle" => "classic-tee", "Specifications" => text, "Variant SKU" => "TEE-M" }],
+                      headers: ["Handle", "Specifications", "Variant SKU"])).import!
+  end
+
+  def stored_specs
+    @tee.reload.product_attributes.map { |row| [row.key, row.value, row.product_field_id] }
+  end
+
+  test "a specification named like a field becomes its value, in the field's spelling" do
+    material = material_field
+    @tee.product_attributes.destroy_all
+
+    result = tee_specs("material: linen\nMade in: Sheffield")
+
+    assert result.ok?, messages(result).inspect
+    assert_equal [["Material", "Linen", material.id], ["Made in", "Sheffield", nil]], stored_specs
+  end
+
+  test "a new or changed value that doesn't fit its field is a row error, and nothing is saved" do
+    material_field
+    @tee.product_attributes.destroy_all
+
+    result = tee_specs("Material: Silk")
+
+    assert_equal [[2, "Specification \"Material: Silk\": Material must be one of: Cotton, Linen."]], messages(result)
+    assert_empty stored_specs
+  end
+
+  test "an ordinary specification that doesn't fit a field survives an export and import" do
+    @tee.product_attributes.destroy_all
+    ProductAttribute.create!(product: @tee, key: "material", value: "Silk")
+    material = material_field
+
+    result = importer(upload(ProductCsv::Exporter.new(@store).to_csv)).import!
+
+    assert result.ok?, messages(result).inspect
+    assert_nil result.summary[:products_updated]
+    assert_equal [["material", "Silk", nil]], stored_specs
+    assert_equal 0, material.product_attributes.count
+  end
+
+  test "an ordinary specification that fits a field is linked to it on import" do
+    @tee.product_attributes.destroy_all
+    ProductAttribute.create!(product: @tee, key: "material", value: "cotton")
+    material = material_field
+
+    result = importer(upload(ProductCsv::Exporter.new(@store).to_csv)).import!
+
+    assert result.ok?, messages(result).inspect
+    assert_equal 1, result.summary[:products_updated]
+    assert_equal [["Material", "Cotton", material.id]], stored_specs
+  end
+
   test "an exported file imports back without changing anything" do
     @tee.update!(gst_rate: BigDecimal("0.05"), hsn_code: "6109")
     csv = ProductCsv::Exporter.new(@store).to_csv

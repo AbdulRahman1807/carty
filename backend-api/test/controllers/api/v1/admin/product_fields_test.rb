@@ -123,4 +123,73 @@ class Api::V1::Admin::ProductFieldsTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
     assert_empty ProductField.where(org_id: @org.id)
   end
+
+  test "the product form gets a category's fields in the order the product page shows them" do
+    shirts = Category.create!(org_id: @org.id, name: "Shirts", parent: @clothing)
+    own = ProductField.create!(organization: @org, label: "Sleeve", kind: "text")
+    parents = ProductField.create!(organization: @org, label: "Material", kind: "pick_list", choices: %w[Cotton])
+    everywhere = ProductField.create!(organization: @org, label: "Brand", kind: "text", all_products: true)
+    own.assign_categories!([shirts.id])
+    parents.assign_categories!([@clothing.id])
+
+    call(:get, "product_fields/applicable?category_id=#{shirts.id}")
+    assert_response :success
+    assert_equal [everywhere.label, "Material", "Sleeve"], response.parsed_body["data"].pluck("label")
+    assert_equal %w[Cotton], response.parsed_body["data"].second["choices"]
+
+    call(:get, "product_fields/applicable")
+    assert_equal ["Brand"], response.parsed_body["data"].pluck("label")
+
+    call(:get, "product_fields/applicable?category_id=#{@their_category.id}")
+    assert_response :not_found
+  end
+
+  test "a change of kind that some values don't fit says which could become choices" do
+    material = ProductField.create!(organization: @org, label: "Material", kind: "text")
+    ProductAttribute.create!(product: products(:tshirt), value: "Silk", product_field: material)
+
+    call(:patch, "product_fields/#{material.id}", { product_field: { kind: "pick_list", choices: ["Cotton"] } })
+    assert_response :unprocessable_entity
+    assert_equal ["Silk"], response.parsed_body.dig("data", "missing_choices")
+    assert_includes response.parsed_body["error"], "Silk"
+
+    call(:patch, "product_fields/#{material.id}", { product_field: { kind: "pick_list", choices: ["Cotton"], add_values_as_choices: true } })
+    assert_response :success
+    assert_equal %w[Cotton Silk], response.parsed_body.dig("data", "choices")
+  end
+
+  test "staff turn specifications into a field after seeing what would link, and it is recorded" do
+    ProductAttribute.delete_all
+    ProductAttribute.create!(product: products(:tshirt), key: "warranty", value: "1 year")
+
+    call(:get, "product_fields/other_specs")
+    assert_equal [{ "name" => "warranty", "products_count" => 1, "field_id" => nil }], response.parsed_body["data"]
+
+    body = { name: "warranty", product_field: { kind: "text", category_ids: [@clothing.id] } }
+    call(:post, "product_fields/from_spec", body.merge(preview: true))
+    assert_response :success
+    assert_equal 1, response.parsed_body.dig("data", "linked_count")
+    assert_empty ProductField.where(org_id: @org.id)
+
+    call(:post, "product_fields/from_spec", body)
+    assert_response :success
+    made = ProductField.where(org_id: @org.id).sole
+    assert_equal ["warranty", [@clothing.id]], [made.label, made.categories.ids]
+    assert_equal made.id, products(:tshirt).product_attributes.reload.sole.product_field_id
+    assert_equal "product_field.specifications_linked", ActivityEvent.order(:id).last.action
+  end
+
+  test "making a field from another store's category or a name nothing uses is refused" do
+    ProductAttribute.create!(product: products(:tshirt), key: "Warranty", value: "1 year")
+
+    [true, false].each do |preview|
+      call(:post, "product_fields/from_spec", { name: "Warranty", preview: preview, product_field: { kind: "text", category_ids: [@their_category.id] } })
+      assert_response :unprocessable_entity
+      assert_equal "Choose categories from your store", response.parsed_body["error"]
+    end
+
+    call(:post, "product_fields/from_spec", { name: "Nothing", product_field: { kind: "text" } })
+    assert_response :not_found
+    assert_empty ProductField.where(org_id: @org.id)
+  end
 end

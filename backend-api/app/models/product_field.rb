@@ -6,6 +6,8 @@
 # an ordinary "other" one.
 class ProductField < ApplicationRecord
   KINDS = %w[text pick_list number].freeze
+  # Digits only, with an optional decimal part; the unit is the field's.
+  NUMBER_FORMAT = /\A-?\d+(?:\.\d+)?\z/
   UNIT_MAX_LENGTH = 20
   # How many product names an error about them lists.
   NAMED_IN_ERRORS = 5
@@ -26,14 +28,18 @@ class ProductField < ApplicationRecord
   normalizes :unit, with: ->(text) { text.to_s.squish.presence }
   normalizes :choices, with: ->(list) { Array(list).map { |choice| choice.to_s.squish }.reject(&:empty?) }
 
+  # Set to make a pick list's choices out of whatever values it lacks, in the same save.
+  attr_accessor :add_values_as_choices
+
   before_validation :drop_other_kinds_settings
+  before_validation :take_values_as_choices, if: :add_values_as_choices
 
   validates :label, presence: true, length: { maximum: ProductAttribute::KEY_MAX_LENGTH },
                     uniqueness: { scope: :org_id, case_sensitive: false }
   validates :kind, inclusion: { in: KINDS }
   validates :unit, length: { maximum: UNIT_MAX_LENGTH }
   validate :choices_are_usable, if: -> { kind == "pick_list" }
-  validate :values_still_fit, on: :update
+  validate :values_still_fit, on: :update, if: -> { kind_changed? || choices_changed? }
   validate :new_label_is_free, :collections_keep_their_products, on: :update, if: :label_changed?
 
   before_create :make_key, :place_last
@@ -52,6 +58,35 @@ class ProductField < ApplicationRecord
     (everywhere + chain.flat_map { |each| assigned.fetch(each.id, []).map(&:product_field) }).uniq
   end
 
+  # Each value once, ignoring case, in the spelling used most; a tie goes to the one that sorts first.
+  def self.merged_spellings(values)
+    values.group_by(&:downcase).values.map { |same| same.tally.min_by { |spelling, count| [-count, spelling] }.first }.sort_by(&:downcase)
+  end
+
+  # The value as this field keeps it, or nil when it doesn't fit the field.
+  def stored_value(value)
+    text = value.to_s.squish
+    case kind
+    when "pick_list" then choices.find { |choice| choice.casecmp?(text) }
+    when "number" then text[NUMBER_FORMAT]
+    else text
+    end
+  end
+
+  def requirement
+    case kind
+    when "pick_list" then "must be one of: #{choices.join(', ')}"
+    when "number" then "must be a number, without the unit"
+    end
+  end
+
+  # The values products hold that a pick list's choices lack.
+  def values_missing_from_choices
+    return [] unless kind == "pick_list" && persisted?
+
+    self.class.merged_spellings(product_attributes.reject { |row| stored_value(row.value) }.map(&:value))
+  end
+
   # Puts the field in exactly these categories of its store: new ones get it last.
   def assign_categories!(ids)
     category_product_fields.where.not(category_id: ids).delete_all
@@ -59,6 +94,15 @@ class ProductField < ApplicationRecord
       last = CategoryProductField.where(category_id: category_id).maximum(:position)
       category_product_fields.create!(category_id: category_id, position: (last || -1) + 1)
     end
+  end
+
+  # update_all skips the rows' callbacks, so what reads them is brought up to date here.
+  def reindex_products
+    ids = product_attributes.distinct.pluck(:product_id)
+    Product.refresh_search_terms(ids)
+    return unless defined?(::Ai) && ::Ai.respond_to?(:enabled?) && ::Ai.enabled?
+
+    Product.where(id: ids, status: "active").find_each { |product| GenerateProductEmbeddingJob.perform_later(product.id) }
   end
 
   private
@@ -76,17 +120,30 @@ class ProductField < ApplicationRecord
     errors.add(:choices, "can be at most #{ProductAttribute::VALUE_MAX_LENGTH} characters each") if choices.any? { |c| c.length > ProductAttribute::VALUE_MAX_LENGTH }
   end
 
+  def take_values_as_choices
+    self.choices = choices + values_missing_from_choices
+  end
+
   # No value is changed behind the team's back: a change that would leave some invalid is refused.
   def values_still_fit
-    if kind_changed? && product_attributes.exists?
-      errors.add(:kind, "can't change while #{counted_products(product_attributes)} have a value for this field")
-    elsif kind == "pick_list" && choices_changed?
-      kept = choices.map(&:downcase)
-      lost = product_attributes.reject { |row| kept.include?(row.value.downcase) }
-      return if lost.empty?
+    misfits = product_attributes.reject { |row| stored_value(row.value) }
+    return if misfits.empty?
 
-      errors.add(:choices, "must keep #{lost.map(&:value).uniq.to_sentence}: #{counted_products(product_attributes.where(id: lost.map(&:id)))} use it")
-    end
+    values = self.class.merged_spellings(misfits.map(&:value))
+    holders = named_products(Product.where(id: misfits.map(&:product_id)))
+    attribute = kind_changed? ? :kind : :choices
+    errors.add(attribute, "can't change: #{listed(values)} wouldn't fit, on #{holders}. Change those values first")
+  end
+
+  # "Linen Shirt, Chef Knife and 3 more"
+  def named_products(scope)
+    listed(scope.order(:name).limit(NAMED_IN_ERRORS).pluck(:name), total: scope.count)
+  end
+
+  def listed(names, total: names.size)
+    shown = names.first(NAMED_IN_ERRORS)
+    shown += ["#{total - shown.size} more"] if total > shown.size
+    shown.to_sentence
   end
 
   # A product with a value here and another specification of the new name would end up with two of
@@ -99,9 +156,7 @@ class ProductField < ApplicationRecord
     clashing = Product.where(id: product_attributes.select(:product_id)).where(id: others.select(:product_id)).order(:name)
     return if clashing.empty?
 
-    names = clashing.limit(NAMED_IN_ERRORS).pluck(:name)
-    names << "#{clashing.size - names.size} more" if clashing.size > names.size
-    errors.add(:label, "is already a specification of #{names.to_sentence}. Remove or rename it there first")
+    errors.add(:label, "is already a specification of #{named_products(clashing)}. Remove or rename it there first")
   end
 
   # Collection rules match ordinary specifications too, and follow a rename. A rule that also
@@ -158,14 +213,5 @@ class ProductField < ApplicationRecord
       product_attributes.where("lower(product_attributes.value) = ? AND product_attributes.value <> ?", choice.downcase, choice)
                         .update_all(value: choice, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
     end
-  end
-
-  # update_all skips the rows' callbacks, so what reads them is brought up to date here.
-  def reindex_products
-    ids = product_attributes.distinct.pluck(:product_id)
-    Product.refresh_search_terms(ids)
-    return unless defined?(::Ai) && ::Ai.respond_to?(:enabled?) && ::Ai.enabled?
-
-    Product.where(id: ids, status: "active").find_each { |product| GenerateProductEmbeddingJob.perform_later(product.id) }
   end
 end

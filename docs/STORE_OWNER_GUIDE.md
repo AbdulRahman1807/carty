@@ -91,7 +91,11 @@ The MRP includes all taxes, so it is only shown while **Product prices include G
 
 **Product fields** (owners and staff) is where you say what your products can have, for example size, blade steel or warranty. A field is text, a number with an optional unit, or a pick list. Offer it on all products or on chosen categories; subcategories get it too. The category editor shows a category's fields and lets you set their order.
 
-Renaming a field renames its values and the collection rules that use it. Deleting a field keeps its values, as ordinary specifications.
+You fill the values in on each product's **Specifications** tab, which asks for the fields of the product's category first and lists anything else under **Other specs**. If you change a product's category, values for fields the new one doesn't offer are kept under **Not used by this category** until you remove them. On the product page, field values come first, in order, and numbers show their unit (type the number without it).
+
+Already typed something as a specification on many products? Under **Other specs in use**, **Make this a field** turns those into a field's values (or **Add to field**, when the field exists). **Preview** shows what would change and which values stay as they are.
+
+Renaming a field renames its values and the collection rules that use it. Changing a field's kind, or removing a choice, is refused while a product has a value that wouldn't fit. Deleting a field keeps its values, as ordinary specifications.
 
 ### Back-in-stock emails
 
@@ -110,7 +114,7 @@ On **Products**, **Export** downloads every product as a CSV file, one row per v
 - **Variant MRP** is optional. An empty cell removes the MRP; leaving the column out of the file keeps it.
 - **Variant stock** replaces the current stock. Export just before you edit, so stock sold in the meantime isn't put back.
 - **Variant active**: `TRUE` or `FALSE`. `FALSE` hides that size from shoppers. An empty cell keeps what the variant has now.
-- **Specifications**: one `Name: Value` per line in the cell. They replace the product's current list; an empty cell clears it.
+- **Specifications**: one `Name: Value` per line in the cell. They replace the product's current list; an empty cell clears it. A name that is one of your product fields fills in that field, so the value has to suit it (one of its choices, or a number without the unit).
 - **Status**, **GST rate (%)** and **HSN code** are in the file too. An empty Status keeps the current one.
 - A category written as `Clothing > Shirts` is created if you don't have it yet.
 - **Check file** lists every problem by row and saves nothing. **Import** saves the whole file, or nothing if any row has a problem.

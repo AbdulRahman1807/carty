@@ -5,9 +5,11 @@ import { toast } from 'react-toastify/unstyled';
 import Button from '../../components/ui/Button';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import Modal from '../../components/ui/Modal';
-import { productFieldsApi, type AdminProductField, type ProductFieldKind } from '../../api/productFields';
+import FieldSettings from '../../components/admin/productFields/FieldSettings';
+import OtherSpecs from '../../components/admin/productFields/OtherSpecs';
+import { productFieldsApi, type AdminProductField } from '../../api/productFields';
 import { useAllCategories } from '../../hooks/useCategory';
-import { categoryNames, emptyField, fieldPayload, KIND_LABELS, moved, type ProductFieldForm } from '../../lib/productFields';
+import { emptyField, fieldPayload, KIND_LABELS, missingChoices, moved, type ProductFieldForm } from '../../lib/productFields';
 import { apiErrorMessages } from '../../utils/apiError';
 
 const QUERY_KEY = ['admin', 'product-fields'];
@@ -40,19 +42,30 @@ export default function AdminProductFields() {
     // The field being edited (null: a new one), and what its form holds.
     const [editing, setEditing] = useState<{ field: AdminProductField | null; form: ProductFieldForm } | null>(null);
     const [deleting, setDeleting] = useState<AdminProductField | null>(null);
+    // Values products hold that a refused pick list lacks, to offer adding them.
+    const [lacking, setLacking] = useState<string[]>([]);
+    const open = (next: typeof editing) => {
+        setLacking([]);
+        setEditing(next);
+    };
 
     const refresh = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY });
     const failed = (fallback: string) => (error: unknown) => apiErrorMessages(error, fallback).forEach((message) => toast.error(message));
 
     const save = useMutation({
-        mutationFn: async ({ field, form }: { field: AdminProductField | null; form: ProductFieldForm }) =>
-            field ? productFieldsApi.update(field.id, fieldPayload(form)) : productFieldsApi.create(fieldPayload(form)),
+        mutationFn: async ({ field, form, addValues }: { field: AdminProductField | null; form: ProductFieldForm; addValues?: boolean }) => {
+            const payload = { ...fieldPayload(form), ...(addValues ? { add_values_as_choices: true } : {}) };
+            return field ? productFieldsApi.update(field.id, payload) : productFieldsApi.create(payload);
+        },
         onSuccess: async () => {
             await refresh();
-            setEditing(null);
+            open(null);
             toast.success('Field saved');
         },
-        onError: failed("Couldn't save the field"),
+        onError: (error: unknown) => {
+            setLacking(missingChoices(error));
+            failed("Couldn't save the field")(error);
+        },
     });
     const reorder = useMutation({
         mutationFn: (ids: number[]) => productFieldsApi.reorder(ids),
@@ -79,7 +92,7 @@ export default function AdminProductFields() {
                     <h1 className="text-3xl font-display font-bold text-neutral-900 tracking-tight">Product fields</h1>
                     <p className="text-sm text-neutral-500 mt-1">The details your products can have, such as size, material or warranty.</p>
                 </div>
-                <Button onClick={() => setEditing({ field: null, form: emptyField() })} leftIcon={<Plus className="w-4 h-4" />}>
+                <Button onClick={() => open({ field: null, form: emptyField() })} leftIcon={<Plus className="w-4 h-4" />}>
                     Add field
                 </Button>
             </div>
@@ -113,7 +126,7 @@ export default function AdminProductFields() {
                                         onClick={() => reorder.mutate(moved(fields, index, 1).map((each) => each.id))}>
                                         <ArrowDown className="w-4 h-4" />
                                     </Button>
-                                    <Button variant="ghost" size="sm" aria-label={`Edit ${field.label}`} onClick={() => setEditing({ field, form: formOf(field) })}>
+                                    <Button variant="ghost" size="sm" aria-label={`Edit ${field.label}`} onClick={() => open({ field, form: formOf(field) })}>
                                         <Pencil className="w-4 h-4" />
                                     </Button>
                                     <Button variant="ghost" size="sm" aria-label={`Delete ${field.label}`} onClick={() => setDeleting(field)}>
@@ -126,7 +139,9 @@ export default function AdminProductFields() {
                 )}
             </section>
 
-            <Modal isOpen={Boolean(editing)} onClose={() => setEditing(null)} title={editing?.field ? 'Edit field' : 'Add field'} size="lg">
+            <OtherSpecs fields={fields ?? []} categories={categories} onLinked={refresh} />
+
+            <Modal isOpen={Boolean(editing)} onClose={() => open(null)} title={editing?.field ? 'Edit field' : 'Add field'} size="lg">
                 {editing && form && (
                     <form
                         className="space-y-4"
@@ -139,54 +154,17 @@ export default function AdminProductFields() {
                             Name
                             <input className={inputClass} value={form.label} maxLength={60} required onChange={(e) => change({ label: e.target.value })} />
                         </label>
-                        <label className="block text-sm font-medium text-neutral-700">
-                            Kind
-                            <select className={inputClass} value={form.kind} onChange={(e) => change({ kind: e.target.value as ProductFieldKind })}>
-                                {Object.entries(KIND_LABELS).map(([kind, label]) => (
-                                    <option key={kind} value={kind}>{label}</option>
-                                ))}
-                            </select>
-                        </label>
-                        {form.kind === 'pick_list' && (
-                            <>
-                                <label className="block text-sm font-medium text-neutral-700">
-                                    Choices, one per line
-                                    <textarea className={inputClass} rows={5} value={form.choices} onChange={(e) => change({ choices: e.target.value })} />
-                                </label>
-                                <label className="flex items-center gap-2 text-sm text-neutral-700">
-                                    <input type="checkbox" checked={form.filterable} onChange={(e) => change({ filterable: e.target.checked })} />
-                                    Let shoppers filter by it
-                                </label>
-                            </>
-                        )}
-                        {form.kind === 'number' && (
-                            <label className="block text-sm font-medium text-neutral-700">
-                                Unit (optional)
-                                <input className={inputClass} value={form.unit} maxLength={20} placeholder="mm" onChange={(e) => change({ unit: e.target.value })} />
-                            </label>
-                        )}
-                        <label className="flex items-center gap-2 text-sm text-neutral-700">
-                            <input type="checkbox" checked={form.all_products} onChange={(e) => change({ all_products: e.target.checked })} />
-                            Offer it on all products
-                        </label>
-                        <fieldset>
-                            <legend className="text-sm font-medium text-neutral-700">Categories (their subcategories get it too)</legend>
-                            <div className="mt-2 max-h-48 overflow-y-auto space-y-1 rounded-lg border border-neutral-200 p-3">
-                                {categories.length === 0 && <p className="text-sm text-neutral-500">No categories yet.</p>}
-                                {categoryNames(categories).map(({ id, name }) => (
-                                    <label key={id} className="flex items-center gap-2 text-sm text-neutral-700">
-                                        <input
-                                            type="checkbox"
-                                            checked={form.category_ids.includes(id)}
-                                            onChange={(e) => change({ category_ids: e.target.checked ? [...form.category_ids, id] : form.category_ids.filter((each) => each !== id) })}
-                                        />
-                                        {name}
-                                    </label>
-                                ))}
+                        <FieldSettings form={form} change={change} categories={categories} />
+                        {lacking.length > 0 && editing.field && (
+                            <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+                                <p>Products have values that aren't choices: {lacking.join(', ')}.</p>
+                                <Button variant="outline" size="sm" className="mt-2" onClick={() => save.mutate({ ...editing, addValues: true })}>
+                                    Add these values as choices
+                                </Button>
                             </div>
-                        </fieldset>
+                        )}
                         <div className="flex justify-end gap-2">
-                            <Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
+                            <Button variant="ghost" onClick={() => open(null)}>Cancel</Button>
                             <Button type="submit" isLoading={save.isPending}>Save field</Button>
                         </div>
                     </form>

@@ -2,10 +2,19 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { choicesFrom, fieldPayload, moved, categoryNames, emptyField } = await import('../src/lib/productFields.ts');
+const { choicesFrom, fieldPayload, moved, categoryNames, emptyField, missingChoices } = await import('../src/lib/productFields.ts');
 const { ADMIN_NAV_ITEMS, ROUTES } = await import('../src/config/routes.constants.ts');
 
 describe('product fields', () => {
+  it('reads which values a refused pick list lacks, and nothing from other failures', () => {
+    const refused = { response: { data: { error: 'no', data: { missing_choices: ['Silk'] } } } };
+
+    assert.deepEqual(missingChoices(refused), ['Silk']);
+    assert.deepEqual(missingChoices({ response: { data: { error: 'no' } } }), []);
+    assert.deepEqual(missingChoices(new Error('offline')), []);
+    assert.deepEqual(missingChoices(null), []);
+  });
+
   it('has its own admin page beside Categories, for staff too', () => {
     const categories = ADMIN_NAV_ITEMS.findIndex((item) => item.path === ROUTES.ADMIN_CATEGORY);
     const next = ADMIN_NAV_ITEMS[categories + 1];

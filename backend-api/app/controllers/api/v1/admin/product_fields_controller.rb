@@ -15,6 +15,38 @@ module Api
           render_success(payload(fields.ordered.includes(:category_product_fields)))
         end
 
+        # GET /api/v1/admin/product_fields/applicable?category_id=
+        # The fields a product in that category has, in the order shown; with no category, those
+        # for all products.
+        def applicable
+          category = Category.where(org_id: current_store.id).find_by(id: params[:category_id]) if params[:category_id].present?
+          return render_error("common.not_found", "Category not found", :not_found) if params[:category_id].present? && !category
+
+          render_success(ProductFieldBlueprint.render_as_hash(ProductField.applicable_to(current_store.id, category)))
+        end
+
+        # GET /api/v1/admin/product_fields/other_specs: the names of ordinary specifications.
+        def other_specs
+          render_success(ProductFieldLinking.other_names(current_store.id))
+        end
+
+        # POST /api/v1/admin/product_fields/from_spec  { name, preview, product_field: { kind, ... } }
+        # Makes the specifications of that name values of a field: a new one, or the one that
+        # already has the name. With preview, only says what would happen.
+        def from_spec
+          ids = category_ids
+          return render_foreign_category if foreign_category?(ids)
+
+          linking = linking_for(params[:name].to_s.squish, ids)
+          return render_error("common.not_found", "No product has that specification", :not_found) unless linking.any?
+
+          previewing = ActiveModel::Type::Boolean.new.cast(params[:preview])
+          done = previewing ? linking.preview : linking.apply! { record_linking(linking) }
+          return render_refused(linking.field) if linking.field.errors.any? || !done
+
+          render_success(linking.result)
+        end
+
         # POST /api/v1/admin/product_fields  { product_field: { label, kind, ..., category_ids: [] } }
         def create
           save_field(fields.new(field_attributes), action: "product_field.created", status: :created)
@@ -65,7 +97,7 @@ module Api
         end
 
         def field_params
-          params.expect(product_field: [:label, :kind, :unit, :filterable, :all_products, { choices: [], category_ids: [] }])
+          params.expect(product_field: [:label, :kind, :unit, :filterable, :all_products, :add_values_as_choices, { choices: [], category_ids: [] }])
         end
 
         def field_attributes
@@ -81,9 +113,7 @@ module Api
 
         def save_field(product_field, action:, status:)
           ids = category_ids
-          if ids && Category.where(org_id: current_store.id, id: ids).count != ids.size
-            return render_error("common.validation_error", "Choose categories from your store", :unprocessable_entity)
-          end
+          return render_foreign_category if foreign_category?(ids)
 
           before = audit_snapshot(product_field)
           saved = ProductField.transaction do
@@ -93,11 +123,44 @@ module Api
             record_activity(product_field, action, before)
             true
           end
-          return render_record(product_field) unless saved
+          return render_refused(product_field) unless saved
 
           product_field.category_product_fields.reload
           render_success(ProductFieldBlueprint.render_as_hash(product_field, view: :admin, counts: products_counts),
                          status == :created ? "common.created" : "common.updated", nil, status)
+        end
+
+        def foreign_category?(ids)
+          ids.present? && Category.where(org_id: current_store.id, id: ids).count != ids.size
+        end
+
+        def render_foreign_category
+          render_error("common.validation_error", "Choose categories from your store", :unprocessable_entity)
+        end
+
+        # The field with that name keeps its own settings; a new one takes the ones sent.
+        def linking_for(name, ids)
+          add_choices = ActiveModel::Type::Boolean.new.cast(params.dig(:product_field, :add_values_as_choices))
+          existing = fields.where("lower(label) = ?", name.downcase).first
+          return ProductFieldLinking.new(existing, name, add_values_as_choices: add_choices) if existing
+
+          label = ProductFieldLinking.other_names(current_store.id).find { |used| used[:name].casecmp?(name) }&.fetch(:name)
+          made = fields.new(field_attributes.except(:label, :add_values_as_choices).merge(label: label || name))
+          ProductFieldLinking.new(made, name, category_ids: ids)
+        end
+
+        def record_linking(linking)
+          ActivityEvent.record!(action: "product_field.specifications_linked", actor: current_user, subject: linking.field,
+                                store: current_store, metadata: { name: linking.field.label, products: linking.result[:linked_count] })
+        end
+
+        # A pick list refused for values it lacks says which, so the form can offer to add them.
+        def render_refused(product_field)
+          missing = product_field.values_missing_from_choices
+          return render_record(product_field) if missing.empty?
+
+          render_error("common.validation_error", product_field.errors.full_messages.join(", "), :unprocessable_entity,
+                       data: { missing_choices: missing })
         end
 
         def record_activity(product_field, action, before)

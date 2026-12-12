@@ -14,6 +14,7 @@ import { SafeHtml } from '../components/common/SafeHtml';
 import { ResponsiveImageData, thumbnailUrl, toImageData, zoomSlide } from '../utils/images';
 import { formatMoney } from '../lib/money';
 import { defaultVariant, quantityWithin } from '../lib/productVariants';
+import { specText } from '../lib/specFields';
 import { apiErrorMessage } from '../utils/apiError';
 import ProductReviews from '../components/reviews/ProductReviews';
 import DeliveryEstimate from '../components/products/DeliveryEstimate';
@@ -316,7 +317,7 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
               {specifications.map((spec) => (
                 <div key={spec.id ?? spec.key} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 px-5 py-3 text-sm">
                   <dt className="font-semibold text-gray-600">{spec.key}</dt>
-                  <dd className="text-gray-900 wrap-break-word">{spec.value}</dd>
+                  <dd className="text-gray-900 wrap-break-word">{specText(spec)}</dd>
                 </div>
               ))}
             </dl>

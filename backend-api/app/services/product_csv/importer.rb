@@ -213,9 +213,28 @@ module ProductCsv
       existing = product.product_attributes.index_by { |a| a.key.downcase }
       wanted.each do |name, value|
         attribute = existing.delete(name.downcase) || product.product_attributes.build
-        attribute.assign_attributes(key: name, value: value)
+        assign_specification(attribute, name, value, row)
       end
       existing.each_value(&:mark_for_destruction)
+    end
+
+    # A name that is one of the store's fields makes the value that field's, and it has to fit.
+    # An ordinary specification that doesn't fit, unchanged since it was exported, stays ordinary.
+    def assign_specification(attribute, name, value, row)
+      field = product_fields[name.downcase]
+      stored = field&.stored_value(value)
+      unchanged = attribute.persisted? && attribute.product_field_id.nil? && attribute.value == value
+
+      if field && !stored && !unchanged
+        return add_error(row.number, "Specification \"#{name}: #{value}\": #{field.label} #{field.requirement}.")
+      end
+
+      attribute.assign_attributes(key: name, value: stored || value)
+      attribute.product_field = field if stored
+    end
+
+    def product_fields
+      @product_fields ||= ProductField.where(org_id: @store.id).index_by { |field| field.label.downcase }
     end
 
     def assign_category(product, row, creating)

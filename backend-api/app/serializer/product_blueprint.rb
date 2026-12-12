@@ -25,7 +25,13 @@ class ProductBlueprint < Blueprinter::Base
     variants = variants.select(&:is_active) unless options[:include_inactive]
     ::ProductVariantBlueprint.render_as_hash(variants)
   end
-  association :product_attributes, blueprint: ::ProductAttributeBlueprint
+  # On the product page (`product_page: true`) the field values come first, in field order, each
+  # with its unit. Elsewhere they are as stored, with no query per product.
+  field :product_attributes do |product, options|
+    next ::ProductAttributeBlueprint.render_as_hash(product.product_attributes) unless options[:product_page]
+
+    ::ProductAttributeBlueprint.render_as_hash(product.specifications_in_field_order, view: :product_page)
+  end
 
   # Uploaded images in responsive sizes and formats (ResponsiveImage). A product that only has
   # a legacy external image_url gets it as a single plain image.
