@@ -1,54 +1,62 @@
-import { useEffect, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { MapPin } from 'lucide-react';
-import { addressMetadataService, type DeliveryEstimate as Estimate } from '../../services/addressMetadataService';
+import { addressMetadataService } from '../../services/addressMetadataService';
 
 const STORAGE_KEY = 'delivery_pin';
+const PIN = /^[1-9]\d{5}$/;
+
+// The PIN used last time, if it was a real one. Browser-only: the server-rendered page has none.
+const readSavedPin = (): string | null => {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved && PIN.test(saved) ? saved : null;
+  } catch {
+    return null; // Storage blocked: nothing remembered.
+  }
+};
+const noSubscription = () => () => {};
 
 /** "Deliver to" box for the product page: a PIN in, a delivery time (or "we don't deliver there") out. */
 export default function DeliveryEstimate() {
-  const [pin, setPin] = useState('');
-  const [estimate, setEstimate] = useState<Estimate | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [checking, setChecking] = useState(false);
+  const savedPin = useSyncExternalStore(noSubscription, readSavedPin, () => null);
+  // What is typed, and the PIN last checked; until then, the PIN used last time, checked straight away.
+  const [typedPin, setPin] = useState<string | null>(null);
+  const [submittedPin, setSubmittedPin] = useState<string | null>(null);
+  const pin = typedPin ?? savedPin ?? '';
+  const checkedPin = submittedPin ?? savedPin;
 
-  const check = async (value: string) => {
-    setChecking(true);
-    setFailed(false);
-    const result = await addressMetadataService.deliveryEstimate(value);
-    setEstimate(result);
-    setFailed(!result);
-    setChecking(false);
-    if (result?.serviceable) {
-      try {
-        localStorage.setItem(STORAGE_KEY, value);
-      } catch {
-        // Storage blocked: the PIN just isn't remembered.
+  const { data: estimate, isFetching: checking, refetch } = useQuery({
+    queryKey: ['delivery-estimate', checkedPin],
+    queryFn: async () => {
+      const result = await addressMetadataService.deliveryEstimate(checkedPin!);
+      if (result?.serviceable) {
+        try {
+          localStorage.setItem(STORAGE_KEY, checkedPin!);
+        } catch {
+          // Storage blocked: the PIN just isn't remembered.
+        }
       }
-    }
+      return result;
+    },
+    enabled: Boolean(checkedPin),
+    placeholderData: keepPreviousData,
+  });
+  const failed = estimate === null && !checking;
+
+  const check = (value: string) => {
+    if (value === checkedPin) void refetch();
+    else setSubmittedPin(value);
   };
 
-  // Check the PIN used last time, if any. Reading storage waits for the browser so the server-rendered page matches.
-  useEffect(() => {
-    let saved: string | null = null;
-    try {
-      saved = localStorage.getItem(STORAGE_KEY);
-    } catch {
-      // Storage blocked: nothing remembered.
-    }
-    if (saved && /^[1-9]\d{5}$/.test(saved)) {
-      setPin(saved);
-      void check(saved);
-    }
-  }, []);
-
-  const valid = /^[1-9]\d{5}$/.test(pin);
+  const valid = PIN.test(pin);
 
   return (
     <form
       className="border-t border-gray-100 pt-5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (valid) void check(pin);
+        if (valid) check(pin);
       }}
     >
       <label htmlFor="delivery-pin" className="flex items-center gap-1.5 text-sm font-bold text-gray-700 mb-2">

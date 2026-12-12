@@ -1,6 +1,6 @@
 import { ShoppingCart, Heart, Minus, Plus } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
-import { useEffect, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useCart } from '../contexts/useCart';
 import { useAuth } from '../contexts/useAuth';
 import { toast } from 'react-toastify/unstyled';
@@ -33,29 +33,12 @@ export default function ProductCard({ product }: ProductCardProps) {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
 
-  const [isWishlisted, setIsWishlisted] = useState(false);
+  const savedHere = useSyncExternalStore(addWishlistListener, () => getWishlist().has(id), () => false);
+  const isWishlisted = isAuthenticated && savedHere;
   const { addToCart, items, updateQuantity, removeFromCart } = useCart();
   const [isAdding, setIsAdding] = useState(false);
   const [isUpdatingQty, setIsUpdatingQty] = useState(false);
   const isOutOfStock = !inStock;
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      setIsWishlisted(false);
-      return;
-    }
-
-    setIsWishlisted(getWishlist().has(id));
-
-    return addWishlistListener(() => {
-      if (!isAuthenticated) {
-        setIsWishlisted(false);
-        return;
-      }
-
-      setIsWishlisted(getWishlist().has(id));
-    });
-  }, [id, isAuthenticated]);
 
   // Match by product_id AND variant_id (if provided) to avoid matching wrong variant
   const cartItem = items.find((item) => {
