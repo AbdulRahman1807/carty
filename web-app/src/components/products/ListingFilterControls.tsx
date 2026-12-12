@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { PRICE_FILTER_FORMAT, type BrandFacet, type ListingFilters } from '../../lib/listing';
 import { toPaise } from '../../lib/money';
 
@@ -22,12 +22,15 @@ export default function ListingFilterControls({ filters, brands, onChange }: Pro
     const [max, setMax] = useState(filters.maxPrice ?? '');
     const [error, setError] = useState<string | null>(null);
 
-    // Follows the address (back button, "Clear").
-    useEffect(() => {
+    // Follows the address (back button, "Clear"): when the range in it changes, the boxes show it.
+    const addressRange = `${filters.minPrice ?? ''}-${filters.maxPrice ?? ''}`;
+    const [shownRange, setShownRange] = useState(addressRange);
+    if (shownRange !== addressRange) {
+        setShownRange(addressRange);
         setMin(filters.minPrice ?? '');
         setMax(filters.maxPrice ?? '');
         setError(null);
-    }, [filters.minPrice, filters.maxPrice]);
+    }
 
     const applyPrice = (e: React.FormEvent) => {
         e.preventDefault();

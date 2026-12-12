@@ -35,7 +35,7 @@ export default function ProductModal({
   initialMode = "view",
 }: Props) {
   const [mode, setMode] = useState<"view" | "edit">(initialMode);
-  const [draft, setDraft] = useState<DraftProduct | null>(null);
+  const [draft, setDraft] = useState<DraftProduct | null>(() => (product ? draftFromProduct(product) : null));
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [activeImg, setActiveImg] = useState(0);
   const [deletedImageIds, setDeletedImageIds] = useState<number[]>([]);
@@ -48,18 +48,31 @@ export default function ProductModal({
 
   const isEdit = mode === "edit";
 
-  /* ── Sync ── */
-  useEffect(() => {
+  // The form as `product` has it: unsaved changes, new photos and problems dropped.
+  const startOver = () => {
+    setMode(initialMode);
+    setDraft(product ? draftFromProduct(product) : null);
+    setNewFiles([]);
+    setDeletedImageIds([]);
+    setActiveImg(0);
+    setErrors({});
+  };
+
+  /* ── Sync: another product (or mode) given, the form starts over from it ── */
+  const [shown, setShown] = useState({ product, initialMode });
+  if (shown.product !== product || shown.initialMode !== initialMode) {
+    setShown({ product, initialMode });
     if (product) {
-      setDraft(draftFromProduct(product));
-      setNewFiles([]);
-      setDeletedImageIds([]);
-      setActiveImg(0);
-      setMode(initialMode);
-      setErrors({});
+      startOver();
       setTab("details");
     }
-  }, [product, initialMode]);
+  }
+
+  const handleClose = () => {
+    if (saving) return;
+    startOver();
+    onClose();
+  };
 
   /* ── ESC ── */
   useEffect(() => {
@@ -98,16 +111,6 @@ export default function ProductModal({
     setErrors((p) => { if (!p[field]) return p; const n = { ...p }; delete n[field]; return n; });
 
   /* ── Handlers ── */
-  const handleClose = () => {
-    if (saving) return;
-    setMode(initialMode);
-    setDraft(product ? draftFromProduct(product) : null);
-    setNewFiles([]);
-    setDeletedImageIds([]);
-    setActiveImg(0);
-    setErrors({});
-    onClose();
-  };
 
   const set = <K extends keyof DraftProduct,>(key: K, val: DraftProduct[K]) => {
     setDraft((p) => (p ? { ...p, [key]: val } : p));

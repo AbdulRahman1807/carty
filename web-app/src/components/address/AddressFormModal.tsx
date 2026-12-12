@@ -64,8 +64,11 @@ function StateField({ countryDetails, state, error, onChange, onPick }: {
   );
 }
 
-export const AddressFormModal: React.FC<AddressFormModalProps> = ({
-  isOpen,
+/** The form starts from `initialAddress` (or empty) each time it opens: it mounts with the modal. */
+export const AddressFormModal: React.FC<AddressFormModalProps> = (props) =>
+  props.isOpen ? <AddressForm key={props.initialAddress?.id ?? 'new'} {...props} /> : null;
+
+const AddressForm: React.FC<AddressFormModalProps> = ({
   onClose,
   onSave,
   initialAddress,
@@ -81,37 +84,10 @@ export const AddressFormModal: React.FC<AddressFormModalProps> = ({
   const [state, setState] = useState(initialAddress?.state || '');
   const [postalCode, setPostalCode] = useState(initialAddress?.postal_code || '');
   const [isDefault, setIsDefault] = useState(initialAddress?.is_default || false);
-  const [addressType, setAddressType] = useState<'shipping' | 'billing'>(initialAddress?.address_type || 'shipping');
+  const [addressType] = useState<'shipping' | 'billing'>(initialAddress?.address_type || 'shipping');
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (initialAddress) {
-      setCountryCode(initialAddress.country || 'IN');
-      setFullName(initialAddress.full_name || '');
-      setPhone(initialAddress.phone_number || '');
-      setAddress1(initialAddress.address_line_1 || '');
-      setAddress2(initialAddress.address_line_2 || '');
-      setCity(initialAddress.city || '');
-      setState(initialAddress.state || '');
-      setPostalCode(initialAddress.postal_code || '');
-      setIsDefault(initialAddress.is_default || false);
-      setAddressType(initialAddress.address_type || 'shipping');
-    } else {
-      setCountryCode('IN');
-      setFullName('');
-      setPhone('');
-      setAddress1('');
-      setAddress2('');
-      setCity('');
-      setState('');
-      setPostalCode('');
-      setIsDefault(false);
-      setAddressType('shipping');
-    }
-    setErrors({});
-  }, [initialAddress, isOpen]);
 
   useEffect(() => {
     let mounted = true;
@@ -127,10 +103,12 @@ export const AddressFormModal: React.FC<AddressFormModalProps> = ({
 
   // Fills an empty state and city from the PIN (India Post's directory), as checkout does.
   const typed = useRef({ state, city });
-  typed.current = { state, city };
+  useEffect(() => {
+    typed.current = { state, city };
+  }, [state, city]);
   useEffect(() => {
     const pin = postalCode.replace(/\s+/g, '');
-    if (!isOpen || countryCode.toUpperCase() !== 'IN' || !/^[1-9]\d{5}$/.test(pin)) return;
+    if (countryCode.toUpperCase() !== 'IN' || !/^[1-9]\d{5}$/.test(pin)) return;
 
     let active = true;
     const timer = setTimeout(() => {
@@ -146,9 +124,7 @@ export const AddressFormModal: React.FC<AddressFormModalProps> = ({
       active = false;
       clearTimeout(timer);
     };
-  }, [isOpen, countryCode, postalCode]);
-
-  if (!isOpen) return null;
+  }, [countryCode, postalCode]);
 
   const fields: AddressFields = { fullName, phone, address1, address2, city, state, postalCode, isDefault, addressType };
 

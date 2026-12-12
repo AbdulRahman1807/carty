@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef } from "react";
 import { z } from "zod";
 import {
   X, Pencil, Check,
@@ -75,6 +75,9 @@ interface Props {
   initialMode?: "view" | "edit";
 }
 
+// A form copy of the category (its photo list copied, so editing it leaves the category alone).
+const draftOf = (category: CategoryFormValues): CategoryFormValues => ({ ...category, images: [...(category.images || [])] });
+
 export default function CategoryModal({
   category,
   isOpen,
@@ -84,7 +87,7 @@ export default function CategoryModal({
   initialMode = "view"
 }: Props) {
   const [mode, setMode] = useState<"view" | "edit">(initialMode);
-  const [draft, setDraft] = useState<CategoryFormValues | null>(null);
+  const [draft, setDraft] = useState<CategoryFormValues | null>(() => (category ? draftOf(category) : null));
   const [errors, setErrors] = useState<CategoryErrors>({});
   const [newFiles, setNewFiles] = useState<File[]>([]);
   // A save is on its way to the server: the form stays open and locked until it answers.
@@ -93,18 +96,21 @@ export default function CategoryModal({
 
   const isEdit = mode === "edit";
 
-  useEffect(() => {
+  // Another category (or mode) given: the form starts over from it.
+  const [shown, setShown] = useState({ category, initialMode });
+  if (shown.category !== category || shown.initialMode !== initialMode) {
+    setShown({ category, initialMode });
     if (category) {
-      setDraft({ ...category, images: [...(category.images || [])] });
+      setDraft(draftOf(category));
       setNewFiles([]);
       setMode(initialMode);
     }
-  }, [category, initialMode]);
+  }
 
   if (!isOpen || !draft) return null;
 
   const reset = () => {
-    setDraft(category ? { ...category, images: [...(category.images || [])] } : null);
+    setDraft(category ? draftOf(category) : null);
     setNewFiles([]);
     setErrors({});
   };

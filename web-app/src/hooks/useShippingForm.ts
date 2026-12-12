@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useDebouncedValue } from './useDebouncedValue';
 import { toast } from 'react-toastify/unstyled';
 import { useAuth } from '../contexts/useAuth';
 import {
@@ -25,7 +27,6 @@ export function useShippingForm() {
   const [saveAddress, setSaveAddress] = useState(true);
   const [countryDetails, setCountryDetails] = useState<CountryDetails | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [pinStateCheck, setPinStateCheck] = useState<PinStateCheck | null>(null);
 
   // Load country details whenever country changes
   useEffect(() => {
@@ -41,24 +42,21 @@ export function useShippingForm() {
   // Advisory PIN-to-state check: tells the customer when India Post lists their PIN under a
   // different state. It never blocks checkout or changes the state they selected (that state is
   // the GST place of supply on their invoice).
-  useEffect(() => {
-    setPinStateCheck(null);
-    const country = (shippingInfo.country || 'IN').toUpperCase();
-    const pin = shippingInfo.zipCode.replace(/\s+/g, '');
-    const state = shippingInfo.state.trim();
-    if (country !== 'IN' || !/^[1-9]\d{5}$/.test(pin) || !state) return;
-
-    let active = true;
-    const timer = setTimeout(() => {
-      addressMetadataService.checkPinState(country, pin, state).then((result) => {
-        if (active) setPinStateCheck(result);
-      });
-    }, 400);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [shippingInfo.country, shippingInfo.zipCode, shippingInfo.state]);
+  const pinCountry = (shippingInfo.country || 'IN').toUpperCase();
+  const pinToCheck = shippingInfo.zipCode.replace(/\s+/g, '');
+  const stateToCheck = shippingInfo.state.trim();
+  const typedPinState = pinCountry === 'IN' && /^[1-9]\d{5}$/.test(pinToCheck) && stateToCheck ? `${pinToCheck}|${stateToCheck}` : '';
+  const checkedPinState = useDebouncedValue(typedPinState, 400);
+  const { data: pinStateResult } = useQuery({
+    queryKey: ['pin-state-check', checkedPinState],
+    queryFn: () => {
+      const [pin, state] = checkedPinState.split('|');
+      return addressMetadataService.checkPinState('IN', pin, state);
+    },
+    enabled: checkedPinState !== '',
+  });
+  // Nothing to say while the PIN or state is still being typed.
+  const pinStateCheck: PinStateCheck | null = typedPinState && typedPinState === checkedPinState ? pinStateResult ?? null : null;
 
   // Fills an empty state and city from the PIN (India Post's directory). A state the customer
   // chose is never changed, and the city is filled only when it belongs to that state.
