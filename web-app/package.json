@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "typecheck": "react-router typegen && tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.e2e.json",
     "test": "tsx --test tests/*.test.mjs",
-    "test:coverage": "mkdir -p coverage && tsx --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-lines=57 --test-coverage-branches=85 --test-coverage-functions=69 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info tests/*.test.mjs",
+    "test:coverage": "c8 --include='src/**' --reporter=text --reporter=lcovonly --check-coverage --lines=57 --branches=85 --functions=69 tsx --test --test-reporter=spec tests/*.test.mjs",
     "check:bundle": "node scripts/check-bundle.mjs",
     "start": "react-router-serve ./build/server/index.js",
     "test:e2e": "playwright test"
@@ -45,6 +45,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.7.1",
+    "c8": "^12.0.0",
     "eslint": "^9.9.1",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
