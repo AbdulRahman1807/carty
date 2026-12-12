@@ -1,6 +1,8 @@
 // web-app/src/components/ui/CityAutocomplete.tsx
 import React, { useState, useEffect, useRef, useId } from 'react';
 import { MapPin, Navigation } from 'lucide-react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { addressMetadataService, AutocompleteSuggestion } from '../../services/addressMetadataService';
 
 interface CityAutocompleteProps {
@@ -27,7 +29,6 @@ export const CityAutocomplete: React.FC<CityAutocompleteProps> = ({
   className = '',
 }) => {
   const [staticSuggestions, setStaticSuggestions] = useState<string[]>([]);
-  const [dynamicSuggestions, setDynamicSuggestions] = useState<AutocompleteSuggestion[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number>(-1);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -46,27 +47,16 @@ export const CityAutocomplete: React.FC<CityAutocompleteProps> = ({
     };
   }, [countryCode, stateName]);
 
-  // Query Address Intelligence autocomplete endpoint when typing (debounced)
-  useEffect(() => {
-    if (!value || value.trim().length < 2) {
-      setDynamicSuggestions([]);
-      return;
-    }
-
-    let mounted = true;
-    const timer = setTimeout(() => {
-      addressMetadataService.autocompleteAddress(value, countryCode).then(results => {
-        if (mounted) {
-          setDynamicSuggestions(results);
-        }
-      });
-    }, 250);
-
-    return () => {
-      mounted = false;
-      clearTimeout(timer);
-    };
-  }, [value, countryCode]);
+  // Query Address Intelligence autocomplete endpoint when typing (debounced); under two letters, none.
+  const typed = value.trim().length >= 2 ? value : '';
+  const searched = useDebouncedValue(typed, 250);
+  const { data: found = [] } = useQuery({
+    queryKey: ['address-autocomplete', countryCode, searched],
+    queryFn: () => addressMetadataService.autocompleteAddress(searched, countryCode),
+    enabled: searched !== '',
+    placeholderData: keepPreviousData,
+  });
+  const dynamicSuggestions = typed && searched ? found : [];
 
   // Close suggestions popover when clicking outside
   useEffect(() => {

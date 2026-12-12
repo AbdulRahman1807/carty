@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -10,8 +10,6 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-toastify/unstyled';
 import { storefrontApi } from '../../api/storefront';
-import { PaymentStatus } from '../../types/storefront';
-import { apiErrorMessage } from '../../utils/apiError';
 
 /**
  * Read-only payment gateway status. Razorpay keys are deployment configuration: they are set
@@ -19,24 +17,11 @@ import { apiErrorMessage } from '../../utils/apiError';
  * into or shown by the admin panel, so a stolen admin login cannot redirect customer payments.
  */
 export default function PaymentSettings() {
-  const [status, setStatus] = useState<PaymentStatus | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const load = async () => {
-    setLoading(true);
-    try {
-      setStatus(await storefrontApi.getPaymentStatus());
-    } catch (err) {
-      const message = apiErrorMessage(err, 'Failed to load payment status');
-      toast.error(message, { toastId: `payment-status-${message}` });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    load();
-  }, []);
+  const { data: status, isPending: loading } = useQuery({
+    queryKey: ['admin', 'payment-status'],
+    queryFn: () => storefrontApi.getPaymentStatus(),
+    meta: { errorMessage: 'Failed to load payment status' },
+  });
 
   const webhookUrl = status ? `${window.location.origin}${status.webhook_path}` : '';
 

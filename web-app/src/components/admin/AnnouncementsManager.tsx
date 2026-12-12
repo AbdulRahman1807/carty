@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Megaphone, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify/unstyled';
 import Button from '../ui/Button';
@@ -66,28 +67,16 @@ function AnnouncementForm({ announcement, onSaved, onCancel }: { announcement: A
  * one at a time (a scheduled one wins over an always-on one).
  */
 export default function AnnouncementsManager() {
-    const [announcements, setAnnouncements] = useState<AdminAnnouncement[]>([]);
-    const [currentId, setCurrentId] = useState<number | null>(null);
-    const [loading, setLoading] = useState(true);
+    const { data, isPending: loading, refetch: load } = useQuery({
+        queryKey: ['admin', 'announcements'],
+        queryFn: () => adminContentApi.listAnnouncements(),
+        meta: { errorMessage: "Couldn't load announcements" },
+    });
+    const announcements = data?.data ?? [];
+    const currentId = data?.current_id ?? null;
     const [editing, setEditing] = useState<AdminAnnouncement | 'new' | null>(null);
     const [deleting, setDeleting] = useState<AdminAnnouncement | null>(null);
     const [busy, setBusy] = useState(false);
-
-    const load = useCallback(async () => {
-        try {
-            const result = await adminContentApi.listAnnouncements();
-            setAnnouncements(result.data);
-            setCurrentId(result.current_id);
-        } catch (error) {
-            toast.error(apiErrorMessage(error, "Couldn't load announcements"));
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        load();
-    }, [load]);
 
     const confirmDelete = async () => {
         if (!deleting) return;

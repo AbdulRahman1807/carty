@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { MailPlus, RefreshCw, UserMinus, Users } from 'lucide-react';
 import { toast } from 'react-toastify/unstyled';
 import Button from '../ui/Button';
@@ -26,8 +27,12 @@ const displayName = (member: TeamMember) => member.name || member.email_address;
  * password from the link. The store always keeps at least one owner (the API enforces it).
  */
 export default function TeamSettings() {
-  const [members, setMembers] = useState<TeamMember[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: members = [], isPending: loading, refetch } = useQuery({
+    queryKey: ['admin', 'team'],
+    queryFn: () => teamApi.list(),
+    meta: { errorMessage: "Couldn't load your team" },
+  });
+  const load = () => refetch();
   const [busyId, setBusyId] = useState<number | null>(null);
   const [pending, setPending] = useState<PendingAction | null>(null);
 
@@ -36,20 +41,6 @@ export default function TeamSettings() {
   const [role, setRole] = useState<TeamRole>('staff');
   const [emailError, setEmailError] = useState<string | undefined>();
   const [inviting, setInviting] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      setMembers(await teamApi.list());
-    } catch (error) {
-      toast.error(apiErrorMessage(error, "Couldn't load your team"));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
 import { useCart } from '../contexts/useCart';
 import { orderService } from '../services/orderService';
@@ -12,10 +13,6 @@ import { paidOrderNumber, type OrderDetail } from '../lib/orderConfirmation';
  */
 export function useOrderConfirmation(orderNumber: string | undefined) {
   const location = useLocation();
-  const [order, setOrder] = useState<OrderDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [errorCode, setErrorCode] = useState<number | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Retrieve guest token from location state (memory) or scoped sessionStorage (tab-scoped)
   const getGuestToken = useCallback((): string | undefined => {
@@ -35,49 +32,35 @@ export function useOrderConfirmation(orderNumber: string | undefined) {
     return undefined;
   }, [location.state, orderNumber]);
 
-  const fetchOrder = useCallback(async (isPolling = false) => {
-    if (!orderNumber) {
-      setErrorCode(404);
-      setErrorMessage('Order number is required.');
-      setLoading(false);
-      return;
-    }
-
-    if (!isPolling) setLoading(true);
-    setErrorMessage(null);
-    setErrorCode(null);
-
-    const token = getGuestToken();
-
-    try {
-      const response = await orderService.getOrder<OrderDetail>(orderNumber, token);
+  const { data, error, isPending, isFetching, refetch } = useQuery({
+    queryKey: ['order-confirmation', orderNumber],
+    queryFn: async () => {
+      const token = getGuestToken();
+      const response = await orderService.getOrder<OrderDetail>(orderNumber!, token);
       const orderData = response.data;
-      if (response.success && orderData) {
-        setOrder(orderData);
-
-        // Store token in tab-scoped sessionStorage for page refresh resilience
-        if (token && typeof window !== 'undefined') {
-          try {
-            sessionStorage.setItem(`guest_order_token_${orderData.order_number}`, token);
-          } catch {
-            // Ignore storage restrictions
-          }
-        }
-      } else {
-        setErrorCode(response.status || 400);
-        setErrorMessage(response.message || 'Unable to retrieve order details.');
+      if (!response.success || !orderData) {
+        throw { status: response.status || 400, message: response.message || 'Unable to retrieve order details.' };
       }
-    } catch (err: unknown) {
-      setErrorCode((err as Partial<ApiError> | null)?.status || 500);
-      setErrorMessage(apiErrorMessage(err, 'Failed to load order.'));
-    } finally {
-      if (!isPolling) setLoading(false);
-    }
-  }, [orderNumber, getGuestToken]);
-
-  useEffect(() => {
-    fetchOrder();
-  }, [fetchOrder]);
+      // Store token in tab-scoped sessionStorage for page refresh resilience
+      if (token && typeof window !== 'undefined') {
+        try {
+          sessionStorage.setItem(`guest_order_token_${orderData.order_number}`, token);
+        } catch {
+          // Ignore storage restrictions
+        }
+      }
+      return orderData;
+    },
+    enabled: Boolean(orderNumber),
+  });
+  const order = data ?? null;
+  // The first load, and trying again after a failure; a refresh of a receipt on screen keeps it.
+  const loading = Boolean(orderNumber) && (isPending || (isFetching && Boolean(error)));
+  const errorCode = !orderNumber ? 404 : error ? (error as Partial<ApiError>).status || 500 : null;
+  const errorMessage = !orderNumber ? 'Order number is required.' : error ? apiErrorMessage(error, 'Failed to load order.') : null;
+  const fetchOrder = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
 
   // Once this order is paid (at checkout, by retrying from this receipt, or after the bank
   // confirms), the items it bought leave the cart. Guarded per order number, so re-opening an

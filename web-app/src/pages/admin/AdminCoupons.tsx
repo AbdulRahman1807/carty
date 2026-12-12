@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Pencil, Plus, TicketPercent, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify/unstyled';
 import Button from '../../components/ui/Button';
@@ -33,26 +34,16 @@ function describeDiscount(coupon: AdminCoupon): string {
 
 /** Discount codes shoppers enter at checkout (owner only). */
 export default function AdminCoupons() {
-    const [coupons, setCoupons] = useState<AdminCoupon[]>([]);
-    const [loading, setLoading] = useState(true);
+    const { data: coupons = [], isPending: loading, refetch } = useQuery({
+        queryKey: ['admin', 'coupons'],
+        queryFn: () => adminCouponsApi.list(),
+        meta: { errorMessage: "Couldn't load coupons" },
+    });
+    const load = () => refetch();
     const [editing, setEditing] = useState<AdminCoupon | 'new' | null>(null);
     const [deleting, setDeleting] = useState<AdminCoupon | null>(null);
     const [deletingBusy, setDeletingBusy] = useState(false);
     const { data: categoriesPage } = useCategories(1, 100);
-
-    const load = useCallback(async () => {
-        try {
-            setCoupons(await adminCouponsApi.list());
-        } catch (error) {
-            toast.error(apiErrorMessage(error, "Couldn't load coupons"));
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        load();
-    }, [load]);
 
     const confirmDelete = async () => {
         if (!deleting) return;

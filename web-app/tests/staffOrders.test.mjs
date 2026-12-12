@@ -49,8 +49,8 @@ describe('STAFF-ORDERS-02 — the form', () => {
   });
 
   it('shows the server\'s price and sends the total it showed', () => {
-    assert.match(form, /useStaffOrderQuote\(customer, items, deliveryAddress, setPaymentMethod\)/);
-    assert.match(read('src/hooks/useStaffOrderQuote.ts'), /orderService\.previewOrder\(\{ items: quoteItems, shipping_address: address \}\)/);
+    assert.match(form, /useStaffOrderQuote\(customer, items, deliveryAddress\)/);
+    assert.match(read('src/hooks/useStaffOrderQuote.ts'), /orderService\.previewOrder\(\{ items: quoteItems, shipping_address: address! \}\)/);
     assert.match(form, /expected_total: String\(quote\.total\)/);
   });
 

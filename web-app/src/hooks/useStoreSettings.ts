@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import { storefrontApi } from '../api/storefront';
 import { useStorefront } from '../contexts/useStorefront';
 import {
-  INITIAL_BUSINESS, INITIAL_CONTACT, INITIAL_LEGAL, NO_BRANDING, isLegalConfigured, settingsFromAdminConfig,
-  settingsPayload, settingsProblem, type BusinessForm, type ContactForm, type SettingsTab,
+  INITIAL_BUSINESS, INITIAL_CONTACT, INITIAL_LEGAL, NO_BRANDING, isLegalConfigured, settingsPayload, settingsProblem,
+  type LoadedSettings, type SettingsTab,
 } from '../lib/storeSettings';
-import type { StorefrontAdminResponse, StorefrontLegal, StoreBranding, TaxRegistration } from '../types/storefront';
+import type { StoreBranding } from '../types/storefront';
 import { apiErrorMessage } from '../utils/apiError';
 
 interface Options {
@@ -14,26 +14,27 @@ interface Options {
   emailVerified: boolean;
   /** Takes the owner to the tab that shows what a refused save or publish is about. */
   showTab: (tab: SettingsTab) => void;
+  /** The settings as loaded (the forms start from them), or none when they couldn't be read. */
+  loaded: LoadedSettings | null;
 }
 
 /**
  * Everything the settings page holds: the forms (store, legal, business, staff emails, blocked PINs),
- * whether the store is published, and loading, saving, publishing and returning to draft. What the
+ * whether the store is published, and saving, publishing and returning to draft. What the
  * forms start as, how they are read from and written to the server, and what is refused before a
  * save are in lib/storeSettings.
  */
-export function useStoreSettings({ emailVerified, showTab }: Options) {
-  const [loading, setLoading] = useState(true);
+export function useStoreSettings({ emailVerified, showTab, loaded }: Options) {
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
 
-  const [orgData, setOrgData] = useState<StorefrontAdminResponse['organization'] | null>(null);
-  const [taxRegistration, setTaxRegistration] = useState<TaxRegistration | null>(null);
+  const [orgData, setOrgData] = useState(loaded?.organization ?? null);
+  const [taxRegistration, setTaxRegistration] = useState(loaded?.taxRegistration ?? null);
 
-  const [storeName, setStoreName] = useState('');
-  const [tagline, setTagline] = useState('');
-  const [description, setDescription] = useState('');
-  const [branding, setBranding] = useState<StoreBranding>(NO_BRANDING);
+  const [storeName, setStoreName] = useState(loaded?.storeName ?? '');
+  const [tagline, setTagline] = useState(loaded?.tagline ?? '');
+  const [description, setDescription] = useState(loaded?.description ?? '');
+  const [branding, setBranding] = useState<StoreBranding>(loaded?.branding ?? NO_BRANDING);
   const { refetch: refetchStorefront } = useStorefront();
 
   // The header logo and browser icon come from the public config, so reload it after a change.
@@ -42,44 +43,13 @@ export function useStoreSettings({ emailVerified, showTab }: Options) {
     refetchStorefront();
   };
 
-  const [contact, setContact] = useState<ContactForm>(INITIAL_CONTACT);
-  const [legal, setLegal] = useState<StorefrontLegal>(INITIAL_LEGAL);
-  const [businessSettings, setBusinessSettings] = useState<BusinessForm>(INITIAL_BUSINESS);
+  const [contact, setContact] = useState(loaded?.contact ?? INITIAL_CONTACT);
+  const [legal, setLegal] = useState(loaded?.legal ?? INITIAL_LEGAL);
+  const [businessSettings, setBusinessSettings] = useState(loaded?.business ?? INITIAL_BUSINESS);
 
   // Staff who get new-order, payment-review and return emails, edited as one comma-separated field.
-  const [notificationEmails, setNotificationEmails] = useState('');
-  const [blockedPins, setBlockedPins] = useState('');
-
-  const loadSettings = async () => {
-    setLoading(true);
-    try {
-      const adminConfig = await storefrontApi.getAdminConfig();
-
-      if (adminConfig) {
-        const loaded = settingsFromAdminConfig(adminConfig);
-        setOrgData(loaded.organization);
-        setTaxRegistration(loaded.taxRegistration);
-        setStoreName(loaded.storeName);
-        setTagline(loaded.tagline);
-        setDescription(loaded.description);
-        setBranding(loaded.branding);
-        setContact(loaded.contact);
-        setLegal(loaded.legal);
-        setBusinessSettings(loaded.business);
-        setNotificationEmails(loaded.notificationEmails);
-        setBlockedPins(loaded.blockedPins);
-      }
-    } catch (err: unknown) {
-      const errorMsg = apiErrorMessage(err, 'Failed to load storefront settings');
-      toast.error(errorMsg, { toastId: `storefront-load-${errorMsg}` });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadSettings();
-  }, []);
+  const [notificationEmails, setNotificationEmails] = useState(loaded?.notificationEmails ?? '');
+  const [blockedPins, setBlockedPins] = useState(loaded?.blockedPins ?? '');
 
   const legalConfigured = isLegalConfigured(legal, storeName, contact);
 
@@ -146,7 +116,7 @@ export function useStoreSettings({ emailVerified, showTab }: Options) {
   };
 
   return {
-    loading, saving, publishing,
+    saving, publishing,
     isPublished: orgData?.status === 'published',
     taxRegistration,
     storeName, setStoreName, tagline, setTagline, description, setDescription,

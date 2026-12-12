@@ -10,7 +10,8 @@ import {
     useRouteError,
     useRouteLoaderData,
 } from 'react-router';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createQueryClient } from './lib/queryClient';
 import type { Route } from './+types/root';
 import stylesheet from './index.css?url';
 import toastStylesheet from 'react-toastify/dist/ReactToastify.css?url';
@@ -95,9 +96,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 export default function App() {
     const { storefront } = useLoaderData<typeof loader>();
     // One client per browser session (and per server request): never shared between shoppers.
-    const [queryClient] = useState(() => new QueryClient({
-        defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
-    }));
+    const [queryClient] = useState(createQueryClient);
 
     // The page is live (hydrated): its buttons work. Browser tests wait for this before clicking,
     // since a click on the server-rendered HTML before then does nothing.

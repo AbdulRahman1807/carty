@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { AlertTriangle, CheckCircle2, ClipboardCheck, RefreshCw, XCircle } from 'lucide-react';
 import { storefrontApi } from '../../api/storefront';
-import { LaunchChecklist, LaunchChecklistItem } from '../../types/storefront';
+import { LaunchChecklistItem } from '../../types/storefront';
 
 const STATUS_STYLE: Record<LaunchChecklistItem['status'], { icon: typeof CheckCircle2; className: string }> = {
   ok: { icon: CheckCircle2, className: 'text-emerald-600' },
@@ -16,25 +16,11 @@ const STATUS_STYLE: Record<LaunchChecklistItem['status'], { icon: typeof CheckCi
  * lists every check.
  */
 export default function LaunchChecklistCard({ compact = false }: { compact?: boolean }) {
-  const [checklist, setChecklist] = useState<LaunchChecklist | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setChecklist(await storefrontApi.getLaunchChecklist());
-      setFailed(false);
-    } catch {
-      setFailed(true);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const { data: checklist, isFetching: loading, isError: failed, refetch } = useQuery({
+    queryKey: ['admin', 'launch-checklist'],
+    queryFn: () => storefrontApi.getLaunchChecklist(),
+  });
+  const load = () => refetch();
 
   if (failed && !checklist) {
     return (

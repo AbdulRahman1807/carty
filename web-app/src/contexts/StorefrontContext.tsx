@@ -1,6 +1,7 @@
 // web-app/src/contexts/StorefrontContext.tsx
-import React, { useEffect, useState, useCallback } from 'react';
-import { StorefrontContext } from './useStorefront';
+import React, { useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { STOREFRONT_CONFIG_KEY, StorefrontContext } from './useStorefront';
 import { DEFAULT_STOREFRONT_CONFIG } from './storefrontDefaults';
 import { StorefrontConfig, StorefrontOrganization } from '../types/storefront';
 import { storefrontApi } from '../api/storefront';
@@ -27,11 +28,6 @@ interface StorefrontProviderProps {
 }
 
 export const StorefrontProvider: React.FC<StorefrontProviderProps> = ({ children, initialConfig, initialOrganization }) => {
-  const [config, setConfig] = useState<StorefrontConfig>(initialConfig ?? DEFAULT_STOREFRONT_CONFIG);
-  const [organization, setOrganization] = useState<StorefrontOrganization | null>(initialOrganization ?? null);
-  const [isLoading, setIsLoading] = useState<boolean>(!initialConfig);
-  const [error, setError] = useState<string | null>(null);
-
   // The server renders the theme onto <html> (root.tsx); this keeps it current after a refetch
   // (for example when the owner uploads a new favicon).
   const applyBrandingToDOM = useCallback((activeConfig: StorefrontConfig) => {
@@ -49,33 +45,30 @@ export const StorefrontProvider: React.FC<StorefrontProviderProps> = ({ children
     }
   }, []);
 
-  const fetchConfig = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await storefrontApi.getPublicConfig();
-      if (data && data.storefront_config) {
-        setConfig(data.storefront_config);
-        setOrganization(data.organization);
+  // Fetched in the browser only when the server didn't provide the config, and again on refetch.
+  const { data, isFetching: isLoading, refetch: refetchQuery } = useQuery({
+    queryKey: STOREFRONT_CONFIG_KEY,
+    queryFn: async () => {
+      try {
+        const data = await storefrontApi.getPublicConfig();
+        if (!data?.storefront_config) throw new Error('The store sent no storefront config');
         applyBrandingToDOM(data.storefront_config);
+        return { storefront_config: data.storefront_config, organization: data.organization ?? null };
+      } catch (err: unknown) {
+        console.warn(`[StorefrontProvider] Could not load storefront config.`, err);
+        applyBrandingToDOM(DEFAULT_STOREFRONT_CONFIG);
+        throw err;
       }
-    } catch (err: unknown) {
-      console.warn(`[StorefrontProvider] Could not load storefront config.`, err);
-      applyBrandingToDOM(DEFAULT_STOREFRONT_CONFIG);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [applyBrandingToDOM]);
-
-  // Only fetched in the browser when the server didn't provide the config.
-  const hasInitialConfig = Boolean(initialConfig);
-  useEffect(() => {
-    if (!hasInitialConfig) fetchConfig();
-  }, [fetchConfig, hasInitialConfig]);
+    },
+    initialData: initialConfig ? { storefront_config: initialConfig, organization: initialOrganization ?? null } : undefined,
+    staleTime: Infinity,
+  });
+  const config: StorefrontConfig = data?.storefront_config ?? DEFAULT_STOREFRONT_CONFIG;
+  const organization: StorefrontOrganization | null = data?.organization ?? null;
 
   const refetch = useCallback(async () => {
-    await fetchConfig();
-  }, [fetchConfig]);
+    await refetchQuery();
+  }, [refetchQuery]);
 
   return (
     <StorefrontContext.Provider
@@ -83,7 +76,7 @@ export const StorefrontProvider: React.FC<StorefrontProviderProps> = ({ children
         config,
         organization,
         isLoading,
-        error,
+        error: null,
         storeSlug: organization?.slug ?? null,
         refetch,
       }}

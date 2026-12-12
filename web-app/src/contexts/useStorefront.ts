@@ -12,6 +12,9 @@ export interface StorefrontContextType {
   refetch: () => Promise<void>;
 }
 
+/** The public store config's query: the same for everyone, so it stays when someone signs out. */
+export const STOREFRONT_CONFIG_KEY = ['storefront-config'];
+
 export const StorefrontContext = createContext<StorefrontContextType | undefined>(undefined);
 
 export const useStorefront = (): StorefrontContextType => {

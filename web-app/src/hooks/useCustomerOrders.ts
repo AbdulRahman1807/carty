@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { toast } from 'react-toastify/unstyled';
-import type { Order } from '../api/order';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { orderService } from '../services/orderService';
 
 /**
@@ -8,27 +7,16 @@ import { orderService } from '../services/orderService';
  * (`isActive`) and again after anything that changes an order, plus which of them are opened out.
  */
 export function useCustomerOrders(isActive: boolean) {
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(false);
+  const { data: orders = [], isFetching: loading, refetch } = useQuery({
+    queryKey: ['account', 'orders'],
+    queryFn: async () => (await orderService.getOrders()).data?.data ?? [],
+    enabled: isActive,
+    meta: { errorMessage: 'Failed to load orders' },
+  });
+  const reload = async () => {
+    await refetch();
+  };
   const [expandedIds, setExpandedIds] = useState<number[]>([]);
-
-  const reload = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await orderService.getOrders();
-      if (res.success) {
-        setOrders(res.data?.data || []);
-      }
-    } catch {
-      toast.error('Failed to load orders');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (isActive) reload();
-  }, [isActive, reload]);
 
   const toggleExpanded = (orderId: number) =>
     setExpandedIds((current) =>

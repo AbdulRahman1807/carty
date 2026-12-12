@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, ImageIcon, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify/unstyled';
 import Button from '../ui/Button';
@@ -94,27 +95,19 @@ function BannerForm({ banner, onSaved, onCancel }: { banner: AdminBanner | null;
     );
 }
 
+const BANNERS_KEY = ['admin', 'banners'];
+
 /** Homepage hero banners: shown in this order while live; several rotate. */
 export default function BannersManager() {
-    const [banners, setBanners] = useState<AdminBanner[]>([]);
-    const [loading, setLoading] = useState(true);
+    const queryClient = useQueryClient();
+    const { data: banners = [], isPending: loading, refetch: load } = useQuery({
+        queryKey: BANNERS_KEY,
+        queryFn: () => adminContentApi.listBanners(),
+        meta: { errorMessage: "Couldn't load banners" },
+    });
     const [editing, setEditing] = useState<AdminBanner | 'new' | null>(null);
     const [deleting, setDeleting] = useState<AdminBanner | null>(null);
     const [busy, setBusy] = useState(false);
-
-    const load = useCallback(async () => {
-        try {
-            setBanners(await adminContentApi.listBanners());
-        } catch (error) {
-            toast.error(apiErrorMessage(error, "Couldn't load banners"));
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        load();
-    }, [load]);
 
     const move = async (index: number, step: number) => {
         const ids = banners.map((b) => b.id);
@@ -122,7 +115,7 @@ export default function BannersManager() {
         ids.splice(index + step, 0, id);
         setBusy(true);
         try {
-            setBanners(await adminContentApi.reorderBanners(ids));
+            queryClient.setQueryData(BANNERS_KEY, await adminContentApi.reorderBanners(ids));
         } catch (error) {
             toast.error(apiErrorMessage(error, "Couldn't reorder the banners"));
         } finally {

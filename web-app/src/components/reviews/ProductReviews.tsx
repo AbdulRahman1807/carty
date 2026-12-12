@@ -1,6 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { BadgeCheck } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify/unstyled';
 import { useAuth } from '../../contexts/useAuth';
 import { ROUTES } from '../../config/routes.constants';
@@ -31,6 +32,8 @@ interface ProductReviewsProps {
  * A product's reviews: the rating summary, who can write one and how it's checked, the
  * shopper's own review and its status, and the published reviews, newest first.
  */
+const NOT_SIGNED_IN: ReviewEligibility = { can_review: false, reason: 'not_signed_in', message: null, review: null };
+
 export default function ProductReviews({ productId, initial }: ProductReviewsProps) {
     const { isAuthenticated, isLoading: authLoading } = useAuth();
     const location = useLocation();
@@ -42,27 +45,24 @@ export default function ProductReviews({ productId, initial }: ProductReviewsPro
     // The latest sort/filter request: an older one answering after it is ignored.
     const listRequest = useRef(0);
     const [reportingId, setReportingId] = useState<number | null>(null);
-    const [eligibility, setEligibility] = useState<ReviewEligibility | null>(null);
     const [writing, setWriting] = useState(false);
     const [confirmingDelete, setConfirmingDelete] = useState(false);
     const [deleting, setDeleting] = useState(false);
 
-    const loadEligibility = useCallback(async () => {
-        try {
-            setEligibility(await reviewsApi.eligibility(productId));
-        } catch {
-            setEligibility(null); // The form is a convenience; the reviews themselves still show.
-        }
-    }, [productId]);
-
-    useEffect(() => {
-        if (authLoading) return;
-        if (!isAuthenticated) {
-            setEligibility({ can_review: false, reason: 'not_signed_in', message: null, review: null });
-            return;
-        }
-        loadEligibility();
-    }, [authLoading, isAuthenticated, loadEligibility]);
+    // Whether this shopper may review the product, and their review if they wrote one.
+    const queryClient = useQueryClient();
+    const eligibilityKey = ['account', 'review-eligibility', String(productId)];
+    const { data: signedInEligibility = null, refetch: refetchEligibility } = useQuery({
+        queryKey: eligibilityKey,
+        // The form is a convenience; the reviews themselves still show if this can't be read.
+        queryFn: () => reviewsApi.eligibility(productId).catch(() => null),
+        enabled: !authLoading && isAuthenticated,
+    });
+    const eligibility: ReviewEligibility | null = authLoading ? null : isAuthenticated ? signedInEligibility : NOT_SIGNED_IN;
+    const setEligibility = (next: ReviewEligibility) => queryClient.setQueryData(eligibilityKey, next);
+    const loadEligibility = async () => {
+        await refetchEligibility();
+    };
 
     const loadMore = async () => {
         if (!meta) return;

@@ -1,29 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
-import { toast } from 'react-toastify/unstyled';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { wishlistApi } from '../api/wishlist';
 import type { Product } from '../types/product';
 import { addWishlistListener, getWishlist } from '../utils/wishlist';
 
+const WISHLIST_KEY = ['account', 'wishlist'];
+
 /** The customer's saved products for the account page: read each time the Wishlist tab opens (`isActive`). */
 export function useWishlistProducts(isActive: boolean) {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const { data } = await wishlistApi.list();
-      setProducts(data ?? []);
-    } catch {
-      toast.error('Failed to load wishlist');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (isActive) load();
-  }, [isActive, load]);
+  const queryClient = useQueryClient();
+  const { data: products = [], isFetching: loading } = useQuery({
+    queryKey: WISHLIST_KEY,
+    queryFn: async () => (await wishlistApi.list()).data ?? [],
+    enabled: isActive,
+    meta: { errorMessage: 'Failed to load wishlist' },
+  });
 
   useEffect(() => {
     if (!isActive) return;
@@ -31,9 +22,9 @@ export function useWishlistProducts(isActive: boolean) {
     // when the tab opens.
     return addWishlistListener(() => {
       const saved = getWishlist();
-      setProducts((current) => current.filter((product) => saved.has(String(product.id))));
+      queryClient.setQueryData<Product[]>(WISHLIST_KEY, (current) => current?.filter((product) => saved.has(String(product.id))));
     });
-  }, [isActive]);
+  }, [isActive, queryClient]);
 
   return { products, loading };
 }

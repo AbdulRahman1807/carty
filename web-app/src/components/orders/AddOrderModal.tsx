@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, MapPin, Package, Search, Trash2, User as UserIcon } from "lucide-react";
 import Modal from "../ui/Modal";
@@ -87,25 +87,27 @@ interface Props {
     isLoading?: boolean;
 }
 
-export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Props) {
+/** The form starts empty each time it opens: it mounts with the modal. */
+export default function AddOrderModal(props: Props) {
+    return props.isOpen ? <AddOrderForm {...props} /> : null;
+}
+
+function AddOrderForm({ isOpen, onClose, onSave, isLoading }: Props) {
     const [customer, setCustomer] = useState<User | null>(null);
     const [customerQuery, setCustomerQuery] = useState("");
-    const [addressChoice, setAddressChoice] = useState<string>(NEW_ADDRESS);
+    // The address picked for this customer; until one is, their default (or a new one).
+    const [pickedAddress, setAddressChoice] = useState<string | null>(null);
     const [typedAddress, setTypedAddress] = useState<TypedAddress>(EMPTY_ADDRESS);
     const [productQuery, setProductQuery] = useState("");
     const [lines, setLines] = useState<Line[]>([]);
-    const [paymentMethod, setPaymentMethod] = useState<"online" | "cash_on_delivery">("online");
+    const [pickedPayment, setPaymentMethod] = useState<"online" | "cash_on_delivery">("online");
 
-    useEffect(() => {
-        if (!isOpen) return;
-        setCustomer(null);
-        setCustomerQuery("");
-        setAddressChoice(NEW_ADDRESS);
-        setTypedAddress(EMPTY_ADDRESS);
-        setProductQuery("");
-        setLines([]);
-        setPaymentMethod("online");
-    }, [isOpen]);
+    // A newly chosen customer: their default address once it loads, or a blank form with their name.
+    const chooseCustomer = (next: User | null) => {
+        setCustomer(next);
+        setAddressChoice(null);
+        setTypedAddress({ ...EMPTY_ADDRESS, full_name: next?.name ?? "", phone: next?.phone_number ?? "" });
+    };
 
     /* ── Customer ── */
     const debouncedCustomerQuery = useDebouncedValue(customerQuery.trim());
@@ -120,13 +122,8 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
         queryFn: async () => (await StaffOrderAPI.customerAddresses(customer!.id)).data ?? [],
         enabled: Boolean(customer),
     });
-    // A newly chosen customer: start from their default address, or a blank form with their name.
-    useEffect(() => {
-        const list = savedAddresses.data ?? [];
-        const preferred = list.find((a) => a.is_default) ?? list[0];
-        setAddressChoice(preferred ? String(preferred.id) : NEW_ADDRESS);
-        setTypedAddress({ ...EMPTY_ADDRESS, full_name: customer?.name ?? "", phone: customer?.phone_number ?? "" });
-    }, [savedAddresses.data, customer]);
+    const preferredAddress = (savedAddresses.data ?? []).find((a) => a.is_default) ?? savedAddresses.data?.[0];
+    const addressChoice = pickedAddress ?? (preferredAddress ? String(preferredAddress.id) : NEW_ADDRESS);
 
     const states = useQuery({
         queryKey: ["country-details", "IN"],
@@ -170,7 +167,9 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
     );
 
     /* ── Price, from the server (the quote checkout uses) ── */
-    const { quote, quoteError, quoting } = useStaffOrderQuote(customer, items, deliveryAddress, setPaymentMethod);
+    const { quote, quoteError, quoting } = useStaffOrderQuote(customer, items, deliveryAddress);
+    // A quote that doesn't offer cash on delivery means paying online.
+    const paymentMethod = pickedPayment === "cash_on_delivery" && quote && !quote.cash_on_delivery?.available ? "online" : pickedPayment;
 
     const canCreate = Boolean(customer && deliveryAddress && lines.length > 0 && quote && !quoting && !isLoading);
 
@@ -222,7 +221,7 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
                                 <p className="font-semibold text-slate-900">{customer.name}</p>
                                 <p className="text-slate-500">{[customer.email_address, customer.phone_number].filter(Boolean).join(" · ")}</p>
                             </div>
-                            <button type="button" onClick={() => setCustomer(null)} className="text-xs font-semibold text-slate-600 hover:text-slate-900">
+                            <button type="button" onClick={() => chooseCustomer(null)} className="text-xs font-semibold text-slate-600 hover:text-slate-900">
                                 Change
                             </button>
                         </div>
@@ -245,7 +244,7 @@ export default function AddOrderModal({ isOpen, onClose, onSave, isLoading }: Pr
                                 <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
                                     {customers.data.map((c) => (
                                         <li key={c.id}>
-                                            <button type="button" onClick={() => setCustomer(c)} className="w-full px-4 py-2.5 text-left text-sm hover:bg-slate-50">
+                                            <button type="button" onClick={() => chooseCustomer(c)} className="w-full px-4 py-2.5 text-left text-sm hover:bg-slate-50">
                                                 <span className="font-medium text-slate-900">{c.name}</span>
                                                 <span className="text-slate-500"> · {c.email_address}{c.phone_number ? ` · ${c.phone_number}` : ""}</span>
                                             </button>

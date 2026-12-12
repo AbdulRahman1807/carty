@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ExternalLink, Layers, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify/unstyled';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import CollectionEditor from '../../components/admin/CollectionEditor';
-import { adminContentApi, AdminCollection, CollectionSortOrder } from '../../api/content';
+import { adminContentApi, AdminCollection } from '../../api/content';
 import { useCategories } from '../../hooks/useCategory';
 import { apiErrorMessage } from '../../utils/apiError';
 
@@ -14,30 +15,19 @@ import { apiErrorMessage } from '../../utils/apiError';
  * own page at /collections/<slug>, which the homepage can show.
  */
 export default function AdminCollections() {
-    const [collections, setCollections] = useState<AdminCollection[]>([]);
-    const [sortOrders, setSortOrders] = useState<Record<CollectionSortOrder, string> | null>(null);
-    const [loading, setLoading] = useState(true);
+    const { data, isPending: loading, refetch } = useQuery({
+        queryKey: ['admin', 'collections'],
+        queryFn: () => adminContentApi.listCollections(),
+        meta: { errorMessage: "Couldn't load collections" },
+    });
+    const collections = data?.data ?? [];
+    const sortOrders = data?.sort_orders ?? null;
+    const load = () => refetch();
     const [editing, setEditing] = useState<AdminCollection | 'new' | null>(null);
     const [loadingEditor, setLoadingEditor] = useState(false);
     const [deleting, setDeleting] = useState<AdminCollection | null>(null);
     const [deletingBusy, setDeletingBusy] = useState(false);
     const { data: categoriesPage } = useCategories(1, 100);
-
-    const load = useCallback(async () => {
-        try {
-            const result = await adminContentApi.listCollections();
-            setCollections(result.data);
-            setSortOrders(result.sort_orders);
-        } catch (error) {
-            toast.error(apiErrorMessage(error, "Couldn't load collections"));
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        load();
-    }, [load]);
 
     const openEditor = async (collection: AdminCollection) => {
         setLoadingEditor(true);
