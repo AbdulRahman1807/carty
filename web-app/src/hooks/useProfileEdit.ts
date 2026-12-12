@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import UserAPI from '../api/users';
 import { profileNameError, userAfterSave } from '../lib/account';
@@ -12,14 +12,10 @@ import { apiErrorMessage } from '../utils/apiError';
 export function useProfileEdit(user: User | null, updateUser: (user: User) => void) {
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [name, setName] = useState('');
+  // What the customer typed; until then (and after a save or cancel) the saved name.
+  const [typedName, setName] = useState<string | null>(null);
+  const name = typedName ?? user?.name ?? '';
   const [error, setError] = useState<string | undefined>();
-
-  useEffect(() => {
-    if (!user) return;
-    setName(user.name || '');
-    setError(undefined);
-  }, [user]);
 
   const startEditing = () => setIsEditing(true);
 
@@ -30,7 +26,7 @@ export function useProfileEdit(user: User | null, updateUser: (user: User) => vo
 
   const cancel = () => {
     if (!user) return;
-    setName(user.name || '');
+    setName(null);
     setError(undefined);
     setIsEditing(false);
   };
@@ -51,6 +47,7 @@ export function useProfileEdit(user: User | null, updateUser: (user: User) => vo
       }
 
       updateUser(userAfterSave(user, response.data, name.trim()));
+      setName(null);
       setIsEditing(false);
       setError(undefined);
       toast.success('Profile updated successfully');

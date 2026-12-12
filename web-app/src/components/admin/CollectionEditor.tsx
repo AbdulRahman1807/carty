@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { ArrowDown, ArrowUp, Plus, Search, X } from 'lucide-react';
 import { toast } from 'react-toastify/unstyled';
 import Button from '../ui/Button';
@@ -58,7 +60,13 @@ export default function CollectionEditor({ collection, categories, sortOrders, o
     const [description, setDescription] = useState(collection?.description ?? '');
     const [isActive, setIsActive] = useState(collection?.is_active ?? true);
     const [kind, setKind] = useState<CollectionKind>(collection?.kind ?? 'manual');
-    const [sortOrder, setSortOrder] = useState<CollectionSortOrder>(collection?.sort_order ?? 'manual');
+    // Hand-picked collections can keep their order; automatic ones need a real sort.
+    const [sortOrder, setSortOrder] = useState<CollectionSortOrder>(
+        collection?.kind === 'automatic' && collection.sort_order === 'manual' ? 'newest' : collection?.sort_order ?? 'manual');
+    const chooseKind = (next: CollectionKind) => {
+        setKind(next);
+        if (next === 'automatic' && sortOrder === 'manual') setSortOrder('newest');
+    };
     const [rules, setRules] = useState<CollectionRules>(collection?.rules ?? {});
     const [picked, setPicked] = useState<Product[]>(collection?.kind === 'manual' ? collection.products ?? [] : []);
     const [image, setImage] = useState<File | null>(null);
@@ -66,58 +74,37 @@ export default function CollectionEditor({ collection, categories, sortOrders, o
     const [saving, setSaving] = useState(false);
 
     const [search, setSearch] = useState('');
-    const [results, setResults] = useState<Product[]>([]);
-    const [preview, setPreview] = useState<{ count: number; products: Product[] } | null>(null);
-    const [previewError, setPreviewError] = useState<string | null>(null);
-    const previewRequest = useRef(0);
-
-    // Hand-picked collections can keep their order; automatic ones need a real sort.
-    useEffect(() => {
-        if (kind === 'automatic' && sortOrder === 'manual') setSortOrder('newest');
-    }, [kind, sortOrder]);
-
     // Product search for the picker, debounced.
-    useEffect(() => {
-        if (kind !== 'manual' || search.trim().length < 2) {
-            setResults([]);
-            return;
-        }
-        const timer = window.setTimeout(async () => {
+    const pickerSearch = useDebouncedValue(kind === 'manual' && search.trim().length >= 2 ? search.trim() : '');
+    const { data: found = [] } = useQuery({
+        queryKey: ['admin', 'collection-picker', pickerSearch],
+        queryFn: async () => {
             try {
-                const res = await productService.getProducts({ search: search.trim(), per_page: 8, status: 'all' });
-                setResults((res.data?.data ?? []) as Product[]);
+                const res = await productService.getProducts({ search: pickerSearch, per_page: 8, status: 'all' });
+                return (res.data?.data ?? []) as Product[];
             } catch {
-                setResults([]);
+                return [];
             }
-        }, 300);
-        return () => window.clearTimeout(timer);
-    }, [search, kind]);
+        },
+        enabled: pickerSearch !== '',
+    });
+    const results = kind === 'manual' && search.trim().length >= 2 && pickerSearch ? found : [];
 
     // What the rules match, refreshed as they change.
     const hasRules = useMemo(() => Object.values(rules).some((v) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== '' && v !== false)), [rules]);
-    useEffect(() => {
-        if (kind !== 'automatic' || !hasRules) {
-            setPreview(null);
-            setPreviewError(null);
-            return;
-        }
-        const request = ++previewRequest.current;
-        const timer = window.setTimeout(async () => {
-            try {
-                const result = await adminContentApi.previewCollection(rules, sortOrder === 'manual' ? 'newest' : sortOrder);
-                if (request === previewRequest.current) {
-                    setPreview(result);
-                    setPreviewError(null);
-                }
-            } catch (error) {
-                if (request === previewRequest.current) {
-                    setPreview(null);
-                    setPreviewError(apiErrorMessage(error, "Couldn't check these rules"));
-                }
-            }
-        }, 400);
-        return () => window.clearTimeout(timer);
-    }, [kind, rules, sortOrder, hasRules]);
+    const previewing = kind === 'automatic' && hasRules;
+    const previewKey = useDebouncedValue(JSON.stringify({ rules, sort: sortOrder === 'manual' ? 'newest' : sortOrder }), 400);
+    const previewQuery = useQuery({
+        queryKey: ['admin', 'collection-preview', previewKey],
+        queryFn: () => {
+            const asked = JSON.parse(previewKey) as { rules: CollectionRules; sort: CollectionSortOrder };
+            return adminContentApi.previewCollection(asked.rules, asked.sort);
+        },
+        enabled: previewing,
+        placeholderData: keepPreviousData,
+    });
+    const preview = previewing && !previewQuery.isError ? previewQuery.data ?? null : null;
+    const previewError = previewing && previewQuery.isError ? apiErrorMessage(previewQuery.error, "Couldn't check these rules") : null;
 
     const setRule = <K extends keyof CollectionRules>(key: K, value: CollectionRules[K]) =>
         setRules((current) => ({ ...current, [key]: value }));
@@ -209,7 +196,7 @@ export default function CollectionEditor({ collection, categories, sortOrders, o
                         ['automatic', 'Automatic', 'Every active product that matches your rules, kept up to date.'],
                     ] as const).map(([value, label, help]) => (
                         <label key={value} className={`rounded-xl border p-3 cursor-pointer ${kind === value ? 'border-primary-500 bg-primary-50' : 'border-neutral-200'}`}>
-                            <input type="radio" name="collection-kind" value={value} checked={kind === value} onChange={() => setKind(value)} className="mr-2" />
+                            <input type="radio" name="collection-kind" value={value} checked={kind === value} onChange={() => chooseKind(value)} className="mr-2" />
                             <span className="text-sm font-semibold">{label}</span>
                             <p className="text-xs text-neutral-500 mt-1 ml-5">{help}</p>
                         </label>
