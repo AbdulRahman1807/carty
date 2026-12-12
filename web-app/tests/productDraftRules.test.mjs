@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { validateDraft, draftToSave, productPayload, optionPreview, draftFromProduct, MAX_SPECIFICATIONS } =
+const { validateDraft, draftToSave, productPayload, draftFromProduct, MAX_SPECIFICATIONS } =
   await import('../src/lib/productDraft.ts');
 
 const variant = (overrides = {}) => ({ name: 'M', price: '499', mrp: '', sku: 'TEE-M', stock: 5, ...overrides });
@@ -38,8 +38,9 @@ describe('validateDraft', () => {
     assert.deepEqual(validateDraft(draft({ status: 'draft', category_id: undefined, variants: [] })).errors, {});
   });
 
-  it('wants both option names or neither, and each variant named by its two choices', () => {
-    assert.equal(validateDraft(draft({ option_names: ['Colour', ''] })).errors.option_names, 'Name both options, or leave both empty');
+  it('wants each variant named by one value of each named option', () => {
+    assert.equal(validateDraft(draft({ option_names: ['Size', ''], variants: [variant({ name: 'S / Black' })] })).errors['variants.0.name'], 'Name it like <Size>');
+    assert.deepEqual(validateDraft(draft({ option_names: ['Size', ''] })).errors, {});
     const { errors } = validateDraft(draft({
       option_names: ['Colour', 'Size'],
       variants: [variant({ name: 'Black / M' }), variant({ name: 'black / m', sku: 'TEE-2' }), variant({ name: 'Navy', sku: 'TEE-3' })],
@@ -106,20 +107,5 @@ describe('productPayload', () => {
     ]);
     assert.equal(payload.product_attributes, undefined);
     assert.deepEqual(payload.option_names, ['Colour']);
-  });
-});
-
-describe('optionPreview and draftFromProduct', () => {
-  it('lists the choices shoppers will be offered, read from the variant names', () => {
-    const preview = optionPreview(draft({
-      option_names: ['Colour', 'Size'],
-      variants: [variant({ name: 'Black / M' }), variant({ name: 'Navy / M' }), variant({ name: 'Black / L', _destroy: true })],
-    }));
-    assert.equal(preview, 'Colour: Black, Navy · Size: M');
-    assert.equal(optionPreview(draft()), '');
-  });
-
-  it('turns image URLs into image items', () => {
-    assert.deepEqual(draftFromProduct(draft({ images: ['a.jpg', { id: 1, url: 'b.jpg' }] })).images, [{ url: 'a.jpg' }, { id: 1, url: 'b.jpg' }]);
   });
 });

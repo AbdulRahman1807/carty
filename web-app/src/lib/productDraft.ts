@@ -4,6 +4,7 @@ import type { ProductPayload } from "../services/productService";
 import type { ProductField } from "../api/productFields";
 import type { ProductAttribute } from "../types/product";
 import { OPTION_SEPARATOR, optionValues } from "./productVariants";
+import { valuesOf } from "./variantOptions";
 import { storedValue } from "./specFields";
 
 /**
@@ -78,18 +79,19 @@ const productSchema = z.object({
     .optional(),
   option_names: z.array(z.string().max(30, "At most 30 characters")).optional(),
 }).superRefine((product, ctx) => {
-  // What the variants are chosen by (the server checks the same): both names or neither, and then
-  // each variant is named by its two choices, none the same as another's.
+  // What the variants are chosen by (the server checks the same): with options named, each
+  // variant is named by one value of each, none the same as another's.
   const optionNames = (product.option_names ?? []).map((name) => name.trim()).filter(Boolean);
-  if (optionNames.length === 1) {
-    ctx.addIssue({ code: "custom", path: ["option_names"], message: "Name both options, or leave both empty" });
-  }
-  if (optionNames.length === 2) {
+  const held = (product.variants ?? []).map((variant) => valuesOf(variant.name));
+  const emptyOption = held.length ? optionNames.find((_, slot) => !held.some((values) => values[slot])) : undefined;
+  if (emptyOption) {
+    ctx.addIssue({ code: "custom", path: ["option_names"], message: `Add a value to ${emptyOption}, or remove it` });
+  } else if (optionNames.length > 0) {
     const pattern = optionNames.map((name) => `<${name}>`).join(OPTION_SEPARATOR);
     const seen = new Set<string>();
     (product.variants ?? []).forEach((variant, index) => {
       const values = optionValues(variant.name);
-      if (values.length !== 2 || values.some((value) => value === "")) {
+      if (values.length !== optionNames.length || values.some((value) => value === "")) {
         ctx.addIssue({ code: "custom", path: ["variants", index, "name"], message: `Name it like ${pattern}` });
         return;
       }
@@ -236,15 +238,4 @@ export const productPayload = (toSave: DraftProduct, newFiles: File[], deletedIm
   delete payload.product_attributes;
   payload.option_names = (toSave.option_names ?? []).map((name) => name.trim()).filter(Boolean);
   return { ...payload, id: toSave.id };
-};
-
-/** "Colour: Black, Navy · Size: M, L": what shoppers will be offered, read from the variant names. */
-export const optionPreview = (draft: DraftProduct): string => {
-  const optionNames = (draft.option_names ?? []).map((name) => name.trim());
-  if (!optionNames[0] || !optionNames[1]) return "";
-  const variants = visibleVariants(draft);
-  return optionNames.slice(0, 2).map((name, slot) => {
-    const choices = [...new Set(variants.map((v) => optionValues(v.name)[slot]).filter(Boolean))];
-    return `${name}: ${choices.join(", ") || "none yet"}`;
-  }).join(" · ");
 };

@@ -152,7 +152,9 @@ module Api
 
           attributes = resource_params.except(:images, :delete_image_ids, :image_order_ids)
           if attributes[:variants_attributes].present?
-            attributes[:variants_attributes] = StockEdit.reconcile!(product.variants, attributes[:variants_attributes])
+            rows = StockEdit.reconcile!(product.variants, attributes[:variants_attributes])
+            attributes[:variants_attributes] = rows
+            refuse_ordered_removals(product, rows)
           end
           if product.errors.empty? && product.update(attributes)
             success = true
@@ -204,6 +206,15 @@ module Api
 
 
       private
+
+      # A variant on an order stays, for the order's sake: destroying it would fail, so the save
+      # is refused with the reason before it is tried.
+      def refuse_ordered_removals(product, rows)
+        ids = rows.filter_map { |row| row["id"] if ActiveModel::Type::Boolean.new.cast(row["_destroy"]) }
+        product.variants.where(id: ids).where(id: OrderItem.select(:product_variant_id)).order(:id).each do |variant|
+          product.errors.add(:base, "#{variant.name} has been ordered, so it can't be removed. Set its stock to 0 to stop selling it.")
+        end
+      end
 
       def render_duplicate_sku(error)
         raise error unless error.message.include?("index_product_variants_on_sku")

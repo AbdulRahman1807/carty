@@ -132,3 +132,6 @@ export function cardOffer(product: Pick<Product, 'variants' | 'price'>): CardOff
 /** The product page's quantity, kept between 1 and the chosen variant's stock. */
 export const quantityWithin = (quantity: number, stock: number | undefined): number =>
   Math.max(1, Math.min(quantity, stock ?? 0));
+
+/** What the one list of choices is called: the option's name, when the product has just one. */
+export const listHeading = (optionNames: string[] | undefined): string => (optionNames?.length === 1 ? optionNames[0] : 'Options');

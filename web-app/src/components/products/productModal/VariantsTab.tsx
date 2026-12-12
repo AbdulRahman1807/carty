@@ -1,64 +1,40 @@
 import { Hash, Package, Plus, Trash2 } from "lucide-react";
 import type { Variant } from "../productForm";
-import { optionPreview, visibleVariants, type DraftProduct, type ValidationErrors } from "../../../lib/productDraft";
-import { OPTION_SEPARATOR } from "../../../lib/productVariants";
+import { visibleVariants, type DraftProduct, type ValidationErrors } from "../../../lib/productDraft";
+import { addCombination, asksForName, missingCombinations, optionCount } from "../../../lib/variantOptions";
 import { FieldError, Label, SectionHeading } from "./fields";
+import OptionsEditor, { type OptionsChange } from "./OptionsEditor";
 import { inputCls } from "./styles";
 
 interface Props {
   draft: DraftProduct;
   isEdit: boolean;
   errors: ValidationErrors;
-  set: <K extends keyof DraftProduct>(key: K, val: DraftProduct[K]) => void;
+  onChange: (change: OptionsChange) => void;
   onAdd: () => void;
   onUpdate: <K extends keyof Variant>(idx: number, key: K, val: Variant[K]) => void;
   onDelete: (idx: number) => void;
 }
 
-/** The product form's option names and variants. */
-export default function VariantsTab({ draft, isEdit, errors, set, onAdd, onUpdate, onDelete }: Props) {
+/** The product form's options and variants. */
+export default function VariantsTab({ draft, isEdit, errors, onChange, onAdd, onUpdate, onDelete }: Props) {
   const variants = visibleVariants(draft);
-  const preview = optionPreview(draft);
+  const names = draft.option_names ?? [];
+  // With no options and no variants there is nothing to make one from but this button.
+  const bare = variants.length === 0 && optionCount(names) === 0;
+  const unsold = missingCombinations(draft.variants ?? [], names);
 
   return (
     <div>
       <SectionHeading icon={<Package className="h-4 w-4" />}>Variants</SectionHeading>
 
-      {/* What the variants are chosen by: shoppers then pick a size and a finish, not one long list. */}
-      <div className="mb-5 rounded-2xl border border-slate-100 bg-white p-5 shadow-xs">
-        <Label>Options (optional)</Label>
-        <p className="mb-3 text-xs text-slate-500">
-          For a product chosen by two things, like size and finish, name them here and name each variant like Large{OPTION_SEPARATOR}Matte.
-          Shoppers then pick a size, then a finish.
-        </p>
-        <div className="grid grid-cols-2 gap-4" data-err={errors.option_names ? true : undefined}>
-          {([0, 1] as const).map((slot) => (
-            <input
-              key={slot}
-              type="text"
-              aria-label={slot === 0 ? "First option name" : "Second option name"}
-              placeholder={slot === 0 ? "e.g. Size" : "e.g. Finish"}
-              maxLength={30}
-              value={draft.option_names?.[slot] ?? ""}
-              disabled={!isEdit}
-              onChange={(e) => {
-                const names = [draft.option_names?.[0] ?? "", draft.option_names?.[1] ?? ""];
-                names[slot] = e.target.value;
-                set("option_names", names);
-              }}
-              className={inputCls(!!errors.option_names)}
-            />
-          ))}
-        </div>
-        <FieldError error={errors.option_names} />
-        {preview && <p className="mt-3 text-xs text-slate-500">{preview}</p>}
-      </div>
+      <OptionsEditor draft={draft} isEdit={isEdit} errors={errors} onChange={onChange} />
 
       {variants.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 py-12 text-center">
           <Package className="mb-2 h-8 w-8 text-slate-200" />
           <p className="text-sm font-medium text-slate-400">No variants yet</p>
-          {isEdit && <p className="mt-1 text-xs text-slate-300">Click below to add one</p>}
+          {isEdit && <p className="mt-1 text-xs text-slate-300">{bare ? "Click below to add one" : "Add option values above"}</p>}
           {errors.variants && (
             <div data-err className="mt-2">
               <FieldError error={errors.variants} />
@@ -82,6 +58,7 @@ export default function VariantsTab({ draft, isEdit, errors, set, onAdd, onUpdat
                     Variant {visIdx + 1}
                     {v.name && <span className="ml-1 font-normal text-slate-400">— {v.name}</span>}
                   </p>
+                  {!asksForName(v, names, variants.length) && <FieldError error={errors[`variants.${visIdx}.name`]} />}
                 </div>
                 {isEdit && (
                   <button
@@ -96,8 +73,8 @@ export default function VariantsTab({ draft, isEdit, errors, set, onAdd, onUpdat
               </div>
 
               {/* Variant fields */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-                {(["name", "price", "mrp", "stock", "sku"] as const).map((field) => {
+              <div className={`grid grid-cols-2 gap-4 ${asksForName(v, names, variants.length) ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}>
+                {(["name", "price", "mrp", "stock", "sku"] as const).filter((field) => field !== "name" || asksForName(v, names, variants.length)).map((field) => {
                   const errKey = `variants.${visIdx}.${field}`;
                   return (
                     <div key={field}>
@@ -128,7 +105,19 @@ export default function VariantsTab({ draft, isEdit, errors, set, onAdd, onUpdat
         </div>
       )}
 
-      {isEdit && (
+      {isEdit && unsold.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <span>Not sold:</span>
+          {unsold.map((name) => (
+            <button key={name} type="button" aria-label={`Sell ${name}`} onClick={() => onChange({ variants: addCombination(draft.variants ?? [], name), option_names: names })}
+              className="flex items-center gap-1 rounded-full border border-slate-200 px-3 py-1 font-semibold text-slate-600 hover:bg-slate-100">
+              <Plus className="h-3 w-3" /> {name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {isEdit && bare && (
         <button
           onClick={onAdd}
           className="mt-4 flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
