@@ -278,54 +278,6 @@ module Api
       end
 
       # ==========================================
-      # 5. Size and Color Filtering
-      # ==========================================
-
-      test "filters by size via product_attributes" do
-        get api_v1_products_url, params: { size: "L" }
-
-        assert_response :success
-        body = response.parsed_body
-        returned_ids = body["data"]["data"].pluck("id")
-
-        assert_includes returned_ids, @product_2.id
-        assert_not_includes returned_ids, @product_4.id
-      end
-
-      test "filters by size via variant name substring" do
-        # Product 1 variant is named "Medium" (fixture)
-        get api_v1_products_url, params: { size: "Medium" }
-
-        assert_response :success
-        body = response.parsed_body
-        returned_ids = body["data"]["data"].pluck("id")
-
-        assert_includes returned_ids, @product_1.id
-      end
-
-      test "filters by color via product_attributes" do
-        get api_v1_products_url, params: { color: "Blue" }
-
-        assert_response :success
-        body = response.parsed_body
-        returned_ids = body["data"]["data"].pluck("id")
-
-        assert_includes returned_ids, @product_3.id
-        assert_not_includes returned_ids, @product_4.id
-      end
-
-      test "filters by color via variant name substring" do
-        # Product 4 variant is named "Headphones - Matte Black"
-        get api_v1_products_url, params: { color: "Black" }
-
-        assert_response :success
-        body = response.parsed_body
-        returned_ids = body["data"]["data"].pluck("id")
-
-        assert_includes returned_ids, @product_4.id
-      end
-
-      # ==========================================
       # 6. Availability / In-Stock Filtering
       # ==========================================
 
@@ -607,29 +559,118 @@ module Api
         product
       end
 
-      # Brands and ratings -----------------------------------------------------------------------
+      # Field filters and ratings ----------------------------------------------------------------
 
-      def branded(name, brand, price: 10, average_rating: 0)
+      def pick_list(label, choices, **attrs)
+        ProductField.create!({ organization: @org, label: label, kind: "pick_list", choices: choices,
+                               filterable: true, all_products: true, }.merge(attrs))
+      end
+
+      def branded(name, brand, price: 10, average_rating: 0, values: {})
         product = create_product({ name: name, status: "active", org_id: @org.id, category: @parent_category },
-                                 [{ name: "#{name} M", sku: "BR-#{SecureRandom.hex(3)}", price: price, stock: 5 }],
-                                 [{ key: "Brand", value: brand }])
+                                 [{ name: "#{name} M", sku: "BR-#{SecureRandom.hex(3)}", price: price, stock: 5 }])
+        { brand_field => brand }.merge(values).each { |field, value| product.product_attributes.create!(product_field: field, value: value) }
         product.update_columns(average_rating: average_rating, reviews_count: average_rating.positive? ? 3 : 0)
         product
       end
 
-      test "filters by brand, case-insensitively and with several brands, using only the Brand attribute" do
+      def brand_field
+        @brand_field ||= pick_list("Brand", ["Acme", "Zed", "Smith, Jones & Co"])
+      end
+
+      def listed_ids(query)
+        get "/api/v1/products?#{query}", as: :json
+        assert_response :success
+        response.parsed_body.dig("data", "data").pluck("id").sort
+      end
+
+      def facets(query = "")
+        get "/api/v1/products/facets?#{query}", as: :json
+        assert_response :success
+        response.parsed_body.dig("data", "fields").to_h do |field|
+          [field["key"], field["values"].map { |value| [value["value"], value["count"]] }]
+        end
+      end
+
+      test "filters by a field's values, ignoring case, using only the field's own values" do
         acme = branded("Acme shirt", "Acme")
         zed = branded("Zed shirt", "Zed")
-        # A size or colour called "Acme" must not count as the brand.
-        decoy = create_product({ name: "Decoy", status: "active", org_id: @org.id, category: @parent_category },
-                               [{ name: "Acme", sku: "BR-DECOY", price: 10, stock: 5 }], [{ key: "Color", value: "Acme" }])
+        # Neither a variant called "Acme" nor an ordinary specification is the field's value.
+        create_product({ name: "Decoy", status: "active", org_id: @org.id, category: @parent_category },
+                       [{ name: "Acme", sku: "BR-DECOY", price: 10, stock: 5 }], [{ key: "Brand", value: "Acme" }])
 
-        get "/api/v1/products?brand=acme", as: :json
-        assert_equal [acme.id], response.parsed_body.dig("data", "data").pluck("id")
+        assert_equal [acme.id], listed_ids("spec[brand][]=acme")
+        assert_equal [acme.id, zed.id].sort, listed_ids("spec[brand][]=ACME&spec[brand][]=zed")
+      end
 
-        get "/api/v1/products?brand=ACME,zed", as: :json
-        assert_equal [acme.id, zed.id].sort, response.parsed_body.dig("data", "data").pluck("id").sort
-        assert_not_includes response.parsed_body.dig("data", "data").pluck("id"), decoy.id
+      test "a value with a comma in it is one value" do
+        joint = branded("Joint", "Smith, Jones & Co")
+        branded("Other", "Zed")
+
+        assert_equal [joint.id], listed_ids({ spec: { brand: ["Smith, Jones & Co"] } }.to_query)
+      end
+
+      test "renaming a field doesn't stop its filter, which goes by the field's key" do
+        acme = branded("Acme shirt", "Acme")
+        branded("Zed shirt", "Zed")
+        brand_field.update!(label: "Maker")
+
+        assert_equal [acme.id], listed_ids("spec[brand][]=Acme")
+      end
+
+      test "filters on two fields are both required" do
+        fit = pick_list("Fit", ["Slim", "Regular"])
+        both = branded("Acme slim", "Acme", values: { fit => "Slim" })
+        branded("Acme regular", "Acme", values: { fit => "Regular" })
+        branded("Zed slim", "Zed", values: { fit => "Slim" })
+
+        assert_equal [both.id], listed_ids("spec[brand][]=Acme&spec[fit][]=Slim")
+      end
+
+      test "another store's field of the same key plays no part" do
+        acme = branded("Acme shirt", "Acme")
+        other = Organization.create!(name: "Other Store", slug: "other-store-filters")
+        pick_list("Brand", ["Acme"], organization: other)
+
+        assert_equal [acme.id], listed_ids("spec[brand][]=Acme")
+        assert_equal ["brand"], facets.keys
+      end
+
+      test "a parameter that names no shopper filter is ignored" do
+        branded("Acme shirt", "Acme")
+        hidden = pick_list("Supplier", ["North"], filterable: false)
+        everything = listed_ids("")
+
+        assert_equal everything, listed_ids("spec[unknown][]=x")
+        assert_equal everything, listed_ids("spec[#{hidden.key}][]=North")
+        assert_equal everything, listed_ids("spec=brand")
+        assert_equal everything, listed_ids("spec[brand][x]=Acme")
+      end
+
+      test "facets give each shopper filter's values and counts among the other filters' results" do
+        fit = pick_list("Fit", ["Slim", "Regular", "Loose"])
+        branded("A1", "Acme", price: 10, values: { fit => "Slim" })
+        branded("A2", "Acme", price: 900, values: { fit => "Regular" })
+        branded("Z1", "Zed", price: 10, values: { fit => "Regular" })
+        pick_list("Supplier", ["North"], filterable: false)
+        ProductField.create!(organization: Organization.create!(name: "Other Store", slug: "other-store-facets"), label: "Theirs", kind: "pick_list", choices: ["x"], filterable: true)
+
+        # Fields in the store's order, values in the field's; a value nothing has isn't offered.
+        all = facets
+        assert_equal ["fit", "brand"], all.keys
+        assert_equal [["Slim", 1], ["Regular", 2]], all["fit"]
+        assert_equal [["Acme", 2], ["Zed", 1]], all["brand"]
+
+        picked = facets("max_price=100&spec[brand][]=zed")
+        assert_equal [["Acme", 1], ["Zed", 1]], picked["brand"], "the price filter narrows the counts; a field's own pick doesn't"
+        assert_equal [["Regular", 1]], picked["fit"], "another field's pick does"
+      end
+
+      test "a picked value stays in the facets when nothing else is left, so it can be unticked" do
+        branded("A1", "Acme", price: 900)
+
+        assert_equal({ "brand" => [["Zed", 0]] }, facets("max_price=100&spec[brand][]=Zed"))
+        assert_equal({}, facets("max_price=100"))
       end
 
       test "min_rating keeps products rated at that average or better" do
@@ -640,22 +681,6 @@ module Api
         get "/api/v1/products?min_rating=4", as: :json
 
         assert_equal [high.id], response.parsed_body.dig("data", "data").pluck("id")
-      end
-
-      test "facets lists the brands with their counts among the other filters, ignoring the picked brand" do
-        branded("A1", "Acme", price: 10)
-        branded("A2", "acme", price: 900)
-        branded("Z1", "Zed", price: 10)
-
-        get "/api/v1/products/facets", as: :json
-        assert_response :success
-        brands = response.parsed_body.dig("data", "brands")
-        assert_equal [["acme", 2], ["zed", 1]], brands.map { |brand| [brand["value"].downcase, brand["count"]] }, "spellings of one brand count together"
-
-        get "/api/v1/products/facets?max_price=100&brand=zed", as: :json
-        brands = response.parsed_body.dig("data", "brands")
-        assert_equal [["acme", 1], ["zed", 1]], brands.map { |brand| [brand["value"].downcase, brand["count"]] },
-                     "the price filter narrows the counts; the chosen brand doesn't"
       end
 
       test "sort=rating puts the best average first, then the most reviewed, and unrated last" do

@@ -20,16 +20,42 @@ export interface ListingFilters {
     minPrice: string | null;
     maxPrice: string | null;
     inStock: boolean;
-    /** Brands picked, as typed in the address (comma-separated there). */
-    brands: string[];
+    /** Values picked for the store's product fields, by field key (spec[key][]=value in the address). */
+    specs: Record<string, string[]>;
     /** "4 stars and up". */
     topRated: boolean;
 }
 
-/** A brand to filter by, with how many products carry it. */
-export interface BrandFacet {
-    value: string;
-    count: number;
+/** A product field to filter by, with how many products have each of its values. */
+export interface FieldFacet {
+    key: string;
+    label: string;
+    values: { value: string; count: number }[];
+}
+
+/** The address parameter a field's picked values repeat in, one each, as a value can have a comma. */
+export const specParam = (key: string) => `spec[${key}][]`;
+const SPEC_PARAM = /^spec\[([^\]]+)\]\[\]$/;
+
+/** A field's picked values (keys come from the address, so only its own are read). */
+export const pickedValues = (specs: ListingFilters['specs'], key: string): string[] => (Object.prototype.hasOwnProperty.call(specs, key) ? specs[key] : []);
+export const pickedCount = (specs: ListingFilters['specs']): number => Object.values(specs).flat().length;
+
+/** The picks with this value added, or without it if it was there. */
+export function togglePick(picked: string[], value: string): string[] {
+    const others = picked.filter((each) => each.toLowerCase() !== value.toLowerCase());
+    return others.length === picked.length ? [...picked, value] : others;
+}
+
+/** A listing's parameters with these changed (null or empty removes one), back on the first page. */
+export function changedQuery(search: string, changes: Record<string, string | string[] | null>): URLSearchParams {
+    const params = new URLSearchParams(search);
+    params.delete('page');
+    Object.entries(changes).forEach(([key, value]) => {
+        params.delete(key);
+        [value ?? []].flat().filter(Boolean).forEach((each) => params.append(key, each));
+    });
+    return params;
 }
 
 /** A price as the filters accept it: rupees, with at most two decimals. */
@@ -40,16 +66,20 @@ export function listingFilters(params: URLSearchParams): ListingFilters {
         const value = params.get(key)?.trim() ?? '';
         return PRICE_FILTER_FORMAT.test(value) ? value : null;
     };
-    const brands = (params.get('brand') ?? '').split(',').map((brand) => brand.trim()).filter(Boolean);
+    const specs = new Map<string, string[]>();
+    params.forEach((value, name) => {
+        const key = SPEC_PARAM.exec(name)?.[1];
+        if (key && value.trim()) specs.set(key, [...(specs.get(key) ?? []), value.trim()]);
+    });
     return {
         minPrice: price('min_price'),
         maxPrice: price('max_price'),
         inStock: params.get('in_stock') === '1',
-        brands,
+        specs: Object.fromEntries(specs),
         topRated: params.get('min_rating') === '4',
     };
 }
 
-export function hasListingFilters({ minPrice, maxPrice, inStock, brands, topRated }: ListingFilters): boolean {
-    return minPrice !== null || maxPrice !== null || inStock || brands.length > 0 || topRated;
+export function hasListingFilters({ minPrice, maxPrice, inStock, specs, topRated }: ListingFilters): boolean {
+    return minPrice !== null || maxPrice !== null || inStock || pickedCount(specs) > 0 || topRated;
 }

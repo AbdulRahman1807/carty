@@ -25,28 +25,28 @@ class ProductSearchQuery
     scope = apply_ids_filter(scope)
     scope = apply_category_filter(scope)
     scope = apply_price_and_stock_filter(scope)
-    scope = apply_brand_filter(scope)
+    scope = apply_field_filters(scope)
     scope = apply_rating_filter(scope)
-    scope = apply_attribute_filter(scope, "size")
-    scope = apply_attribute_filter(scope, "color")
     scope = apply_sorting(scope)
     scope = apply_eager_loading(scope)
 
     scope
   end
 
-  # The brands a shopper can pick, with how many products each has, among the products every filter
-  # but the brand one leaves in. Counting with the brand filter on would show only the picked brand.
-  def brand_facets
-    other_filters = params.except("brand", "page", "per_page", "sort", "order")
-    matching = self.class.new(relation, other_filters, current_user: current_user, current_store: current_store)
-    ids = matching.call.except(:includes, :order).select(:id)
-    ProductAttribute.where(product_id: ids)
-                    .where("LOWER(product_attributes.key) = 'brand' AND product_attributes.value <> ''")
-                    .group("LOWER(product_attributes.value)")
-                    .order(Arel.sql("LOWER(product_attributes.value)"))
-                    .pluck(Arel.sql("MIN(product_attributes.value)"), Arel.sql("COUNT(DISTINCT product_attributes.product_id)"))
-                    .map { |value, count| { value: value, count: count } }
+  # What a shopper can filter by: each shopper filter field's values, with how many products have
+  # each among those every other filter leaves in. A field's own pick is left out of its counts,
+  # which would otherwise show only the picked value; a picked value is listed even at none.
+  def field_facets
+    return [] if shopper_filters.empty?
+
+    # Built once: running the search again for each field would repeat its search engine request.
+    unfiltered = self.class.new(relation, params.except("spec", "page", "per_page", "sort", "order"),
+                                current_user: current_user, current_store: current_store).call.except(:includes, :order)
+
+    shopper_filters.filter_map do |field|
+      others = field_picks.except(field).reduce(unfiltered) { |scope, (other, values)| with_field_value(scope, other, values) }
+      facet_for(field, others)
+    end
   end
 
   def page
@@ -228,13 +228,47 @@ class ProductSearchQuery
     scope
   end
 
-  # By the product's "Brand" attribute only: unlike size and colour, a variant's name says nothing about it.
-  def apply_brand_filter(scope)
-    brands = parse_string_list(params[:brand])
-    return scope if brands.empty?
+  # spec[<field key>][]=a: any of a field's picked values, and every field picked. Repeated
+  # parameters, as a value can have a comma in it.
+  def apply_field_filters(scope)
+    field_picks.reduce(scope) { |filtered, (field, values)| with_field_value(filtered, field, values) }
+  end
 
-    scope.where(id: ProductAttribute.where("LOWER(product_attributes.key) = 'brand' AND LOWER(product_attributes.value) IN (?)", brands)
+  def with_field_value(scope, field, values)
+    scope.where(id: ProductAttribute.where(product_field_id: field.id)
+                                    .where("LOWER(product_attributes.value) IN (?)", values)
                                     .select(:product_id))
+  end
+
+  def shopper_filters
+    @shopper_filters ||= current_store ? ProductField.where(org_id: current_store.id, filterable: true).ordered.to_a : []
+  end
+
+  # { field => lowercased values } for the address's picks; anything else in it is ignored.
+  def field_picks
+    @field_picks ||= begin
+      picked = params["spec"].is_a?(Hash) ? params["spec"] : {}
+      shopper_filters.filter_map do |field|
+        values = parse_values(picked[field.key])
+        [field, values] if values.any?
+      end.to_h
+    end
+  end
+
+  def facet_for(field, products)
+    counts = ProductAttribute.where(product_field_id: field.id, product_id: products.select(:id))
+                             .group("LOWER(product_attributes.value)").count
+    picked = field_picks.fetch(field, [])
+    values = field.choices.filter_map do |choice|
+      count = counts.fetch(choice.downcase, 0)
+      { value: choice, count: count } if count.positive? || picked.include?(choice.downcase)
+    end
+    { key: field.key, label: field.label, values: values } if values.any?
+  end
+
+  # Each entry whole, unlike parse_string_list, which splits on commas.
+  def parse_values(value)
+    Array(value).grep(String).map { |item| item.strip.downcase }.compact_blank
   end
 
   # "4 stars and up": the product's average rating, rounded as shown.
@@ -243,31 +277,6 @@ class ProductSearchQuery
     return scope unless minimum.between?(1, 5)
 
     scope.where(products: { average_rating: minimum.. })
-  end
-
-  def apply_attribute_filter(scope, attribute_key)
-    raw_values = params[attribute_key.to_sym] || params[attribute_key.to_s]
-    return scope if raw_values.blank?
-
-    values = parse_string_list(raw_values)
-    return scope if values.empty?
-
-    # 1. Match via ProductAttribute table
-    attr_subquery = ProductAttribute.where(
-      "LOWER(product_attributes.key) = :key AND LOWER(product_attributes.value) IN (:vals)",
-      key: attribute_key.downcase,
-      vals: values
-    ).select(:product_id)
-
-    # 2. Match via ProductVariant name using whole-word boundary (\m...\M)
-    regex_clauses = values.map { "product_variants.name ~* ?" }.join(" OR ")
-    regex_args = values.map { |v| "\\m#{Regexp.escape(v)}\\M" }
-
-    variant_subquery = ProductVariant.where(is_active: true)
-                                     .where(regex_clauses, *regex_args)
-                                     .select(:product_id)
-
-    scope.where("products.id IN (#{attr_subquery.to_sql}) OR products.id IN (#{variant_subquery.to_sql})")
   end
 
   def sort_option

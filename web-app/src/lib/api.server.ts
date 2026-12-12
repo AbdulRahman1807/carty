@@ -20,11 +20,14 @@ export class ApiError extends Error {
 
 type Envelope<T> = { success?: boolean; data: T; error?: string };
 
+type QueryParams = Record<string, string | number | string[] | undefined>;
+
 /** GET /api/v1{path} and return the response's `data`. Throws ApiError for non-2xx responses. */
-export async function apiGet<T>(request: Request, path: string, params?: Record<string, string | number | undefined>): Promise<T> {
+export async function apiGet<T>(request: Request, path: string, params?: QueryParams): Promise<T> {
     const url = new URL(`${API_ORIGIN}/api/v1${path}`);
+    // A list repeats its parameter, once for each entry.
     Object.entries(params ?? {}).forEach(([key, value]) => {
-        if (value !== undefined && value !== '') url.searchParams.set(key, String(value));
+        [value ?? []].flat().filter((each) => each !== '').forEach((each) => url.searchParams.append(key, String(each)));
     });
 
     const headers: Record<string, string> = { Accept: 'application/json' };
@@ -46,7 +49,7 @@ export async function apiGet<T>(request: Request, path: string, params?: Record<
  * Like apiGet, for a page's main record: when the API says it doesn't exist (404) or isn't
  * public (403, e.g. a draft store), the page answers with a real 404.
  */
-export async function apiGetOrNotFound<T>(request: Request, path: string, params?: Record<string, string | number | undefined>): Promise<T> {
+export async function apiGetOrNotFound<T>(request: Request, path: string, params?: QueryParams): Promise<T> {
     try {
         return await apiGet<T>(request, path, params);
     } catch (error) {
@@ -58,7 +61,7 @@ export async function apiGetOrNotFound<T>(request: Request, path: string, params
 }
 
 /** For a page's secondary data: what the API returns, or the fallback if the store is closed. */
-export async function apiGetOr<T>(request: Request, path: string, fallback: T, params?: Record<string, string | number | undefined>): Promise<T> {
+export async function apiGetOr<T>(request: Request, path: string, fallback: T, params?: QueryParams): Promise<T> {
     try {
         return await apiGet<T>(request, path, params);
     } catch (error) {

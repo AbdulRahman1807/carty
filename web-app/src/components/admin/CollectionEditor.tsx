@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { ArrowDown, ArrowUp, Plus, Search, X } from 'lucide-react';
@@ -17,6 +17,7 @@ import {
 import type { Category } from '../../api/category';
 import type { Product } from '../../types/product';
 import { productService } from '../../services/productService';
+import { productFieldsApi } from '../../api/productFields';
 import { apiErrorMessage } from '../../utils/apiError';
 import { firstImage, thumbnailUrl } from '../../utils/images';
 
@@ -105,6 +106,11 @@ export default function CollectionEditor({ collection, categories, sortOrders, o
     });
     const preview = previewing && !previewQuery.isError ? previewQuery.data ?? null : null;
     const previewError = previewing && previewQuery.isError ? apiErrorMessage(previewQuery.error, "Couldn't check these rules") : null;
+
+    // Suggestions for the attribute boxes, which stay free text: any specification's name works.
+    const suggestions = useId();
+    const { data: fields = [] } = useQuery({ queryKey: ['admin', 'product-fields'], queryFn: productFieldsApi.list, enabled: kind === 'automatic' });
+    const ruleField = fields.find((field) => field.label.toLowerCase() === (rules.attribute_key ?? '').trim().toLowerCase());
 
     const setRule = <K extends keyof CollectionRules>(key: K, value: CollectionRules[K]) =>
         setRules((current) => ({ ...current, [key]: value }));
@@ -266,8 +272,10 @@ export default function CollectionEditor({ collection, categories, sortOrders, o
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <Input label="Price from (₹)" type="number" min={0} value={rules.min_price ?? ''} onChange={(e) => setRule('min_price', e.target.value || undefined)} />
                         <Input label="Price up to (₹)" type="number" min={0} value={rules.max_price ?? ''} onChange={(e) => setRule('max_price', e.target.value || undefined)} />
-                        <Input label="Attribute name" value={rules.attribute_key ?? ''} onChange={(e) => setRule('attribute_key', e.target.value || undefined)} placeholder="Warranty" />
-                        <Input label="Attribute value" value={rules.attribute_value ?? ''} onChange={(e) => setRule('attribute_value', e.target.value || undefined)} placeholder="1 year" />
+                        <Input label="Attribute name" list={`${suggestions}-names`} value={rules.attribute_key ?? ''} onChange={(e) => setRule('attribute_key', e.target.value || undefined)} placeholder="Warranty" />
+                        <Input label="Attribute value" list={`${suggestions}-values`} value={rules.attribute_value ?? ''} onChange={(e) => setRule('attribute_value', e.target.value || undefined)} placeholder="1 year" />
+                        <datalist id={`${suggestions}-names`}>{fields.map((field) => <option key={field.id} value={field.label} />)}</datalist>
+                        <datalist id={`${suggestions}-values`}>{ruleField?.choices.map((choice) => <option key={choice} value={choice} />)}</datalist>
                         <Input label="Added in the last (days)" type="number" min={1} max={365} value={rules.added_within_days ?? ''}
                             onChange={(e) => setRule('added_within_days', e.target.value ? Number(e.target.value) : undefined)} />
                         <label className="flex items-center gap-2 text-sm text-neutral-800 self-end pb-2 col-span-2">
