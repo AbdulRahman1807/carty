@@ -128,9 +128,9 @@ function SortableRow({ category, depth, context }: { category: Category; depth: 
 
         <span className="flex flex-1 min-w-0 items-center gap-3">
           {image ? (
-            <img src={image} alt="" loading="lazy" className="w-10 h-10 shrink-0 rounded-lg object-cover shadow-sm" />
+            <img src={image} alt="" loading="lazy" className="w-10 h-10 shrink-0 rounded-lg object-cover shadow-xs" />
           ) : (
-            <span className="w-10 h-10 shrink-0 rounded-lg bg-gradient-to-br from-neutral-100 to-neutral-200 text-xs flex items-center justify-center text-neutral-500 font-medium">
+            <span className="w-10 h-10 shrink-0 rounded-lg bg-linear-to-br from-neutral-100 to-neutral-200 text-xs flex items-center justify-center text-neutral-500 font-medium">
               No Img
             </span>
           )}

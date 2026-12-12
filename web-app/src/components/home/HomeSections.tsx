@@ -61,7 +61,7 @@ function CategoryGrid({ section, categories }: { section: HomeSection; categorie
                         <Link
                             key={category.id}
                             to={getCategoryRoute(category.slug)}
-                            className="group relative h-48 sm:h-64 rounded-2xl overflow-hidden bg-gradient-to-br from-primary-700 to-neutral-900"
+                            className="group relative h-48 sm:h-64 rounded-2xl overflow-hidden bg-linear-to-br from-primary-700 to-neutral-900"
                         >
                             {category.image && (
                                 <ResponsiveImage
@@ -71,7 +71,7 @@ function CategoryGrid({ section, categories }: { section: HomeSection; categorie
                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                                 />
                             )}
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-transparent" />
+                            <div className="absolute inset-0 bg-linear-to-t from-black/75 to-transparent" />
                             <h3 className="absolute bottom-0 p-5 text-xl sm:text-2xl font-bold text-white">{category.name}</h3>
                         </Link>
                     ))}
@@ -109,7 +109,7 @@ function Features({ section, items }: { section: HomeSection; items: FeatureItem
 
 function Promo({ section }: { section: HomeSection }) {
     return (
-        <section className="bg-gradient-to-br from-neutral-900 via-primary-950 to-neutral-900">
+        <section className="bg-linear-to-br from-neutral-900 via-primary-950 to-neutral-900">
             <div className="max-w-[1400px] mx-auto px-4 lg:px-8 py-14 md:py-20 text-center">
                 <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">{section.title}</h2>
                 {section.subtitle && <p className="text-slate-300 text-lg mt-4 max-w-xl mx-auto">{section.subtitle}</p>}

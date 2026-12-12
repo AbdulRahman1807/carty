@@ -49,7 +49,7 @@ export default function DetailsTab({ draft, isEdit, errors, set, categories }: P
               value={draft.description ?? ""}
               onChange={(e) => set("description", e.target.value)}
               placeholder="Write a compelling product description…"
-              className={`w-full resize-none rounded-xl border px-4 py-3 text-sm leading-relaxed outline-none transition placeholder:text-slate-300 focus:ring-2 ${errors.description
+              className={`w-full resize-none rounded-xl border px-4 py-3 text-sm leading-relaxed outline-hidden transition placeholder:text-slate-300 focus:ring-2 ${errors.description
                 ? "border-red-300 bg-red-50/40 text-red-700 focus:ring-red-100"
                 : "border-slate-200 bg-white text-slate-700 focus:border-slate-400 focus:ring-slate-100"
                 }`}

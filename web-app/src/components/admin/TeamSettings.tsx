@@ -100,7 +100,7 @@ export default function TeamSettings() {
   return (
     <div className="space-y-6">
       {/* ── Invite ── */}
-      <form onSubmit={handleInvite} className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 space-y-5">
+      <form onSubmit={handleInvite} className="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-neutral-200/80 space-y-5">
         <div>
           <h2 className="text-lg font-bold text-neutral-900 flex items-center gap-2">
             <MailPlus className="w-5 h-5 text-primary-600" />
@@ -131,7 +131,7 @@ export default function TeamSettings() {
               id="team-invite-role"
               value={role}
               onChange={(e) => setRole(e.target.value as TeamRole)}
-              className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none"
+              className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-hidden"
             >
               <option value="staff">Staff</option>
               <option value="owner">Owner</option>
@@ -148,7 +148,7 @@ export default function TeamSettings() {
       </form>
 
       {/* ── Members ── */}
-      <div className="bg-white rounded-2xl shadow-sm border border-neutral-200/80 overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-xs border border-neutral-200/80 overflow-hidden">
         <div className="p-6 sm:px-8 border-b border-neutral-100">
           <h2 className="text-lg font-bold text-neutral-900 flex items-center gap-2">
             <Users className="w-5 h-5 text-primary-600" />
@@ -168,7 +168,7 @@ export default function TeamSettings() {
               return (
                 <li key={member.id} className="p-4 sm:px-8 flex flex-col md:flex-row md:items-center gap-4 justify-between">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 shrink-0 bg-gradient-to-br from-primary-600 to-accent-600 rounded-full flex items-center justify-center text-white font-semibold">
+                    <div className="w-10 h-10 shrink-0 bg-linear-to-br from-primary-600 to-accent-600 rounded-full flex items-center justify-center text-white font-semibold">
                       {displayName(member).charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0">

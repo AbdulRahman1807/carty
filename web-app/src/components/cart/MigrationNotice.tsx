@@ -10,7 +10,7 @@ interface Props {
 /** After sign-in: the guest cart's items that couldn't be added to the account's cart, and why. */
 export default function MigrationNotice({ notice, onRetry, onDiscard, onDismiss }: Props) {
   return (
-    <div className="bg-amber-50 border border-amber-200 rounded-3xl p-5 shadow-sm text-amber-900">
+    <div className="bg-amber-50 border border-amber-200 rounded-3xl p-5 shadow-xs text-amber-900">
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1">
           <h3 className="font-bold text-amber-950 text-base mb-1">
@@ -38,7 +38,7 @@ export default function MigrationNotice({ notice, onRetry, onDiscard, onDismiss 
           <div className="flex items-center gap-3">
             <button
               onClick={onRetry}
-              className="px-4 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition"
+              className="px-4 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition"
             >
               Retry Remaining Items
             </button>

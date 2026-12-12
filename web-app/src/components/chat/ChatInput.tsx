@@ -82,7 +82,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           maxLength={CHAT_MAX_MESSAGE_LENGTH + 10}
           aria-label="Message to shopping assistant"
           id="carty-chat-input"
-          className="w-full bg-transparent resize-none text-xs sm:text-sm text-neutral-900 placeholder:text-neutral-400 focus:outline-none max-h-[120px] leading-relaxed py-0.5 disabled:opacity-50"
+          className="w-full bg-transparent resize-none text-xs sm:text-sm text-neutral-900 placeholder:text-neutral-400 focus:outline-hidden max-h-[120px] leading-relaxed py-0.5 disabled:opacity-50"
         />
 
         <button

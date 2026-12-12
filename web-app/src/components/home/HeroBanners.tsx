@@ -61,7 +61,7 @@ export default function HeroBanners({ banners, storeName, tagline }: HeroBanners
 
     if (count === 0) {
         return (
-            <section className="relative overflow-hidden bg-gradient-to-br from-neutral-900 via-primary-950 to-neutral-900 text-white">
+            <section className="relative overflow-hidden bg-linear-to-br from-neutral-900 via-primary-950 to-neutral-900 text-white">
                 <div className="absolute -top-32 -right-32 w-[500px] h-[500px] bg-primary-600/20 rounded-full blur-3xl pointer-events-none" />
                 <div className="relative max-w-[1400px] mx-auto px-4 lg:px-8 py-16 md:py-28">
                     <div className="max-w-2xl">
@@ -104,7 +104,7 @@ export default function HeroBanners({ banners, storeName, tagline }: HeroBanners
                         aria-label={`${i + 1} of ${count}: ${banner.title}`}
                     >
                         <BannerPicture banner={banner} priority={i === 0} />
-                        <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/25 to-transparent" />
+                        <div className="absolute inset-0 bg-linear-to-r from-black/60 via-black/25 to-transparent" />
                         <div className="relative h-full max-w-[1400px] mx-auto px-4 lg:px-8 flex items-center">
                             <div className="max-w-xl">
                                 {i === 0 ? (

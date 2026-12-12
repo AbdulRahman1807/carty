@@ -119,7 +119,7 @@ export default function AdminReviews() {
                 ))}
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-neutral-200/80 overflow-hidden">
+            <div className="bg-white rounded-2xl shadow-xs border border-neutral-200/80 overflow-hidden">
                 {isLoading ? (
                     <p className="p-6 text-sm text-neutral-500">Loading…</p>
                 ) : isError || !data ? (

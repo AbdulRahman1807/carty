@@ -63,7 +63,7 @@ export default function Modal({
     >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-neutral-950/60 backdrop-blur-sm transition-opacity animate-fade-in"
+        className="fixed inset-0 bg-neutral-950/60 backdrop-blur-xs transition-opacity animate-fade-in"
         onClick={closeOnBackdrop ? onClose : undefined}
         aria-hidden="true"
       />
@@ -74,8 +74,8 @@ export default function Modal({
         tabIndex={-1}
         className={`
           relative w-full ${sizes[size]} bg-white rounded-2xl shadow-2xl border border-neutral-100
-          flex flex-col max-h-[92vh] overflow-hidden z-10 animate-scale-in focus:outline-none
-          ${isFullscreen ? 'h-screen !max-h-screen rounded-none' : ''}
+          flex flex-col max-h-[92vh] overflow-hidden z-10 animate-scale-in focus:outline-hidden
+          ${isFullscreen ? 'h-screen max-h-screen! rounded-none' : ''}
         `}
         onClick={(e) => e.stopPropagation()}
       >
@@ -100,7 +100,7 @@ export default function Modal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close dialog"
-                className="p-2 -mr-2 -mt-2 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 rounded-xl transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                className="p-2 -mr-2 -mt-2 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 rounded-xl transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500"
               >
                 <X className="w-5 h-5" />
               </button>

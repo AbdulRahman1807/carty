@@ -39,7 +39,7 @@ export default function StepActions({ step, sidebar = false, validatingQuote, pl
           type="submit"
           form="checkout-shipping-form"
           disabled={validatingQuote}
-          className={`inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition-colors shadow-sm shadow-indigo-200 disabled:opacity-70 disabled:cursor-not-allowed ${sidebar ? 'order-2 w-full px-6 py-3' : 'px-6 py-2.5'
+          className={`inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition-colors shadow-xs shadow-indigo-200 disabled:opacity-70 disabled:cursor-not-allowed ${sidebar ? 'order-2 w-full px-6 py-3' : 'px-6 py-2.5'
             }`}
         >
           {validatingQuote ? (
@@ -74,7 +74,7 @@ export default function StepActions({ step, sidebar = false, validatingQuote, pl
         type="button"
         onClick={onPlaceOrder}
         disabled={placingOrder || Boolean(priceChangeNotice && !priceChangeNotice.acknowledged)}
-        className={`inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition-colors shadow-sm shadow-indigo-200 disabled:opacity-70 disabled:cursor-not-allowed ${sidebar ? 'order-2 w-full px-8 py-3' : 'px-8 py-3'
+        className={`inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition-colors shadow-xs shadow-indigo-200 disabled:opacity-70 disabled:cursor-not-allowed ${sidebar ? 'order-2 w-full px-8 py-3' : 'px-8 py-3'
           }`}
       >
         {placingOrder ? (

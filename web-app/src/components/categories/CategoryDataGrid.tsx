@@ -90,10 +90,10 @@ export default function CategoryDataGrid({
                             src={thumbnailUrl(params.row.image) ?? params.value}
                             alt=""
                             loading="lazy"
-                            className="w-10 h-10 rounded-lg object-cover shadow-sm"
+                            className="w-10 h-10 rounded-lg object-cover shadow-xs"
                         />
                     ) : (
-                        <div className="w-10 h-10 bg-gradient-to-br from-neutral-100 to-neutral-200 rounded-lg text-xs flex items-center justify-center text-neutral-500 font-medium">
+                        <div className="w-10 h-10 bg-linear-to-br from-neutral-100 to-neutral-200 rounded-lg text-xs flex items-center justify-center text-neutral-500 font-medium">
                             No Img
                         </div>
                     )}

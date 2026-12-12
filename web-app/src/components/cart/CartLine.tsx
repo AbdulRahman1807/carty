@@ -29,7 +29,7 @@ export default function CartLine({
       } transition-all duration-300 hover:border-primary-100 hover:shadow-xl`}
     >
       {/* Image */}
-      <div className="w-full h-48 sm:w-32 sm:h-32 bg-neutral-50 rounded-2xl flex items-center justify-center overflow-hidden flex-shrink-0 border border-neutral-100 relative">
+      <div className="w-full h-48 sm:w-32 sm:h-32 bg-neutral-50 rounded-2xl flex items-center justify-center overflow-hidden shrink-0 border border-neutral-100 relative">
         {item.image ? (
           <img src={item.image} alt={item.product_name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
         ) : (
@@ -51,7 +51,7 @@ export default function CartLine({
             )}
             {item.is_available === false && (
               <p className="text-xs font-semibold text-rose-600 mt-2 flex items-center gap-1.5 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-full w-fit">
-                <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 {item.unavailable_reason || 'Product is no longer available'}
               </p>
             )}
@@ -70,7 +70,7 @@ export default function CartLine({
           <button
             onClick={onRemove}
             disabled={isRemoving || isBusy}
-            className="p-2.5 text-neutral-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all flex-shrink-0 bg-neutral-50 sm:bg-transparent disabled:opacity-40 disabled:pointer-events-none"
+            className="p-2.5 text-neutral-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all shrink-0 bg-neutral-50 sm:bg-transparent disabled:opacity-40 disabled:pointer-events-none"
             aria-label="Remove item"
           >
             <Trash2 className="w-4 h-4" />
@@ -83,7 +83,7 @@ export default function CartLine({
             <button
               onClick={() => onQuantityChange(item.quantity - 1)}
               disabled={item.quantity <= 1 || isUpdating || isMigrationPending || item.is_available === false}
-              className="p-1.5 text-neutral-600 hover:text-neutral-900 hover:bg-white hover:shadow-sm rounded-lg transition-all disabled:opacity-50 disabled:hover:bg-transparent"
+              className="p-1.5 text-neutral-600 hover:text-neutral-900 hover:bg-white hover:shadow-xs rounded-lg transition-all disabled:opacity-50 disabled:hover:bg-transparent"
             >
               <Minus className="w-4 h-4" />
             </button>
@@ -91,7 +91,7 @@ export default function CartLine({
             <button
               onClick={() => onQuantityChange(item.quantity + 1)}
               disabled={isUpdating || item.is_available === false}
-              className="p-1.5 text-neutral-600 hover:text-primary-600 hover:bg-white hover:shadow-sm rounded-lg transition-all disabled:opacity-50 disabled:hover:bg-transparent"
+              className="p-1.5 text-neutral-600 hover:text-primary-600 hover:bg-white hover:shadow-xs rounded-lg transition-all disabled:opacity-50 disabled:hover:bg-transparent"
             >
               <Plus className="w-4 h-4" />
             </button>

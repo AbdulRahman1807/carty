@@ -63,7 +63,7 @@ export default function ConfirmDialog({
   const { icon: Icon, bg, iconColor, borderColor, btnVariant, glow } = config[variant];
 
   return (
-    <div data-modal-layer className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+    <div data-modal-layer className="fixed inset-0 z-100 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-neutral-900/40 backdrop-blur-md transition-opacity animate-in fade-in duration-300"
@@ -79,7 +79,7 @@ export default function ConfirmDialog({
         aria-labelledby={titleId}
         aria-describedby={messageId}
         tabIndex={-1}
-        className={`relative bg-white rounded-3xl shadow-2xl ${glow} max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-300 ring-1 ring-neutral-200 focus:outline-none`}
+        className={`relative bg-white rounded-3xl shadow-2xl ${glow} max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-300 ring-1 ring-neutral-200 focus:outline-hidden`}
       >
         {/* Header Decor */}
         <div className={`h-2 w-full ${variant === 'danger' ? 'bg-red-500' : variant === 'warning' ? 'bg-amber-500' : 'bg-blue-500'}`} />
@@ -96,7 +96,7 @@ export default function ConfirmDialog({
           </button>
 
           <div className="mb-8">
-            <div className={`w-14 h-14 rounded-2xl ${bg} border ${borderColor} flex items-center justify-center mb-6 shadow-sm`}>
+            <div className={`w-14 h-14 rounded-2xl ${bg} border ${borderColor} flex items-center justify-center mb-6 shadow-xs`}>
               <Icon className={`w-7 h-7 ${iconColor}`} />
             </div>
             <h3 id={titleId} className="text-2xl font-display font-bold text-neutral-900 mb-3 tracking-tight">{title}</h3>

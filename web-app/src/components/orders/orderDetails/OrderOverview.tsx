@@ -27,7 +27,7 @@ export default function OrderOverview({ order, hasDiscrepancy, isCashOnDelivery,
             )}
 
             {/* Header Info */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 bg-white p-6 rounded-2xl border border-neutral-100 shadow-sm">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 bg-white p-6 rounded-2xl border border-neutral-100 shadow-xs">
                 <div>
                     <h3 className="text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-2">
                         Recipient & Customer

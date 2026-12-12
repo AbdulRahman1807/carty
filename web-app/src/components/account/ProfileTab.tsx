@@ -33,7 +33,7 @@ export default function ProfileTab({ user, edit }: { user: User; edit: ReturnTyp
                   type="button"
                   onClick={edit.save}
                   disabled={edit.isSaving}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary-600 to-accent-600 px-4 py-2.5 text-sm font-bold text-white shadow-md transition-all hover:from-primary-500 hover:to-accent-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-linear-to-r from-primary-600 to-accent-600 px-4 py-2.5 text-sm font-bold text-white shadow-md transition-all hover:from-primary-500 hover:to-accent-500 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Check className="w-4 h-4" />
                   {edit.isSaving ? 'Saving...' : 'Save changes'}
@@ -53,7 +53,7 @@ export default function ProfileTab({ user, edit }: { user: User; edit: ReturnTyp
         </div>
 
         <div className="px-6 sm:px-8 py-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="rounded-2xl border border-neutral-100 bg-white shadow-sm px-6 py-5 hover:border-primary-200 transition-colors">
+          <div className="rounded-2xl border border-neutral-100 bg-white shadow-xs px-6 py-5 hover:border-primary-200 transition-colors">
             <p className="text-xs font-bold uppercase tracking-widest text-primary-600/60 mb-1 flex items-center gap-2">
               <UserIcon className="w-4 h-4" /> Full Name
             </p>
@@ -70,7 +70,7 @@ export default function ProfileTab({ user, edit }: { user: User; edit: ReturnTyp
               <p className="text-lg font-bold text-neutral-900">{user.name || 'Not provided'}</p>
             )}
           </div>
-          <div className={`rounded-2xl border border-neutral-100 bg-white shadow-sm px-6 py-5 transition-colors ${edit.isEditing ? 'opacity-80 bg-neutral-50/50' : 'hover:border-primary-200'}`}>
+          <div className={`rounded-2xl border border-neutral-100 bg-white shadow-xs px-6 py-5 transition-colors ${edit.isEditing ? 'opacity-80 bg-neutral-50/50' : 'hover:border-primary-200'}`}>
             <p className="text-xs font-bold uppercase tracking-widest text-primary-600/60 mb-1">
               Email Address {edit.isEditing && <span className="text-neutral-400 capitalize normal-case text-[10px] ml-1">(Read-only)</span>}
             </p>
@@ -79,11 +79,11 @@ export default function ProfileTab({ user, edit }: { user: User; edit: ReturnTyp
               {user.email || 'Not provided'}
             </p>
           </div>
-          <div className="rounded-2xl border border-neutral-100 bg-white shadow-sm px-6 py-5 hover:border-primary-200 transition-colors">
+          <div className="rounded-2xl border border-neutral-100 bg-white shadow-xs px-6 py-5 hover:border-primary-200 transition-colors">
             <p className="text-xs font-bold uppercase tracking-widest text-primary-600/60 mb-1">Phone Number</p>
             <p className="text-lg font-bold text-neutral-900">{user.phone || 'Not provided'}</p>
           </div>
-          <div className="rounded-2xl border border-neutral-100 bg-white shadow-sm px-6 py-5 hover:border-primary-200 transition-colors">
+          <div className="rounded-2xl border border-neutral-100 bg-white shadow-xs px-6 py-5 hover:border-primary-200 transition-colors">
             <p className="text-xs font-bold uppercase tracking-widest text-primary-600/60 mb-1">Account Role</p>
             <p className="text-lg font-bold text-neutral-900 capitalize">{user.role}</p>
           </div>

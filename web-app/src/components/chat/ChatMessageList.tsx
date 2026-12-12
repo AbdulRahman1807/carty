@@ -49,7 +49,7 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
       {/* Empty State with Prompt Suggestions */}
       {messages.length === 0 && (
         <div className="flex flex-col items-center justify-center text-center py-6 px-2 space-y-4">
-          <div className="w-12 h-12 bg-gradient-to-tr from-primary-600 to-accent-500 rounded-2xl flex items-center justify-center shadow-lg shadow-primary-500/20 text-white">
+          <div className="w-12 h-12 bg-linear-to-tr from-primary-600 to-accent-500 rounded-2xl flex items-center justify-center shadow-lg shadow-primary-500/20 text-white">
             <Sparkles className="w-6 h-6" />
           </div>
 
@@ -133,12 +133,12 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
                 )}
               </div>
             ) : isUser ? (
-              <div className="bg-primary-600 text-white rounded-2xl rounded-tr-sm px-4 py-2.5 max-w-[85%] text-xs sm:text-sm leading-relaxed shadow-sm">
+              <div className="bg-primary-600 text-white rounded-2xl rounded-tr-sm px-4 py-2.5 max-w-[85%] text-xs sm:text-sm leading-relaxed shadow-xs">
                 {/* Standard React escaping safely renders text without HTML evaluation */}
                 {msg.content}
               </div>
             ) : (
-              <div className="bg-white border border-neutral-200/90 text-neutral-800 rounded-2xl rounded-tl-sm px-4 py-3 max-w-[92%] text-xs sm:text-sm leading-relaxed shadow-sm space-y-3">
+              <div className="bg-white border border-neutral-200/90 text-neutral-800 rounded-2xl rounded-tl-sm px-4 py-3 max-w-[92%] text-xs sm:text-sm leading-relaxed shadow-xs space-y-3">
                 {/* Standard React text escaping: prevents XSS and prompt injection HTML evaluation */}
                 <p className="whitespace-pre-wrap">{msg.content}</p>
 
@@ -182,7 +182,7 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
           <div
             role="status"
             aria-label="Assistant is searching catalog"
-            className="bg-white border border-neutral-200/80 rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm flex items-center space-x-1.5"
+            className="bg-white border border-neutral-200/80 rounded-2xl rounded-tl-sm px-4 py-3 shadow-xs flex items-center space-x-1.5"
           >
             <div className="w-2 h-2 bg-primary-500 rounded-full animate-bounce [animation-delay:-0.3s]" />
             <div className="w-2 h-2 bg-primary-500 rounded-full animate-bounce [animation-delay:-0.15s]" />

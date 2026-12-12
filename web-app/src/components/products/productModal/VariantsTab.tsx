@@ -25,7 +25,7 @@ export default function VariantsTab({ draft, isEdit, errors, set, onAdd, onUpdat
       <SectionHeading icon={<Package className="h-4 w-4" />}>Variants</SectionHeading>
 
       {/* What the variants are chosen by: shoppers then pick a colour and a size, not one long list. */}
-      <div className="mb-5 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+      <div className="mb-5 rounded-2xl border border-slate-100 bg-white p-5 shadow-xs">
         <Label>Options (optional)</Label>
         <p className="mb-3 text-xs text-slate-500">
           For a product chosen by two things, like colour and size, name them here and name each variant like Black{OPTION_SEPARATOR}M.
@@ -70,9 +70,9 @@ export default function VariantsTab({ draft, isEdit, errors, set, onAdd, onUpdat
           {variants.map((v, visIdx) => (
             <div
               key={v.id ?? v._realIdx}
-              className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm relative group hover:border-primary-200 transition-colors duration-300"
+              className="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs relative group hover:border-primary-200 transition-colors duration-300"
             >
-              <div className="absolute -left-2.5 top-5 w-1 h-8 bg-gradient-to-b from-primary-400 to-secondary-400 rounded-r-md opacity-0 group-hover:opacity-100 transition-opacity" />
+              <div className="absolute -left-2.5 top-5 w-1 h-8 bg-linear-to-b from-primary-400 to-secondary-400 rounded-r-md opacity-0 group-hover:opacity-100 transition-opacity" />
               <div className="flex justify-between items-start mb-4">
                 <div className="flex items-center gap-2">
                   <span className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-100 text-slate-500">

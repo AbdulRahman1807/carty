@@ -11,7 +11,7 @@ const TAB_META: Record<AccountTab, { icon: LucideIcon; label: string }> = {
 /** The account page's tab bar. */
 export default function AccountTabs({ activeTab, onChange }: { activeTab: AccountTab; onChange: (tab: AccountTab) => void }) {
   return (
-    <div className="bg-white border-b border-neutral-200 sticky top-16 z-40 shadow-sm overflow-x-auto hide-scrollbar">
+    <div className="bg-white border-b border-neutral-200 sticky top-16 z-40 shadow-xs overflow-x-auto hide-scrollbar">
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex gap-6 sm:gap-10 min-w-max">
           {ACCOUNT_TABS.map((tabKey) => {

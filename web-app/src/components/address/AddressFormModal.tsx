@@ -37,7 +37,7 @@ function StateField({ countryDetails, state, error, onChange, onPick }: {
         <select
           value={state}
           onChange={(e) => onPick(e.target.value)}
-          className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-sm transition-all focus:outline-none focus:ring-2 ${
+          className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-sm transition-all focus:outline-hidden focus:ring-2 ${
             error ? 'border-red-300 focus:ring-red-100' : 'border-gray-300 focus:border-indigo-500 focus:ring-indigo-100'
           }`}
         >
@@ -54,7 +54,7 @@ function StateField({ countryDetails, state, error, onChange, onPick }: {
           value={state}
           onChange={(e) => onChange(e.target.value)}
           placeholder={`Enter ${countryDetails?.subdivision_label || 'region'}`}
-          className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-sm transition-all focus:outline-none focus:ring-2 ${
+          className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-sm transition-all focus:outline-hidden focus:ring-2 ${
             error ? 'border-red-300 focus:ring-red-100' : 'border-gray-300 focus:border-indigo-500 focus:ring-indigo-100'
           }`}
         />
@@ -153,9 +153,9 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl animate-in fade-in zoom-in-95">
-        <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between bg-gradient-to-r from-gray-50 to-white">
+        <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between bg-linear-to-r from-gray-50 to-white">
           <div>
             <h3 className="font-bold text-gray-900 text-lg">
               {title || (initialAddress ? 'Edit Address' : 'Add New Address')}
@@ -199,7 +199,7 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="e.g. John Doe / Priya Sharma"
-              className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-sm transition-all focus:outline-none focus:ring-2 ${
+              className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-sm transition-all focus:outline-hidden focus:ring-2 ${
                 errors.fullName ? 'border-red-300 focus:ring-red-100' : 'border-gray-300 focus:border-indigo-500 focus:ring-indigo-100'
               }`}
             />
@@ -211,7 +211,7 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
             <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
               Phone Number <span className="text-red-500">*</span>
             </label>
-            <div className="flex rounded-xl shadow-sm">
+            <div className="flex rounded-xl shadow-xs">
               <span className="inline-flex items-center px-3 rounded-l-xl border border-r-0 border-gray-300 bg-gray-50 text-gray-500 text-xs font-mono font-medium">
                 {countryDetails?.phone_code || '+91'}
               </span>
@@ -220,7 +220,7 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder={countryDetails?.phone_placeholder || '98765 43210'}
-                className={`w-full px-3.5 py-2.5 bg-white border rounded-r-xl text-sm transition-all focus:outline-none focus:ring-2 ${
+                className={`w-full px-3.5 py-2.5 bg-white border rounded-r-xl text-sm transition-all focus:outline-hidden focus:ring-2 ${
                   errors.phone ? 'border-red-300 focus:ring-red-100' : 'border-gray-300 focus:border-indigo-500 focus:ring-indigo-100'
                 }`}
               />
@@ -238,7 +238,7 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
               value={address1}
               onChange={(e) => setAddress1(e.target.value)}
               placeholder="House/flat no., building, street name"
-              className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-sm transition-all focus:outline-none focus:ring-2 ${
+              className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-sm transition-all focus:outline-hidden focus:ring-2 ${
                 errors.address1 ? 'border-red-300 focus:ring-red-100' : 'border-gray-300 focus:border-indigo-500 focus:ring-indigo-100'
               }`}
             />
@@ -255,7 +255,7 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
               value={address2}
               onChange={(e) => setAddress2(e.target.value)}
               placeholder="Apartment, suite, unit, floor, landmark"
-              className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
             />
           </div>
 
@@ -305,7 +305,7 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
               value={postalCode}
               onChange={(e) => setPostalCode(e.target.value)}
               placeholder={countryDetails?.postal_placeholder || 'Enter postal code'}
-              className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-sm transition-all focus:outline-none focus:ring-2 ${
+              className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-sm transition-all focus:outline-hidden focus:ring-2 ${
                 errors.postalCode ? 'border-red-300 focus:ring-red-100' : 'border-gray-300 focus:border-indigo-500 focus:ring-indigo-100'
               }`}
             />
@@ -340,7 +340,7 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded-xl transition-colors shadow-sm shadow-indigo-200 disabled:opacity-60"
+              className="inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded-xl transition-colors shadow-xs shadow-indigo-200 disabled:opacity-60"
             >
               {isSubmitting ? (
                 <span>Saving...</span>

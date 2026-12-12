@@ -94,7 +94,7 @@ export default function AnnouncementsManager() {
     };
 
     return (
-        <div className="bg-white rounded-2xl shadow-sm border border-neutral-200/80 overflow-hidden">
+        <div className="bg-white rounded-2xl shadow-xs border border-neutral-200/80 overflow-hidden">
             <div className="p-6 sm:px-8 border-b border-neutral-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                     <h2 className="text-lg font-bold text-neutral-900 flex items-center gap-2"><Megaphone className="w-5 h-5 text-primary-600" /> Announcement bar</h2>

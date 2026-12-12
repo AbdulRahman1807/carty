@@ -82,13 +82,13 @@ export default function AdminAttention() {
             {loading ? (
                 <p className="text-sm text-neutral-500">Loading…</p>
             ) : nothingToDo ? (
-                <div className="bg-white rounded-2xl shadow-sm border border-neutral-200/80 p-10 text-center">
+                <div className="bg-white rounded-2xl shadow-xs border border-neutral-200/80 p-10 text-center">
                     <CheckCircle className="w-10 h-10 mx-auto text-emerald-500" />
                     <p className="mt-3 font-medium text-neutral-800">Nothing needs your attention</p>
                 </div>
             ) : (
                 <>
-                    <section aria-labelledby="payment-reviews-heading" className="bg-white rounded-2xl shadow-sm border border-neutral-200/80 overflow-hidden">
+                    <section aria-labelledby="payment-reviews-heading" className="bg-white rounded-2xl shadow-xs border border-neutral-200/80 overflow-hidden">
                         <h2 id="payment-reviews-heading" className="px-6 py-4 border-b border-neutral-100 font-semibold text-neutral-900">
                             Payments to review ({reviews.length})
                         </h2>
@@ -109,7 +109,7 @@ export default function AdminAttention() {
                         )}
                     </section>
 
-                    <section aria-labelledby="anomalies-heading" className="bg-white rounded-2xl shadow-sm border border-neutral-200/80 overflow-hidden">
+                    <section aria-labelledby="anomalies-heading" className="bg-white rounded-2xl shadow-xs border border-neutral-200/80 overflow-hidden">
                         <h2 id="anomalies-heading" className="px-6 py-4 border-b border-neutral-100 font-semibold text-neutral-900">
                             Refund records that don't match Razorpay ({anomalies.length})
                         </h2>

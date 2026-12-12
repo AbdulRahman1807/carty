@@ -10,7 +10,7 @@ interface Props {
     onChange: (changes: Record<string, string | null>) => void;
 }
 
-const inputClass = 'w-full h-10 rounded-xl border border-neutral-200 bg-neutral-50 pl-7 pr-2 text-sm font-medium text-neutral-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500';
+const inputClass = 'w-full h-10 rounded-xl border border-neutral-200 bg-neutral-50 pl-7 pr-2 text-sm font-medium text-neutral-900 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-primary-500';
 
 /**
  * The price range, availability, rating and brand filters on product listings. The range applies

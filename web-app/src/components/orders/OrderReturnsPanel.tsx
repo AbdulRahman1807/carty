@@ -175,7 +175,7 @@ export default function OrderReturnsPanel({ returns, onChanged, paidInCash = fal
                                                     ))}
                                                 </select>
                                             </label>
-                                            <label className="text-sm flex-1 min-w-[12rem]">
+                                            <label className="text-sm flex-1 min-w-48">
                                                 <span className="block text-xs font-semibold text-neutral-700 mb-1">Reference (UPI or bank transfer, optional)</span>
                                                 <input
                                                     maxLength={100}

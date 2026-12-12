@@ -51,7 +51,7 @@ export default function Login() {
 
           {/* Logo 
           <Link to={ROUTES.HOME} className="inline-flex items-center gap-2.5 mb-10">
-            <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-sm shadow-indigo-200">
+            <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-xs shadow-indigo-200">
               <Package className="w-5 h-5 text-white" />
             </div>
             <span className="text-xl font-bold text-gray-900">{brand.name}</span>
@@ -93,7 +93,7 @@ export default function Login() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(prev => !prev)}
-                    className="focus:outline-none"
+                    className="focus:outline-hidden"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? (
@@ -121,7 +121,7 @@ export default function Login() {
               disabled={isLoading}
               className="w-full h-11 flex items-center justify-center gap-2
                          bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold
-                         rounded-xl transition-all shadow-sm shadow-indigo-200
+                         rounded-xl transition-all shadow-xs shadow-indigo-200
                          disabled:opacity-70 disabled:cursor-not-allowed"
             >
               {isLoading ? (

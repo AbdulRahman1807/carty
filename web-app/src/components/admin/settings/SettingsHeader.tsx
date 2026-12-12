@@ -12,7 +12,7 @@ interface Props {
 /** The page title, whether the store is published, a link to the store and the top Save button. */
 export default function SettingsHeader({ isPublished, isEditableTab, saving, onSave }: Props) {
   return (
-    <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 flex flex-col md:flex-row md:items-center justify-between gap-6">
+    <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-neutral-200/80 flex flex-col md:flex-row md:items-center justify-between gap-6">
       <div>
         <div className="flex items-center gap-3 mb-2">
           <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight">Settings</h1>
@@ -45,7 +45,7 @@ export default function SettingsHeader({ isPublished, isEditableTab, saving, onS
           <Button
             onClick={onSave}
             disabled={saving}
-            className="bg-gradient-to-r from-primary-600 to-accent-600 hover:opacity-95 text-white shadow-md"
+            className="bg-linear-to-r from-primary-600 to-accent-600 hover:opacity-95 text-white shadow-md"
           >
             <Save className="w-4 h-4 mr-2" />
             <span>{saving ? 'Saving...' : 'Save changes'}</span>

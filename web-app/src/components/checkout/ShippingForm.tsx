@@ -69,7 +69,7 @@ export default function ShippingForm({ shipping, signedIn, onSubmit, actions }: 
           <label htmlFor="shipping-phone" className="block text-sm font-medium text-neutral-700 mb-1.5">
             Phone Number <span className="text-red-500">*</span>
           </label>
-          <div className="flex rounded-xl shadow-sm">
+          <div className="flex rounded-xl shadow-xs">
             <span className="inline-flex items-center px-3 rounded-l-xl border border-r-0 border-gray-300 bg-gray-50 text-gray-500 text-xs font-mono font-medium">
               {countryDetails?.phone_code || '+91'}
             </span>
@@ -83,7 +83,7 @@ export default function ShippingForm({ shipping, signedIn, onSubmit, actions }: 
                 setShippingInfo({ ...shippingInfo, phone: e.target.value });
                 if (fieldErrors.phone) setFieldErrors(prev => ({ ...prev, phone: '' }));
               }}
-              className={`w-full rounded-r-xl border bg-white px-3.5 py-2.5 text-sm text-neutral-900 transition-all focus:outline-none focus:ring-2 ${
+              className={`w-full rounded-r-xl border bg-white px-3.5 py-2.5 text-sm text-neutral-900 transition-all focus:outline-hidden focus:ring-2 ${
                 fieldErrors.phone
                   ? 'border-red-500 border-2 focus:ring-red-100'
                   : 'border-gray-300 focus:border-indigo-500 focus:ring-indigo-100'
@@ -136,7 +136,7 @@ export default function ShippingForm({ shipping, signedIn, onSubmit, actions }: 
               });
               if (fieldErrors.zipCode) setFieldErrors(prev => ({ ...prev, zipCode: '' }));
             }}
-            className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-neutral-900 transition-all focus:outline-none focus:ring-2 ${
+            className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-neutral-900 transition-all focus:outline-hidden focus:ring-2 ${
               fieldErrors.zipCode ? 'border-red-500 border-2' : 'border-neutral-300'
             }`}
             required={countryDetails?.postal_required ?? true}
@@ -164,7 +164,7 @@ export default function ShippingForm({ shipping, signedIn, onSubmit, actions }: 
                   if (fieldErrors.state) setFieldErrors(prev => ({ ...prev, state: '' }));
                 }}
                 required={countryDetails?.subdivision_required}
-                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-neutral-900 transition-all focus:outline-none focus:ring-2 focus:ring-primary-500 ${
+                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-neutral-900 transition-all focus:outline-hidden focus:ring-2 focus:ring-primary-500 ${
                   fieldErrors.state ? 'border-red-500 border-2' : 'border-neutral-300'
                 }`}
               >
@@ -186,7 +186,7 @@ export default function ShippingForm({ shipping, signedIn, onSubmit, actions }: 
                   if (fieldErrors.state) setFieldErrors(prev => ({ ...prev, state: '' }));
                 }}
                 placeholder={`Enter ${countryDetails?.subdivision_label || 'State'}`}
-                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-neutral-900 transition-all focus:outline-none focus:ring-2 focus:ring-primary-500 ${
+                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-neutral-900 transition-all focus:outline-hidden focus:ring-2 focus:ring-primary-500 ${
                   fieldErrors.state ? 'border-red-500 border-2' : 'border-neutral-300'
                 }`}
               />

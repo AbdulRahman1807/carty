@@ -24,7 +24,7 @@ export default function AddressesTab({ addresses, loading, deletingId, onAdd, on
         <button
           type="button"
           onClick={onAdd}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded-2xl transition-all shadow-sm shadow-indigo-200"
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded-2xl transition-all shadow-xs shadow-indigo-200"
         >
           <Plus className="w-4 h-4" /> Add New Address
         </button>
@@ -49,7 +49,7 @@ export default function AddressesTab({ addresses, loading, deletingId, onAdd, on
             <button
               type="button"
               onClick={onAdd}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded-2xl transition-all shadow-sm shadow-indigo-200"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold rounded-2xl transition-all shadow-xs shadow-indigo-200"
             >
               <Plus className="w-4 h-4" /> Add Address
             </button>

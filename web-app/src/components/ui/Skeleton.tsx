@@ -75,12 +75,12 @@ export function SkeletonAvatar({
 /* ── Product Card Skeleton ── */
 export function ProductCardSkeleton() {
   return (
-    <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-sm overflow-hidden h-full flex flex-col">
+    <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-xs overflow-hidden h-full flex flex-col">
       {/* Image Container */}
       <div className="aspect-square bg-neutral-200 animate-pulse relative" />
 
       {/* Content */}
-      <div className="p-4 sm:p-5 flex flex-col flex-grow gap-3">
+      <div className="p-4 sm:p-5 flex flex-col grow gap-3">
         <Skeleton className="h-5 w-3/4 rounded-lg" />
         <Skeleton className="h-4 w-1/2 rounded-lg" />
         <div className="mt-auto flex items-center justify-between gap-3 pt-3 border-t border-neutral-100">
@@ -133,7 +133,7 @@ export function ProductDetailSkeleton() {
 /* ── Order Row Skeleton ── */
 export function OrderRowSkeleton() {
   return (
-    <div className="bg-white border border-neutral-200 rounded-2xl p-5 space-y-3 shadow-sm">
+    <div className="bg-white border border-neutral-200 rounded-2xl p-5 space-y-3 shadow-xs">
       <div className="flex justify-between items-center">
         <Skeleton className="h-5 w-32 rounded" />
         <Skeleton className="h-6 w-24 rounded-full" />
@@ -160,16 +160,16 @@ export function TableRowSkeleton({ cols = 5 }: { cols?: number }) {
 /* ── Cart Item Skeleton ── */
 export function CartItemSkeleton() {
   return (
-    <div className="bg-white border border-neutral-200 rounded-2xl shadow-sm overflow-hidden">
+    <div className="bg-white border border-neutral-200 rounded-2xl shadow-xs overflow-hidden">
       <div className="flex gap-0">
-        <div className="w-28 sm:w-36 flex-shrink-0 bg-neutral-200 animate-pulse self-stretch min-h-[140px]" />
+        <div className="w-28 sm:w-36 shrink-0 bg-neutral-200 animate-pulse self-stretch min-h-[140px]" />
         <div className="flex-1 p-4 sm:p-5 flex flex-col justify-between">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1 space-y-2">
               <Skeleton className="h-5 w-3/4 rounded" />
               <Skeleton className="h-4 w-1/3 rounded" />
             </div>
-            <Skeleton className="w-8 h-8 rounded-xl flex-shrink-0" />
+            <Skeleton className="w-8 h-8 rounded-xl shrink-0" />
           </div>
           <div className="flex items-center justify-between mt-4">
             <Skeleton className="h-9 w-28 rounded-xl" />

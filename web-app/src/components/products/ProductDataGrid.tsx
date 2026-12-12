@@ -65,7 +65,7 @@ export default function ProductDataGrid({
                                 src={primaryImage}
                                 alt={product.name}
                                 loading="lazy"
-                                className="w-10 h-10 rounded-lg object-cover shadow-sm"
+                                className="w-10 h-10 rounded-lg object-cover shadow-xs"
                             />
                         ) : (
                             <div className="w-10 h-10 bg-neutral-100 rounded-lg flex items-center justify-center text-xs text-neutral-500">
@@ -106,7 +106,7 @@ export default function ProductDataGrid({
             renderCell: (params) => (
                 <div className="flex items-center gap-2">
                     <div className="w-4 h-4 flex items-center justify-center">
-                        <Package className="w-4 h-4 text-neutral-400 flex-shrink-0" />
+                        <Package className="w-4 h-4 text-neutral-400 shrink-0" />
                     </div>
                     <span className="text-neutral-700">
                         {params.row.category?.name || "N/A"}

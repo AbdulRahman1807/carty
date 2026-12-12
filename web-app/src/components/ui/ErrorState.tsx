@@ -40,7 +40,7 @@ export default function ErrorState({
       className={`flex flex-col items-center justify-center text-center p-8 sm:p-12 max-w-md mx-auto ${className}`}
       {...props}
     >
-      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-error-50 text-error-600 flex items-center justify-center mb-5 shadow-sm">
+      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-error-50 text-error-600 flex items-center justify-center mb-5 shadow-xs">
         {icon || <AlertTriangle className="w-8 h-8 sm:w-10 sm:h-10 stroke-[1.5]" aria-hidden="true" />}
       </div>
 

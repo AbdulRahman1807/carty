@@ -19,7 +19,7 @@ export default function OrderCard({ order, isExpanded, onToggle, ...actions }: {
 
   return (
     <div
-      className={`border rounded-3xl p-5 sm:p-6 transition-all duration-300 ${isExpanded ? 'border-primary-200 shadow-md bg-white' : 'border-neutral-100 bg-white hover:border-primary-100 hover:shadow-sm'}`}
+      className={`border rounded-3xl p-5 sm:p-6 transition-all duration-300 ${isExpanded ? 'border-primary-200 shadow-md bg-white' : 'border-neutral-100 bg-white hover:border-primary-100 hover:shadow-xs'}`}
     >
 
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-4">
@@ -28,7 +28,7 @@ export default function OrderCard({ order, isExpanded, onToggle, ...actions }: {
           onClick={onToggle}
           className="flex flex-1 items-start gap-4 text-left sm:pr-4"
         >
-          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border border-neutral-200 bg-neutral-50 shadow-sm flex items-center justify-center shrink-0">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border border-neutral-200 bg-neutral-50 shadow-xs flex items-center justify-center shrink-0">
             {previewImage ? (
               <img
                 src={previewImage}
@@ -40,7 +40,7 @@ export default function OrderCard({ order, isExpanded, onToggle, ...actions }: {
             )}
           </div>
           <div className="min-w-0">
-            <p className="font-display font-bold text-lg text-neutral-900 break-words">
+            <p className="font-display font-bold text-lg text-neutral-900 wrap-break-word">
               Order #{order.order_number}
             </p>
             {firstItem?.product_name && (

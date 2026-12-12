@@ -28,7 +28,7 @@ export default function NextSteps({
   const { isCancelled, isCashOnDelivery } = state;
 
   return (
-    <div className="bg-white rounded-3xl p-6 border border-neutral-200/80 shadow-sm space-y-3">
+    <div className="bg-white rounded-3xl p-6 border border-neutral-200/80 shadow-xs space-y-3">
       <h2 className="text-base font-bold text-neutral-900 font-['Outfit'] mb-3">Next Steps</h2>
       <div className="space-y-2">
         <Link to={ROUTES.PRODUCTS} className="block w-full">

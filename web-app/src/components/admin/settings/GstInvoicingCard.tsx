@@ -11,7 +11,7 @@ interface Props {
 export default function GstInvoicingCard({ settings }: Props) {
   const { legal, businessSettings, setBusinessSettings, taxRegistration } = settings;
   return (
-    <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 space-y-6">
+    <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-neutral-200/80 space-y-6">
       <h2 className="text-lg font-bold text-neutral-900 border-b pb-3">GST & invoicing</h2>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>

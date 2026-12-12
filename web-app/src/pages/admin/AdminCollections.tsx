@@ -65,7 +65,7 @@ export default function AdminCollections() {
                 <Button onClick={() => setEditing('new')} leftIcon={<Plus className="w-4 h-4" />} disabled={!sortOrders}>New collection</Button>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-neutral-200/80 overflow-hidden">
+            <div className="bg-white rounded-2xl shadow-xs border border-neutral-200/80 overflow-hidden">
                 {loading ? (
                     <p className="p-6 text-sm text-neutral-500">Loading…</p>
                 ) : collections.length === 0 ? (

@@ -86,7 +86,7 @@ export default function AdminCustomers() {
       {meta && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="group relative bg-white rounded-2xl p-6 border border-neutral-100 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 overflow-hidden">
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-accent-500 to-accent-400 opacity-80" />
+            <div className="absolute top-0 left-0 right-0 h-1 bg-linear-to-r from-accent-500 to-accent-400 opacity-80" />
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm font-medium text-neutral-500 mb-1">Customer accounts</p>

@@ -10,7 +10,7 @@ export function ConfirmationLoading() {
   return (
     <div className="min-h-screen bg-neutral-50 py-10 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto space-y-6">
-        <div className="bg-white rounded-2xl p-8 border border-neutral-200/80 shadow-sm space-y-4">
+        <div className="bg-white rounded-2xl p-8 border border-neutral-200/80 shadow-xs space-y-4">
           <Skeleton className="h-8 w-48 mx-auto rounded-lg" />
           <Skeleton className="h-5 w-64 mx-auto rounded-md" />
           <div className="flex justify-center gap-3 pt-2">
@@ -18,7 +18,7 @@ export function ConfirmationLoading() {
             <Skeleton className="h-6 w-20 rounded-full" />
           </div>
         </div>
-        <div className="bg-white rounded-2xl p-6 border border-neutral-200/80 shadow-sm space-y-4">
+        <div className="bg-white rounded-2xl p-6 border border-neutral-200/80 shadow-xs space-y-4">
           <Skeleton className="h-6 w-32 rounded-md" />
           <div className="space-y-3">
             <Skeleton className="h-16 w-full rounded-xl" />
@@ -42,7 +42,7 @@ export function ConfirmationError({ errorCode, errorMessage, orderNumber, onRetr
   if (errorCode === 401) {
     return (
       <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4">
-        <div className="bg-white rounded-2xl p-8 max-w-md w-full border border-neutral-200 shadow-sm text-center">
+        <div className="bg-white rounded-2xl p-8 max-w-md w-full border border-neutral-200 shadow-xs text-center">
           <div className="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
             <Lock className="w-7 h-7" />
           </div>

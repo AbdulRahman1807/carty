@@ -54,13 +54,13 @@ function InfoCard({ label, children }: { label: string; children: React.ReactNod
 }
 
 const inputCls = (hasError = false) =>
-  `w-full mt-1 px-3 py-2 text-sm rounded-lg border bg-white outline-none transition-all
+  `w-full mt-1 px-3 py-2 text-sm rounded-lg border bg-white outline-hidden transition-all
    focus:ring-2 ${hasError
     ? "border-rose-300 focus:ring-rose-100"
     : "border-slate-200 focus:ring-primary-100 focus:border-primary-400"}`;
 
 const selectCls = (hasError = false) =>
-  `w-full mt-1 px-3 py-2 text-sm rounded-lg border bg-white outline-none transition-all
+  `w-full mt-1 px-3 py-2 text-sm rounded-lg border bg-white outline-hidden transition-all
    focus:ring-2 ${hasError
     ? "border-rose-300 focus:ring-rose-100"
     : "border-slate-200 focus:ring-primary-100 focus:border-primary-400"}`;
@@ -189,7 +189,7 @@ export default function CategoryModal({
               <input
                 value={draft.name}
                 onChange={(e) => set("name", e.target.value)}
-                className="text-xl font-bold outline-none border-b border-slate-300 focus:border-primary-400"
+                className="text-xl font-bold outline-hidden border-b border-slate-300 focus:border-primary-400"
               />
             ) : (
               <h2 className="text-xl font-bold text-slate-800">{draft.name}</h2>

@@ -93,7 +93,7 @@ export default function Register() {
 
           {/* Logo 
           <Link to={ROUTES.HOME} className="inline-flex items-center gap-2.5 mb-10">
-            <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-sm shadow-indigo-200">
+            <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-xs shadow-indigo-200">
               <Package className="w-5 h-5 text-white" />
             </div>
             <span className="text-xl font-bold text-gray-900">{brand.name}</span>
@@ -109,14 +109,14 @@ export default function Register() {
 
           {/* Duplicate email alert banner */}
           {duplicateEmailError && (
-            <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+            <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
               <div>
                 <p className="font-bold text-amber-950">Account already exists</p>
                 <p className="text-xs text-amber-800 mt-0.5">An account with <strong>{duplicateEmailError}</strong> is already registered.</p>
               </div>
               <Link
                 to={`${ROUTES.LOGIN}?email=${encodeURIComponent(duplicateEmailError)}`}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition-colors whitespace-nowrap shadow-sm"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition-colors whitespace-nowrap shadow-xs"
               >
                 Sign In Instead <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -165,7 +165,7 @@ export default function Register() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(prev => !prev)}
-                    className="focus:outline-none"
+                    className="focus:outline-hidden"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? (
@@ -190,7 +190,7 @@ export default function Register() {
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword(prev => !prev)}
-                  className="focus:outline-none"
+                  className="focus:outline-hidden"
                   aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
                 >
                   {showConfirmPassword ? (
@@ -223,7 +223,7 @@ export default function Register() {
               disabled={isLoading}
               className="w-full h-11 flex items-center justify-center gap-2
                          bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold
-                         rounded-xl transition-all shadow-sm shadow-indigo-200
+                         rounded-xl transition-all shadow-xs shadow-indigo-200
                          disabled:opacity-70 disabled:cursor-not-allowed"
             >
               {isLoading ? (

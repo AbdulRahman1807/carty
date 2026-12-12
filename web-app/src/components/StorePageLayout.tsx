@@ -10,7 +10,7 @@ export default function StorePageLayout({ title, children }: { title: string; ch
                 <Link to={ROUTES.HOME} className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-neutral-600 hover:text-primary-600 transition-colors">
                     <ArrowLeft className="w-4 h-4" /> Back to Store
                 </Link>
-                <div className="rounded-3xl border border-neutral-200/80 bg-white p-8 shadow-sm sm:p-10">
+                <div className="rounded-3xl border border-neutral-200/80 bg-white p-8 shadow-xs sm:p-10">
                     <h1 className="mb-6 text-3xl font-extrabold tracking-tight text-neutral-900 sm:text-4xl">{title}</h1>
                     {children}
                 </div>

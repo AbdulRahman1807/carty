@@ -114,7 +114,7 @@ export default function AdminOrders() {
             {/* Stats Cards */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="group relative bg-white rounded-2xl p-6 border border-neutral-100 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 overflow-hidden">
-                    <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-secondary-500 to-secondary-400 opacity-80`} />
+                    <div className={`absolute top-0 left-0 right-0 h-1 bg-linear-to-r from-secondary-500 to-secondary-400 opacity-80`} />
                     <div className="flex items-start justify-between">
                         <div>
                             <p className="text-sm font-medium text-neutral-500 mb-1">Total Orders</p>
@@ -127,7 +127,7 @@ export default function AdminOrders() {
                 </div>
 
                 <div className="group relative bg-white rounded-2xl p-6 border border-neutral-100 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 overflow-hidden">
-                    <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-neutral-500 to-neutral-400 opacity-80`} />
+                    <div className={`absolute top-0 left-0 right-0 h-1 bg-linear-to-r from-neutral-500 to-neutral-400 opacity-80`} />
                     <div className="flex items-start justify-between">
                         <div>
                             <p className="text-sm font-medium text-neutral-500 mb-1">Awaiting payment</p>
@@ -140,7 +140,7 @@ export default function AdminOrders() {
                 </div>
 
                 <div className="group relative bg-white rounded-2xl p-6 border border-neutral-100 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 overflow-hidden">
-                    <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 to-emerald-400 opacity-80`} />
+                    <div className={`absolute top-0 left-0 right-0 h-1 bg-linear-to-r from-emerald-500 to-emerald-400 opacity-80`} />
                     <div className="flex items-start justify-between">
                         <div>
                             <p className="text-sm font-medium text-neutral-500 mb-1">Completed</p>
@@ -153,7 +153,7 @@ export default function AdminOrders() {
                 </div>
 
                 <div className="group relative bg-white rounded-2xl p-6 border border-neutral-100 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 overflow-hidden">
-                    <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 to-indigo-400 opacity-80`} />
+                    <div className={`absolute top-0 left-0 right-0 h-1 bg-linear-to-r from-indigo-500 to-indigo-400 opacity-80`} />
                     <div className="flex items-start justify-between">
                         <div>
                             <p className="text-sm font-medium text-neutral-500 mb-1">Revenue from paid orders</p>

@@ -66,7 +66,7 @@ export default function BrandingUploader({ asset, branding, onChange }: Branding
         >
           {current ? (
             asset === 'logo' && branding.logo ? (
-              <ResponsiveImage image={branding.logo} alt="Store logo" sizes="160px" className="max-h-14 max-w-[9.5rem] w-auto h-auto object-contain" />
+              <ResponsiveImage image={branding.logo} alt="Store logo" sizes="160px" className="max-h-14 max-w-38 w-auto h-auto object-contain" />
             ) : (
               <img src={current.url} alt="Favicon" className="w-12 h-12 object-cover rounded" />
             )

@@ -41,7 +41,7 @@ export default function PaymentSettings() {
   return (
     <div className="space-y-8">
       {loading && !status ? (
-        <div className="bg-white rounded-2xl p-8 shadow-sm border border-neutral-200/80 text-sm text-neutral-500">
+        <div className="bg-white rounded-2xl p-8 shadow-xs border border-neutral-200/80 text-sm text-neutral-500">
           Loading payment status…
         </div>
       ) : status ? (
@@ -63,7 +63,7 @@ export default function PaymentSettings() {
           )}
 
           {/* ── Connection ── */}
-          <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 space-y-6">
+          <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-neutral-200/80 space-y-6">
             <div className="flex items-center justify-between border-b pb-4">
               <div className="flex items-center gap-3">
                 <ShieldCheck className={`w-6 h-6 ${status.configured ? 'text-emerald-600' : 'text-neutral-400'}`} />
@@ -109,7 +109,7 @@ export default function PaymentSettings() {
           </div>
 
           {/* ── Webhook ── */}
-          <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 space-y-5">
+          <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-neutral-200/80 space-y-5">
             <h2 className="text-lg font-bold text-neutral-900 flex items-center gap-2 border-b pb-4">
               <Webhook className="w-5 h-5 text-indigo-600" />
               Webhook

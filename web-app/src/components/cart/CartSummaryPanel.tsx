@@ -82,7 +82,7 @@ export default function CartSummaryPanel({ summary, itemCount, hasUnavailableIte
         </div>
       ) : (
         <Link to={ROUTES.CHECKOUT} className="block mt-8">
-          <button className="w-full py-4 px-6 bg-gradient-to-r from-primary-600 to-accent-600 hover:from-primary-500 hover:to-accent-500 text-white font-bold rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-primary-500/25 transition-all duration-300 hover:-translate-y-0.5 active:scale-95">
+          <button className="w-full py-4 px-6 bg-linear-to-r from-primary-600 to-accent-600 hover:from-primary-500 hover:to-accent-500 text-white font-bold rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-primary-500/25 transition-all duration-300 hover:-translate-y-0.5 active:scale-95">
             Proceed to Checkout
             <ArrowRight className="w-5 h-5 ml-1" />
           </button>

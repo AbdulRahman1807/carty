@@ -47,7 +47,7 @@ export default function VariantPicker({ variants, optionNames, selectedVariant, 
                         if (next) onSelect(next);
                       }}
                       className={`px-4 py-2 rounded-xl border text-sm font-semibold transition-all ${isSelected
-                        ? 'border-indigo-500 bg-indigo-50 text-indigo-700 shadow-sm'
+                        ? 'border-indigo-500 bg-indigo-50 text-indigo-700 shadow-xs'
                         : unavailable
                           ? 'border-gray-200 text-gray-300 line-through cursor-not-allowed'
                           : soldOut
@@ -77,7 +77,7 @@ export default function VariantPicker({ variants, optionNames, selectedVariant, 
                   key={variant.id}
                   onClick={() => onSelect(variant)}
                   className={`px-4 py-2 rounded-xl border text-sm font-semibold transition-all ${isSelected
-                    ? 'border-indigo-500 bg-indigo-50 text-indigo-700 shadow-sm'
+                    ? 'border-indigo-500 bg-indigo-50 text-indigo-700 shadow-xs'
                     : isOOS
                       // Still pickable: a sold-out size offers "Email me when it's back".
                       ? 'border-gray-200 text-gray-400 hover:border-gray-300'

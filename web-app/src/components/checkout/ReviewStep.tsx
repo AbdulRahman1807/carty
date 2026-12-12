@@ -30,7 +30,7 @@ export default function ReviewStep({ shipping, quote, onEdit, actions }: {
         />
       )}
 
-      <div className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
+      <div className="bg-white border border-gray-100 rounded-2xl shadow-xs overflow-hidden">
         <div className="flex items-center gap-3 px-6 py-5 border-b border-gray-100">
           <div className="w-9 h-9 bg-indigo-50 rounded-xl flex items-center justify-center">
             <CheckCircle2 className="w-4 h-4 text-indigo-600" />

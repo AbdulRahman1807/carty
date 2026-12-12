@@ -49,7 +49,7 @@ export default function SavedAddresses({ addresses, selectedAddressId, useNewAdd
                 onClick={() => onSelect(addr)}
                 className={`p-4 rounded-xl border text-left cursor-pointer transition-all ${
                   isSelected
-                    ? 'border-indigo-600 bg-indigo-50/40 shadow-sm ring-1 ring-indigo-600'
+                    ? 'border-indigo-600 bg-indigo-50/40 shadow-xs ring-1 ring-indigo-600'
                     : 'border-gray-200 hover:border-gray-300 bg-white'
                 }`}
               >

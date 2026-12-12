@@ -6,7 +6,7 @@ export default function ShippingDetails({ order }: { order: OrderDetail }) {
   return (
     <>
       {/* Shipping Address Card */}
-      <div className="bg-white rounded-3xl p-6 border border-neutral-200/80 shadow-sm space-y-4">
+      <div className="bg-white rounded-3xl p-6 border border-neutral-200/80 shadow-xs space-y-4">
         <div className="flex items-center gap-2 border-b border-neutral-100 pb-3">
           <Truck className="w-5 h-5 text-primary-600" />
           <h2 className="text-base font-bold text-neutral-900 font-['Outfit']">Shipping Address</h2>
@@ -45,7 +45,7 @@ export default function ShippingDetails({ order }: { order: OrderDetail }) {
 
       {/* Tracking Card (if shipped) */}
       {(order.carrier_name || order.tracking_number) && (
-        <div className="bg-white rounded-3xl p-6 border border-neutral-200/80 shadow-sm space-y-3">
+        <div className="bg-white rounded-3xl p-6 border border-neutral-200/80 shadow-xs space-y-3">
           <div className="flex items-center gap-2 border-b border-neutral-100 pb-3">
             <MapPin className="w-5 h-5 text-primary-600" />
             <h2 className="text-base font-bold text-neutral-900 font-['Outfit']">Shipment Tracking</h2>

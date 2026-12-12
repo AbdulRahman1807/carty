@@ -28,7 +28,7 @@ export default function WishlistTab({ products, loading }: { products: Product[]
               Your wishlist is empty. Discover items you love and add them here to save for later.
             </p>
             <Link to={ROUTES.PRODUCTS}>
-              <button className="px-8 py-3.5 bg-gradient-to-r from-primary-600 to-accent-600 hover:from-primary-500 hover:to-accent-500 text-white font-bold rounded-2xl shadow-md transition-all">
+              <button className="px-8 py-3.5 bg-linear-to-r from-primary-600 to-accent-600 hover:from-primary-500 hover:to-accent-500 text-white font-bold rounded-2xl shadow-md transition-all">
                 Explore Products
               </button>
             </Link>

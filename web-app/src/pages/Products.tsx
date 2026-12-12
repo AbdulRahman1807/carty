@@ -116,7 +116,7 @@ function FilterSidebar({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search products..."
             className="w-full h-10 pl-10 pr-9 text-sm bg-neutral-50 border border-transparent rounded-xl
-                       focus:bg-white focus:outline-none focus:border-primary-200 focus:ring-4 focus:ring-primary-500/10
+                       focus:bg-white focus:outline-hidden focus:border-primary-200 focus:ring-4 focus:ring-primary-500/10
                        placeholder:text-neutral-400 transition-all duration-300 font-medium text-neutral-900"
           />
           {searchQuery && (
@@ -147,7 +147,7 @@ function FilterSidebar({
                 className="w-full flex items-center gap-3 cursor-pointer group text-left"
               >
                 <div className={`w-5 h-5 rounded border flex items-center justify-center transition-all duration-200 ${isSelected
-                    ? 'bg-primary-600 border-primary-600 shadow-sm shadow-primary-500/30 text-white'
+                    ? 'bg-primary-600 border-primary-600 shadow-xs shadow-primary-500/30 text-white'
                     : 'border-neutral-300 bg-white group-hover:border-primary-400 text-transparent'
                   }`}>
                   <Check className={`w-3.5 h-3.5 ${isSelected ? 'opacity-100 scale-100' : 'opacity-0 scale-50'} transition-all duration-200`} />
@@ -281,7 +281,7 @@ export default function Products({ products: page, categories, category = null, 
   return (
     <div className="min-h-screen bg-gray-50">
       {/* ── Hero Header ── */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-neutral-900 via-primary-950 to-neutral-900 text-white">
+      <section className="relative overflow-hidden bg-linear-to-br from-neutral-900 via-primary-950 to-neutral-900 text-white">
         <div className="absolute -top-24 -right-24 w-96 h-96 bg-primary-600/20 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-1/4 w-64 h-64 bg-accent-500/10 rounded-full blur-2xl pointer-events-none" />
         <div className="relative max-w-[1400px] mx-auto px-4 lg:px-8 py-10 lg:py-16">
@@ -289,7 +289,7 @@ export default function Products({ products: page, categories, category = null, 
             <Sparkles className="w-4 h-4 text-primary-300" />
             <span className="text-xs font-bold tracking-widest uppercase text-primary-100">{category ? 'Category' : 'Shop'}</span>
           </div>
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-display font-bold tracking-tight leading-tight mb-4 drop-shadow-sm text-white">
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-display font-bold tracking-tight leading-tight mb-4 drop-shadow-xs text-white">
             {heading}
           </h1>
           <p className="text-primary-100/80 mt-2 text-lg font-medium max-w-xl">
@@ -313,7 +313,7 @@ export default function Products({ products: page, categories, category = null, 
         <div className="flex items-center justify-between lg:hidden mb-6">
           <button
             onClick={() => setShowMobileFilters(true)}
-            className="flex items-center gap-2 px-5 py-2.5 bg-white border border-neutral-200 rounded-xl shadow-sm text-sm font-bold text-neutral-800 hover:bg-neutral-50 active:scale-95 transition-all"
+            className="flex items-center gap-2 px-5 py-2.5 bg-white border border-neutral-200 rounded-xl shadow-xs text-sm font-bold text-neutral-800 hover:bg-neutral-50 active:scale-95 transition-all"
           >
             <SlidersHorizontal className="w-4 h-4" />
             Show Filters
@@ -331,14 +331,14 @@ export default function Products({ products: page, categories, category = null, 
         <div className="flex flex-col lg:flex-row gap-8">
           {/* Desktop Sidebar */}
           {/* Scrolls by itself when the filters are taller than the screen, as it stays in view. */}
-          <aside className="hidden lg:block w-72 flex-shrink-0 sticky top-24 self-start max-h-[calc(100vh-7rem)] overflow-y-auto">
+          <aside className="hidden lg:block w-72 shrink-0 sticky top-24 self-start max-h-[calc(100vh-7rem)] overflow-y-auto">
             <FilterSidebar {...SidebarProps} />
           </aside>
 
           {/* Grid */}
           <div className="flex-1 min-w-0">
             {/* Sorting and Count Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-4 mb-6 bg-white p-4 rounded-2xl border border-neutral-100 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-6 bg-white p-4 rounded-2xl border border-neutral-100 shadow-xs">
               <span className="text-sm font-semibold text-neutral-600">
                 Showing <span className="font-bold text-neutral-900">{products.length}</span> of {totalCount} {totalCount === 1 ? 'product' : 'products'}
               </span>
@@ -350,7 +350,7 @@ export default function Products({ products: page, categories, category = null, 
                   id="product-sort"
                   value={sortParam}
                   onChange={(e) => handleSortChange(e.target.value)}
-                  className="text-xs sm:text-sm font-semibold text-neutral-800 bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500 hover:bg-neutral-100 transition-colors cursor-pointer"
+                  className="text-xs sm:text-sm font-semibold text-neutral-800 bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 focus:outline-hidden focus:ring-2 focus:ring-primary-500 hover:bg-neutral-100 transition-colors cursor-pointer"
                 >
                   {SORT_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>{option.label}</option>
@@ -360,7 +360,7 @@ export default function Products({ products: page, categories, category = null, 
             </div>
 
             {products.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-32 text-center bg-white rounded-2xl border border-neutral-100 shadow-sm">
+              <div className="flex flex-col items-center justify-center py-32 text-center bg-white rounded-2xl border border-neutral-100 shadow-xs">
                 <div className="w-20 h-20 bg-primary-50 rounded-full flex items-center justify-center mb-6">
                   <Tag className="w-8 h-8 text-primary-400" />
                 </div>
@@ -369,7 +369,7 @@ export default function Products({ products: page, categories, category = null, 
                 {hasActiveFilters && (
                   <button
                     onClick={clearAll}
-                    className="px-8 py-3 bg-gradient-to-r from-primary-600 to-accent-600 hover:from-primary-500 hover:to-accent-500 text-white font-bold rounded-xl shadow-lg shadow-primary-500/25 transition-all duration-300 hover:-translate-y-0.5"
+                    className="px-8 py-3 bg-linear-to-r from-primary-600 to-accent-600 hover:from-primary-500 hover:to-accent-500 text-white font-bold rounded-xl shadow-lg shadow-primary-500/25 transition-all duration-300 hover:-translate-y-0.5"
                   >
                     Clear all filters
                   </button>
@@ -392,7 +392,7 @@ export default function Products({ products: page, categories, category = null, 
       {showMobileFilters && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-neutral-900/60 backdrop-blur-sm transition-opacity"
+            className="fixed inset-0 bg-neutral-900/60 backdrop-blur-xs transition-opacity"
             onClick={() => setShowMobileFilters(false)}
           />
           <div className="relative mr-auto flex h-full w-full max-w-[280px] flex-col bg-neutral-50 shadow-2xl overflow-hidden animate-in slide-in-from-left duration-300">

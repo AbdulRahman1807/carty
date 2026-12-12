@@ -11,7 +11,7 @@ export default function PaymentsTab({ settings }: Props) {
   const { businessSettings, setBusinessSettings } = settings;
   return (
     <div className="space-y-8">
-      <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-neutral-200/80 space-y-5">
+      <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-neutral-200/80 space-y-5">
         <div className="border-b pb-3">
           <h2 className="text-lg font-bold text-neutral-900">Cash on delivery</h2>
           <p className="text-xs text-neutral-500 mt-1">
