@@ -29,6 +29,15 @@ module Api
         assert_equal ["Colour", "Size"], response.parsed_body["data"]["option_names"]
       end
 
+      test "one option name is enough, each variant being one of its values" do
+        save_variants_and_options(["Size"], [{ id: @product.variants.first.id, name: "Medium" }])
+        assert_response :success
+        assert_equal ["Size"], @product.reload.option_names
+
+        save_variants_and_options(["Size"], [{ id: @product.variants.first.id, name: "Black / M" }])
+        assert_response :unprocessable_content
+      end
+
       test "an empty list clears them, as JSON and as a form with one blank entry" do
         @product.update!(option_names: ["Colour", "Size"], variants_attributes: black_medium)
 

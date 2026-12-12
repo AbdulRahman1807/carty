@@ -83,7 +83,8 @@ The MRP includes all taxes, so it is only shown while **Product prices include G
 ### Specifications, sizes and colours
 
 - **Specifications** tab: facts shown as a table on the product page, for example `Material: Cotton`. Up to 30 per product. A specification named **Brand** puts the product under the **Brand** filter in the shop, with a count for each brand. Spell each brand the same way everywhere.
-- **Variants** tab → **Options**: if a product is chosen by two things, name them (for example `Colour` and `Size`) and name each variant like `Black / M`. Shoppers then pick a colour, then a size, and only combinations you have are offered. Leave Options empty for a plain list of variants.
+- **Variants** tab → **Add option**: for a product that comes in sizes or colours, name the option (for example `Colour`) and add each value once (`Black`, `Navy`), pressing Enter after each. Add a second option (`Size`: `M`, `L`) and a variant is made for every combination, each with its own price, stock and SKU. Shoppers pick a colour, then a size. A product with no options has a single price and stock.
+- To correct a value, edit it where it is listed: its variants are renamed and keep their stock and SKUs. Removing a value removes its variants. If you don't sell one combination, remove just that variant; it is listed under **Not sold**, where you can add it back. A variant that has been ordered can't be removed: set its stock to 0.
 - A size or colour with no stock can still be picked. It is crossed out, **Add to Cart** stays off, and a signed-in shopper can ask to be emailed when it is back (see below).
 - To hide a size from shoppers without deleting it, set **Variant active** to `FALSE` in the spreadsheet (see below) and import. Shoppers no longer see it; you still do, and you can switch it back on the same way.
 

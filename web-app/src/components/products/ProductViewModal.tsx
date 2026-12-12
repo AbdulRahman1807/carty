@@ -10,6 +10,7 @@ import {
 import ImagePanel from "./productModal/ImagePanel";
 import DetailsTab from "./productModal/DetailsTab";
 import VariantsTab from "./productModal/VariantsTab";
+import type { OptionsChange } from "./productModal/OptionsEditor";
 import SpecsTab from "./productModal/SpecsTab";
 import { useApplicableFields } from "../../hooks/useProductFields";
 import { adoptSpecs } from "../../lib/specFields";
@@ -173,6 +174,12 @@ export default function ProductModal({
   };
 
   /* ── Variants ── */
+  // Options and the variants they make change together; problems keyed by row no longer line up.
+  const changeOptions = (change: OptionsChange) => {
+    setDraft((p) => (p ? { ...p, ...change } : p));
+    setErrors((p) => Object.fromEntries(Object.entries(p).filter(([key]) => !/^(variants|option_names)/.test(key))));
+  };
+
   const addVariant = () =>
     setDraft((p) => p ? { ...p, variants: [...(p.variants ?? []), { price: "", mrp: "", sku: "", stock: "" }] } : p);
 
@@ -354,7 +361,7 @@ export default function ProductModal({
                 draft={draft}
                 isEdit={isEdit}
                 errors={errors}
-                set={set}
+                onChange={changeOptions}
                 onAdd={addVariant}
                 onUpdate={updateVariant}
                 onDelete={deleteVariant}

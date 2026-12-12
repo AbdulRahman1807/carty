@@ -26,7 +26,12 @@ test.describe('the variant rows of a new product', () => {
     const boxes = numberBoxes(page);
     for (const box of [boxes.price, boxes.mrp, boxes.stock]) await expect(box).toHaveValue('');
 
-    await page.getByRole('button', { name: 'Add variant' }).click();
+    await page.getByRole('button', { name: 'Add option' }).click();
+    await page.getByLabel('First option name').fill('Size');
+    for (const value of ['S', 'M']) {
+      await page.getByLabel('Add a value to Size').fill(value);
+      await page.getByLabel('Add a value to Size').press('Enter');
+    }
     for (const box of [boxes.price, boxes.mrp, boxes.stock]) {
       await expect(box).toHaveCount(2);
       await expect(box.nth(1)).toHaveValue('');

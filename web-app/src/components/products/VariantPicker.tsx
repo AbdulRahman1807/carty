@@ -1,5 +1,5 @@
 import type { ProductVariant } from '../../types/product';
-import { activeVariants, optionValues, variantAfterChoice, variantGrid } from '../../lib/productVariants';
+import { activeVariants, listHeading, optionValues, variantAfterChoice, variantGrid } from '../../lib/productVariants';
 
 interface VariantPickerProps {
   variants: ProductVariant[] | undefined;
@@ -67,7 +67,7 @@ export default function VariantPicker({ variants, optionNames, selectedVariant, 
 
       {!grid && sizes.length > 0 && (
         <div className="mb-6">
-          <p className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-3">Options</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-3">{listHeading(optionNames)}</p>
           <div className="flex gap-2 flex-wrap">
             {sizes.map((variant) => {
               const isSelected = selectedVariant?.id === variant.id;
