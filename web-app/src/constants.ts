@@ -12,7 +12,7 @@ export const SHOP_PHONE = '';
 export const SHOP_EMAIL = '';
 
 // Branding related constants
-export const BRAND_TAGLINE = 'Modern Fashion and Lifestyle';
+export const BRAND_TAGLINE = '';
 export const LOGO_PATH = '/logo.svg';
 export const LOGO_ALT = `${SHOP_NAME} Logo`;
 

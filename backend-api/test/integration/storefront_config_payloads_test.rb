@@ -50,6 +50,7 @@ class StorefrontConfigPayloadsTest < ActionDispatch::IntegrationTest
         "colors" => { "primary" => "#7c3aed", "accent" => "#ec4899", "secondary" => "#14b8a6", "neutral" => "#171717" },
         "typography" => { "font_family" => "Inter", "heading_font" => "Outfit" },
         "layout" => { "banner_style" => "standard", "product_grid_columns" => 4 },
+        "wording" => StorefrontConfig::DEFAULTS["wording"],
         "contact" => { "email" => "care@acme.test", "phone" => "1800", "address" => "1 Main Road" },
         "social_links" => { "facebook" => "https://facebook.com/acme", "twitter" => nil, "instagram" => nil, "linkedin" => nil },
         "navigation" => [{ "label" => "Home", "path" => "/" }, { "label" => "Products", "path" => "/products" }],

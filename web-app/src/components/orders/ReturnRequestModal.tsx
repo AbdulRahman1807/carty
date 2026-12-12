@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import Modal from '../ui/Modal';
 import Button from '../ui/Button';
-import { RETURN_REASONS, ReturnsAPI, type ReturnOptions } from '../../api/returns';
+import { ReturnsAPI, type ReturnOptions } from '../../api/returns';
+import { useStorefront } from '../../contexts/useStorefront';
 
 const NOTE_LIMIT = 1000;
 
@@ -33,6 +34,7 @@ export default function ReturnRequestModal({ isOpen, onClose, onRequested, order
         () => new Map(order.return_options.items.map((item) => [item.order_item_id, item.returnable_quantity])),
         [order.return_options.items],
     );
+    const { return_reasons: reasons } = useStorefront().config.wording;
     const items = order.order_items.filter((item) => (returnable.get(item.id) ?? 0) > 0);
 
     // Everything is selected at its full returnable quantity to start with: the common case.
@@ -131,7 +133,7 @@ export default function ReturnRequestModal({ isOpen, onClose, onRequested, order
                         onChange={(e) => setReason(e.target.value)}
                     >
                         <option value="" disabled>Choose a reason</option>
-                        {RETURN_REASONS.map((label) => <option key={label} value={label}>{label}</option>)}
+                        {reasons.map((label) => <option key={label} value={label}>{label}</option>)}
                     </select>
                 </div>
 

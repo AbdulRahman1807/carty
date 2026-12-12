@@ -8,6 +8,7 @@ const {
   SETTINGS_TABS, EDITABLE_TABS, tabFromParam, GST_RATES, INITIAL_CONTACT, INITIAL_LEGAL, INITIAL_BUSINESS, NO_BRANDING,
   settingsFromAdminConfig, settingsProblem, settingsPayload, isLegalConfigured,
 } = await import('../src/lib/storeSettings.ts');
+const { DEFAULT_STOREFRONT_CONFIG } = await import('../src/contexts/storefrontDefaults.ts');
 
 const organization = { id: 1, name: 'Org Name', slug: 'org', status: 'published' };
 const config = (overrides = {}) => ({ organization, storefront_config: {}, business_settings: undefined, ...overrides });
@@ -18,6 +19,9 @@ const form = (overrides = {}) => ({
   business: { ...INITIAL_BUSINESS, cod_max_order_value: ' 500 ', standard_delivery_days: ' 2-3 days ', remote_delivery_days: ' ' },
   notificationEmails: 'a@acme.test; b@acme.test, c@acme.test',
   blockedPins: '560001, 7440 560001',
+  returnReasons: ' Damaged \n\n  Arrived late  \n',
+  reviewPrompt: ' How did it cut? ',
+  chatPlaceholder: '   ',
   ...overrides,
 });
 
@@ -121,23 +125,57 @@ describe('The saved store, as the forms hold it', () => {
   });
 });
 
+describe("The store's wording", () => {
+  const saved = { return_reasons: ['Arrived late', 'Other'], review_prompt: 'How did it cut?', chat_placeholder: 'Ask about steels' };
+
+  it('is shown in the form with the return reasons one to a line, and the defaults where the server sends none', () => {
+    const loaded = settingsFromAdminConfig(config({ storefront_config: { wording: saved } }));
+    assert.equal(loaded.returnReasons, 'Arrived late\nOther');
+    assert.equal(loaded.reviewPrompt, 'How did it cut?');
+    assert.equal(loaded.chatPlaceholder, 'Ask about steels');
+
+    const bare = settingsFromAdminConfig(config());
+    assert.equal(bare.returnReasons, DEFAULT_STOREFRONT_CONFIG.wording.return_reasons.join('\n'));
+    assert.equal(bare.reviewPrompt, DEFAULT_STOREFRONT_CONFIG.wording.review_prompt);
+    assert.equal(bare.chatPlaceholder, DEFAULT_STOREFRONT_CONFIG.wording.chat_placeholder);
+  });
+
+  it('is saved as a list without blank lines, and a cleared prompt is sent as null so the default comes back', () => {
+    assert.deepEqual(settingsPayload(form()).storefront_config.wording, {
+      return_reasons: ['Damaged', 'Arrived late'], review_prompt: 'How did it cut?', chat_placeholder: null,
+    });
+  });
+
+  it('stops a save on Store details when the return reasons are none, too many, too long or repeated', () => {
+    const problem = (returnReasons) => settingsProblem({ notificationEmails: '', blockedPins: '', returnReasons });
+    const refused = (message) => ({ tab: 'store', message: `Return reasons: ${message}`, toastId: 'settings-return-reasons' });
+    const eleven = Array.from({ length: 11 }, (_, n) => `Reason ${n}`).join('\n');
+
+    assert.deepEqual(problem(' \n '), refused('give 1 to 10, one per line.'));
+    assert.deepEqual(problem(eleven), refused('give 1 to 10, one per line.'));
+    assert.deepEqual(problem('a'.repeat(61)), refused('keep each to 60 characters or fewer.'));
+    assert.deepEqual(problem('Other\nOTHER'), refused('list each one once.'));
+    assert.equal(problem('a'.repeat(60)), null);
+  });
+});
+
 describe('What stops a save', () => {
   it('is a staff email that is not an address, shown on Store details', () => {
-    assert.deepEqual(settingsProblem({ notificationEmails: 'good@acme.test, nope', blockedPins: '' }), {
+    assert.deepEqual(settingsProblem({ notificationEmails: 'good@acme.test, nope', blockedPins: '', returnReasons: 'Other' }), {
       tab: 'store', message: 'Order notification emails: Not a valid email: nope', toastId: 'settings-notification-emails',
     });
   });
 
   it('is a blocked PIN that is not a PIN, shown on Shipping & returns', () => {
-    assert.deepEqual(settingsProblem({ notificationEmails: '', blockedPins: '560001, 0123' }), {
+    assert.deepEqual(settingsProblem({ notificationEmails: '', blockedPins: '560001, 0123', returnReasons: 'Other' }), {
       tab: 'shipping', message: "PIN codes we can't deliver to: Use 3 to 6 digits, not starting with 0: 0123", toastId: 'settings-blocked-pins',
     });
   });
 
   it('names the emails first when both are wrong, and nothing when both are fine or empty', () => {
-    assert.equal(settingsProblem({ notificationEmails: 'nope', blockedPins: 'abc' }).tab, 'store');
-    assert.equal(settingsProblem({ notificationEmails: 'a@acme.test', blockedPins: '560001' }), null);
-    assert.equal(settingsProblem({ notificationEmails: '', blockedPins: '' }), null);
+    assert.equal(settingsProblem({ notificationEmails: 'nope', blockedPins: 'abc', returnReasons: 'Other' }).tab, 'store');
+    assert.equal(settingsProblem({ notificationEmails: 'a@acme.test', blockedPins: '560001', returnReasons: 'Other' }), null);
+    assert.equal(settingsProblem({ notificationEmails: '', blockedPins: '', returnReasons: 'Other' }), null);
   });
 });
 

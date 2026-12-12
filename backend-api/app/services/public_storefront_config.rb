@@ -28,6 +28,7 @@ class PublicStorefrontConfig
       typography: config["typography"],
       layout: config["layout"],
       contact: config["contact"],
+      wording: config["wording"],
       social_links: config["social_links"],
       navigation: config["navigation"],
       legal: config["legal"],

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const { apiService } = await import('../src/api/apiService.ts');
-const { ReturnsAPI, RETURN_REASONS, RETURN_STATUS_LABELS } = await import('../src/api/returns.ts');
+const { ReturnsAPI, RETURN_STATUS_LABELS } = await import('../src/api/returns.ts');
 
 const read = (file) => fs.readFileSync(path.resolve(file), 'utf-8');
 const { profileSource } = await import('./support/profileSources.mjs');
@@ -38,11 +38,10 @@ describe('RETURNS-01 — return API calls', () => {
     assert.deepEqual(calls[2].data, { restock: false, refund_amount: 100, notes: undefined });
   });
 
-  it('every return status has a customer-facing label, and the reasons are a short fixed list', () => {
+  it('every return status has a customer-facing label', () => {
     for (const status of ['requested', 'approved', 'rejected', 'completed']) {
       assert.ok(RETURN_STATUS_LABELS[status], status);
     }
-    assert.ok(RETURN_REASONS.length >= 4 && RETURN_REASONS.includes('Other'));
   });
 });
 

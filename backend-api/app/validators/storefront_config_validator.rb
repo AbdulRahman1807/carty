@@ -34,6 +34,9 @@ class StorefrontConfigValidator < ActiveModel::Validator
     public_limited_company
     other
   ].freeze
+  MAX_RETURN_REASONS = 10
+  MAX_RETURN_REASON_LENGTH = 60
+  WORDING_TEXT_LIMITS = { "review_prompt" => 150, "chat_placeholder" => 80 }.freeze
   COLOR_KEYS = %w[primary accent secondary neutral].freeze
   ASSET_URL_KEYS = %w[logo_url favicon_url].freeze
 
@@ -65,6 +68,7 @@ class StorefrontConfigValidator < ActiveModel::Validator
       navigation_problems(config["navigation"]),
       contact_problems(config["contact"]),
       legal_problems(config["legal"]),
+      wording_problems(config["wording"]),
     ].flatten
   end
 
@@ -158,6 +162,34 @@ class StorefrontConfigValidator < ActiveModel::Validator
     return ["contact must be an object"] unless contact.is_a?(Hash)
 
     [email_problems("contact.email", contact["email"]), text_problems("contact", contact, CONTACT_TEXT_FIELDS)].flatten
+  end
+
+  def wording_problems(wording)
+    return [] if wording.nil?
+    return ["wording must be an object"] unless wording.is_a?(Hash)
+
+    [return_reason_problems(wording["return_reasons"]), wording_text_problems(wording)].flatten
+  end
+
+  def return_reason_problems(reasons)
+    return [] if reasons.nil?
+
+    listed = reasons.is_a?(Array) && reasons.size.between?(1, MAX_RETURN_REASONS) &&
+             reasons.all? { |reason| reason.is_a?(String) && reason.present? && reason.length <= MAX_RETURN_REASON_LENGTH }
+    return ["wording.return_reasons must be 1 to #{MAX_RETURN_REASONS} reasons of up to #{MAX_RETURN_REASON_LENGTH} characters each"] unless listed
+    return [] if reasons.uniq(&:downcase).size == reasons.size
+
+    ["wording.return_reasons must not repeat a reason"]
+  end
+
+  def wording_text_problems(wording)
+    WORDING_TEXT_LIMITS.filter_map do |key, limit|
+      value = wording[key]
+      next if value.nil?
+      next "wording.#{key} must be text" unless value.is_a?(String)
+
+      "wording.#{key} must be #{limit} characters or fewer" if value.length > limit
+    end
   end
 
   def legal_problems(legal)

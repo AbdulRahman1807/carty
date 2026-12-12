@@ -183,7 +183,7 @@ Useful when someone calls with a question:
 
 | Tab | What it holds |
 |---|---|
-| Store details | Store name, tagline, description, logo, contact details, order notification emails |
+| Store details | Store name, tagline, description, logo, shopper wording (return reasons, review question, chat box hint), contact details, order notification emails |
 | Legal & tax | Business name, registered address, grievance officer, GST details |
 | Shipping & returns | Flat shipping rate, free shipping above an amount, return window in days, delivery times, PIN codes you can't deliver to |
 | Payments | Razorpay connection, webhook, cash on delivery |

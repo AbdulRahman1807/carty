@@ -2,6 +2,7 @@
 // how the saved store becomes the forms, how the forms become the save request, and what is refused
 // before a save. useStoreSettings holds the state; the screens are in components/admin/settings.
 import type { StorefrontSettingsUpdate } from '../api/storefront';
+import { DEFAULT_WORDING, WORDING_LIMITS } from '../contexts/storefrontDefaults';
 import type { StorefrontAdminResponse, StorefrontLegal, StoreBranding, TaxRegistration } from '../types/storefront';
 import { notificationEmailsError, parseEmailList } from '../utils/emailList';
 import { parsePinList, pinListError } from '../utils/pinList';
@@ -104,6 +105,9 @@ export const INITIAL_BUSINESS: BusinessForm = {
 
 export const NO_BRANDING: StoreBranding = { logo: null, favicon: null };
 
+/** The return reasons as typed, one to a line. */
+const reasonList = (text: string) => text.split('\n').map((line) => line.trim()).filter(Boolean);
+
 /** The saved store, as the forms hold it. A section the server did not send leaves its form as it starts. */
 export interface LoadedSettings {
   organization: StorefrontAdminResponse['organization'];
@@ -115,6 +119,10 @@ export interface LoadedSettings {
   contact: ContactForm;
   legal: StorefrontLegal;
   business: BusinessForm;
+  /** The return reasons shoppers choose from, one to a line. */
+  returnReasons: string;
+  reviewPrompt: string;
+  chatPlaceholder: string;
   /** The staff emails, as the one comma-separated field. */
   notificationEmails: string;
   /** The PIN codes we don't deliver to, as the one comma-separated field. */
@@ -180,6 +188,8 @@ export function settingsFromAdminConfig(adminConfig: StorefrontAdminResponse): L
     blockedPins = (adminConfig.business_settings.unserviceable_pincodes || []).join(', ');
   }
 
+  const wording = adminConfig.storefront_config?.wording ?? DEFAULT_WORDING;
+
   return {
     organization: adminConfig.organization,
     taxRegistration: adminConfig.tax_registration || null,
@@ -190,6 +200,9 @@ export function settingsFromAdminConfig(adminConfig: StorefrontAdminResponse): L
     contact,
     legal,
     business,
+    returnReasons: wording.return_reasons.join('\n'),
+    reviewPrompt: wording.review_prompt,
+    chatPlaceholder: wording.chat_placeholder,
     notificationEmails,
     blockedPins,
   };
@@ -203,6 +216,9 @@ export interface SettingsForm {
   contact: ContactForm;
   legal: StorefrontLegal;
   business: BusinessForm;
+  returnReasons: string;
+  reviewPrompt: string;
+  chatPlaceholder: string;
   notificationEmails: string;
   blockedPins: string;
 }
@@ -214,10 +230,21 @@ export interface SettingsProblem {
   toastId: string;
 }
 
-export function settingsProblem(form: Pick<SettingsForm, 'notificationEmails' | 'blockedPins'>): SettingsProblem | null {
+function returnReasonsError(text: string): string | null {
+  const reasons = reasonList(text);
+  if (reasons.length === 0 || reasons.length > WORDING_LIMITS.returnReasons) return `give 1 to ${WORDING_LIMITS.returnReasons}, one per line.`;
+  if (reasons.some((reason) => reason.length > WORDING_LIMITS.returnReason)) return `keep each to ${WORDING_LIMITS.returnReason} characters or fewer.`;
+  return new Set(reasons.map((reason) => reason.toLowerCase())).size === reasons.length ? null : 'list each one once.';
+}
+
+export function settingsProblem(form: Pick<SettingsForm, 'notificationEmails' | 'blockedPins' | 'returnReasons'>): SettingsProblem | null {
   const emailsError = notificationEmailsError(form.notificationEmails);
   if (emailsError) {
     return { tab: 'store', message: `Order notification emails: ${emailsError}`, toastId: 'settings-notification-emails' };
+  }
+  const reasonsError = returnReasonsError(form.returnReasons);
+  if (reasonsError) {
+    return { tab: 'store', message: `Return reasons: ${reasonsError}`, toastId: 'settings-return-reasons' };
   }
   const pinsError = pinListError(form.blockedPins);
   if (pinsError) {
@@ -228,13 +255,21 @@ export function settingsProblem(form: Pick<SettingsForm, 'notificationEmails' | 
 
 /** The save request. Empty text is left out so the server keeps its default; the rest is trimmed. */
 export function settingsPayload(form: SettingsForm): StorefrontSettingsUpdate {
-  const { storeName, tagline, description, contact, legal, business, notificationEmails, blockedPins } = form;
+  const {
+    storeName, tagline, description, contact, legal, business, returnReasons, reviewPrompt, chatPlaceholder, notificationEmails, blockedPins,
+  } = form;
   return {
     name: storeName.trim(),
     storefront_config: {
       store_name: storeName.trim(),
       tagline: tagline.trim(),
       description: description.trim(),
+      wording: {
+        return_reasons: reasonList(returnReasons),
+        // Null, not left out: the server keeps what was saved for a missing key, and restores its default for null.
+        review_prompt: reviewPrompt.trim() || null,
+        chat_placeholder: chatPlaceholder.trim() || null,
+      },
       contact: {
         email: contact.email.trim() || undefined,
         phone: contact.phone.trim() || undefined,

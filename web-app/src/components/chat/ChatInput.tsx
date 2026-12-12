@@ -2,6 +2,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Send } from 'lucide-react';
 import { CHAT_MAX_MESSAGE_LENGTH } from '../../api/chatService';
+import { useStorefront } from '../../contexts/useStorefront';
 
 interface ChatInputProps {
   onSendMessage: (message: string) => Promise<boolean>;
@@ -15,6 +16,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   rateLimitCountdown
 }) => {
   const [text, setText] = useState('');
+  const { chat_placeholder: placeholder } = useStorefront().config.wording;
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // Focus input automatically on mount
@@ -77,7 +79,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           placeholder={
             rateLimitCountdown > 0
               ? `Throttled (${rateLimitCountdown}s)...`
-              : 'Ask about products, sizes, prices...'
+              : placeholder
           }
           maxLength={CHAT_MAX_MESSAGE_LENGTH + 10}
           aria-label="Message to shopping assistant"

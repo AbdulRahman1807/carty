@@ -24,12 +24,12 @@ export default function VariantsTab({ draft, isEdit, errors, set, onAdd, onUpdat
     <div>
       <SectionHeading icon={<Package className="h-4 w-4" />}>Variants</SectionHeading>
 
-      {/* What the variants are chosen by: shoppers then pick a colour and a size, not one long list. */}
+      {/* What the variants are chosen by: shoppers then pick a size and a finish, not one long list. */}
       <div className="mb-5 rounded-2xl border border-slate-100 bg-white p-5 shadow-xs">
         <Label>Options (optional)</Label>
         <p className="mb-3 text-xs text-slate-500">
-          For a product chosen by two things, like colour and size, name them here and name each variant like Black{OPTION_SEPARATOR}M.
-          Shoppers then pick a colour, then a size.
+          For a product chosen by two things, like size and finish, name them here and name each variant like Large{OPTION_SEPARATOR}Matte.
+          Shoppers then pick a size, then a finish.
         </p>
         <div className="grid grid-cols-2 gap-4" data-err={errors.option_names ? true : undefined}>
           {([0, 1] as const).map((slot) => (
@@ -37,7 +37,7 @@ export default function VariantsTab({ draft, isEdit, errors, set, onAdd, onUpdat
               key={slot}
               type="text"
               aria-label={slot === 0 ? "First option name" : "Second option name"}
-              placeholder={slot === 0 ? "e.g. Colour" : "e.g. Size"}
+              placeholder={slot === 0 ? "e.g. Size" : "e.g. Finish"}
               maxLength={30}
               value={draft.option_names?.[slot] ?? ""}
               disabled={!isEdit}

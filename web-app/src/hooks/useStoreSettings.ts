@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import { storefrontApi } from '../api/storefront';
 import { useStorefront } from '../contexts/useStorefront';
+import { DEFAULT_WORDING } from '../contexts/storefrontDefaults';
 import {
   INITIAL_BUSINESS, INITIAL_CONTACT, INITIAL_LEGAL, NO_BRANDING, isLegalConfigured, settingsPayload, settingsProblem,
   type LoadedSettings, type SettingsTab,
@@ -51,10 +52,14 @@ export function useStoreSettings({ emailVerified, showTab, loaded }: Options) {
   const [notificationEmails, setNotificationEmails] = useState(loaded?.notificationEmails ?? '');
   const [blockedPins, setBlockedPins] = useState(loaded?.blockedPins ?? '');
 
+  const [returnReasons, setReturnReasons] = useState(loaded?.returnReasons ?? DEFAULT_WORDING.return_reasons.join('\n'));
+  const [reviewPrompt, setReviewPrompt] = useState(loaded?.reviewPrompt ?? DEFAULT_WORDING.review_prompt);
+  const [chatPlaceholder, setChatPlaceholder] = useState(loaded?.chatPlaceholder ?? DEFAULT_WORDING.chat_placeholder);
+
   const legalConfigured = isLegalConfigured(legal, storeName, contact);
 
   const save = async () => {
-    const problem = settingsProblem({ notificationEmails, blockedPins });
+    const problem = settingsProblem({ notificationEmails, blockedPins, returnReasons });
     if (problem) {
       toast.error(problem.message, { toastId: problem.toastId });
       showTab(problem.tab);
@@ -62,7 +67,10 @@ export function useStoreSettings({ emailVerified, showTab, loaded }: Options) {
     }
     setSaving(true);
     try {
-      const payload = settingsPayload({ storeName, tagline, description, contact, legal, business: businessSettings, notificationEmails, blockedPins });
+      const payload = settingsPayload({
+        storeName, tagline, description, contact, legal, business: businessSettings,
+        returnReasons, reviewPrompt, chatPlaceholder, notificationEmails, blockedPins,
+      });
 
       const updated = await storefrontApi.updateAdminConfig(payload);
       setOrgData(updated.organization);
@@ -124,6 +132,7 @@ export function useStoreSettings({ emailVerified, showTab, loaded }: Options) {
     contact, setContact,
     legal, setLegal,
     businessSettings, setBusinessSettings,
+    returnReasons, setReturnReasons, reviewPrompt, setReviewPrompt, chatPlaceholder, setChatPlaceholder,
     notificationEmails, setNotificationEmails,
     blockedPins, setBlockedPins,
     save, publish, unpublish,

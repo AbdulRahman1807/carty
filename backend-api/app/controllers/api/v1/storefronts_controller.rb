@@ -265,6 +265,7 @@ module Api
           :tagline,
           :description,
           contact: [:email, :phone, :address],
+          wording: [:review_prompt, :chat_placeholder, return_reasons: []],
           legal: [
             :legal_entity_name,
             :entity_structure,

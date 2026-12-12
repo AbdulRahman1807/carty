@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openSignedIn } from './checkout';
+import { open, openSignedIn, signIn } from './checkout';
 import { deliverOrder, openOrderAsOwner, orderCard, placeOrder, requestReturn } from './orders';
 import { newCustomer } from './customers';
+import { OWNER, PRODUCT_PATH } from './constants';
 
 // A delivered order, a customer asking to send it back, and the store answering. The customer and
 // the owner use separate browsers.
@@ -59,4 +60,41 @@ test('the store declines a return and the customer is told', async ({ page, requ
   const card = orderCard(page, orderNumber);
   await card.getByRole('button', { name: 'View structured items' }).click();
   await expect(card.getByText(/The store declined this return/)).toBeVisible();
+});
+
+test("the owner's return reasons and review question are what a customer sees", async ({ page, request, browser, baseURL }) => {
+  const orderNumber = await placeOrder(page, await newCustomer(request));
+  await deliverOrder(request, orderNumber);
+
+  const context = await browser.newContext({ baseURL });
+  const admin = await context.newPage();
+  await signIn(admin, OWNER);
+  await open(admin, '/admin/settings');
+  const reasons = admin.getByLabel('Return reasons');
+  const question = admin.getByLabel('Review question');
+  const original = { reasons: await reasons.inputValue(), question: await question.inputValue() };
+  const save = async () => {
+    await admin.getByRole('button', { name: 'Save changes' }).first().click();
+    await expect(admin.getByText('Settings saved').first()).toBeVisible();
+  };
+
+  try {
+    await reasons.fill('Arrived late\nDidn\'t work & won\'t start');
+    await question.fill('How did it cut?');
+    await save();
+
+    await openSignedIn(page, PRODUCT_PATH);
+    await page.getByRole('button', { name: 'Write a review' }).click();
+    await expect(page.getByLabel('Your review')).toHaveAttribute('placeholder', /^How did it cut\? Please don't include/);
+
+    await openSignedIn(page, '/profile?tab=orders');
+    await orderCard(page, orderNumber).getByRole('button', { name: 'Request return' }).click();
+    await expect(page.getByLabel('Reason').getByRole('option')).toHaveText(['Choose a reason', 'Arrived late', "Didn't work & won't start"]);
+  } finally {
+    await open(admin, '/admin/settings');
+    await reasons.fill(original.reasons);
+    await question.fill(original.question);
+    await save();
+    await context.close();
+  }
 });

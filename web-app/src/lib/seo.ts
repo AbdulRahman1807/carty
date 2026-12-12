@@ -23,7 +23,7 @@ export interface SiteInfo {
 }
 
 export interface PageSeo {
-    /** The page's own title; the store name is appended ("Linen Shirt | Acme"). */
+    /** The page's own title; the store name is appended ("Desk Lamp | Acme"). */
     title?: string;
     /** A complete title used as is (the homepage: "Acme | Handmade linen"). */
     fullTitle?: string;

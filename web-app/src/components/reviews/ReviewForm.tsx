@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import { type Review, type ReviewInput } from '../../api/reviews';
 import { apiErrorMessage } from '../../utils/apiError';
+import { useStorefront } from '../../contexts/useStorefront';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import StarInput from './StarInput';
@@ -20,6 +21,7 @@ interface ReviewFormProps {
 /** Rating, headline and text for a review. Edits are checked again, and the form says so. */
 export default function ReviewForm({ review, submit, onSaved, onCancel }: ReviewFormProps) {
     const bodyId = useId();
+    const { review_prompt: prompt } = useStorefront().config.wording;
     const [rating, setRating] = useState(review?.rating ?? 0);
     const [title, setTitle] = useState(review?.title ?? '');
     const [body, setBody] = useState(review?.body ?? '');
@@ -58,7 +60,7 @@ export default function ReviewForm({ review, submit, onSaved, onCancel }: Review
                     onChange={(e) => setBody(e.target.value)}
                     maxLength={BODY_LIMIT}
                     rows={5}
-                    placeholder="How is the quality, fit and value? Please don't include phone numbers or addresses."
+                    placeholder={`${prompt} Please don't include phone numbers or addresses.`}
                     className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
                 />
                 <p className="text-right text-xs text-gray-400">{body.length} / {BODY_LIMIT}</p>
