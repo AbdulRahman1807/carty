@@ -62,27 +62,34 @@ class HtmlSanitizerService
     def strip_tags(raw_html)
       return "" if raw_html.blank?
 
-      fragment = Nokogiri::HTML.fragment(raw_html.to_s)
-      fragment.css(DANGEROUS_SELECTORS).remove
-
-      # Insert spaces after block elements so words do not concatenate
-      fragment.css("p, div, h1, h2, h3, h4, h5, h6, li, tr, th, td, blockquote, br").each do |node|
-        node.after(" ")
-      end
-
-      Rails::Html::FullSanitizer.new.sanitize(fragment.to_html).squish
+      without_tags(raw_html, " ").squish
     end
 
-    # What someone typed, kept to be shown as text: tags removed as above, without the entities
-    # that leaves for & and <. Repeated until nothing changes, so that markup typed as entities
-    # is removed too instead of coming back as markup.
+    # What someone typed, kept to be shown as text: tags removed, without the entities that leaves
+    # for & and <, and with line breaks kept (at most one blank line in a row). Repeated until
+    # nothing changes, so that markup typed as entities is removed too instead of coming back as
+    # markup.
     def plain_text(raw_html)
       loop do
-        text = Nokogiri::HTML5.fragment(strip_tags(raw_html)).text
+        decoded = Nokogiri::HTML5.fragment(without_tags(raw_html, "\n")).text
+        text = decoded.split(/\r\n?|\n/).map(&:squish).join("\n").gsub(/\n{3,}/, "\n\n").strip
         return text if text == raw_html
 
         raw_html = text
       end
+    end
+
+    private
+
+    # The markup removed, with +separator+ after each block element so words do not concatenate.
+    def without_tags(raw_html, separator)
+      fragment = Nokogiri::HTML.fragment(raw_html.to_s)
+      fragment.css(DANGEROUS_SELECTORS).remove
+      fragment.css("p, div, h1, h2, h3, h4, h5, h6, li, tr, th, td, blockquote, br").each do |node|
+        node.after(separator)
+      end
+
+      Rails::Html::FullSanitizer.new.sanitize(fragment.to_html)
     end
   end
 end

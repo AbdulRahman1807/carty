@@ -36,7 +36,7 @@ class StorePage < ApplicationRecord
       next unless entry.respond_to?(:to_h)
 
       pair = entry.to_h.stringify_keys.slice("question", "answer")
-      question = HtmlSanitizerService.plain_text(pair["question"].to_s).strip
+      question = HtmlSanitizerService.plain_text(pair["question"].to_s).squish
       answer = HtmlSanitizerService.plain_text(pair["answer"].to_s).strip
       { "question" => question, "answer" => answer } unless question.empty? && answer.empty?
     end
