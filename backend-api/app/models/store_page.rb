@@ -31,13 +31,13 @@ class StorePage < ApplicationRecord
   private
 
   def clean_text
-    self.body = HtmlSanitizerService.strip_tags(body).strip.presence if body
+    self.body = HtmlSanitizerService.plain_text(body).strip.presence if body
     self.entries = Array(entries).filter_map do |entry|
       next unless entry.respond_to?(:to_h)
 
       pair = entry.to_h.stringify_keys.slice("question", "answer")
-      question = HtmlSanitizerService.strip_tags(pair["question"].to_s).strip
-      answer = HtmlSanitizerService.strip_tags(pair["answer"].to_s).strip
+      question = HtmlSanitizerService.plain_text(pair["question"].to_s).strip
+      answer = HtmlSanitizerService.plain_text(pair["answer"].to_s).strip
       { "question" => question, "answer" => answer } unless question.empty? && answer.empty?
     end
   end

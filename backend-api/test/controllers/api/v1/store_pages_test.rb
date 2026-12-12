@@ -14,6 +14,15 @@ class Api::V1::StorePagesTest < ActionDispatch::IntegrationTest
     put "/api/v1/admin/store_pages", params: params, headers: auth_headers_for(user), as: :json
   end
 
+  test "both pages keep what was typed, without HTML entities" do
+    save_pages(about: "Fish & chips <3, 5 < 6", faq: [{ question: "Is 5 < 6?", answer: "Yes & no" }])
+
+    assert_response :success
+    get "/api/v1/store_pages", as: :json
+    assert_equal "Fish & chips <3, 5 < 6", response.parsed_body.dig("data", "about")
+    assert_equal [{ "question" => "Is 5 < 6?", "answer" => "Yes & no" }], response.parsed_body.dig("data", "faq")
+  end
+
   test "nothing is published until something is written" do
     get "/api/v1/store_pages", as: :json
 

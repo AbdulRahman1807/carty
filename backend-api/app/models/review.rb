@@ -47,7 +47,7 @@ class Review < ApplicationRecord
 
   before_validation :assign_org_id, on: :create
   before_validation :sanitize_content
-  before_validation { self.reply_body = HtmlSanitizerService.strip_tags(reply_body).strip.presence if reply_body }
+  before_validation { self.reply_body = HtmlSanitizerService.plain_text(reply_body).strip.presence if reply_body }
   # A reason belongs to a rejection: approving, reopening or the customer's edit clears it.
   before_validation { self.rejection_reason = nil unless rejected? }
 
@@ -130,8 +130,8 @@ class Review < ApplicationRecord
   end
 
   def sanitize_content
-    self.title = HtmlSanitizerService.strip_tags(title) if title.present?
-    self.body = HtmlSanitizerService.strip_tags(body) if body.present?
+    self.title = HtmlSanitizerService.plain_text(title) if title.present?
+    self.body = HtmlSanitizerService.plain_text(body) if body.present?
   end
 
   def recalculate_product_rating

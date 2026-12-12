@@ -41,6 +41,12 @@ describe('SEO-01 — page metadata', () => {
     assert.equal(seo.absoluteUrl('https://shop.example.com', 'https://cdn.example.com/x.jpg'), 'https://cdn.example.com/x.jpg');
   });
 
+  it('text with comparisons in it, as the store types it, is not cut as if it were a tag', () => {
+    const typed = 'Blades 5 < 6 mm, from ₹99 > ₹0 <3';
+    assert.equal(seo.plainText(typed), typed);
+    assert.equal(byKey(seo.pageMeta({ ...SITE, description: typed }, { path: '/' }), 'name', 'description').content, typed);
+  });
+
   it('pageMeta builds the title, description, canonical URL and share tags', () => {
     const tags = seo.pageMeta(SITE, { title: 'Linen Shirt', description: 'Cool shirt', path: '/products/linen-shirt', type: 'product' });
 
