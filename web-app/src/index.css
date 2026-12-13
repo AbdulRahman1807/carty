@@ -121,6 +121,33 @@ layer(base);
   }
 }
 
+/*
+  Tailwind 4 strips the "Choose file" button of a file input bare, so it reads as plain text.
+  This gives it back the look of a button; a file: utility on an input still wins.
+*/
+@layer base {
+  ::file-selector-button {
+    margin-inline-end: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-width: 1px;
+    border-color: var(--color-neutral-300);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-neutral-100);
+    color: var(--color-neutral-800);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  ::file-selector-button:hover {
+    background-color: var(--color-neutral-200);
+  }
+
+  :disabled::file-selector-button {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
 @utility heading-1 {
   /* Typography Scale */
   @apply text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight font-['Outfit'];
