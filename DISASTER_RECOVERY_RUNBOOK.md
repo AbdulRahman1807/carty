@@ -50,7 +50,7 @@ To avoid operational confusion during incidents, the following recovery concepts
 Every Carty instance relies on the following secrets, which must be vaulted independently:
 1. `BACKUP_ENCRYPTION_KEY`: Master symmetric key (32 bytes hex) used to encrypt database dumps, file archives, and manifests.
 2. `SECRET_KEY_BASE` & `JWT_SECRET_KEY`: Web application session and authentication signing keys.
-3. `POSTGRES_PASSWORD`: Database superuser password.
+3. `DATABASE_PASSWORD` (with `DATABASE_USER`): Database superuser password.
 4. `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`: the client's Razorpay credentials. They exist only in the deployment environment (never in the database), so they must be vaulted here to restore payments.
 
 ### 2.3 Key Escrow & Break-Glass Procedure
@@ -252,8 +252,10 @@ git checkout vX.Y.Z
 Retrieve the client's `.env` configuration from your team's secrets manager. Ensure the following variables are present:
 ```env
 BACKUP_ENCRYPTION_KEY=<vaulted-backup-key>
-DATABASE_URL=postgresql://postgres:<db-password>@db:5432/ecommerce_production
-POSTGRES_PASSWORD=<db-password>
+DATABASE_USER=<db-user>
+DATABASE_PASSWORD=<db-password>
+APP_HOST=<store-domain>
+TYPESENSE_API_KEY=<typesense-key>
 BACKUP_OFFSITE_DESTINATION=s3://carty-backups-client-store/production/
 AWS_REGION=us-east-1
 AWS_ACCESS_KEY_ID=<restore-scoped-access-key>
@@ -338,15 +340,15 @@ docker compose -f docker-compose.prod.yml run --rm \
        ```
      - *Query Live Catalog Directly:*
        ```bash
-       docker compose -f docker-compose.prod.yml exec -T db psql -U postgres -d postgres \
-         -c "SELECT oid, datname FROM pg_database WHERE datname LIKE '%ecommerce_production%';"
+       docker compose -f docker-compose.prod.yml exec -T db sh -c \
+         'psql -U "$POSTGRES_USER" -d postgres -c "SELECT oid, datname FROM pg_database WHERE datname LIKE '\''%ecommerce_production%'\'';"'
        ```
      - *Artifact Preservation During Manual Recovery:* Do NOT delete or overwrite any recovery artifacts:
-       1. Cutover state file: `/rails/tmp/restore_cutover_${TARGET_DB}_*.state` (contains original PID, database names, storage paths, and OIDs).
+       1. Cutover state file: `/rails/backups/.restore_cutover_${TARGET_DB}.state` (contains original PID, database names, storage paths, and OIDs).
        2. Quarantined database: `${TARGET_DB}_prerestore_$$`.
        3. Staging database: `${TARGET_DB}_staging_$$`.
        4. Quarantined storage: `${TARGET_STORAGE_DIR}_prerestore_$$` or `${TARGET_STORAGE_DIR}/.prerestore_$$`.
-       5. Concurrency lock file: `/tmp/db_restore_cutover_${TARGET_DB}.lock`.
+       5. Concurrency lock file: `/rails/backups/.restore_cutover_${TARGET_DB}.lock`.
      - *Generation Consistency Verification Before Declaring Recovery Complete:*
        1. Confirm target database OID matches the intended generation (`ROLLBACK_DB_OID` for rollback, or `STAGING_DB_OID` for cutover).
        2. Check table record counts and latest timestamps (`SELECT max(created_at) FROM active_storage_blobs;`).
@@ -373,6 +375,10 @@ docker compose -f docker-compose.prod.yml run --rm \
 ```bash
 docker compose -f docker-compose.prod.yml up -d
 ```
+The search index and TLS certificates aren't in the backup. Rebuild the index, then issue certificates (Step 9 of the provisioning guide):
+```bash
+docker compose -f docker-compose.prod.yml exec backend bin/rails search:reindex
+```
 
 ### Step 6: Post-Restoration Verification & Health Check
 Run the internal health and smoke check:
@@ -381,8 +387,8 @@ Run the internal health and smoke check:
 docker compose -f docker-compose.prod.yml exec -T backend curl -f "http://localhost:3000/api/v1/health?probe=readiness"
 
 # 2. Check table records in database
-docker compose -f docker-compose.prod.yml exec -T db psql -U postgres -d ecommerce_production \
-  -c "SELECT count(*) FROM products; SELECT count(*) FROM orders; SELECT count(*) FROM active_storage_blobs;"
+docker compose -f docker-compose.prod.yml exec -T db sh -c \
+  'psql -U "$POSTGRES_USER" -d ecommerce_production -c "SELECT count(*) FROM products; SELECT count(*) FROM orders; SELECT count(*) FROM active_storage_blobs;"'
 
 # 3. Verify Active Storage file presence on disk
 docker compose -f docker-compose.prod.yml exec -T backend ls -la /rails/storage/

@@ -116,7 +116,7 @@ Postal-code centroids are not rooftop coordinates. A 3-digit PIN centroid in Ind
 - `Result#verified_geocoded?` returns `false` unless verified coordinates from a live mapping provider are present.
 
 ### 3.4 Provider Failure Semantics & Authoritative Internal Rules
-1. **Accurate Failure Verdict**: When an external API (Google, AWS, OSM) times out, encounters a network error, or is unconfigured, it returns `verdict: :unable_to_verify`. It **never** returns `:confirmed` or claims validation succeeded.
+1. **Accurate Failure Verdict**: When an external API (Google, OSM) times out, encounters a network error, or is unconfigured, it returns `verdict: :unable_to_verify`. It **never** returns `:confirmed` or claims validation succeeded.
 2. **Authoritative Internal Guards**: External address intelligence is strictly advisory. Carty's internal [`AddressValidator`](backend-api/app/services/address_validator.rb) and [`ShippingCalculator.serviceability`](backend-api/app/services/shipping_calculator.rb) have absolute authority:
    - External provider claims cannot override Carty's domestic delivery boundary (`supported_shipping_countries`).
    - External provider claims cannot override unserviceable PIN codes: the built-in list (`000000`, `999999`) and the store's own list (section 5.3).

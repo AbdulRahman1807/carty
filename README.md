@@ -1,6 +1,6 @@
 # Carty
 
-Carty is a single-store ecommerce platform for Indian retailers, built with Rails 8, React Router 7 and PostgreSQL and shipped as Docker images. One codebase is deployed once per client: each store gets its own database, credentials, domain and branding.
+Carty is a single-store ecommerce platform for Indian retailers, built with Rails 8, React Router 8 and PostgreSQL and shipped as Docker images. One codebase is deployed once per client: each store gets its own database, credentials, domain and branding.
 
 ---
 
@@ -34,7 +34,7 @@ Carty is a single-store ecommerce platform for Indian retailers, built with Rail
 **Storefront**
 - Server-rendered product, category and collection pages with readable URLs, structured data and a sitemap.
 - Typo-tolerant search and autocomplete (Typesense), falling back to PostgreSQL full-text search when Typesense is unavailable.
-- Filters for price, stock, brand and rating, and a "Top rated" sort.
+- Filters for price, stock, rating and the store's own product fields, and a "Top rated" sort.
 - Product pages with specifications, colour and size pickers, MRP and discount display, stock levels, delivery estimates by PIN code, related and recently viewed products, and an "email me when it's back" request for sold-out sizes.
 - Guest and signed-in carts, saved addresses with PIN autofill, coupons, and checkout priced on the server.
 - Payments through Razorpay (cards, UPI, netbanking) and cash on delivery.
@@ -45,6 +45,7 @@ Carty is a single-store ecommerce platform for Indian retailers, built with Rail
 
 **Admin**
 - Products, categories, collections, homepage sections, banners and the announcement bar.
+- Product fields the store defines (text, number or pick list), for all products or chosen categories, optionally offered as shop filters.
 - Product CSV import and export.
 - Orders: fulfilment, shipping, cancellations, returns and refunds (through Razorpay or recorded manually).
 - GST tax invoices and credit notes as PDFs.
@@ -67,7 +68,7 @@ Carty is a single-store ecommerce platform for Indian retailers, built with Rail
 | Area | Technology |
 |------|------------|
 | Backend API | Ruby on Rails 8.1 (API mode), Puma, Solid Queue, CanCanCan, JWT, AASM, friendly_id, Prawn, Lograge |
-| Frontend | React 18, React Router 7 (framework mode, server-side rendering), Vite, TypeScript, Tailwind CSS, TanStack Query |
+| Frontend | React 19, React Router 8 (framework mode, server-side rendering), Vite, TypeScript, Tailwind CSS, TanStack Query |
 | Runtime | Node.js 24 for the storefront server; nginx for TLS, static assets and the reverse proxy |
 | Database | PostgreSQL 15 with pgvector |
 | Search | Typesense 30 (self-hosted) |
@@ -195,7 +196,7 @@ docker compose exec frontend npm run typecheck
 docker compose exec frontend npm run build
 ```
 
-Then check what shoppers download: no storefront page may load admin code, and each stays within a 210 KB (gzip) JavaScript budget.
+Then check what shoppers download: no storefront page may load admin code, and each stays within a 232 KB (gzip) JavaScript budget.
 
 ```bash
 docker compose exec frontend npm run check:bundle
@@ -226,6 +227,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request into `mai
 | Checkout in a Browser (Playwright) | The whole browser suite in Chromium (the job keeps its original name) |
 | Operations & Security Scripts Syntax | Syntax of the backup scripts, and that the production compose file is valid |
 | Security Quality Gates (Brakeman & RuboCop) | Static security analysis, lint, and a scan of Ruby gems and shipped npm packages for known vulnerabilities |
+| Production Images (build and start) | Builds the production images, migrates a new database, and starts the API and job worker |
 
 ---
 
@@ -294,5 +296,5 @@ In short:
 2. Write the client's `.env`: unique secrets (including `TYPESENSE_API_KEY`), domain, SMTP and Razorpay credentials.
 3. Build the images, run `bin/rails db:migrate` in a one-off backend container, start `docker-compose.prod.yml`, then run `bin/rails search:reindex`. Later updates follow "Updating the store" in the guide (release tag, backup, migrate, start).
 4. Run `bin/rails store:bootstrap_admin` to create the store owner, who invites staff from Admin › Settings › Team.
-5. In the admin, set the brand and theme, upload the logo and add the catalogue.
+5. Apply the store's theme file (`store:apply_theme`), then upload the logo and add the catalogue in the admin.
 6. Point the client's domain at the host, issue TLS certificates and publish the store.

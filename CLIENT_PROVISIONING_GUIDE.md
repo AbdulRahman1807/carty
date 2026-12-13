@@ -121,7 +121,7 @@ docker compose -f docker-compose.prod.yml exec -e ADMIN_EMAIL="admin@clientdomai
 The store team has two roles:
 
 - **Owner**: everything, including Settings (store details, legal and tax, shipping, payments, publishing), the team, the activity log, refunds issued by hand and resolving payment reviews.
-- **Staff**: products, categories, collections, the Online store (homepage, banners, announcement bar, About and FAQ), orders, shipping, cancellations, returns and reviews (moderation and replies). Cancellations and received returns refund the customer automatically; staff can't refund more than the returned items' value.
+- **Staff**: products, categories, product fields, collections, the Online store (homepage, banners, announcement bar, About and FAQ), orders, shipping, cancellations, returns and reviews (moderation and replies). Cancellations and received returns refund the customer automatically; staff can't refund more than the returned items' value.
 
 The owner invites people from **Admin › Settings › Team**; each invitee sets their own password from the emailed link (valid for 7 days). The store always keeps at least one owner. Sensitive changes are recorded in **Admin › Settings › Activity** with who made them and the old and new values.
 
@@ -136,7 +136,7 @@ bin/rails "store:export_theme[acme]"     # writes the store's current theme to t
 A theme file may contain only `theme`, `colors`, `typography` and `layout`; invalid colours or fonts are rejected without changing the store. The admin API refuses theme changes.
 
 **Settings (the client, in the admin).** **Admin › Settings** has tabs for:
-- **Store details:** name, tagline, description, public contact details, the switch for review-request emails, and uploads for the logo (shown in the store header) and favicon (browser tab and phone home-screen icon; a square 512 × 512 PNG works best). The support email set here is used in every customer email (and is where customer replies go). **Order notification emails** (up to 5) receive the staff emails: new paid orders, payments that need review, duplicate payments and return requests. If left empty, they go to the support email.
+- **Store details:** name, tagline, description, shopper wording (return reasons, review question, chat box hint), public contact details, the switch for review-request emails, and uploads for the logo (shown in the store header) and favicon (browser tab and phone home-screen icon; a square 512 × 512 PNG works best). The support email set here is used in every customer email (and is where customer replies go). **Order notification emails** (up to 5) receive the staff emails: new paid orders, payments that need review, duplicate payments and return requests. If left empty, they go to the support email.
 - **Legal & tax:** legal entity, GSTIN, grievance officer, GST state (shown read-only when the GSTIN decides it), default GST rate, and invoice and credit-note prefixes (locked once that financial year's series has started).
 - **Shipping & returns:** flat rate, free-shipping threshold, return window, the "usually delivered in…" texts for standard and remote areas, and the PIN codes (or 3 to 5 digit prefixes) you don't deliver to. Product pages estimate delivery from these.
 - **Payments:** cash on delivery (off by default; an optional largest order total sent cash on delivery) and the read-only Razorpay status (see Step 7). With cash on delivery on, checkout offers it for deliveries in India with a phone number; the order is confirmed when placed, its GST invoice is issued when it ships, and it is marked paid when the team marks it delivered. A parcel the courier brings back is recorded with **Returned by courier** on the order (cancelled, restocked, invoice reversed by a credit note). Returns of cash-paid orders are refunded by the team (UPI, bank transfer or cash), who record how and the reference.
@@ -145,7 +145,7 @@ A theme file may contain only `theme`, `colors`, `typography` and `layout`; inva
 
 ### Step 6: Catalog Setup & Media Upload
 1. Log in to the Admin Dashboard at `https://store.clientdomain.com/login` with the bootstrapped administrator credentials.
-2. Navigate to **Catalog > Categories** to organize the client's product taxonomy.
+2. Navigate to **Categories** to organize the client's product taxonomy, and to **Product fields** to set up what its products can have (size, material and so on).
 3. Add products, configure variant SKUs, set prices, and upload high-resolution images (JPEG, PNG, WebP or GIF, up to 5 MB).
 4. Active Storage attaches images directly to the client's independent storage volume. Each upload is turned upright, stripped of metadata (EXIF, GPS location) and capped at 2400 pixels. A background job then makes AVIF and WebP versions at several widths, plus a JPEG/PNG fallback, and the storefront serves them with `<picture>`. Versions are served from `/rails/active_storage/representations/proxy/...` with a far-future `Cache-Control`, so a CDN or proxy in front of the app can cache them indefinitely.
 5. Upgrading a store that already has images: run `bin/rails store:generate_image_versions` once after deploying, so existing images get their versions in the background instead of on first view.
@@ -157,7 +157,7 @@ A theme file may contain only `theme`, `colors`, `typography` and `layout`; inva
    - Subscribe to events: `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, `refund.failed`.
    - The client should own the Razorpay account (their KYC, their payouts) and send you the keys through a secure channel (a password-manager share or one-time secret link, not chat or email).
 2. Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in the deployment's environment and restart the backend. Credentials are deployment configuration only: they cannot be entered or viewed in the admin panel, so a compromised admin login cannot redirect payments.
-3. Check **Admin Dashboard > Payments**: it should show *Connected*, the expected mode (Test or Live), the last 4 characters of the key ID, and *Webhook secret: Set*. After a test payment, *Last webhook processed* should update.
+3. Check **Admin › Settings › Payments**: it should show *Connected*, the expected mode (Test or Live), the last 4 characters of the key ID, and *Webhook secret: Set*. After a test payment, *Last webhook processed* should update.
 4. Optional: `bin/rails razorpay:smoke` exercises the gateway against Razorpay test mode (it refuses live keys).
 
 ### Emails the store sends
@@ -346,7 +346,8 @@ In the event of total server loss:
    ```bash
    docker compose -f docker-compose.prod.yml up -d
    ```
-6. **Verify Storefront:** Confirm that product catalog images, customer orders, and payment configs load cleanly without decryption or missing-file errors.
+6. **Rebuild Search and Certificates:** neither is in the backup. Run `docker compose -f docker-compose.prod.yml exec backend bin/rails search:reindex`, then issue TLS certificates (Step 9).
+7. **Verify Storefront:** Confirm that product catalog images and customer orders load without missing-file errors, and that **Admin › Settings › Payments** shows *Connected*.
 
 ### Routine Restore Verification (Non-Destructive)
 

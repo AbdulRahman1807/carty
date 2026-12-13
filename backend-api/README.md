@@ -58,6 +58,6 @@ The backup and restore drill (`test/unit/backup_and_recovery_test.rb`) needs `PO
 
 ## Configuration
 
-Environment variables are listed, with comments, in [.env.example](.env.example). Throttles (Rack::Attack) read `RATE_LIMIT_*` variables; their defaults are in `config/initializers/rack_attack.rb`. In production the API refuses to boot without email delivery and the Active Record encryption keys, and `docker-compose.prod.yml` refuses to start without `DATABASE_PASSWORD`, `APP_HOST` and `TYPESENSE_API_KEY`.
+Environment variables are listed, with comments, in [.env.example](.env.example). Throttles (Rack::Attack) read `RATE_LIMIT_*` variables; their defaults are in `config/initializers/rack_attack.rb`. In production the API refuses to boot without email delivery (Resend or SMTP with `MAILER_SENDER`, or `MAIL_DELIVERY_METHOD=log`), and `docker-compose.prod.yml` refuses to start without `DATABASE_PASSWORD`, `APP_HOST` and `TYPESENSE_API_KEY`.
 
 Never run `bin/rails e2e:seed` against the development database: it is for the throwaway `ecommerce_e2e` database that `web-app/e2e/start-backend.sh` creates.
