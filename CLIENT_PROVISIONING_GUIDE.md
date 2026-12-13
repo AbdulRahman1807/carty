@@ -66,7 +66,8 @@ RAZORPAY_WEBHOOK_SECRET=zzzzzzzzzzzzzzzzzzzz
 # Outbound Email: required. The API will not boot in production without Resend or SMTP.
 RESEND_API_KEY=re_xxxxxxxxxxxxxx
 # or any SMTP provider: SMTP_ADDRESS, SMTP_PORT (587), SMTP_USERNAME, SMTP_PASSWORD
-# MAILER_SENDER="Client Brand <orders@clientdomain.com>"
+# Required with either: an address on a domain verified with that provider.
+MAILER_SENDER="Client Brand <orders@clientdomain.com>"
 
 # Error reporting (optional; blank = off). Two projects in sentry.io or a self-hosted GlitchTip:
 # a Ruby/Rails one for the API and job worker, a JavaScript one for the storefront and browsers.
