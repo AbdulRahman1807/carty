@@ -6,7 +6,7 @@
 > - Jobs: `RefundReconciliationJob` (every 5 minutes) and `PaymentRefundAuditJob` (hourly), registered in `config/recurring.yml`.
 > - Admin: `GET /api/v1/admin/refunds` and `POST /api/v1/admin/refunds/:id/reconcile` (owner only), and the refund ledger and manual-review flags in the order details modal.
 >
-> The text below is the original design and still says "proposed", "baseline" and "ready for implementation" (written against Rails 8.0.1; the app now runs Rails 8.0.5). Where it and the code differ, the code is right. Day-to-day operation is covered in [README.md](README.md) (lifecycles) and [DISASTER_RECOVERY_RUNBOOK.md](DISASTER_RECOVERY_RUNBOOK.md).
+> The text below is the original design and still says "proposed", "baseline" and "ready for implementation" (written against Rails 8.0.1; the app has since moved to Rails 8.1). Where it and the code differ, the code is right. Day-to-day operation is covered in [README.md](README.md) (lifecycles) and [DISASTER_RECOVERY_RUNBOOK.md](DISASTER_RECOVERY_RUNBOOK.md).
 ## Phase 1: Read-Only Engineering Investigation & System Architecture Design (Revision 6: Implementation-Ready)
 
 - **Document Version:** 6.0.0 (Final Implementation-Ready Architecture)

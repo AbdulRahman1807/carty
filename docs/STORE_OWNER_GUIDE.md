@@ -44,7 +44,7 @@ Open **Orders**. Each order moves through these steps:
 
 If the courier could not deliver and is bringing the parcel back (RTO), use **Mark returned** on the shipped order. You can put the items back into stock.
 
-**Cancel** stops an order that has not shipped.
+**Cancel** stops an order that has not shipped. Shoppers can also cancel their own order until it ships, from their account, or from the order's page if they checked out as a guest. A paid order is refunded automatically.
 
 Customers who checked out without an account can find their order under **Track your order** (in the store's footer) with the order number and the email or phone they used. Their order emails link there.
 
@@ -65,10 +65,17 @@ Turn it on or off under **Settings → Payments**. **Largest cash-on-delivery or
 
 ## Returns and refunds
 
-Customers request a return from their account's order history. In the order you can **Approve** or **Decline** the request. When the items come back, click **Items received**, check the refund amount and confirm.
+Customers request a return from their account's order history. Guests request one from their order's page, which they open through **Track your order**. In the order you can **Approve** or **Decline** the request. When the items come back, click **Items received**, check the refund amount and confirm.
 
 - Orders paid online are refunded through Razorpay.
 - Cash orders are refunded by you directly. Record how you paid (UPI, bank transfer or cash) and the reference, so the customer's email and the credit note are correct.
+
+## Needs attention
+
+Owners only. **Needs attention** in the sidebar lists money problems for you to check. You are also emailed about each one.
+
+- **Payments to review**: for example a payment that arrived after the order expired, a duplicate payment, or an amount that doesn't match. Open the order under **Orders** to act on it.
+- **Refund records that don't match Razorpay**: check the refund in Razorpay, then click **Mark resolved**, choose **Fixed** or **No action needed**, and write a note.
 
 ## Products
 
@@ -115,7 +122,7 @@ On **Products**, **Export** downloads every product as a CSV file, one row per v
 - **Handle** is the product's web address (for example `linen-shirt`). A handle your store already has updates that product; a new one adds a product.
 - Variants are matched by **Variant SKU**. A new SKU adds a variant. Products and variants not in the file are left as they are.
 - **Variant MRP** is optional. An empty cell removes the MRP; leaving the column out of the file keeps it.
-- **Variant stock** replaces the current stock. Export just before you edit, so stock sold in the meantime isn't put back.
+- **Variant stock** is read for new variants. For variants you already have, it is ignored unless you tick **Update stock from file** in the import window. Tick it only if you counted stock for this file: an export holds the stock at the time you made it, so importing it brings back units sold since.
 - **Variant active**: `TRUE` or `FALSE`. `FALSE` hides that size from shoppers. An empty cell keeps what the variant has now.
 - **Specifications**: one `Name: Value` per line in the cell. They replace the product's current list; an empty cell clears it. A name that is one of your product fields fills in that field, so the value has to suit it (one of its choices, or a number without the unit).
 - **Status**, **GST rate (%)** and **HSN code** are in the file too. An empty Status keeps the current one.
@@ -191,6 +198,7 @@ Useful when someone calls with a question:
 - **Check delivery**: the product page estimates delivery for a PIN code (see Settings below).
 - **Search**: suggestions appear as the shopper types, and typos are forgiven.
 - **Recently viewed** and **related products** on the product page.
+- **Delete account**: from their account page, confirmed with their password. Their name, email, phone number, saved addresses, wishlist and reviews are removed. Their orders are kept for your tax records, without their personal details.
 
 ## Settings
 
@@ -203,6 +211,10 @@ Useful when someone calls with a question:
 | Team | Invite, change and remove owners and staff |
 | Activity | Who changed what, and when |
 | Store status | Launch checklist, publish and return to draft |
+
+### Remote areas
+
+Orders to Andaman and Nicobar Islands, Ladakh and Lakshadweep pay ₹100 on top of the flat shipping rate, unless they qualify for free shipping.
 
 ### PIN codes you can't deliver to
 
