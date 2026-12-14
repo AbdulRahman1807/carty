@@ -1,43 +1,42 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800;900&display=swap')
-layer(base);
-
 @import 'tailwindcss';
 
 @theme {
-  --color-primary-50: #f5f3ff;
-  --color-primary-100: #ede9fe;
-  --color-primary-200: #ddd6fe;
-  --color-primary-300: #c4b5fd;
-  --color-primary-400: #a78bfa;
-  --color-primary-500: #8b5cf6;
-  --color-primary-600: #7c3aed;
-  --color-primary-700: #6d28d9;
-  --color-primary-800: #5b21b6;
-  --color-primary-900: #4c1d95;
-  --color-primary-950: #2e1065;
+  /* The brand scales are mixed from the store's three colours (lib/theme.ts sets them on <html>),
+     each anchored at the shade the default colour is. */
+  --color-primary-50: color-mix(in oklab, var(--brand-primary) 6%, white);
+  --color-primary-100: color-mix(in oklab, var(--brand-primary) 12%, white);
+  --color-primary-200: color-mix(in oklab, var(--brand-primary) 25%, white);
+  --color-primary-300: color-mix(in oklab, var(--brand-primary) 44%, white);
+  --color-primary-400: color-mix(in oklab, var(--brand-primary) 66%, white);
+  --color-primary-500: color-mix(in oklab, var(--brand-primary) 85%, white);
+  --color-primary-600: var(--brand-primary);
+  --color-primary-700: color-mix(in oklab, var(--brand-primary) 87%, black);
+  --color-primary-800: color-mix(in oklab, var(--brand-primary) 73%, black);
+  --color-primary-900: color-mix(in oklab, var(--brand-primary) 61%, black);
+  --color-primary-950: color-mix(in oklab, var(--brand-primary) 42%, black);
 
-  --color-secondary-50: #f0fdfa;
-  --color-secondary-100: #ccfbf1;
-  --color-secondary-200: #99f6e4;
-  --color-secondary-300: #5eead4;
-  --color-secondary-400: #2dd4bf;
-  --color-secondary-500: #14b8a6;
-  --color-secondary-600: #0d9488;
-  --color-secondary-700: #0f766e;
-  --color-secondary-800: #115e59;
-  --color-secondary-900: #134e4a;
-  --color-secondary-950: #042f2e;
+  --color-secondary-50: color-mix(in oklab, var(--brand-secondary) 7%, white);
+  --color-secondary-100: color-mix(in oklab, var(--brand-secondary) 18%, white);
+  --color-secondary-200: color-mix(in oklab, var(--brand-secondary) 37%, white);
+  --color-secondary-300: color-mix(in oklab, var(--brand-secondary) 62%, white);
+  --color-secondary-400: color-mix(in oklab, var(--brand-secondary) 83%, white);
+  --color-secondary-500: var(--brand-secondary);
+  --color-secondary-600: color-mix(in oklab, var(--brand-secondary) 86%, black);
+  --color-secondary-700: color-mix(in oklab, var(--brand-secondary) 72%, black);
+  --color-secondary-800: color-mix(in oklab, var(--brand-secondary) 59%, black);
+  --color-secondary-900: color-mix(in oklab, var(--brand-secondary) 50%, black);
+  --color-secondary-950: color-mix(in oklab, var(--brand-secondary) 30%, black);
 
-  --color-accent-50: #fdf2f8;
-  --color-accent-100: #fce7f3;
-  --color-accent-200: #fbcfe8;
-  --color-accent-300: #f9a8d4;
-  --color-accent-400: #f472b6;
-  --color-accent-500: #ec4899;
-  --color-accent-600: #db2777;
-  --color-accent-700: #be185d;
-  --color-accent-800: #9d174d;
-  --color-accent-900: #831843;
+  --color-accent-50: color-mix(in oklab, var(--brand-accent) 7%, white);
+  --color-accent-100: color-mix(in oklab, var(--brand-accent) 14%, white);
+  --color-accent-200: color-mix(in oklab, var(--brand-accent) 29%, white);
+  --color-accent-300: color-mix(in oklab, var(--brand-accent) 49%, white);
+  --color-accent-400: color-mix(in oklab, var(--brand-accent) 74%, white);
+  --color-accent-500: var(--brand-accent);
+  --color-accent-600: color-mix(in oklab, var(--brand-accent) 89%, black);
+  --color-accent-700: color-mix(in oklab, var(--brand-accent) 77%, black);
+  --color-accent-800: color-mix(in oklab, var(--brand-accent) 65%, black);
+  --color-accent-900: color-mix(in oklab, var(--brand-accent) 55%, black);
 
   --color-neutral-0: #ffffff;
   --color-neutral-50: #fafafa;
@@ -76,8 +75,8 @@ layer(base);
   --color-info-600: #0284c7;
   --color-info-700: #0369a1;
 
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-display: Outfit, ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: var(--brand-font), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: var(--brand-heading-font), ui-sans-serif, system-ui, -apple-system, sans-serif;
 
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
@@ -86,8 +85,8 @@ layer(base);
   --radius-2xl: 1.5rem;
   --radius-3xl: 2rem;
 
-  --shadow-glow-primary: 0 0 25px -5px rgba(124, 58, 237, 0.3);
-  --shadow-glow-secondary: 0 0 25px -5px rgba(20, 184, 166, 0.3);
+  --shadow-glow-primary: 0 0 25px -5px color-mix(in oklab, var(--brand-primary) 30%, transparent);
+  --shadow-glow-secondary: 0 0 25px -5px color-mix(in oklab, var(--brand-secondary) 30%, transparent);
   --shadow-card:
     0 2px 8px -2px rgba(0, 0, 0, 0.05), 0 4px 16px -2px rgba(0, 0, 0, 0.05);
   --shadow-card-hover:
@@ -150,19 +149,19 @@ layer(base);
 
 @utility heading-1 {
   /* Typography Scale */
-  @apply text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight font-['Outfit'];
+  @apply text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight font-display;
 }
 
 @utility heading-2 {
-  @apply text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight font-['Outfit'];
+  @apply text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight font-display;
 }
 
 @utility heading-3 {
-  @apply text-xl sm:text-2xl font-bold tracking-tight font-['Outfit'];
+  @apply text-xl sm:text-2xl font-bold tracking-tight font-display;
 }
 
 @utility heading-4 {
-  @apply text-lg sm:text-xl font-semibold tracking-tight font-['Outfit'];
+  @apply text-lg sm:text-xl font-semibold tracking-tight font-display;
 }
 
 @utility body-lead {
@@ -279,75 +278,6 @@ layer(base);
 
 @layer base {
   :root {
-    /* Primary / Brand Colors (Modern Indigo-Violet) */
-    --color-primary-50: 245 243 255;
-    --color-primary-100: 237 233 254;
-    --color-primary-200: 221 214 254;
-    --color-primary-300: 196 181 253;
-    --color-primary-400: 167 139 250;
-    --color-primary-500: 139 92 246;
-    --color-primary-600: 124 58 237;
-    --color-primary-700: 109 40 217;
-    --color-primary-800: 91 33 182;
-    --color-primary-900: 76 29 149;
-    --color-primary-950: 46 16 101;
-    
-    /* Secondary Colors (Teal / Emerald Freshness) */
-    --color-secondary-50: 240 253 250;
-    --color-secondary-100: 204 251 241;
-    --color-secondary-200: 153 246 228;
-    --color-secondary-300: 94 234 212;
-    --color-secondary-400: 45 212 191;
-    --color-secondary-500: 20 184 166;
-    --color-secondary-600: 13 148 136;
-    --color-secondary-700: 15 118 110;
-    --color-secondary-800: 17 94 89;
-    --color-secondary-900: 19 78 74;
-    --color-secondary-950: 4 47 46;
-    
-    /* Accent Colors (Vibrant Coral Rose) */
-    --color-accent-50: 253 242 248;
-    --color-accent-100: 252 231 243;
-    --color-accent-200: 251 207 232;
-    --color-accent-300: 249 168 212;
-    --color-accent-400: 244 114 182;
-    --color-accent-500: 236 72 153;
-    --color-accent-600: 219 39 119;
-    --color-accent-700: 190 24 93;
-    --color-accent-800: 157 23 77;
-    --color-accent-900: 131 24 67;
-    
-    /* Neutral / Surface Colors */
-    --color-neutral-0: 255 255 255;
-    --color-neutral-50: 250 250 250;
-    --color-neutral-100: 245 245 245;
-    --color-neutral-200: 229 229 229;
-    --color-neutral-300: 212 212 212;
-    --color-neutral-400: 163 163 163;
-    --color-neutral-500: 115 115 115;
-    --color-neutral-600: 82 82 82;
-    --color-neutral-700: 64 64 64;
-    --color-neutral-800: 38 38 38;
-    --color-neutral-900: 23 23 23;
-    --color-neutral-950: 10 10 10;
-
-    /* Semantic Feedback Colors */
-    --color-success-50: 236 253 245;
-    --color-success-500: 16 185 129;
-    --color-success-700: 4 120 87;
-
-    --color-warning-50: 255 251 235;
-    --color-warning-500: 245 158 11;
-    --color-warning-700: 180 83 9;
-
-    --color-error-50: 254 242 242;
-    --color-error-500: 239 68 68;
-    --color-error-700: 185 28 28;
-
-    --color-info-50: 240 249 255;
-    --color-info-500: 14 165 233;
-    --color-info-700: 3 105 161;
-
     /* Spacing & Layout Tokens */
     --container-max-width: 80rem; /* 1280px */
     --header-height: 4.5rem;      /* 72px */
@@ -410,7 +340,7 @@ layer(base);
   }
 
   body {
-    @apply bg-neutral-50 text-neutral-900 font-['Inter'];
+    @apply bg-neutral-50 text-neutral-900 font-sans;
     min-height: 100vh;
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
@@ -418,19 +348,19 @@ layer(base);
   }
   
   h1, h2, h3, h4, h5, h6 {
-    @apply font-['Outfit'] font-bold text-neutral-900 tracking-tight;
+    @apply font-display font-bold text-neutral-900 tracking-tight;
   }
 
   /* Accessible focus indicators */
   :focus-visible {
-    outline: 2px solid rgb(124 58 237);
+    outline: 2px solid var(--color-primary-600);
     outline-offset: 2px;
   }
 
   /* Selection style */
   ::selection {
-    background-color: rgb(221 214 254);
-    color: rgb(76 29 149);
+    background-color: var(--color-primary-200);
+    color: var(--color-primary-900);
   }
 }
 

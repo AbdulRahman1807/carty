@@ -44,7 +44,7 @@ export default function ErrorState({
         {icon || <AlertTriangle className="w-8 h-8 sm:w-10 sm:h-10 stroke-[1.5]" aria-hidden="true" />}
       </div>
 
-      <h3 className="text-xl sm:text-2xl font-bold font-['Outfit'] text-neutral-900 tracking-tight">
+      <h3 className="text-xl sm:text-2xl font-bold font-display text-neutral-900 tracking-tight">
         {title}
       </h3>
 

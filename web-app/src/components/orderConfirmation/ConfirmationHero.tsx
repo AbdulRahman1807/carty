@@ -89,7 +89,7 @@ export default function ConfirmationHero({ order, state, retryingPayment, onComp
         )}
       </div>
 
-      <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 font-['Outfit'] tracking-tight mb-2">
+      <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 font-display tracking-tight mb-2">
         {isPaid || awaitingCashOnDelivery
           ? 'Thank You! Order Confirmed'
           : isCancelled

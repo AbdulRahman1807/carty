@@ -84,7 +84,7 @@ export default function Modal({
           <div className="flex items-start justify-between p-5 sm:p-6 border-b border-neutral-100 shrink-0">
             <div>
               {title && (
-                <h2 id={titleId} className="text-xl sm:text-2xl font-bold font-['Outfit'] text-neutral-900 tracking-tight">
+                <h2 id={titleId} className="text-xl sm:text-2xl font-bold font-display text-neutral-900 tracking-tight">
                   {title}
                 </h2>
               )}

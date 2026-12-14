@@ -78,9 +78,10 @@ export default function Checkout() {
       step={currentStep}
       sidebar={sidebar}
       validatingQuote={quote.validatingQuote}
+      applyingCoupon={quote.applyingCoupon}
       placingOrder={placingOrder}
       priceChangeNotice={quote.priceChangeNotice}
-      onBack={() => setCurrentStep('shipping')}
+      onBack={handleEditShipping}
       onPlaceOrder={handlePlaceOrder}
     />
   );

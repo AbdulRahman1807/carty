@@ -46,7 +46,7 @@ export function ConfirmationError({ errorCode, errorMessage, orderNumber, onRetr
           <div className="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
             <Lock className="w-7 h-7" />
           </div>
-          <h2 className="text-xl font-bold text-neutral-900 font-['Outfit'] mb-2">Order Access Restricted</h2>
+          <h2 className="text-xl font-bold text-neutral-900 font-display mb-2">Order Access Restricted</h2>
           <p className="text-sm text-neutral-600 leading-relaxed mb-6">
             To see a guest order in this browser, look it up with its order number and the email or phone you used.
             If you placed this order under an account, please log in to access it.

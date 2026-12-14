@@ -27,6 +27,10 @@ export interface CartContextType {
     summary: CartSummary | null;
     isLoading: boolean;
     error: string | null;
+    /** The signed-in cart couldn't be read, so what is shown isn't known to be the whole cart. */
+    loadError: string | null;
+    /** The guest items couldn't be added to the account; retryMigration or clearRejectedGuestItems. */
+    syncFailed: boolean;
     migrationNotice: MigrationNotice | null;
     isMigrationPending: boolean;
     addToCart: (productId: string | number, quantity: number, variantId?: string | number, options?: AddToCartOptions) => Promise<void>;

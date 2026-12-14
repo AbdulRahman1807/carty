@@ -68,31 +68,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
     }, [revalidate, forgetLoadedData]);
 
+    // What was loaded for a visitor (or the last person) is loaded again for this one.
+    const signedIn = (signedInUser: User) => {
+        forgetLoadedData();
+        setUser(signedInUser);
+        revalidate();
+    };
+
     const login = async (identifier: string, password: string) => {
-        setIsLoading(true);
-        try {
-            const response = await authService.loginUser(identifier, password);
-            if (response.success && response.user) {
-                setUser(response.user);
-                revalidate();
-            }
-            return response;
-        } finally {
-            setIsLoading(false);
-        }
+        const response = await authService.loginUser(identifier, password);
+        if (response.success && response.user) signedIn(response.user);
+        return response;
     };
 
     const register = async (userData: { name: string; email: string; password: string; phone?: string }) => {
-        setIsLoading(true);
-        try {
-            const response = await authService.registerUser(userData);
-            if (response.success && response.user) {
-                setUser(response.user);
-            }
-            return response;
-        } finally {
-            setIsLoading(false);
-        }
+        const response = await authService.registerUser(userData);
+        if (response.success && response.user) signedIn(response.user);
+        return response;
     };
 
     // Forgets the signed-in customer in this browser.

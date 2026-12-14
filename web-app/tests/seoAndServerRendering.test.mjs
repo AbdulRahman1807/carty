@@ -219,9 +219,7 @@ describe('SEO-04 — server-rendered theme', () => {
       typography: { font_family: 'Inter', heading_font: 'Outfit' },
     }), {
       '--brand-primary': '#7c3aed',
-      '--color-primary-500': '124 58 237',
       '--brand-accent': '#ec4899',
-      '--color-accent-500': '236 72 153',
       '--brand-neutral': '#171717',
       '--brand-font': "'Inter', sans-serif",
       '--brand-heading-font': "'Outfit', sans-serif",

@@ -128,4 +128,22 @@ describe('Session refresh on 401', () => {
         assert.strictEqual(urlsCalled('/refresh'), 0);
         assert.strictEqual(logouts, 0);
     });
+
+    it('keeps the session when the refresh cannot be reached', async () => {
+        refreshStatus = 503;
+
+        await assert.rejects(apiClient.get('/orders'), (error) => error.response.status === 401);
+
+        assert.strictEqual(logouts, 0);
+        assert.strictEqual(TokenManager.hasValidToken(), true);
+    });
+
+    it('has no session to end for a guest', async () => {
+        TokenManager.clearTokenSync();
+        apiClient.defaults.adapter = async (config) => reply(config, 401);
+
+        await assert.rejects(apiClient.get('/orders/1'));
+
+        assert.strictEqual(logouts, 0);
+    });
 });

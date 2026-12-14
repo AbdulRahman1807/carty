@@ -19,7 +19,7 @@ import { loadRootData } from './lib/rootData.server';
 import { SENTRY_DSN } from './lib/errorReporting.server';
 import { pageMeta, privatePageMeta } from './lib/seo';
 import { isComingSoon, siteInfo, type RootLoaderData } from './lib/site';
-import { themeVariables } from './lib/theme';
+import { fontStylesheetUrl, themeVariables } from './lib/theme';
 import { DEFAULT_STOREFRONT_CONFIG } from './contexts/storefrontDefaults';
 import { StorefrontProvider } from './contexts/StorefrontContext';
 import { AuthProvider } from './contexts/AuthContext';
@@ -79,6 +79,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <meta name="emotion-insertion-point" content="" />
                 <Meta />
                 <Links />
+                <link rel="stylesheet" href={fontStylesheetUrl(config.typography)} />
                 {rootData?.sentryDsn && <meta name="sentry-dsn" content={rootData.sentryDsn} />}
                 <link rel="icon" href={config.favicon_url || '/logo.svg'} />
                 {config.apple_touch_icon_url && <link rel="apple-touch-icon" href={config.apple_touch_icon_url} />}
