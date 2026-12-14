@@ -386,4 +386,11 @@ class ProductCsvTest < ActiveSupport::TestCase
   test "a cell starting with a line break is escaped like any other formula" do
     assert_equal "'\n=1+1", ProductCsv.escape_formula("\n=1+1")
   end
+
+  test "a formula behind leading spaces is escaped, and comes back as it was" do
+    assert_equal "' =1+1", ProductCsv.escape_formula(" =1+1")
+    assert_equal " =1+1", ProductCsv.unescape_formula("' =1+1")
+    assert_equal "  plain", ProductCsv.escape_formula("  plain")
+    assert_equal "' plain", ProductCsv.unescape_formula("' plain")
+  end
 end

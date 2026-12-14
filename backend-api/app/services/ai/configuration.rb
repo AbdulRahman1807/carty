@@ -298,14 +298,18 @@ module Ai
       cloned.validate!
 
       old_config = Thread.current[THREAD_CONFIG_KEY]
-      Thread.current[THREAD_CONFIG_KEY] = cloned
-      EmbeddingProvider.reset_thread_override! if defined?(EmbeddingProvider)
-      LlmProvider.reset_thread_override! if defined?(LlmProvider)
-      yield
-    ensure
-      Thread.current[THREAD_CONFIG_KEY] = old_config
-      EmbeddingProvider.reset_thread_override! if defined?(EmbeddingProvider)
-      LlmProvider.reset_thread_override! if defined?(LlmProvider)
+      begin
+        Thread.current[THREAD_CONFIG_KEY] = cloned
+        # A provider pinned outside the block was chosen under other settings; it returns afterwards.
+        EmbeddingProvider.with_provider(nil) { LlmProvider.with_provider(nil) { yield } }
+      ensure
+        Thread.current[THREAD_CONFIG_KEY] = old_config
+      end
+    end
+
+    # Whether this thread is inside with_configuration.
+    def configuration_overridden?
+      !Thread.current[THREAD_CONFIG_KEY].nil?
     end
 
     def reset_configuration!

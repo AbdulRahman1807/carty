@@ -49,6 +49,7 @@ export default function GrievanceOfficerSection({ legal, setLegal }: Props) {
             value={legal.grievance_officer?.email || ''}
             onChange={(e) => setOfficer({ email: e.target.value })}
             placeholder="grievance@yourdomain.com"
+            helperText="If left empty, the customer-care email above is used."
           />
         </div>
         <div>

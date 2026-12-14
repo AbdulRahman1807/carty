@@ -56,6 +56,32 @@ module Ai
       assert_equal original_model, Ai.configuration.llm_model
     end
 
+    test "providers follow the configuration of the block, then return to what they were" do
+      [[Ai::EmbeddingProvider, :embedding_provider], [Ai::LlmProvider, :llm_provider]].each do |factory, setting|
+        shared = factory.current
+
+        Ai.with_configuration(setting => "fake") do
+          assert_match(/Fake/, factory.current.class.name)
+        end
+
+        assert_same shared, factory.current
+      end
+    end
+
+    test "a pinned provider returns after a configuration block inside it" do
+      pinned = Ai::LlmProvider.build("dev")
+
+      Ai::LlmProvider.with_provider(pinned) do
+        Ai.with_configuration(llm_provider: "fake") do
+          assert_match(/Fake/, Ai::LlmProvider.current.class.name)
+          assert_raises(Ai::ConfigurationError) { Ai.with_configuration(llm_provider: "nonsense") { flunk } }
+          assert_match(/Fake/, Ai::LlmProvider.current.class.name)
+        end
+
+        assert_same pinned, Ai::LlmProvider.current
+      end
+    end
+
     test "Ai.freeze! enforces immutability on configuration in production" do
       Ai.configuration.llm_provider = "dev"
       Ai.configuration.embedding_provider = "dev"

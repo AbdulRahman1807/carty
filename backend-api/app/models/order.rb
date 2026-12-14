@@ -218,8 +218,8 @@ class Order < ApplicationRecord
   validates :payment_method, inclusion: { in: PAYMENT_METHODS }
   validates :total, numericality: { greater_than_or_equal_to: 0 }
   validates :subtotal, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
-  validates :tax, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
-  validates :shipping_fee, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
+  validates :tax, numericality: { greater_than_or_equal_to: 0 }
+  validates :shipping_fee, numericality: { greater_than_or_equal_to: 0 }
   validates :discount, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   validates :tracking_url, format: { with: /\A#{URI::DEFAULT_PARSER.make_regexp(%w[http https])}\z/, message: "must be a valid URL" }, allow_blank: true
   validate :prevent_financial_mutation_when_locked, on: :update
@@ -630,7 +630,8 @@ class Order < ApplicationRecord
         if old_val.nil? && new_val.nil?
           false
         elsif decimal_attrs.include?(attr)
-          old_val.to_d != new_val.to_d
+          # An amount taken away is a change too, though nil.to_d is zero.
+          old_val.nil? || new_val.nil? || old_val.to_d != new_val.to_d
         elsif integer_attrs.include?(attr)
           old_val.to_i != new_val.to_i
         elsif attr == "pricing_details"

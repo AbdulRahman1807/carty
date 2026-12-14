@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_100100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_100200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -435,8 +435,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_100100) do
     t.string "order_number", null: false
     t.string "status", default: "pending", null: false
     t.decimal "subtotal", precision: 12, scale: 2, default: "0.0", null: false
-    t.decimal "tax", precision: 12, scale: 2, default: "0.0"
-    t.decimal "shipping_fee", precision: 12, scale: 2, default: "0.0"
+    t.decimal "tax", precision: 12, scale: 2, default: "0.0", null: false
+    t.decimal "shipping_fee", precision: 12, scale: 2, default: "0.0", null: false
     t.decimal "total", precision: 12, scale: 2, default: "0.0", null: false
     t.string "payment_status", default: "unpaid", null: false
     t.string "payment_method", default: "online", null: false

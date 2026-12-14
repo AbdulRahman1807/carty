@@ -33,7 +33,6 @@ export default function StoreDetailsTab({ settings }: Props) {
               label="Store Name"
               value={storeName}
               onChange={(e) => setStoreName(e.target.value)}
-              required
               placeholder="My Store Name"
             />
             <p className="text-xs text-neutral-400 mt-1">Displayed in the store header, SEO tags, and order receipts.</p>

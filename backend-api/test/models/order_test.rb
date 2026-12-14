@@ -210,6 +210,26 @@ class OrderTest < ActiveSupport::TestCase
     assert_equal 200.0, reloaded.subtotal.to_f
   end
 
+  test "a locked order's zero amounts can't be emptied" do
+    order = create_order_with_items
+    order.update_columns(status: "confirmed", payment_status: "paid", shipping_fee: 0, tax: 0)
+    order.reload
+
+    assert_not order.update(shipping_fee: nil, tax: nil)
+
+    assert_includes order.errors[:base], "Financial terms are immutable for locked order (attempted to modify: shipping_fee, tax)"
+    assert_equal [0, 0], Order.where(id: order.id).pick(:shipping_fee, :tax)
+  end
+
+  test "an order's tax and shipping fee are required, by the model and the database" do
+    order = create_order_with_items
+
+    assert_not order.update(tax: nil, shipping_fee: nil)
+    assert order.errors[:tax].any?
+    assert order.errors[:shipping_fee].any?
+    assert_raises(ActiveRecord::NotNullViolation) { order.update_columns(shipping_fee: nil) }
+  end
+
   test "financial mutation validation rejects attempts to alter financial fields on locked orders" do
     order = Order.create!(
       user: @user,

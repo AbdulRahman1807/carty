@@ -24,6 +24,9 @@ export default function LegalDisclosuresCard({ legal, setLegal, contact }: Props
           Statutory disclosures required by the Consumer Protection (E-Commerce) Rules, 2020 and the Digital Personal Data Protection Act, 2023.
           These verified details are published on your Terms of Service and Privacy Policy pages.
         </p>
+        <p className="text-xs text-neutral-500 mt-1">
+          Fields marked * are needed before the store can be published. You can save without them and finish later.
+        </p>
       </div>
 
       {/* Section 1: Operating Entity & Structure */}
@@ -63,7 +66,7 @@ export default function LegalDisclosuresCard({ legal, setLegal, contact }: Props
               value={legal.legal_entity_name || ''}
               onChange={(e) => setLegal({ ...legal, legal_entity_name: e.target.value })}
               placeholder="e.g. Carty Retail Private Limited or Abdul Rahman Enterprises"
-              helperText="Statutory business name registered with government authorities."
+              helperText="Statutory business name registered with government authorities. If left empty, the store name is used."
             />
           </div>
 
@@ -155,7 +158,7 @@ export default function LegalDisclosuresCard({ legal, setLegal, contact }: Props
             value={legal.registered_address || ''}
             onChange={(e) => setLegal({ ...legal, registered_address: e.target.value })}
             placeholder="Complete physical address (Street, Building/Suite, City, State, PIN Code, Country)"
-            helperText="Physical address for statutory correspondence and legal jurisdiction. Do not use P.O. Box."
+            helperText="Physical address for statutory correspondence and legal jurisdiction. Do not use P.O. Box. If left empty, the address under Store details is used."
             required
           />
         </div>
