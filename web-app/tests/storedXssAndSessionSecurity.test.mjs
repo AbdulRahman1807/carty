@@ -51,7 +51,7 @@ const { JSDOM } = await import('jsdom');
 
 // Bootstrap JSDOM environment so DOMPurify can run in Node test runner
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
-    url: 'https://cartyshop.store'
+    url: 'https://example.test'
 });
 globalThis.window = dom.window;
 globalThis.document = dom.window.document;

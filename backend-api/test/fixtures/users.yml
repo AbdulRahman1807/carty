@@ -2,7 +2,7 @@
 
 # The store owner (the fixture keeps its historical name).
 admin:
-  email_address: admin@cartyshop.store
+  email_address: admin@example.test
   password_digest: <%= password_digest %>
   role: owner
   name: Carty Admin
@@ -11,7 +11,7 @@ admin:
   email_verified_at: <%= 1.month.ago.to_fs(:db) %>
 
 staff:
-  email_address: staff@cartyshop.store
+  email_address: staff@example.test
   password_digest: <%= password_digest %>
   role: staff
   name: Carty Staff

@@ -30,7 +30,7 @@ describe('Guest Cart Migration Key Resolution & Persistence', () => {
   beforeEach(() => {
     globalThis.window = {
       localStorage: createLocalStorageMock(),
-      location: { hostname: 'tenant-test.cartyshop.store', search: '' }
+      location: { hostname: 'tenant-test.example.test', search: '' }
     };
   });
 
@@ -101,7 +101,7 @@ describe('Guest-to-User Cart Migration Flow & Failure Safety', () => {
   beforeEach(() => {
     globalThis.window = {
       localStorage: createLocalStorageMock(),
-      location: { hostname: 'my-store.cartyshop.store', search: '' }
+      location: { hostname: 'my-store.example.test', search: '' }
     };
   });
 
@@ -633,7 +633,7 @@ describe('Comprehensive Guest-Cart Migration Reconciliation & Guard Tests', () =
   beforeEach(() => {
     globalThis.window = {
       localStorage: createLocalStorageMock(),
-      location: { hostname: 'my-store.cartyshop.store', search: '' }
+      location: { hostname: 'my-store.example.test', search: '' }
     };
   });
 
@@ -1003,7 +1003,7 @@ describe('guestCart.prepareMigration — what a merge sends', () => {
   beforeEach(() => {
     globalThis.window = {
       localStorage: createLocalStorageMock(),
-      location: { hostname: 'my-store.cartyshop.store', search: '' }
+      location: { hostname: 'my-store.example.test', search: '' }
     };
   });
 
