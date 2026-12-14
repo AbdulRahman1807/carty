@@ -239,7 +239,7 @@ test('with no orders the page offers the shop; a failed load is reported', async
   await mockOrders(page, []);
   await openAccount(page, '/profile?tab=orders');
   await expect(page.getByText('No orders yet')).toBeVisible();
-  await page.getByRole('button', { name: 'Start Shopping' }).click();
+  await page.getByRole('link', { name: 'Start Shopping' }).click();
   await expect(page).toHaveURL(/\/products/);
 
   // A route added later is asked first.
@@ -454,7 +454,7 @@ test('Request return opens the return form for that order', async ({ page }) => 
 test('the wishlist tab is empty for a new customer, and a failed load is reported', async ({ page }) => {
   await openAccount(page, '/profile?tab=wishlist');
   await expect(page.getByText('No favorites yet')).toBeVisible();
-  await page.getByRole('button', { name: 'Explore Products' }).click();
+  await page.getByRole('link', { name: 'Explore Products' }).click();
   await expect(page).toHaveURL(/\/products/);
 
   await page.route('**/api/v1/wishlist', (route) => route.fulfill({ status: 500, json: { success: false, message: 'down' } }));
