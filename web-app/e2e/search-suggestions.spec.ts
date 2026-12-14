@@ -15,7 +15,7 @@ test('typing suggests matching products and picking one opens it', async ({ page
   await tee(page).click();
 
   await expect(page).toHaveURL(new RegExp(`${PRODUCT_PATH}$`));
-  await expect(page.getByRole('heading', { level: 2, name: PRODUCT_NAME })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: PRODUCT_NAME })).toBeVisible();
   await expect(searchBox(page)).toHaveValue('');
 });
 

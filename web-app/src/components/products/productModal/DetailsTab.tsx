@@ -105,8 +105,9 @@ export default function DetailsTab({ draft, isEdit, errors, set, categories }: P
             {isEdit ? (
               <div data-err={errors.category_id ? true : undefined}>
                 <select
-                  value={draft.category_id ?? draft.category?.id ?? ""}
-                  onChange={(e) => set("category_id", e.target.value ? Number(e.target.value) : undefined)}
+                  value={(draft.category_id ?? draft.category?.id) || ""}
+                  // 0 is "no category", which a draft may be saved with.
+                  onChange={(e) => set("category_id", Number(e.target.value))}
                   className={selectCls(!!errors.category_id)}
                 >
                   <option value="">Select category…</option>

@@ -17,6 +17,12 @@ describe('validateDraft', () => {
     assert.deepEqual(validateDraft(draft()).errors, {});
   });
 
+  it('a draft can have its category cleared; a product on sale needs one', () => {
+    const cleared = { category_id: 0, category: { id: 3, name: 'Tees' } };
+    assert.deepEqual(validateDraft(draft({ ...cleared, status: 'draft' })).errors, {});
+    assert.equal(validateDraft(draft(cleared)).errors.category_id, 'Category is required');
+  });
+
   it('keys each problem by its field path, first problem only, and points at its tab', () => {
     const { errors, firstTab } = validateDraft(draft({ variants: [variant({ price: '', sku: '' })] }));
     assert.equal(errors['variants.0.price'], 'Price is required');

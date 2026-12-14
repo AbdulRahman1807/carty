@@ -199,8 +199,8 @@ services:
     networks:
       - ecommerce_network_prod
     ports:
-      - "${EDGE_BIND_ADDRESS:-0.0.0.0}:80:80"
-      - "${EDGE_BIND_ADDRESS:-0.0.0.0}:443:443"
+      - "${EDGE_BIND_ADDRESS:+${EDGE_BIND_ADDRESS}:}80:80"
+      - "${EDGE_BIND_ADDRESS:+${EDGE_BIND_ADDRESS}:}443:443"
     volumes:
       - /etc/letsencrypt:/etc/letsencrypt:ro
       - /var/www/certbot:/var/www/certbot:ro

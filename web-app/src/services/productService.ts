@@ -58,7 +58,8 @@ function buildProductFormData(data: ProductPayload) {
   // The product's own fields (name, price, category_id...); lists and objects are handled above.
   Object.entries(data).forEach(([key, value]) => {
     if (value !== undefined && value !== null && typeof value !== 'object') {
-      fd.append(`product[${key}]`, String(value));
+      // A category of 0 is the form's "no category": sent empty, which clears it.
+      fd.append(`product[${key}]`, key === 'category_id' && value === 0 ? '' : String(value));
     }
   });
 

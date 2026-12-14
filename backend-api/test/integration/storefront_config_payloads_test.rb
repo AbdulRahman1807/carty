@@ -72,6 +72,9 @@ class StorefrontConfigPayloadsTest < ActionDispatch::IntegrationTest
         "policies" => {
           "free_shipping_threshold" => "1500.0",
           "shipping_flat_rate" => "60.0",
+          "remote_surcharge" => "100.0",
+          "standard_delivery_days" => "3-5 business days",
+          "remote_delivery_days" => "5-8 business days",
           "tax_rate" => "0.05",
           "prices_include_tax" => false,
           "return_window_days" => 10,
@@ -89,8 +92,10 @@ class StorefrontConfigPayloadsTest < ActionDispatch::IntegrationTest
     get api_v1_storefront_config_url, as: :json
 
     assert_equal(
-      { "free_shipping_threshold" => nil, "shipping_flat_rate" => "50.0", "tax_rate" => "0.18", "prices_include_tax" => true,
-        "return_window_days" => 14, "cash_on_delivery" => false, "cod_max_order_value" => nil, },
+      { "free_shipping_threshold" => nil, "shipping_flat_rate" => "50.0", "remote_surcharge" => "100.0",
+        "standard_delivery_days" => "3-5 business days", "remote_delivery_days" => "5-8 business days",
+        "tax_rate" => "0.18", "prices_include_tax" => true, "return_window_days" => 14, "cash_on_delivery" => false,
+        "cod_max_order_value" => nil, },
       response.parsed_body.dig("data", "storefront_config", "policies")
     )
   end

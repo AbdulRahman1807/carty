@@ -1052,4 +1052,16 @@ describe('guestCart.prepareMigration — what a merge sends', () => {
     assert.equal(prepared.isExplicitRetry, true);
     assert.deepEqual(prepared.pending, pending);
   });
+
+  it('discarding the guest cart also drops the unsent merge, so the account cart unlocks', () => {
+    storeLines([line(201, 2)]);
+    guestCart.prepareMigration(false, 'my-store');
+    assert.equal(guestCart.hasPendingMigration('my-store'), true);
+
+    guestCart.clear('my-store');
+
+    assert.equal(guestCart.hasPendingMigration('my-store'), false);
+    assert.deepEqual(guestCart.getCart('my-store').items, []);
+    assert.equal(guestCart.prepareMigration(false, 'my-store'), null);
+  });
 });
