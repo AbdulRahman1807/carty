@@ -80,7 +80,7 @@ export default function CartLine({
         <div className="flex items-center justify-between mt-6 sm:mt-4">
           {/* Quantity controls */}
           <div className="flex items-center gap-3 bg-neutral-50 border border-neutral-200 rounded-xl p-1 shadow-inner">
-            <button
+            <button aria-label={`Decrease quantity of ${item.product_name}`}
               onClick={() => onQuantityChange(item.quantity - 1)}
               disabled={item.quantity <= 1 || isUpdating || isMigrationPending || item.is_available === false}
               className="p-1.5 text-neutral-600 hover:text-neutral-900 hover:bg-white hover:shadow-xs rounded-lg transition-all disabled:opacity-50 disabled:hover:bg-transparent"
@@ -88,7 +88,7 @@ export default function CartLine({
               <Minus className="w-4 h-4" />
             </button>
             <span className="w-6 text-center text-sm font-bold text-neutral-900 select-none">{item.quantity}</span>
-            <button
+            <button aria-label={`Increase quantity of ${item.product_name}`}
               onClick={() => onQuantityChange(item.quantity + 1)}
               disabled={isUpdating || item.is_available === false}
               className="p-1.5 text-neutral-600 hover:text-primary-600 hover:bg-white hover:shadow-xs rounded-lg transition-all disabled:opacity-50 disabled:hover:bg-transparent"

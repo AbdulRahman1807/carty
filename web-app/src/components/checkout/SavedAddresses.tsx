@@ -39,20 +39,20 @@ export default function SavedAddresses({ addresses, selectedAddressId, useNewAdd
       </div>
 
       {!useNewAddress && (
-        <div className="grid sm:grid-cols-2 gap-3">
+        <div className="grid sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Saved delivery addresses">
           {addresses.map((addr) => {
             const isSelected = selectedAddressId === addr.id;
             const isDeliveryAllowed = addr.country.toUpperCase() === 'IN';
             return (
-              <div
+              <label
                 key={addr.id}
-                onClick={() => onSelect(addr)}
-                className={`p-4 rounded-xl border text-left cursor-pointer transition-all ${
+                className={`block has-focus-visible:outline-2 has-focus-visible:outline-indigo-600 p-4 rounded-xl border text-left cursor-pointer transition-all ${
                   isSelected
                     ? 'border-indigo-600 bg-indigo-50/40 shadow-xs ring-1 ring-indigo-600'
                     : 'border-gray-200 hover:border-gray-300 bg-white'
                 }`}
               >
+                <input type="radio" name="saved-address" className="sr-only" checked={isSelected} onChange={() => onSelect(addr)} />
                 <div className="flex items-start justify-between gap-2 mb-1.5">
                   <div className="flex items-center gap-1.5 truncate">
                     <span className="text-base" role="img" aria-label={addr.country}>
@@ -78,7 +78,7 @@ export default function SavedAddresses({ addresses, selectedAddressId, useNewAdd
                     <AlertTriangle className="w-3 h-3 text-amber-600" /> Shipping not available to {addr.country}
                   </div>
                 )}
-              </div>
+              </label>
             );
           })}
         </div>

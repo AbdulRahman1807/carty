@@ -1,9 +1,8 @@
-import { Link } from 'react-router';
 import { Lock } from 'lucide-react';
 import { ROUTES } from '../../config/routes.constants';
-import Button from '../ui/Button';
 import ErrorState from '../ui/ErrorState';
 import { Skeleton } from '../ui/Skeleton';
+import ButtonLink from '../ui/ButtonLink';
 
 /** The confirmation page while the order loads. */
 export function ConfirmationLoading() {
@@ -52,21 +51,15 @@ export function ConfirmationError({ errorCode, errorMessage, orderNumber, onRetr
             If you placed this order under an account, please log in to access it.
           </p>
           <div className="space-y-2.5">
-            <Link to={`${ROUTES.TRACK_ORDER}${orderNumber ? `?order=${encodeURIComponent(orderNumber)}` : ''}`} className="block w-full">
-              <Button variant="primary" size="md" className="w-full">
-                Look up my order
-              </Button>
-            </Link>
-            <Link to={ROUTES.LOGIN} className="block w-full">
-              <Button variant="outline" size="md" className="w-full">
-                Log In to View Orders
-              </Button>
-            </Link>
-            <Link to={ROUTES.HOME} className="block w-full">
-              <Button variant="outline" size="md" className="w-full">
-                Return to Storefront
-              </Button>
-            </Link>
+            <ButtonLink to={`${ROUTES.TRACK_ORDER}${orderNumber ? `?order=${encodeURIComponent(orderNumber)}` : ''}`} variant="primary" size="md" className="w-full">
+              Look up my order
+            </ButtonLink>
+            <ButtonLink to={ROUTES.LOGIN} variant="outline" size="md" className="w-full">
+              Log In to View Orders
+            </ButtonLink>
+            <ButtonLink to={ROUTES.HOME} variant="outline" size="md" className="w-full">
+              Return to Storefront
+            </ButtonLink>
           </div>
         </div>
       </div>
@@ -80,9 +73,7 @@ export function ConfirmationError({ errorCode, errorMessage, orderNumber, onRetr
           title="Access Denied"
           message="You do not have permission to view this order. Please ensure you are logged into the correct customer account."
           action={
-            <Link to={ROUTES.HOME}>
-              <Button variant="primary" size="md">Return to Home</Button>
-            </Link>
+            <ButtonLink to={ROUTES.HOME} variant="primary" size="md">Return to Home</ButtonLink>
           }
         />
       </div>
@@ -97,9 +88,7 @@ export function ConfirmationError({ errorCode, errorMessage, orderNumber, onRetr
         onRetry={onRetry}
         retryLabel="Retry"
         action={
-          <Link to={ROUTES.PRODUCTS}>
-            <Button variant="outline" size="md">Browse Products</Button>
-          </Link>
+          <ButtonLink to={ROUTES.PRODUCTS} variant="outline" size="md">Browse Products</ButtonLink>
         }
       />
     </div>

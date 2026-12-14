@@ -136,17 +136,13 @@ export default function Cart() {
 
           {/* Continue Shopping */}
           <div className="mt-4 hidden lg:block">
-            <Link to={ROUTES.PRODUCTS} className="inline-flex">
-              <button className="px-6 py-3 border-2 border-neutral-200 hover:border-primary-500 hover:bg-primary-50 text-neutral-700 hover:text-primary-700 font-bold rounded-xl transition-all flex items-center gap-2">
-                ← Continue Shopping
-              </button>
+            <Link to={ROUTES.PRODUCTS} className="inline-flex px-6 py-3 border-2 border-neutral-200 hover:border-primary-500 hover:bg-primary-50 text-neutral-700 hover:text-primary-700 font-bold rounded-xl transition-all items-center gap-2">
+              ← Continue Shopping
             </Link>
           </div>
           <div className="mt-2 block lg:hidden w-full">
-            <Link to={ROUTES.PRODUCTS} className="block">
-              <button className="w-full px-6 py-3.5 border-2 border-neutral-200 hover:border-primary-500 hover:bg-primary-50 text-neutral-700 hover:text-primary-700 font-bold rounded-2xl transition-all">
-                Continue Shopping
-              </button>
+            <Link to={ROUTES.PRODUCTS} className="block w-full px-6 py-3.5 border-2 border-neutral-200 hover:border-primary-500 hover:bg-primary-50 text-neutral-700 hover:text-primary-700 font-bold rounded-2xl transition-all text-center">
+              Continue Shopping
             </Link>
           </div>
 

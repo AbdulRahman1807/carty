@@ -85,16 +85,13 @@ export default function ProductDataGrid({
                 const product = params.row;
 
                 return (
-                    <div
-                        className="flex items-center gap-3 cursor-pointer min-w-0"
+                    <button
+                        type="button"
+                        className="flex items-center gap-3 cursor-pointer min-w-0 max-w-full text-left"
                         onClick={() => onView(product)}
                     >
-                        <div className="min-w-0">
-                            <p className="font-semibold text-neutral-900 truncate">
-                                {product.name}
-                            </p>
-                        </div>
-                    </div>
+                        <span className="min-w-0 font-semibold text-neutral-900 truncate">{product.name}</span>
+                    </button>
                 );
             },
         },

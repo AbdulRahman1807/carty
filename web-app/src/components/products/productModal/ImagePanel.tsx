@@ -38,14 +38,14 @@ export default function ImagePanel({ images, name, activeImg, setActiveImg, isEd
 
         {images.length > 1 && (
           <>
-            <button
+            <button aria-label="Previous image"
               onClick={() => setActiveImg((i) => Math.max(0, i - 1))}
               disabled={activeImg === 0}
               className="absolute left-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-slate-700 opacity-0 shadow-xs transition group-hover:opacity-100 disabled:opacity-0! hover:bg-white"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
             </button>
-            <button
+            <button aria-label="Next image"
               onClick={() => setActiveImg((i) => Math.min(images.length - 1, i + 1))}
               disabled={activeImg === images.length - 1}
               className="absolute right-2 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-slate-700 opacity-0 shadow-xs transition group-hover:opacity-100 disabled:opacity-0! hover:bg-white"
@@ -56,7 +56,7 @@ export default function ImagePanel({ images, name, activeImg, setActiveImg, isEd
         )}
 
         {isEdit && heroSrc && (
-          <button
+          <button aria-label="Remove image"
             onClick={() => onDelete(activeImg)}
             className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-lg bg-white/90 text-slate-400 opacity-0 shadow-xs transition group-hover:opacity-100 hover:bg-red-50 hover:text-red-500"
           >

@@ -164,7 +164,7 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
               Enter international or domestic delivery address details
             </p>
           </div>
-          <button
+          <button aria-label="Close"
             type="button"
             onClick={onClose}
             className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors"

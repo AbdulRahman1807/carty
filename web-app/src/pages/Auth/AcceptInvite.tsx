@@ -13,6 +13,7 @@ import { validatePassword } from '../../utils/validators';
 import { apiErrorMessage } from '../../utils/apiError';
 import { ROLE_LABELS } from '../../utils/roles';
 import { teamApi, TeamInvitation } from '../../api/team';
+import ButtonLink from '../../components/ui/ButtonLink';
 
 /**
  * The link in a team invitation email: the invited person chooses their password (and can
@@ -89,9 +90,7 @@ export default function AcceptInvite() {
                 </div>
                 <h1 className="text-2xl font-bold text-neutral-900 mb-2">You're all set</h1>
                 <p className="text-neutral-600 mb-8">Sign in with {invitation?.email_address} and your new password.</p>
-                <Link to={ROUTES.LOGIN}>
-                    <Button fullWidth>Go to sign in</Button>
-                </Link>
+                <ButtonLink to={ROUTES.LOGIN} fullWidth>Go to sign in</ButtonLink>
             </div>
         );
     }
@@ -104,9 +103,7 @@ export default function AcceptInvite() {
                 </div>
                 <h1 className="text-2xl font-bold text-neutral-900 mb-2">Link not valid</h1>
                 <p className="text-neutral-600 mb-8">{linkError}</p>
-                <Link to={ROUTES.LOGIN}>
-                    <Button fullWidth variant="outline">Go to sign in</Button>
-                </Link>
+                <ButtonLink to={ROUTES.LOGIN} fullWidth variant="outline">Go to sign in</ButtonLink>
             </div>
         );
     }

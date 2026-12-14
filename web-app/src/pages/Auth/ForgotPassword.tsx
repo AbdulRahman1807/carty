@@ -9,6 +9,7 @@ import Input from '../../components/ui/Input';
 import { toast } from 'react-toastify/unstyled';
 import { validateEmail } from '../../utils/validators';
 import authService from '../../api/authService';
+import ButtonLink from '../../components/ui/ButtonLink';
 
 export default function ForgotPassword() {
     const { config: storefront } = useStorefront();
@@ -59,12 +60,10 @@ export default function ForgotPassword() {
                         >
                             Resend email
                         </Button>
-                        <Link to={ROUTES.LOGIN}>
-                            <Button variant="ghost" fullWidth>
-                                <ArrowLeft className="w-4 h-4 mr-2" />
+                        <ButtonLink to={ROUTES.LOGIN} variant="ghost" fullWidth>
+                          <ArrowLeft className="w-4 h-4 mr-2" />
                                 Back to Login
-                            </Button>
-                        </Link>
+                        </ButtonLink>
                     </div>
                 </div>
             </div>

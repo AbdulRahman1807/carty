@@ -12,6 +12,7 @@ import DetailsTab from "./productModal/DetailsTab";
 import VariantsTab from "./productModal/VariantsTab";
 import type { OptionsChange } from "./productModal/OptionsEditor";
 import SpecsTab from "./productModal/SpecsTab";
+import { useModalDialog } from "../../hooks/useModalDialog";
 import { useApplicableFields } from "../../hooks/useProductFields";
 import { adoptSpecs } from "../../lib/specFields";
 import { useSpecRows } from "./productModal/useSpecRows";
@@ -94,23 +95,7 @@ export default function ProductModal({
     onClose();
   };
 
-  /* ── ESC ── */
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === "Escape") handleClose(); };
-    if (isOpen) window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [isOpen, saving]); // eslint-disable-line -- re-bound when saving changes, so Escape can't close mid-save
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [isOpen]);
+  const dialogRef = useModalDialog<HTMLDivElement>(isOpen && Boolean(product && draft), handleClose);
 
   if (!isOpen || !product || !draft) return null;
 
@@ -229,13 +214,19 @@ export default function ProductModal({
   const hasErrors = Object.keys(errors).length > 0;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 pb-20 sm:pb-6">
+    <div data-modal-layer className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 pb-20 sm:pb-6">
       <div
         className="absolute inset-0 bg-slate-900/40 backdrop-blur-md transition-opacity animate-in fade-in duration-300"
         onClick={handleClose}
       />
       
-      <div className="relative flex flex-col w-full max-w-6xl h-[95vh] sm:h-[90vh] bg-white sm:rounded-3xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.3)] overflow-hidden animate-in zoom-in-95 duration-300 ring-1 ring-slate-900/5">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={draft.name || "New product"}
+        className="relative flex flex-col w-full max-w-6xl h-[95vh] sm:h-[90vh] bg-white sm:rounded-3xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.3)] overflow-hidden animate-in zoom-in-95 duration-300 ring-1 ring-slate-900/5">
         
         {/* Top Header */}
         <div className="shrink-0 bg-white border-b border-slate-100/80 px-4 sm:px-8 py-4 flex items-center gap-4 sm:gap-6 sticky top-0 z-10">

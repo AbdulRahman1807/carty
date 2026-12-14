@@ -11,15 +11,25 @@ const WORDS = ['', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
 
 /** Pick 1 to 5 stars: buttons in a radio group, so the keyboard and screen readers work. */
 export default function StarInput({ value, onChange, label }: StarInputProps) {
+    const chooseWithArrows = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        const step = ['ArrowRight', 'ArrowUp'].includes(event.key) ? 1 : ['ArrowLeft', 'ArrowDown'].includes(event.key) ? -1 : 0;
+        if (!step) return;
+        event.preventDefault();
+        const next = value ? ((value - 1 + step + 5) % 5) + 1 : 1;
+        onChange(next);
+        event.currentTarget.querySelectorAll('button')[next - 1]?.focus();
+    };
+
     return (
         <div>
-            <div role="radiogroup" aria-label={label} className="flex items-center gap-1">
+            <div role="radiogroup" aria-label={label} onKeyDown={chooseWithArrows} className="flex items-center gap-1">
                 {[1, 2, 3, 4, 5].map((rating) => (
                     <button
                         key={rating}
                         type="button"
                         role="radio"
                         aria-checked={value === rating}
+                        tabIndex={rating === (value || 1) ? 0 : -1}
                         aria-label={`${rating} ${rating === 1 ? 'star' : 'stars'}, ${WORDS[rating]}`}
                         onClick={() => onChange(rating)}
                         className="p-1 rounded-lg hover:bg-amber-50 focus-visible:outline-2"
