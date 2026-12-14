@@ -10,7 +10,7 @@ import RefundLedger from "./orderDetails/RefundLedger";
 
 interface Props {
     order: Order;
-    onUpdateStatus: (change: StatusChange) => void;
+    onUpdateStatus: (change: StatusChange) => Promise<boolean>;
     /** Reload the order after a change made inside the modal (a return being handled). */
     onChanged?: () => void;
     isLoading?: boolean;

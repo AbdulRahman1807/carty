@@ -14,7 +14,7 @@ import {
   useDeleteProduct,
 } from "../../hooks/useProduct";
 
-import { useCategories } from "../../hooks/useCategory";
+import { useAllCategories } from "../../hooks/useCategory";
 
 import ProductDataGrid from "../../components/products/ProductDataGrid";
 import ProductViewModal from "../../components/products/ProductViewModal";
@@ -49,8 +49,8 @@ export default function AdminProducts() {
   const products = data?.data ?? [];
   const meta = data?.meta;
 
-  const { data: categoriesResponse } = useCategories(1, 100);
-  const categories = (categoriesResponse?.data ?? []).map((c) => ({ id: Number(c.id), name: c.name }));
+  const { data: allCategories = [] } = useAllCategories();
+  const categories = allCategories.map((c) => ({ id: Number(c.id), name: c.name }));
 
   const createMutation = useCreateProduct();
   const updateMutation = useUpdateProduct();

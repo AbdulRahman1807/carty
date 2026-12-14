@@ -56,10 +56,10 @@ export default function OrderDataGrid({
                     </div>
                     <div className="min-w-0">
                         <p className="font-semibold text-neutral-900 truncate">
-                            {params.value?.name ?? "Guest"}
+                            {params.value?.name ?? (params.row.shipping_address?.full_name ? `${params.row.shipping_address.full_name} (guest)` : "Guest")}
                         </p>
                         <p className="text-xs text-neutral-500 truncate">
-                            {params.value?.email_address ?? "No email"}
+                            {params.value?.email_address ?? params.row.shipping_address?.email ?? "No email"}
                         </p>
                     </div>
                 </div>
@@ -128,7 +128,7 @@ export default function OrderDataGrid({
                     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${badgeClass}`}>
                         <Icon className="w-3.5 h-3.5" />
                         {/* Only an online order waiting for its payment is pending. */}
-                        {status === "pending" ? "Awaiting payment" : status.charAt(0).toUpperCase() + status.slice(1)}
+                        {status === "pending" ? "Awaiting payment" : status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, " ")}
                     </span>
                 );
             },

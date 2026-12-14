@@ -25,8 +25,8 @@ export default function FaqRoute() {
     return (
         <StorePageLayout title="Frequently asked questions">
             <div className="divide-y divide-neutral-200">
-                {faq.map((entry) => (
-                    <details key={entry.question} className="group py-4">
+                {faq.map((entry, index) => (
+                    <details key={index} className="group py-4">
                         <summary className="cursor-pointer list-none text-base font-semibold text-neutral-900 group-open:text-primary-700">{entry.question}</summary>
                         <p className="mt-2 whitespace-pre-line text-neutral-700 leading-relaxed">{entry.answer}</p>
                     </details>

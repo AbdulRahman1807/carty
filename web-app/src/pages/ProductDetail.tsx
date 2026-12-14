@@ -178,9 +178,9 @@ export default function ProductDetail({ product, reviews, related }: ProductDeta
               </span>
             )}
 
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 tracking-tight mb-3">
+            <p className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 tracking-tight mb-3">
               {product.name}
-            </h2>
+            </p>
 
             {!!product.reviews_count && Number(product.average_rating) > 0 && (
               <a href="#reviews" className="mb-4 inline-flex items-center gap-2 self-start text-sm text-gray-600 hover:text-indigo-600">

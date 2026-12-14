@@ -4,11 +4,9 @@ export const validateEmail = (email: string): boolean => {
     return emailRegex.test(email);
 };
 
-// Phone validation (supports various formats)
-export const validatePhone = (phone: string): boolean => {
-    const phoneRegex = /^[+]?[(]?[0-9]{3}[)]?[-\s.]?[0-9]{3}[-\s.]?[0-9]{4,6}$/;
-    return phoneRegex.test(phone.replace(/\s/g, ''));
-};
+// A number as people write it: 10 to 15 digits (E.164), with the usual separators.
+export const validatePhone = (phone: string): boolean =>
+    /^\+?[\d\s().-]+$/.test(phone.trim()) && /^\d{10,15}$/.test(phone.replace(/\D/g, ''));
 
 // Password strength calculation
 export interface PasswordStrength {

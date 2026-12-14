@@ -23,7 +23,7 @@ const ACTIONS: Record<string, { label: string; icon: typeof Truck }> = {
 
 interface Props {
     order: Order;
-    onUpdateStatus: (change: StatusChange) => void;
+    onUpdateStatus: (change: StatusChange) => Promise<boolean>;
     onChanged?: () => void;
     isLoading?: boolean;
     isCashOnDelivery: boolean;
