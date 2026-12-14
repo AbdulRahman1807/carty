@@ -147,8 +147,16 @@ export default function ProductReviews({ productId, initial }: ProductReviewsPro
                                 })}
                             </ul>
                         </div>
-                    ) : (
+                    ) : meta ? (
                         <p className="text-gray-500">No reviews yet.</p>
+                    ) : (
+                        // The page was rendered without them: that isn't the same as having none.
+                        <div role="alert" className="text-gray-600">
+                            <p>Reviews couldn’t be loaded.</p>
+                            <button type="button" onClick={() => changeListOptions(listOptions)} disabled={relisting} className="mt-2 font-semibold text-primary-700 underline">
+                                Try again
+                            </button>
+                        </div>
                     )}
 
                     <details className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">

@@ -247,9 +247,10 @@ export default function Products({ products: page, categories, category = null, 
       go({ search: search || null }, location.pathname, true);
     }, SEARCH_DELAY_MS);
     return () => window.clearTimeout(timer);
-    // go reads the current location; only typing should restart the timer.
+    // go reads the current location, so a filter changed while waiting restarts the timer rather
+    // than being overwritten by it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchText]);
+  }, [searchText, location.pathname, location.search]);
 
   // Lock body scroll when mobile filter is open
   useEffect(() => {

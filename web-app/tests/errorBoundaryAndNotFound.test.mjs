@@ -30,9 +30,12 @@ describe('ErrorBoundary Logic and Lifecycle', () => {
     const testError = new Error('Test crash');
     const errorInfo = { componentStack: '\n    in CrashingChild\n    in ErrorBoundary' };
 
+    // Not mounted, so React wouldn't apply the update: capture it instead.
+    const updates = [];
+    boundary.setState = (update) => updates.push(update);
     boundary.componentDidCatch(testError, errorInfo);
 
-    assert.equal(boundary.state.errorInfo, errorInfo);
+    assert.deepEqual(updates, [{ errorInfo }]);
   });
 });
 

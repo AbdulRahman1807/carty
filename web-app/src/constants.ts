@@ -22,14 +22,6 @@ export const LOGO_ALT = `${SHOP_NAME} Logo`;
  */
 export const LOW_STOCK_THRESHOLD = 20;
 
-// Storage keys
-export const STORAGE_KEYS = {
-    AUTH_TOKEN: 'shophub_auth_token',
-    USER_DATA: 'shophub_current_user',
-    CART_DATA: 'shophub_cart_data',
-    WISH_LIST: 'shophub_wishlist_data',
-} as const;
-
 // Combined export for convenience
 export const APP_CONSTANTS = {
     shop: {
@@ -43,5 +35,4 @@ export const APP_CONSTANTS = {
         logo: LOGO_PATH,
         alt: LOGO_ALT,
     },
-    storage: STORAGE_KEYS,
 } as const;

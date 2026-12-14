@@ -43,12 +43,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    this.state.errorInfo = errorInfo;
-    try {
-      this.setState({ errorInfo });
-    } catch {
-      // In isolated non-rendered test contexts
-    }
+    this.setState({ errorInfo });
 
     const isDev = Boolean(import.meta.env?.DEV);
 

@@ -65,6 +65,8 @@ export default function NavbarSearch({ id }: { id: string }) {
   const done = () => {
     setIsOpen(false);
     setQuery('');
+    setSuggestions([]);
+    setHighlighted(-1);
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -103,6 +105,8 @@ export default function NavbarSearch({ id }: { id: string }) {
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
+          // Enter searches for what is typed, not for a suggestion picked for something else.
+          setHighlighted(-1);
           setIsOpen(true);
         }}
         onFocus={() => setIsOpen(true)}
