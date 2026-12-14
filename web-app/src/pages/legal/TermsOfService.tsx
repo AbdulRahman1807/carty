@@ -227,7 +227,7 @@ export default function TermsOfService() {
               <p><strong>Grievance Contact Email:</strong> {grievance.email || supportEmail || '[Configured Support Email]'}</p>
               {grievance.phone && <p><strong>Telephone:</strong> {grievance.phone}</p>}
               <p><strong>Grievance Office Address:</strong> {grievance.address || registeredAddress || 'Registered Office Address'}</p>
-              <p><strong>Acknowledgement SLA:</strong> Every consumer complaint is acknowledged within <strong>48 hours</strong>.</p>
+              <p><strong>Acknowledgement SLA:</strong> Every consumer complaint is acknowledged with a unique ticket reference within <strong>48 hours</strong>.</p>
               <p><strong>Resolution SLA:</strong> Every verified consumer grievance is addressed and redressed within <strong>30 days (1 month)</strong> of receipt.</p>
             </div>
           </section>

@@ -137,7 +137,7 @@ export default function ContactUs() {
             </div>
             <div className="space-y-1 text-xs text-amber-900 pt-1">
               <p>
-                <strong>Complaint Acknowledgement SLA:</strong> The Grievance Officer shall acknowledge receipt of any consumer complaint within <strong>48 hours</strong>.
+                <strong>Complaint Acknowledgement SLA:</strong> The Grievance Officer shall acknowledge receipt of any consumer complaint within <strong>48 hours</strong> and issue a unique ticket reference number.
               </p>
               <p>
                 <strong>Complaint Resolution SLA:</strong> The complaint shall be redressed and disposed of within <strong>30 days (1 month)</strong> from the date of its receipt.
