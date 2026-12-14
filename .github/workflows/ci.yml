@@ -297,6 +297,7 @@ jobs:
           {
             echo DATABASE_PASSWORD=ci
             echo APP_HOST=shop.example.com
+            echo ENABLE_WWW_ALIAS=true
             echo TYPESENSE_API_KEY=ci
             echo "SECRET_KEY_BASE=$(openssl rand -hex 64)"
             echo "JWT_SECRET_KEY=$(openssl rand -hex 32)"
@@ -325,7 +326,7 @@ jobs:
         run: |
           sudo mkdir -p /etc/letsencrypt/live/shop.example.com /var/www/certbot
           sudo openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=shop.example.com \
-            -addext subjectAltName=DNS:shop.example.com \
+            -addext subjectAltName=DNS:shop.example.com,DNS:www.shop.example.com \
             -keyout /etc/letsencrypt/live/shop.example.com/privkey.pem \
             -out /etc/letsencrypt/live/shop.example.com/fullchain.pem
           docker compose -f docker-compose.prod.yml up -d --wait --wait-timeout 300 storefront frontend
@@ -346,6 +347,9 @@ jobs:
           has 'strict-transport-security:'
 
           curl -sS -o /dev/null -w '%{redirect_url}\n' -H 'Host: someone-else.example' http://127.0.0.1/ | grep -qx 'https://shop.example.com/'
+
+          # The certificate names www too, so nginx serves it.
+          docker compose -f docker-compose.prod.yml exec -T frontend grep -q 'server_name shop.example.com www.shop.example.com' /etc/nginx/conf.d/default.conf
 
       - name: Show the storefront and nginx logs
         if: failure()
