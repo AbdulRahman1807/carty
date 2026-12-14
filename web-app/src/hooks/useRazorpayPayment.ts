@@ -31,7 +31,8 @@ export const VERIFY_FAILED_MESSAGE =
  * Taking an online payment for a placed order, the same way from checkout, the receipt and the
  * account: the server's gateway order is fetched (or reused), Razorpay's window is opened, and the
  * payment is checked with the server, whose answer is told through paymentOutcome. The returned
- * function resolves once the window is open (or couldn't be): the window's own handlers call onEnd.
+ * function resolves once the payment has ended (onEnd has run), so a caller can keep its button
+ * disabled for as long as the window is open and the payment is being checked.
  */
 export function useRazorpayPayment() {
   const { config: storefront, organization } = useStorefront();
@@ -55,38 +56,50 @@ export function useRazorpayPayment() {
       return;
     }
 
-    const checkout = new window.Razorpay({
-      key: gatewayOrder.key_id,
-      amount: gatewayOrder.amount,
-      currency: gatewayOrder.currency,
-      name: storefront?.store_name || organization?.name || 'Carty Store',
-      description: `Order #${gatewayOrder.order_number}`,
-      order_id: gatewayOrder.razorpay_order_id,
-      prefill: { name: prefill.name || '', email: prefill.email || '', contact: prefill.contact || '' },
-      theme: { color: storefront?.colors?.primary || '#4f46e5' },
-      handler: async (response: RazorpaySuccessResponse) => {
-        let verification;
+    const Razorpay = window.Razorpay;
+    await new Promise<void>((resolve, reject) => {
+      const end = async (result: PaymentEnd) => {
         try {
-          verification = await PaymentAPI.verify({
-            order_id: gatewayOrder.order_id,
-            razorpay_order_id: response.razorpay_order_id,
-            razorpay_payment_id: response.razorpay_payment_id,
-            razorpay_signature: response.razorpay_signature,
-            guest_token: guestToken,
-          });
-        } catch {
-          toast.error(VERIFY_FAILED_MESSAGE);
-          await onEnd({ kind: 'verify_failed' });
-          return;
+          await onEnd(result);
+          resolve();
+        } catch (error) {
+          reject(error);
         }
-        const outcome = paymentOutcome(verification);
-        toast[outcome.toast.level](outcome.toast.message);
-        await onEnd({ kind: 'verified', confirmation: outcome.confirmation });
-      },
-      modal: {
-        ondismiss: () => { void onEnd({ kind: 'dismissed' }); },
-      },
+      };
+
+      const checkout = new Razorpay({
+        key: gatewayOrder.key_id,
+        amount: gatewayOrder.amount,
+        currency: gatewayOrder.currency,
+        name: storefront?.store_name || organization?.name || 'Carty Store',
+        description: `Order #${gatewayOrder.order_number}`,
+        order_id: gatewayOrder.razorpay_order_id,
+        prefill: { name: prefill.name || '', email: prefill.email || '', contact: prefill.contact || '' },
+        theme: { color: storefront?.colors?.primary || '#4f46e5' },
+        handler: async (response: RazorpaySuccessResponse) => {
+          let verification;
+          try {
+            verification = await PaymentAPI.verify({
+              order_id: gatewayOrder.order_id,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+              guest_token: guestToken,
+            });
+          } catch {
+            toast.error(VERIFY_FAILED_MESSAGE);
+            await end({ kind: 'verify_failed' });
+            return;
+          }
+          const outcome = paymentOutcome(verification);
+          toast[outcome.toast.level](outcome.toast.message);
+          await end({ kind: 'verified', confirmation: outcome.confirmation });
+        },
+        modal: {
+          ondismiss: () => { void end({ kind: 'dismissed' }); },
+        },
+      });
+      checkout.open();
     });
-    checkout.open();
   }, [storefront, organization]);
 }

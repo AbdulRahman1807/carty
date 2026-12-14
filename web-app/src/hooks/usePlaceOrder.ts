@@ -34,8 +34,9 @@ export function usePlaceOrder({ shipping, quote, onShippingNeeded }: {
   const { authoritativeQuote, totalPaise, subtotalShownPaise, priceChangeNotice } = quote;
 
   // Takes the payment for the placed order. The order stays unpaid if the gateway can't be started
-  // (the customer can pay from the receipt), and the page doesn't wait for the payment window:
-  // however it ends, the customer lands on the confirmation page with what happened.
+  // (the customer can pay from the receipt). The button stays busy until the payment window is
+  // done with, so the order can't be placed twice; however it ends, the customer lands on the
+  // confirmation page with what happened.
   const takeOnlinePayment = (createdOrder: PlacedOrder, goToConfirmation: (stateExtras?: Record<string, boolean>) => void) =>
     takePayment({
       orderId: createdOrder.id,

@@ -74,7 +74,7 @@ export function CardTitle({
 }: HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={`text-lg sm:text-xl font-bold font-['Outfit'] text-neutral-900 tracking-tight ${className}`}
+      className={`text-lg sm:text-xl font-bold font-display text-neutral-900 tracking-tight ${className}`}
       {...props}
     >
       {children}

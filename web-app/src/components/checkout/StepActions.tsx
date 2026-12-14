@@ -8,10 +8,12 @@ import type { CheckoutStep, PriceChangeNotice } from '../../lib/checkout';
  * Place Order on the review. They appear below the form on small screens and in the order summary
  * (sidebar) on large ones.
  */
-export default function StepActions({ step, sidebar = false, validatingQuote, placingOrder, priceChangeNotice, onBack, onPlaceOrder }: {
+export default function StepActions({ step, sidebar = false, validatingQuote, applyingCoupon, placingOrder, priceChangeNotice, onBack, onPlaceOrder }: {
   step: CheckoutStep;
   sidebar?: boolean;
   validatingQuote: boolean;
+  /** A code is being priced: the total to place the order at isn't known until it answers. */
+  applyingCoupon: boolean;
   placingOrder: boolean;
   priceChangeNotice: PriceChangeNotice | null;
   onBack: () => void;
@@ -73,7 +75,7 @@ export default function StepActions({ step, sidebar = false, validatingQuote, pl
       <button
         type="button"
         onClick={onPlaceOrder}
-        disabled={placingOrder || Boolean(priceChangeNotice && !priceChangeNotice.acknowledged)}
+        disabled={placingOrder || applyingCoupon || Boolean(priceChangeNotice && !priceChangeNotice.acknowledged)}
         className={`inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition-colors shadow-xs shadow-indigo-200 disabled:opacity-70 disabled:cursor-not-allowed ${sidebar ? 'order-2 w-full px-8 py-3' : 'px-8 py-3'
           }`}
       >

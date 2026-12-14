@@ -13,7 +13,7 @@ export default function PaymentBreakdown({ order, state }: Props) {
 
   return (
     <div className="bg-white rounded-3xl p-6 sm:p-8 border border-neutral-200/80 shadow-xs space-y-4">
-      <h2 className="text-lg font-bold text-neutral-900 font-['Outfit'] border-b border-neutral-100 pb-3">
+      <h2 className="text-lg font-bold text-neutral-900 font-display border-b border-neutral-100 pb-3">
         Payment Breakdown
       </h2>
 
@@ -49,10 +49,10 @@ export default function PaymentBreakdown({ order, state }: Props) {
         </div>
 
         <div className="pt-3 border-t border-neutral-200 flex justify-between items-baseline">
-          <span className="text-base font-bold text-neutral-900 font-['Outfit']">
+          <span className="text-base font-bold text-neutral-900 font-display">
             {awaitingCashOnDelivery ? 'To pay on delivery' : isCashOnDelivery ? 'Total (cash on delivery)' : 'Total Paid / Payable'}
           </span>
-          <span className="text-xl sm:text-2xl font-extrabold text-neutral-900 font-['Outfit']">
+          <span className="text-xl sm:text-2xl font-extrabold text-neutral-900 font-display">
             {formatPrice(order.total)}
           </span>
         </div>

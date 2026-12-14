@@ -123,19 +123,24 @@ interface RefreshResponse {
     };
 }
 
-// Parallel 401s share one refresh: each rotation retires the previous token.
-let refreshPromise: Promise<boolean> | null = null;
+// 'ended': the server says the session is over. 'unreachable': it couldn't be asked (network, a
+// server error), so the session may well still be good and is kept.
+type RefreshOutcome = 'renewed' | 'ended' | 'unreachable';
 
-const refreshSession = (): Promise<boolean> => {
+// Parallel 401s share one refresh: each rotation retires the previous token.
+let refreshPromise: Promise<RefreshOutcome> | null = null;
+
+const refreshSession = (): Promise<RefreshOutcome> => {
     refreshPromise ??= (async () => {
         try {
             const response = await apiClient.post<RefreshResponse>('/refresh');
             const session = response.data?.data;
-            if (!session?.token) return false;
+            if (!session?.token) return 'ended';
             await TokenManager.setToken(session.token);
-            return true;
-        } catch {
-            return false;
+            return 'renewed';
+        } catch (error: unknown) {
+            const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+            return status === 401 || status === 403 ? 'ended' : 'unreachable';
         } finally {
             refreshPromise = null;
         }
@@ -169,20 +174,21 @@ apiClient.interceptors.response.use(
             );
         }
 
-        // Handle 401 Unauthorized: renew the session once and retry; sign out only if that fails
+        // Handle 401 Unauthorized: renew the session once and retry; sign out only if the server
+        // says the session is over. A visitor with no session has nothing to end.
         const originalRequest = error.config as RetryableRequest | undefined;
         if (error.response?.status === 401 && originalRequest) {
             const url = originalRequest.url ?? '';
-            if (!NO_REFRESH_URLS.some((skipped) => url.includes(skipped))) {
-                const canRefresh =
-                    typeof window !== 'undefined' && !originalRequest._retried && TokenManager.hasValidToken();
-                if (canRefresh) {
+            const hasSession = typeof window !== 'undefined' && TokenManager.hasValidToken();
+            if (hasSession && !NO_REFRESH_URLS.some((skipped) => url.includes(skipped))) {
+                if (originalRequest._retried) {
+                    await endSession();
+                } else {
                     originalRequest._retried = true;
-                    if (await refreshSession()) {
-                        return apiClient(originalRequest);
-                    }
+                    const outcome = await refreshSession();
+                    if (outcome === 'renewed') return apiClient(originalRequest);
+                    if (outcome === 'ended') await endSession();
                 }
-                await endSession();
             }
         }
 
@@ -212,6 +218,10 @@ export async function service<T = unknown>(
         return {
             success: backend?.success ?? true,
             data: (backend?.data ?? backend) as T,
+            // Why, when a successful status says the request didn't succeed.
+            ...(backend?.success === false
+                ? { error: backend.error ?? backend.errors, message: formatError(backend.errors) || formatError(backend.error) || backend.message }
+                : {}),
             status: response.status,
             headers: response.headers,
         };

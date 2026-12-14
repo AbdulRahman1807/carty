@@ -9,6 +9,7 @@ import { formatMoney } from '../lib/money';
 import { checkoutBlockers, freeShippingStatus } from '../lib/cart';
 import CartHero, { CartLoading } from '../components/cart/CartHero';
 import EmptyCart from '../components/cart/EmptyCart';
+import ErrorState from '../components/ui/ErrorState';
 import MigrationNotice from '../components/cart/MigrationNotice';
 import { FreeShippingBanner, PriceChangeNotice, SyncNotice, UnavailableNotice } from '../components/cart/CartNotices';
 import CartLine from '../components/cart/CartLine';
@@ -30,6 +31,8 @@ export default function Cart() {
     dismissMigrationNotice,
     clearRejectedGuestItems,
     isMigrationPending,
+    loadError,
+    syncFailed,
   } = useCart();
 
   const { isAuthenticated } = useAuth();
@@ -52,15 +55,30 @@ export default function Cart() {
     />
   );
 
+  const syncNotice = isMigrationPending && (
+    <SyncNotice failed={syncFailed} onRetry={() => retryMigration()} onDiscard={clearRejectedGuestItems} />
+  );
+
   /* ───────── Loading ───────── */
 
   if (isLoading && items.length === 0) return <CartLoading />;
+
+  /* ───────── Couldn't be read ───────── */
+
+  if (items.length === 0 && loadError) {
+    return (
+      <div className="min-h-screen bg-neutral-50 flex flex-col items-center justify-center py-20 px-4">
+        <ErrorState title="Your cart couldn’t be loaded" message={loadError} onRetry={() => refreshCart()} />
+      </div>
+    );
+  }
 
   /* ───────── Empty Cart ───────── */
 
   if (items.length === 0) {
     return (
       <div className="min-h-screen bg-neutral-50 flex flex-col items-center justify-center py-20 px-4">
+        {syncNotice && <div className="max-w-xl w-full mb-6">{syncNotice}</div>}
         {migrationNoticeCard && <div className="max-w-xl w-full mb-6">{migrationNoticeCard}</div>}
         <EmptyCart />
       </div>
@@ -82,7 +100,7 @@ export default function Cart() {
         <div className="lg:col-span-8 flex flex-col gap-6">
 
           {/* Cart Migration Pending Synchronization Notice */}
-          {isMigrationPending && <SyncNotice />}
+          {syncNotice}
 
           {/* Guest Cart Partial Migration Notice */}
           {migrationNoticeCard}

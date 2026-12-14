@@ -3,8 +3,26 @@ import type { CartSummary } from '../../services/cartService';
 import { formatMoney } from '../../lib/money';
 import type { FreeShippingStatus } from '../../lib/cart';
 
-/** A guest cart is still being merged into the account. */
-export function SyncNotice() {
+/** A guest cart is still being merged into the account, or couldn't be. */
+export function SyncNotice({ failed, onRetry, onDiscard }: { failed: boolean; onRetry: () => void; onDiscard: () => void }) {
+  if (failed) {
+    return (
+      <div role="alert" className="bg-amber-50 border border-amber-200 rounded-3xl p-5 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <p className="text-sm font-medium text-amber-900">
+          The items you added before signing in couldn’t be added to your account’s cart.
+        </p>
+        <div className="flex gap-2 shrink-0">
+          <button type="button" onClick={onRetry} className="px-4 py-2 bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs rounded-xl">
+            Try again
+          </button>
+          <button type="button" onClick={onDiscard} className="px-4 py-2 border border-amber-300 hover:bg-amber-100 text-amber-900 font-bold text-xs rounded-xl">
+            Discard them
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="bg-blue-50 border border-blue-200 rounded-3xl p-4 shadow-xs text-blue-900 flex items-center gap-3">
       <div className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse shrink-0" />

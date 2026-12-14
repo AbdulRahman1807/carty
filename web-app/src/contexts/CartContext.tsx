@@ -14,6 +14,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [migrationNotice, setMigrationNotice] = useState<MigrationNotice | null>(null);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [syncFailed, setSyncFailed] = useState(false);
     const [isMigrationPending, setIsMigrationPending] = useState<boolean>(() => guestCart.hasPendingMigration(storeSlug));
     const isMigratingRef = useRef(false);
 
@@ -49,6 +51,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         guestCart.clear(storeSlug);
         setMigrationNotice(null);
         setIsMigrationPending(false);
+        setSyncFailed(false);
     }, [storeSlug]);
 
     const refreshCart = useCallback(async () => {
@@ -62,11 +65,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             if (response.success && response.data) {
                 setCart(response.data);
                 setError(null);
+                setLoadError(null);
             } else {
-                console.error('Failed to get cart:', response.message);
+                setLoadError(response.message || 'Your cart couldn’t be loaded.');
             }
         } catch (err) {
-            console.error('Failed to fetch cart:', err);
+            setLoadError(apiErrorMessage(err, 'Your cart couldn’t be loaded.'));
         }
     }, [isAuthenticated, storeSlug]);
 
@@ -82,6 +86,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const { migrationId, payloadItems, isExplicitRetry: effectiveExplicitRetry, pending } = prepared;
 
         isMigratingRef.current = true;
+        setSyncFailed(false);
         setIsMigrationPending(true);
         setIsLoading(true);
 
@@ -124,11 +129,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 }
             } else {
                 console.error('Failed to merge guest cart:', response.message || response.error);
+                setSyncFailed(true);
                 await refreshCart();
             }
         } catch (err: unknown) {
             // Ambiguous failure: retain migration ID and pending payload for idempotent retry
             console.error('Error during guest cart migration:', err);
+            setSyncFailed(true);
             await refreshCart();
         } finally {
             setIsLoading(false);
@@ -177,6 +184,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         } else {
             setCart(guestCart.getCart(storeSlug));
             setError(null);
+            setLoadError(null);
+            setSyncFailed(false);
             setMigrationNotice(null);
         }
     }, [isAuthenticated, storeSlug, migrateGuestCart, refreshCart]);
@@ -320,6 +329,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 summary,
                 isLoading,
                 error,
+                loadError,
+                syncFailed,
                 migrationNotice,
                 isMigrationPending,
                 addToCart,

@@ -18,13 +18,15 @@ export default function Login() {
   const [identifier, setIdentifier] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const { login, isLoading } = useAuth();
+  const { login } = useAuth();
+  const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
 
   const from = location.state?.from?.pathname || ROUTES.HOME;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsLoading(true);
     try {
       const response = await login(identifier, password);
       if (response.success) {
@@ -39,6 +41,8 @@ export default function Login() {
       }
     } catch {
       toast.error(messages.error.genericError);
+    } finally {
+      setIsLoading(false);
     }
   };
 

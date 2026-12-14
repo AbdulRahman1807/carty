@@ -29,7 +29,8 @@ export default function Register() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [duplicateEmailError, setDuplicateEmailError] = useState<string | null>(null);
   const termsId = useId();
-  const { register, isLoading } = useAuth();
+  const { register } = useAuth();
+  const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -57,6 +58,7 @@ export default function Register() {
     }
 
     setDuplicateEmailError(null);
+    setIsLoading(true);
     try {
       const response = await register({
         name: formData.name,
@@ -81,6 +83,8 @@ export default function Register() {
         setDuplicateEmailError(formData.email);
       }
       toast.error(errorMsg || messages.error.genericError);
+    } finally {
+      setIsLoading(false);
     }
   };
 

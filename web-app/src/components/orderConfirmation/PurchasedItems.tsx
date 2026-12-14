@@ -19,7 +19,7 @@ export default function PurchasedItems({ order, isAuthenticated }: Props) {
       <div className="flex items-center justify-between border-b border-neutral-100 pb-4">
         <div className="flex items-center gap-2">
           <Package className="w-5 h-5 text-primary-600" />
-          <h2 className="text-lg font-bold text-neutral-900 font-['Outfit']">Purchased Items</h2>
+          <h2 className="text-lg font-bold text-neutral-900 font-display">Purchased Items</h2>
         </div>
         <span className="text-xs font-semibold text-neutral-500">
           {order.order_items?.length || 0} {order.order_items?.length === 1 ? 'item' : 'items'}

@@ -29,7 +29,7 @@ export default function NextSteps({
 
   return (
     <div className="bg-white rounded-3xl p-6 border border-neutral-200/80 shadow-xs space-y-3">
-      <h2 className="text-base font-bold text-neutral-900 font-['Outfit'] mb-3">Next Steps</h2>
+      <h2 className="text-base font-bold text-neutral-900 font-display mb-3">Next Steps</h2>
       <div className="space-y-2">
         <Link to={ROUTES.PRODUCTS} className="block w-full">
           <Button variant="primary" size="md" className="w-full" leftIcon={<ShoppingBag className="w-4 h-4" />}>
