@@ -23,6 +23,8 @@ export default function Cart() {
   const {
     items,
     summary,
+    pricingFailed,
+    retryPricing,
     cart,
     refreshCart,
     isLoading,
@@ -152,6 +154,8 @@ export default function Cart() {
         <div className="lg:col-span-4 block mt-8 lg:mt-0">
           <CartSummaryPanel
             summary={summary}
+            pricingFailed={pricingFailed}
+            onRetryPricing={retryPricing}
             itemCount={items.length}
             hasUnavailableItems={hasUnavailableItems}
             hasPriceChanges={hasPriceChanges}

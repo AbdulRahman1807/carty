@@ -40,15 +40,11 @@ export default function ProductCard({ product }: ProductCardProps) {
   const [isUpdatingQty, setIsUpdatingQty] = useState(false);
   const isOutOfStock = !inStock;
 
-  // Match by product_id AND variant_id (if provided) to avoid matching wrong variant
-  const cartItem = items.find((item) => {
-    const sameProduct = String(item.product_id) === String(id);
-    if (!sameProduct) return false;
-    if (variantId !== undefined && variantId !== null) {
-      return String(item.product_variant_id) === String(variantId);
-    }
-    return true;
-  });
+  // Only a card that adds a size itself counts it up and down. With several sizes, the card
+  // can't say which is meant, so it keeps sending the shopper to the product page.
+  const cartItem = quickAddVariant
+    ? items.find((item) => String(item.product_id) === id && String(item.product_variant_id) === String(variantId))
+    : undefined;
 
   const handleAddToCart = async (e: React.MouseEvent) => {
     e.preventDefault();

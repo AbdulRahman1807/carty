@@ -22,6 +22,8 @@ export const CountrySelector: React.FC<CountrySelectorProps> = ({
   const [search, setSearch] = useState('');
   const [highlighted, setHighlighted] = useState(0);
   const listId = useId();
+  const labelId = useId();
+  const triggerId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -102,10 +104,13 @@ export const CountrySelector: React.FC<CountrySelectorProps> = ({
 
   return (
     <div className={`relative ${className}`} ref={dropdownRef}>
-      <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+      <label id={labelId} htmlFor={triggerId} className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
         Country / Region
       </label>
       <button
+        id={triggerId}
+        // Named by the field and by the country chosen, which is the button's own text.
+        aria-labelledby={`${labelId} ${triggerId}`}
         ref={triggerRef}
         type="button"
         disabled={disabled}

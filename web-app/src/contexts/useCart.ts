@@ -25,6 +25,9 @@ export interface CartContextType {
      * null while a guest cart is being priced, or when the cart is empty.
      */
     summary: CartSummary | null;
+    /** A guest cart couldn't be priced; retryPricing asks again. */
+    pricingFailed: boolean;
+    retryPricing: () => void;
     isLoading: boolean;
     error: string | null;
     /** The signed-in cart couldn't be read, so what is shown isn't known to be the whole cart. */

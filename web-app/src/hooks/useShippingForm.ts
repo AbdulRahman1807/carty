@@ -21,6 +21,9 @@ export function useShippingForm() {
   const { user } = useAuth();
   const [shippingInfo, setShippingInfo] = useState<ShippingInfo>(INITIAL_SHIPPING_INFO);
   const [savedAddresses, setSavedAddresses] = useState<Address[]>([]);
+  const [addressesFailed, setAddressesFailed] = useState(false);
+  // Counts the shopper's retries of the saved addresses.
+  const [addressAttempt, setAddressAttempt] = useState(0);
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
   const [useNewAddress, setUseNewAddress] = useState(false);
   // Save a newly typed address to the shopper's account when the order is placed.
@@ -87,23 +90,42 @@ export function useShippingForm() {
   useEffect(() => {
     if (!user) return;
 
+    let active = true;
+    // Without a saved address, the form starts with what the account already knows.
+    const fillFromAccount = () => setShippingInfo((current) => ({
+      ...current,
+      fullName: current.fullName || user.name || '',
+      email: current.email || user.email || '',
+      phone: current.phone || user.phone || '',
+    }));
+
     addressService.getAddresses('shipping').then((res) => {
-      if (res.success && res.data && res.data.length > 0) {
+      if (!res.success) throw new Error(res.message);
+      if (!active) return;
+      setAddressesFailed(false);
+      if (res.data && res.data.length > 0) {
         setSavedAddresses(res.data);
         const defaultAddr = res.data.find(a => a.is_default) || res.data[0];
         setSelectedAddressId(defaultAddr.id);
         setUseNewAddress(false);
         setShippingInfo(shippingFromDefaultAddress(defaultAddr, user));
       } else {
-        setShippingInfo((current) => ({
-          ...current,
-          fullName: current.fullName || user.name || '',
-          email: current.email || user.email || '',
-          phone: current.phone || user.phone || '',
-        }));
+        fillFromAccount();
       }
+    }).catch(() => {
+      if (!active) return;
+      setAddressesFailed(true);
+      fillFromAccount();
     });
-  }, [user]);
+    return () => {
+      active = false;
+    };
+  }, [user, addressAttempt]);
+
+  const retryAddresses = () => {
+    setAddressesFailed(false);
+    setAddressAttempt((attempt) => attempt + 1);
+  };
 
   const handleSelectSavedAddress = (addr: Address) => {
     setSelectedAddressId(addr.id);
@@ -166,6 +188,8 @@ export function useShippingForm() {
     fieldErrors,
     setFieldErrors,
     savedAddresses,
+    addressesFailed,
+    retryAddresses,
     selectedAddressId,
     useNewAddress,
     saveAddress,

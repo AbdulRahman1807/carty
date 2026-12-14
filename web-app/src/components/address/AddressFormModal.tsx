@@ -28,14 +28,16 @@ function StateField({ countryDetails, state, error, onChange, onPick }: {
   onChange: (state: string) => void;
   onPick: (state: string) => void;
 }) {
+  const id = useId();
   return (
     <div>
-      <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+      <label htmlFor={id} className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
         {countryDetails?.subdivision_label || 'State / Region'}{' '}
         {countryDetails?.subdivision_required && <span className="text-red-500">*</span>}
       </label>
       {countryDetails?.subdivisions && countryDetails.subdivisions.length > 0 ? (
         <select
+          id={id}
           value={state}
           onChange={(e) => onPick(e.target.value)}
           className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-sm transition-all focus:outline-hidden focus:ring-2 ${
@@ -51,6 +53,7 @@ function StateField({ countryDetails, state, error, onChange, onPick }: {
         </select>
       ) : (
         <input
+          id={id}
           type="text"
           value={state}
           onChange={(e) => onChange(e.target.value)}
@@ -90,6 +93,7 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const titleId = useId();
+  const fieldId = useId();
   // Not closed by Escape while saving: the answer is still to come.
   const dialogRef = useModalDialog<HTMLDivElement>(true, onClose, !isSubmitting);
 
@@ -195,10 +199,11 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
 
           {/* Full Name */}
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label htmlFor={`${fieldId}-name`} className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
               Full Name <span className="text-red-500">*</span>
             </label>
             <input
+              id={`${fieldId}-name`}
               type="text"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
@@ -212,7 +217,7 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
 
           {/* Phone Number with Country Dialing Code */}
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label htmlFor={`${fieldId}-phone`} className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
               Phone Number <span className="text-red-500">*</span>
             </label>
             <div className="flex rounded-xl shadow-xs">
@@ -220,6 +225,7 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
                 {countryDetails?.phone_code || '+91'}
               </span>
               <input
+                id={`${fieldId}-phone`}
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
@@ -234,10 +240,11 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
 
           {/* Street Address */}
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label htmlFor={`${fieldId}-street`} className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
               Street Address <span className="text-red-500">*</span>
             </label>
             <input
+              id={`${fieldId}-street`}
               type="text"
               value={address1}
               onChange={(e) => setAddress1(e.target.value)}
@@ -251,10 +258,11 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
 
           {/* Apartment / Suite / Landmark */}
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label htmlFor={`${fieldId}-street2`} className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
               Apartment, Suite, Unit, Landmark <span className="text-gray-400 font-normal lowercase">(optional)</span>
             </label>
             <input
+              id={`${fieldId}-street2`}
               type="text"
               value={address2}
               onChange={(e) => setAddress2(e.target.value)}
@@ -296,7 +304,7 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
 
           {/* Postal Code */}
           <div>
-            <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
+            <label htmlFor={`${fieldId}-postal`} className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
               {countryDetails?.postal_label || 'Postal Code'}{' '}
               {countryDetails?.postal_required ? (
                 <span className="text-red-500">*</span>
@@ -305,6 +313,7 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
               )}
             </label>
             <input
+              id={`${fieldId}-postal`}
               type="text"
               value={postalCode}
               onChange={(e) => setPostalCode(e.target.value)}

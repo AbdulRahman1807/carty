@@ -161,6 +161,7 @@ export const CityAutocomplete: React.FC<CityAutocompleteProps> = ({
         {value && !disabled && (
           <button
             type="button"
+            aria-label="Clear city"
             tabIndex={-1}
             onClick={() => {
               onChange('');

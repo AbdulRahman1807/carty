@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { cartService, type CartResponse, type CartSummary } from '../services/cartService';
 
@@ -15,15 +15,13 @@ export function useGuestCartPricing(cart: CartResponse | null, isAuthenticated: 
         : (cart?.items ?? [])
             .filter((item) => item.product_variant_id)
             .map((item) => ({ product_variant_id: Number(item.product_variant_id), quantity: item.quantity }));
-    const { data: pricedSummary } = useQuery({
+    const { data: pricedSummary, isError, isFetching, refetch } = useQuery({
         queryKey: ['guest-cart-summary', guestLines],
-        queryFn: async (): Promise<CartSummary | null> => {
-            try {
-                const response = await cartService.summary(guestLines);
-                return response.success && response.data ? response.data : null;
-            } catch {
-                return null;
-            }
+        // A failure is thrown, so that it is shown as one and not as prices still on their way.
+        queryFn: async (): Promise<CartSummary> => {
+            const response = await cartService.summary(guestLines);
+            if (!response.success || !response.data) throw new Error(response.message || 'The cart could not be priced');
+            return response.data;
         },
         enabled: guestLines.length > 0,
         placeholderData: keepPreviousData,
@@ -51,5 +49,8 @@ export function useGuestCartPricing(cart: CartResponse | null, isAuthenticated: 
         });
     }, [cart, isAuthenticated, guestSummary]);
 
-    return { summary, items };
+    const pricingFailed = guestLines.length > 0 && isError && !isFetching;
+    const retryPricing = useCallback(() => { void refetch(); }, [refetch]);
+
+    return { summary, items, pricingFailed, retryPricing };
 }

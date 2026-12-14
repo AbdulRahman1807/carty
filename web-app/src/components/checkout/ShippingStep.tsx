@@ -12,7 +12,10 @@ export default function ShippingStep({ shipping, signedIn, onSubmit, actions }: 
   /** The buttons shown below the form on small screens. */
   actions: ReactNode;
 }) {
-  const { savedAddresses, selectedAddressId, useNewAddress, handleSelectSavedAddress, handleChooseNewAddress } = shipping;
+  const {
+    savedAddresses, addressesFailed, retryAddresses, selectedAddressId, useNewAddress,
+    handleSelectSavedAddress, handleChooseNewAddress,
+  } = shipping;
 
   return (
     <div className="bg-white border border-gray-100 rounded-2xl shadow-xs overflow-hidden">
@@ -27,6 +30,16 @@ export default function ShippingStep({ shipping, signedIn, onSubmit, actions }: 
       </div>
 
       <div className="px-6 py-6 space-y-6">
+        {signedIn && addressesFailed && (
+          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            Your saved addresses couldn’t be loaded. You can enter the address below, or{' '}
+            <button type="button" onClick={retryAddresses} className="font-bold underline">
+              try again
+            </button>
+            .
+          </div>
+        )}
+
         {/* Saved Address Selector for Logged In Users */}
         {signedIn && savedAddresses.length > 0 && (
           <SavedAddresses
