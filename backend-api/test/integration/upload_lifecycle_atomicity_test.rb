@@ -91,7 +91,7 @@ class UploadLifecycleAtomicityTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     json = response.parsed_body
     assert_equal false, json["success"]
-    assert json["error"].to_s.downcase.include?("failed file validation")
+    assert_match(/image|file/i, json["error"].to_s)
 
     assert_equal initial_product_count, Product.count, "Product must not be created on partial upload failure"
     assert_equal initial_blob_count, ActiveStorage::Blob.count, "Valid file must NOT be orphaned as a dangling blob on partial upload failure"

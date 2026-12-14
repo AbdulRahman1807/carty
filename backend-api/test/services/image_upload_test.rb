@@ -53,22 +53,55 @@ class ImageUploadTest < ActiveSupport::TestCase
     assert_match(/exceed maximum allowed dimension/, result[:error])
   end
 
-  test "a GIF is stored as it is, with its size recorded" do
-    upload = generated_image_upload(120, 80, format: :gif)
-    result = ImageUpload.normalize(upload)
+  test "a GIF is re-encoded from its pixels, so nothing appended to the file survives" do
+    bytes = File.binread(generated_image_upload(120, 80, format: :gif).path)
+    payload = "<img src=x onerror=alert(1)>".b
+    upload = upload_of(bytes.sub(/;\z/n, payload + ";".b), "photo.gif", "image/gif")
 
-    assert_equal File.binread(upload.path), result[:io].read
+    result = ImageUpload.normalize(upload)
+    stored = result[:io].read
+
+    assert_not_includes stored, payload
     assert_equal [120, 80], result[:metadata].values_at("width", "height")
+    assert result[:metadata]["reencoded"]
   end
 
-  test "a file that isn't a safe image is passed through for the model to reject, without being decoded" do
-    file = Tempfile.new(["fake", ".jpg"])
-    file.write("<svg onload=alert(1)>#{'x' * 64}</svg>")
-    file.rewind
-    upload = Rack::Test::UploadedFile.new(file.path, "image/jpeg", true, original_filename: "fake.jpg")
+  test "an animated GIF keeps its frames" do
+    frame = Vips::Image.black(16, 16, bands: 3)
+    frames = Vips::Image.arrayjoin([frame.cast(:uchar), (frame + 200).cast(:uchar)], across: 1)
+                        .copy(interpretation: :srgb).mutate { |m| m.set_type!(GObject::GINT_TYPE, "page-height", 16) }
+
+    result = ImageUpload.normalize(upload_of(frames.gifsave_buffer, "spin.gif", "image/gif"))
+    stored = Vips::Image.new_from_buffer(result[:io].read, "", n: -1)
+
+    assert_equal 2, stored.get("n-pages")
+    assert_equal [16, 16], result[:metadata].values_at("width", "height")
+  end
+
+  test "the format comes from the file's bytes, whatever case the browser declared" do
+    bytes = File.binread(generated_image_upload(300, 200, camera: "ProbeCam").path)
+
+    result = ImageUpload.normalize(upload_of(bytes, "photo.jpg", "IMAGE/JPEG"))
+
+    assert_equal "image/jpeg", result[:content_type]
+    assert result[:metadata]["reencoded"]
+    assert_empty vips_image(result[:io].read).get_fields.grep(/exif/), "the camera details must not be stored"
+  end
+
+  test "a file that isn't a safe image is refused without being decoded" do
+    upload = upload_of("<svg onload=alert(1)>#{'x' * 64}</svg>", "fake.jpg", "image/jpeg")
 
     Vips::Image.stub(:new_from_buffer, ->(*) { flunk "untrusted bytes must not be decoded" }) do
-      assert_same upload, ImageUpload.normalize(upload)
+      assert_raises(ImageUpload::UnreadableImage) { ImageUpload.normalize(upload) }
     end
+  end
+
+  private
+
+  def upload_of(bytes, filename, content_type)
+    file = Tempfile.new(["upload", File.extname(filename)], binmode: true)
+    file.write(bytes)
+    file.rewind
+    Rack::Test::UploadedFile.new(file.path, content_type, true, original_filename: filename)
   end
 end

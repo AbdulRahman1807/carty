@@ -36,4 +36,11 @@ class RazorpayWebhookEventTest < ActiveSupport::TestCase
     assert_nil event.type
     assert_not event.about_a_payment?
   end
+
+  test "an event with no id gets the same id each time it is delivered" do
+    body = { "event" => "payment.captured", "payload" => {} }.to_json
+
+    assert_equal RazorpayWebhookEvent.parse(body).id, RazorpayWebhookEvent.parse(body).id
+    assert_not_equal RazorpayWebhookEvent.parse(body).id, RazorpayWebhookEvent.parse(body.sub("captured", "failed")).id
+  end
 end

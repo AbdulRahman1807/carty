@@ -49,4 +49,20 @@ class RazorpayWebhookBranchesTest < ActiveSupport::TestCase
     assert_equal "order_under_review", @payment.gateway_response["review_reason"]
     assert_equal "payment_requires_review", @order.reload.status
   end
+
+  test "a second capture on an order already paid is recorded as a duplicate payment, once" do
+    capture(payment_id: "pay_br_first")
+    assert_equal "completed", @payment.reload.status
+
+    assert_difference -> { @order.payments.count }, 1 do
+      capture(payment_id: "pay_br_second")
+      capture(payment_id: "pay_br_second")
+    end
+
+    duplicate = @order.payments.find_by!(gateway_payment_id: "pay_br_second")
+    assert_equal @payment.id, duplicate.duplicate_of_payment_id
+    assert_equal "completed", duplicate.status
+    assert duplicate.requires_manual_review
+    assert_equal "confirmed", @order.reload.status, "the order keeps being fulfilled"
+  end
 end

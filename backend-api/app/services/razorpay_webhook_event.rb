@@ -13,12 +13,12 @@ class RazorpayWebhookEvent
     rescue JSON::ParserError
       {}
     end
-    new(payload, fallback_id)
+    new(payload, fallback_id, raw_body)
   end
 
-  def initialize(payload, fallback_id)
+  def initialize(payload, fallback_id, raw_body = nil)
     @payload = payload
-    @id = payload["event_id"] || payload["id"] || fallback_id || "evt_#{SecureRandom.hex(12)}"
+    @id = payload["event_id"] || payload["id"] || fallback_id || digest_id(raw_body || payload.to_json)
   end
 
   # "payment.captured", "refund.processed", ...
@@ -34,4 +34,10 @@ class RazorpayWebhookEvent
 
   # False for a ping or an event about nothing we hold.
   def about_a_payment? = gateway_order_id.present? || gateway_payment_id.present?
+
+  private
+
+  # An event that names no id is identified by its (signature-checked) body, so Razorpay's
+  # redelivery of it is recognised.
+  def digest_id(body) = "evt_#{Digest::SHA256.hexdigest(body.to_s).first(24)}"
 end

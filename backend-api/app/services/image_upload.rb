@@ -9,15 +9,11 @@ require "image_processing/vips"
 #
 #   product.images.attach(ImageUpload.normalize(params[:file]))
 #
-# A file that fails ImageSafetyValidator is returned untouched so the model's own validation
-# reports the problem; nothing untrusted is decoded. GIFs are kept as they are (re-encoding
-# would drop their animation; GIF carries no EXIF). Anything that isn't an uploaded file, or that
-# libvips can't decode, raises UnreadableImage: nothing is stored without being re-encoded.
-#
-# Re-encoding is what keeps hidden content (scripts, SVG markup) out of stored images: the new
-# file is written from the pixels alone. So the markup scan only runs on GIFs, the one format
-# stored as uploaded; it would otherwise refuse ordinary photos whose metadata or compressed
-# bytes happen to contain text like "<svg" (an AI-made PNG's provenance data, for one).
+# Nothing is ever stored as uploaded. Every accepted file, animated GIFs included, is written
+# again from its decoded pixels, which is what keeps hidden content (scripts, SVG markup) out of
+# stored images. The format is the one the file's own bytes show (ImageSafetyValidator), never
+# the one the browser claimed. A file that isn't a safe image, or that libvips can't decode,
+# raises UnreadableImage (422).
 class ImageUpload
   MAX_DIMENSION = 2400
 
@@ -29,6 +25,8 @@ class ImageUpload
       super
     end
   end
+
+  GIF = "image/gif"
 
   FORMATS = {
     "image/jpeg" => { format: "jpg", saver: { quality: 90, strip: true, interlace: true } },
@@ -49,27 +47,13 @@ class ImageUpload
     raise UnreadableImage unless @upload.respond_to?(:read) && @upload.respond_to?(:original_filename)
 
     bytes = read_upload
-    content_type = @upload.content_type.to_s
-    check = ImageSafetyValidator.validate(bytes, filename: @upload.original_filename, declared_type: content_type,
-                                                 scan_markup: content_type == "image/gif")
-    return @upload unless check[:valid]
+    # No markup scan: the bytes are never stored, only the pixels decoded from them.
+    check = ImageSafetyValidator.validate(bytes, filename: @upload.original_filename,
+                                                 declared_type: @upload.content_type.to_s, scan_markup: false)
+    raise UnreadableImage, check[:error] unless check[:valid]
 
-    if content_type == "image/gif"
-      image = Vips::Image.new_from_buffer(bytes, "")
-      return attachable(StringIO.new(bytes), content_type, image.width, image.height, @upload.original_filename)
-    end
-
-    settings = FORMATS[content_type]
-    return @upload unless settings
-
-    # autorot turns the pixels upright and drops the orientation tag; strip drops the rest.
-    processed = ImageProcessing::Vips.source(Vips::Image.new_from_buffer(bytes, "").autorot)
-                                     .resize_to_limit(MAX_DIMENSION, MAX_DIMENSION)
-                                     .convert(settings[:format])
-                                     .saver(**settings[:saver])
-                                     .call
-    image = Vips::Image.new_from_file(processed.path)
-    attachable(processed, content_type, image.width, image.height, @upload.original_filename, reencoded: true)
+    content_type = check[:mime_type]
+    content_type == GIF ? reencode_animation(bytes) : reencode_still(bytes, content_type)
   rescue Vips::Error => e
     Rails.logger.warn("[ImageUpload] could not process #{@upload.original_filename}: #{e.message}")
     raise UnreadableImage
@@ -82,6 +66,30 @@ class ImageUpload
 
   private
 
+  def reencode_still(bytes, content_type)
+    settings = FORMATS.fetch(content_type)
+    # autorot turns the pixels upright and drops the orientation tag; strip drops the rest.
+    processed = ImageProcessing::Vips.source(Vips::Image.new_from_buffer(bytes, "").autorot)
+                                     .resize_to_limit(MAX_DIMENSION, MAX_DIMENSION)
+                                     .convert(settings[:format])
+                                     .saver(**settings[:saver])
+                                     .call
+    image = Vips::Image.new_from_file(processed.path)
+    attachable(processed, content_type, image.width, image.height)
+  end
+
+  # Every frame is loaded (n: -1), so the animation survives. libvips reads only the header until
+  # pixels are needed, so an animation that would decode to too many is refused before it is.
+  def reencode_animation(bytes)
+    image = Vips::Image.new_from_buffer(bytes, "", n: -1)
+    if image.width * image.height > ImageSafetyValidator::MAX_PIXELS
+      raise UnreadableImage, "This animation is too large. Use fewer frames or a smaller size."
+    end
+
+    frame_height = image.get_fields.include?("page-height") ? image.get("page-height") : image.height
+    attachable(StringIO.new(image.gifsave_buffer(strip: true)), GIF, image.width, frame_height)
+  end
+
   def read_upload
     rewind_upload
     bytes = @upload.read(ImageSafetyValidator::MAX_BYTES + 1).to_s
@@ -93,10 +101,9 @@ class ImageUpload
     @upload.rewind if @upload.respond_to?(:rewind)
   end
 
-  def attachable(io, content_type, width, height, filename, reencoded: false)
+  def attachable(io, content_type, width, height)
     # The size is recorded here so the storefront knows it at once (no separate analysis needed).
-    metadata = { "width" => width, "height" => height, "analyzed" => true, "identified" => true }
-    metadata[REENCODED] = true if reencoded
-    { io: io, filename: filename, content_type: content_type, metadata: metadata }
+    metadata = { "width" => width, "height" => height, "analyzed" => true, "identified" => true, REENCODED => true }
+    { io: io, filename: @upload.original_filename, content_type: content_type, metadata: metadata }
   end
 end

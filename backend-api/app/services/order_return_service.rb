@@ -57,7 +57,12 @@ class OrderReturnService
           raise ReturnError.new("All items in this order already have active or completed return requests", :unprocessable_entity)
         end
       else
+        requested_item_ids = Set.new
         Array(items_payload).each do |raw_item|
+          unless raw_item.respond_to?(:key?)
+            raise ReturnError.new("Each returned item needs an order_item_id and a quantity", :unprocessable_entity)
+          end
+
           item_id = raw_item[:order_item_id] || raw_item["order_item_id"]
           qty = (raw_item[:quantity] || raw_item["quantity"]).to_i
           item_reason = raw_item[:reason].presence || raw_item["reason"].presence || reason
@@ -65,6 +70,11 @@ class OrderReturnService
           order_item = order.order_items.find_by(id: item_id)
           unless order_item
             raise ReturnError.new("Item ##{item_id} does not belong to this order", :unprocessable_entity)
+          end
+
+          # The quantity limit is per line, so a line listed twice would get past it.
+          unless requested_item_ids.add?(order_item.id)
+            raise ReturnError.new("'#{order_item.product_name}' is listed more than once", :unprocessable_entity)
           end
 
           if qty < 1
@@ -221,13 +231,8 @@ class OrderReturnService
           )
         end
 
-        # Restock inventory if appropriate
-        if restock
-          ProductVariant.restock!(order_return.order_return_items.joins(:order_item).group("order_items.product_variant_id").sum(:quantity))
-        end
-
         calculated_refund = order_return.refund_amount
-        final_refund = refund_amount.present? ? BigDecimal(refund_amount.to_s).round(2, BigDecimal::ROUND_HALF_UP) : calculated_refund
+        final_refund = refund_amount.present? ? parse_refund_amount(refund_amount) : calculated_refund
         # Staff can refund the returned items' value or less; refunding more is a refund by hand.
         if calculated_refund.present? && final_refund > calculated_refund && !admin.owner?
           raise ReturnError.new(
@@ -237,11 +242,17 @@ class OrderReturnService
         end
 
         payment = refundable_payment(order)
+        check_refund_fits_payment!(payment, final_refund)
         if payment&.cash? && final_refund.positive? && RefundOperation::MANUAL_REFUND_METHODS.exclude?(refund_method.to_s)
           raise ReturnError.new(
             "This order was paid in cash on delivery. Refund the customer by UPI, bank transfer or cash, then say how you refunded them.",
             :unprocessable_entity
           )
+        end
+
+        # Only once the refund is accepted: a refused receipt must leave stock as it was.
+        if restock
+          ProductVariant.restock!(order_return.order_return_items.joins(:order_item).group("order_items.product_variant_id").sum(:quantity))
         end
 
         order_return.assign_attributes(
@@ -364,6 +375,24 @@ class OrderReturnService
     ReturnValuation.new(order_return.order).value(
       order_return.order_return_items.includes(:order_item).map { |ri| [ri.order_item, ri.quantity] },
       returned_units(order_return.order, before: order_return)
+    )
+  end
+
+  private_class_method def self.parse_refund_amount(value)
+    amount = BigDecimal(value.to_s, exception: false)
+    unless amount&.finite? && !amount.negative?
+      raise ReturnError.new("Refund amount must be a number, zero or more", :unprocessable_entity)
+    end
+
+    amount.round(2, BigDecimal::ROUND_HALF_UP)
+  end
+
+  private_class_method def self.check_refund_fits_payment!(payment, amount)
+    return unless payment && amount.present? && amount > payment.remaining_refundable_amount
+
+    raise ReturnError.new(
+      "Only ₹#{ActivityEvent.money(payment.remaining_refundable_amount)} of this payment is left to refund",
+      :unprocessable_entity
     )
   end
 

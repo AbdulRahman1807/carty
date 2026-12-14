@@ -121,6 +121,8 @@ class RefundReconciliationService
         if matching
           gateway_resp = matching
           gateway_status = matching["status"].to_s.downcase
+        elsif !res.complete
+          return retry_incomplete_listing(refund_op, claim_token, res.failure_reason)
         end
       end
     rescue RazorpayGateway::NetworkTimeoutError, RazorpayGateway::RateLimitedError => e
@@ -142,6 +144,15 @@ class RefundReconciliationService
     converge_state!(refund_op, claim_token, captured_generation, gateway_resp, gateway_status)
   end
   # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
+
+  # Razorpay's list of the payment's refunds could only partly be read, so a refund missing from
+  # it proves nothing: it is neither sent again nor treated as unknown to Razorpay.
+  def self.retry_incomplete_listing(refund_op, claim_token, reason)
+    Rails.logger.warn("[RefundReconciliationService] Incomplete refund list for op ##{refund_op.id}: #{reason}")
+    release_claim!(refund_op, claim_token, retry_delay: 5.minutes)
+    alert_staff(refund_op) if refund_op.created_at < 10.minutes.ago
+    :incomplete_listing
+  end
 
   def self.resubmit!(refund_op, claim_token)
     released = RefundOperation.where(id: refund_op.id, claim_token: claim_token).update_all(claim_token: nil, claim_expires_at: nil)
