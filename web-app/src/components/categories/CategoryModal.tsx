@@ -7,6 +7,7 @@ import {
 import CategoryFields from "./CategoryFields";
 import type { CategoryPayload } from "../../api/category";
 import { parentChoices } from "../../lib/categoryForm";
+import { useModalDialog } from "../../hooks/useModalDialog";
 
 /** The category as the form edits it. */
 export type CategoryFormValues = {
@@ -108,8 +109,6 @@ export default function CategoryModal({
     }
   }
 
-  if (!isOpen || !draft) return null;
-
   const reset = () => {
     setDraft(category ? draftOf(category) : null);
     setNewFiles([]);
@@ -122,6 +121,10 @@ export default function CategoryModal({
     reset();
     onClose();
   };
+
+  const dialogRef = useModalDialog<HTMLDivElement>(isOpen && Boolean(draft), handleClose);
+
+  if (!isOpen || !draft) return null;
 
   // Cancel: a new category's form closes; an existing one goes back to how it was saved.
   const discardChanges = () => {
@@ -178,10 +181,17 @@ export default function CategoryModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
+    <div data-modal-layer className="fixed inset-0 z-50 flex items-center justify-center p-6">
       <div className="absolute inset-0 bg-black/30" onClick={handleClose} />
 
-      <div className="relative w-full max-w-2xl bg-white rounded-2xl shadow-xl overflow-hidden">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={draft.name || "New category"}
+        className="relative w-full max-w-2xl bg-white rounded-2xl shadow-xl overflow-hidden"
+      >
 
         {/* HEADER */}
         <div className="flex justify-between items-center px-6 py-4 border-b border-slate-100">
@@ -211,13 +221,13 @@ export default function CategoryModal({
               </>
             ) : (
               <>
-                <button
+                <button aria-label="Edit category"
                   onClick={() => setMode("edit")}
                   className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
                 >
                   <Pencil className="w-4 h-4 text-slate-500" />
                 </button>
-                <button onClick={handleClose} className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+                <button aria-label="Close" onClick={handleClose} className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
                   <X className="w-4 h-4 text-slate-500" />
                 </button>
               </>

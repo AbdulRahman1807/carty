@@ -11,6 +11,7 @@ import type { Product } from '../types/product';
 import type { Category } from '../api/category';
 import type { Page } from '../api/content';
 import { getCategoryRoute, ROUTES } from '../config/routes.constants';
+import { useModalDialog } from '../hooks/useModalDialog';
 
 /** How long typing in the search box waits before the results reload. */
 const SEARCH_DELAY_MS = 350;
@@ -120,7 +121,7 @@ function FilterSidebar({
                        placeholder:text-neutral-400 transition-all duration-300 font-medium text-neutral-900"
           />
           {searchQuery && (
-            <button
+            <button aria-label="Clear search"
               onClick={() => setSearchQuery('')}
               className="absolute right-3 top-1/2 -translate-y-1/2 p-1 bg-neutral-200 hover:bg-neutral-300 rounded-full transition-colors"
             >
@@ -252,13 +253,15 @@ export default function Products({ products: page, categories, category = null, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchText, location.pathname, location.search]);
 
-  // Lock body scroll when mobile filter is open
+  const filtersRef = useModalDialog<HTMLDivElement>(showMobileFilters, () => setShowMobileFilters(false));
+
+  // The drawer is for small screens only: close it if the window grows while it is open.
   useEffect(() => {
     if (!showMobileFilters) return;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const closeWhenWide = () => { if (wide.matches) setShowMobileFilters(false); };
+    wide.addEventListener('change', closeWhenWide);
+    return () => wide.removeEventListener('change', closeWhenWide);
   }, [showMobileFilters]);
 
   const SidebarProps = {
@@ -388,12 +391,12 @@ export default function Products({ products: page, categories, category = null, 
 
       {/* Mobile Sidebar Overlay */}
       {showMobileFilters && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div data-modal-layer className="fixed inset-0 z-50 flex lg:hidden">
           <div
             className="fixed inset-0 bg-neutral-900/60 backdrop-blur-xs transition-opacity"
             onClick={() => setShowMobileFilters(false)}
           />
-          <div className="relative mr-auto flex h-full w-full max-w-[280px] flex-col bg-neutral-50 shadow-2xl overflow-hidden animate-in slide-in-from-left duration-300">
+          <div ref={filtersRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Filters" className="relative mr-auto flex h-full w-full max-w-[280px] flex-col bg-neutral-50 shadow-2xl overflow-hidden animate-in slide-in-from-left duration-300">
             <div className="flex items-center justify-between px-5 pt-6 pb-4 border-b border-neutral-200">
               <h2 className="text-lg font-bold text-neutral-900 flex items-center gap-2">
                 <SlidersHorizontal className="w-5 h-5 text-primary-600" />

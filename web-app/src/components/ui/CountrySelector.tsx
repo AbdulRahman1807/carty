@@ -1,5 +1,5 @@
 // web-app/src/components/ui/CountrySelector.tsx
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useId } from 'react';
 import { ChevronDown, Search, Check } from 'lucide-react';
 import { CountrySummary, addressMetadataService } from '../../services/addressMetadataService';
 import { getFlagEmoji } from '../../utils/flags';
@@ -20,6 +20,9 @@ export const CountrySelector: React.FC<CountrySelectorProps> = ({
   const [countries, setCountries] = useState<CountrySummary[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [highlighted, setHighlighted] = useState(0);
+  const listId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -62,12 +65,48 @@ export const CountrySelector: React.FC<CountrySelectorProps> = ({
     c.phone_code.includes(search)
   );
 
+  const close = () => {
+    setIsOpen(false);
+    setSearch('');
+    setHighlighted(0);
+    triggerRef.current?.focus();
+  };
+
+  const choose = (code: string) => {
+    onChange(code);
+    close();
+  };
+
+  const moveTo = (index: number) => {
+    setHighlighted(index);
+    document.getElementById(`${listId}-${index}`)?.scrollIntoView({ block: 'nearest' });
+  };
+
+  const onSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    const count = filteredCountries.length;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    } else if (event.key === 'Enter') {
+      // Not the form's submit.
+      event.preventDefault();
+      if (filteredCountries[highlighted]) choose(filteredCountries[highlighted].code);
+    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && count) {
+      event.preventDefault();
+      moveTo((highlighted + (event.key === 'ArrowDown' ? 1 : -1) + count) % count);
+    } else if (event.key === 'Tab') {
+      setIsOpen(false);
+    }
+  };
+
   return (
     <div className={`relative ${className}`} ref={dropdownRef}>
       <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
         Country / Region
       </label>
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
         onClick={() => !disabled && setIsOpen(!isOpen)}
@@ -105,33 +144,41 @@ export const CountrySelector: React.FC<CountrySelectorProps> = ({
                 ref={searchInputRef}
                 type="text"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setHighlighted(0);
+                }}
+                onKeyDown={onSearchKeyDown}
+                role="combobox"
+                aria-label="Search country or code"
+                aria-expanded="true"
+                aria-controls={listId}
+                aria-autocomplete="list"
+                aria-activedescendant={filteredCountries[highlighted] ? `${listId}-${highlighted}` : undefined}
                 placeholder="Search country or code..."
                 className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-hidden focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
               />
             </div>
           </div>
 
-          <ul className="max-h-60 overflow-y-auto py-1 divide-y divide-gray-50" role="listbox">
+          <ul className="max-h-60 overflow-y-auto py-1 divide-y divide-gray-50" role="listbox" id={listId}>
             {filteredCountries.length === 0 ? (
               <li className="px-4 py-3 text-xs text-gray-500 text-center">
                 No matching countries found
               </li>
             ) : (
-              filteredCountries.map((c) => {
+              filteredCountries.map((c, index) => {
                 const isSelected = c.code.toUpperCase() === (value || 'IN').toUpperCase();
                 return (
                   <li
                     key={c.code}
+                    id={`${listId}-${index}`}
                     role="option"
                     aria-selected={isSelected}
-                    onClick={() => {
-                      onChange(c.code);
-                      setIsOpen(false);
-                      setSearch('');
-                    }}
+                    onMouseEnter={() => setHighlighted(index)}
+                    onClick={() => choose(c.code)}
                     className={`px-3 py-2 text-xs flex items-center justify-between cursor-pointer transition-colors ${
-                      isSelected ? 'bg-indigo-50 text-indigo-900 font-semibold' : 'hover:bg-gray-50 text-gray-800'
+                      isSelected ? 'bg-indigo-50 text-indigo-900 font-semibold' : index === highlighted ? 'bg-gray-100 text-gray-800' : 'text-gray-800'
                     }`}
                   >
                     <div className="flex items-center gap-2 truncate">

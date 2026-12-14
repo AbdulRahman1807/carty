@@ -110,20 +110,16 @@ export default function CategoryDataGrid({
                 const depth = category.depth;
 
                 return (
-                    <div
-                        className="flex items-center gap-3 cursor-pointer"
+                    <button
+                        type="button"
+                        className="flex items-center gap-3 cursor-pointer min-w-0 max-w-full text-left"
                         onClick={() => onView(category)}
                     >
-                        <div className="min-w-0">
-                            <p
-                                className="font-semibold text-neutral-900 truncate"
-                                style={{ paddingLeft: depth * 20 }}
-                            >
-                                {depth > 0 && "↳ "}
-                                {category.name || "Untitled"}
-                            </p>
-                        </div>
-                    </div>
+                        <span className="min-w-0 font-semibold text-neutral-900 truncate" style={{ paddingLeft: depth * 20 }}>
+                            {depth > 0 && "↳ "}
+                            {category.name || "Untitled"}
+                        </span>
+                    </button>
                 );
             },
         },

@@ -239,7 +239,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             </div>
           ) : cartItem ? (
             <div className="flex items-center rounded-xl overflow-hidden border border-indigo-200 bg-indigo-50">
-              <button
+              <button aria-label="Decrease quantity"
                 onClick={handleDecrease}
                 disabled={isUpdatingQty}
                 className="px-3 py-2 text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
@@ -249,7 +249,7 @@ export default function ProductCard({ product }: ProductCardProps) {
               <span className="min-w-8 text-center text-sm font-bold text-indigo-700">
                 {cartItem.quantity}
               </span>
-              <button
+              <button aria-label="Increase quantity"
                 onClick={handleIncrease}
                 disabled={isUpdatingQty}
                 className="px-3 py-2 text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"

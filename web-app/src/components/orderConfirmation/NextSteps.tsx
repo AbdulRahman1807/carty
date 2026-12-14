@@ -1,9 +1,9 @@
-import { Link } from 'react-router';
 import { ChevronRight, FileText, ShoppingBag, Undo2, XCircle } from 'lucide-react';
 import { ROUTES } from '../../config/routes.constants';
 import Button from '../ui/Button';
 import { formatMoney } from '../../lib/money';
 import type { ConfirmationState, OrderDetail } from '../../lib/orderConfirmation';
+import ButtonLink from '../ui/ButtonLink';
 
 interface Props {
   order: OrderDetail;
@@ -31,11 +31,9 @@ export default function NextSteps({
     <div className="bg-white rounded-3xl p-6 border border-neutral-200/80 shadow-xs space-y-3">
       <h2 className="text-base font-bold text-neutral-900 font-display mb-3">Next Steps</h2>
       <div className="space-y-2">
-        <Link to={ROUTES.PRODUCTS} className="block w-full">
-          <Button variant="primary" size="md" className="w-full" leftIcon={<ShoppingBag className="w-4 h-4" />}>
-            Continue Shopping
-          </Button>
-        </Link>
+        <ButtonLink to={ROUTES.PRODUCTS} variant="primary" size="md" className="w-full" leftIcon={<ShoppingBag className="w-4 h-4" />}>
+          Continue Shopping
+        </ButtonLink>
 
         {/* The delivered email sends customers here to return items. */}
         {canRequestReturn && (
@@ -64,11 +62,9 @@ export default function NextSteps({
         )}
 
         {isAuthenticated && (
-          <Link to={ROUTES.ORDERS} className="block w-full">
-            <Button variant="outline" size="md" className="w-full" rightIcon={<ChevronRight className="w-4 h-4" />}>
-              View Order History
-            </Button>
-          </Link>
+          <ButtonLink to={ROUTES.ORDERS} variant="outline" size="md" className="w-full" rightIcon={<ChevronRight className="w-4 h-4" />}>
+            View Order History
+          </ButtonLink>
         )}
 
         {order.invoice_number && (

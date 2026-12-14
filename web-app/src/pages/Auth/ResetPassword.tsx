@@ -13,6 +13,7 @@ import ShowPasswordButton from '../../components/auth/ShowPasswordButton';
 import authService from '../../api/authService';
 import type { ApiError } from '../../api/apiService';
 import { apiErrorMessage } from '../../utils/apiError';
+import ButtonLink from '../../components/ui/ButtonLink';
 
 export default function ResetPassword() {
     const { config: storefront } = useStorefront();
@@ -79,11 +80,9 @@ export default function ResetPassword() {
                     <p className="text-neutral-600 mb-8">
                         Your password has been successfully reset. You will be redirected to login shortly.
                     </p>
-                    <Link to={ROUTES.LOGIN}>
-                        <Button fullWidth>
-                            Go to Login
-                        </Button>
-                    </Link>
+                    <ButtonLink to={ROUTES.LOGIN} fullWidth>
+                      Go to Login
+                    </ButtonLink>
                 </div>
             </div>
         );

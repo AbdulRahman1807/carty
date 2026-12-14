@@ -128,7 +128,9 @@ export const ChatProductCard: React.FC<ChatProductCardProps> = ({
       <div className="p-3 flex flex-col flex-1 justify-between gap-2">
         <div>
           <h4 className="text-xs font-semibold text-neutral-900 line-clamp-1 group-hover:text-primary-600 transition-colors">
-            {product.name}
+            <button type="button" onClick={(event) => { event.stopPropagation(); handleCardClick(); }} className="block w-full truncate text-left">
+              {product.name}
+            </button>
           </h4>
           {product.description && (
             <p className="text-[11px] text-neutral-500 line-clamp-2 mt-0.5">

@@ -26,16 +26,14 @@ export default function StepActions({ step, sidebar = false, validatingQuote, ap
   if (step === 'shipping') {
     return (
       <div className={wrapperClass}>
-        <Link to={ROUTES.CART} className={sidebar ? 'block order-1' : ''}>
-          <button
-            type="button"
-            className={`inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors ${sidebar
-              ? 'w-full px-5 py-3 bg-white border border-gray-200 text-gray-700 hover:border-indigo-300 hover:text-indigo-600'
-              : 'px-5 py-2.5 bg-white border border-gray-200 text-gray-700 hover:border-indigo-300 hover:text-indigo-600'
-              }`}
-          >
-            <ArrowLeft className="w-4 h-4" /> Back to Cart
-          </button>
+        <Link
+          to={ROUTES.CART}
+          className={`inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors bg-white border border-gray-200 text-gray-700 hover:border-indigo-300 hover:text-indigo-600 ${sidebar
+            ? 'order-1 w-full px-5 py-3'
+            : 'px-5 py-2.5'
+            }`}
+        >
+          <ArrowLeft className="w-4 h-4" /> Back to Cart
         </Link>
         <button
           type="submit"

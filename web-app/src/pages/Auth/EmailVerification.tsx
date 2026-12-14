@@ -4,8 +4,8 @@ import { CheckCircle2, XCircle, Package, ArrowRight } from 'lucide-react';
 import { ROUTES } from '../../config/routes.constants';
 import { BRAND } from '../../config/ui.config';
 import { useStorefront } from '../../contexts/useStorefront';
-import Button from '../../components/ui/Button';
 import { authService } from '../../api/authService';
+import ButtonLink from '../../components/ui/ButtonLink';
 
 export default function EmailVerification() {
     const { config: storefront } = useStorefront();
@@ -75,17 +75,13 @@ export default function EmailVerification() {
                                 Your email address has been successfully verified. You can now access all features.
                             </p>
                             <div className="flex flex-col gap-3">
-                                <Link to={ROUTES.LOGIN}>
-                                    <Button fullWidth>
-                                        Sign In to Store
+                                <ButtonLink to={ROUTES.LOGIN} fullWidth>
+                                  Sign In to Store
                                         <ArrowRight className="w-4 h-4 ml-2" />
-                                    </Button>
-                                </Link>
-                                <Link to={ROUTES.HOME}>
-                                    <Button variant="outline" fullWidth>
-                                        Continue Shopping
-                                    </Button>
-                                </Link>
+                                </ButtonLink>
+                                <ButtonLink to={ROUTES.HOME} variant="outline" fullWidth>
+                                  Continue Shopping
+                                </ButtonLink>
                             </div>
                         </div>
                     )}
@@ -99,11 +95,9 @@ export default function EmailVerification() {
                             <p className="text-neutral-600 mb-8">
                                 {message || 'We could not verify your email address. The link may be invalid or expired.'}
                             </p>
-                            <Link to={ROUTES.HOME}>
-                                <Button variant="outline" fullWidth>
-                                    Return Home
-                                </Button>
-                            </Link>
+                            <ButtonLink to={ROUTES.HOME} variant="outline" fullWidth>
+                              Return Home
+                            </ButtonLink>
                         </div>
                     )}
                 </div>

@@ -71,13 +71,13 @@ export default function ProductGallery({
 
         {images.length > 1 && (
           <>
-            <button
+            <button aria-label="Previous image"
               onClick={goPrev}
               className="absolute left-3 top-1/2 -translate-y-1/2 bg-white/90 backdrop-blur-xs hover:bg-white rounded-full w-10 h-10 flex items-center justify-center shadow-md opacity-0 group-hover:opacity-100 transition-all border border-gray-100"
             >
               <ChevronLeft className="w-5 h-5 text-gray-700" />
             </button>
-            <button
+            <button aria-label="Next image"
               onClick={goNext}
               className="absolute right-3 top-1/2 -translate-y-1/2 bg-white/90 backdrop-blur-xs hover:bg-white rounded-full w-10 h-10 flex items-center justify-center shadow-md opacity-0 group-hover:opacity-100 transition-all border border-gray-100"
             >
