@@ -135,6 +135,12 @@ class ShippingCalculator
       }
     end
 
+    # The delivery times quoted to shoppers, as #calculate gives them for each kind of address.
+    def delivery_times(organization = nil)
+      store_biz = store_settings(organization)
+      %i[standard remote].index_with { |tier| delivery_sla_for_tier(tier, store_biz)[:days] }
+    end
+
     # Shipping before the delivery address is known, for the cart: the same rule as #calculate
     # for a standard address (free at or above a threshold the store set, else the flat rate).
     # A remote-area surcharge, if any, is added at checkout once the address is known.

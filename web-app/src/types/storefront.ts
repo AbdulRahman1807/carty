@@ -91,6 +91,11 @@ export interface StorefrontPolicies {
   /** 0 when the store takes no returns. Read it with lib/policies. */
   return_window_days: number;
   shipping_flat_rate?: Money;
+  /** Added to the fee for remote areas; 0 for none. */
+  remote_surcharge?: Money;
+  /** As typed in Settings › Shipping, e.g. "3-5 business days". */
+  standard_delivery_days?: string;
+  remote_delivery_days?: string;
   /** GST rate as a fraction ("0.18"). */
   tax_rate?: string | number;
   prices_include_tax?: boolean;

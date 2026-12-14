@@ -30,7 +30,7 @@ describe('A chat reply\'s products reach the guest cart at their catalog price',
   beforeEach(() => {
     globalThis.window = {
       localStorage: createLocalStorageMock(),
-      location: { hostname: `${storeSlug}.cartyshop.store`, search: '' },
+      location: { hostname: `${storeSlug}.example.test`, search: '' },
       sessionStorage: {
         getItem: () => null,
         setItem: () => {},

@@ -26,7 +26,7 @@ class UserTest < ActiveSupport::TestCase
 
   test "valid user can be created" do
     user = User.new(
-      email_address: "newuser@cartyshop.store",
+      email_address: "newuser@example.test",
       password: "password123",
       password_confirmation: "password123",
       role: :customer,
@@ -70,7 +70,7 @@ class UserTest < ActiveSupport::TestCase
 
   test "rejects passwords shorter than 8 characters" do
     user = User.new(
-      email_address: "shortpwd@cartyshop.store",
+      email_address: "shortpwd@example.test",
       password: "short",
       password_confirmation: "short",
       role: :customer,

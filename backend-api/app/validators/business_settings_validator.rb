@@ -19,7 +19,7 @@ class BusinessSettingsValidator < ActiveModel::Validator
   MAX_RETURN_WINDOW_DAYS = 90
   MAX_DELIVERY_TEXT_LENGTH = 40
 
-  AMOUNT_KEYS = %w[shipping_flat_rate free_shipping_threshold].freeze
+  AMOUNT_KEYS = %w[shipping_flat_rate free_shipping_threshold remote_surcharge].freeze
   PREFIX_KEYS = %w[invoice_prefix credit_note_prefix].freeze
   DELIVERY_TEXT_KEYS = %w[standard_delivery_days remote_delivery_days].freeze
 

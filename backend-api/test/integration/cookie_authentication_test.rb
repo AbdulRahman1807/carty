@@ -79,12 +79,12 @@ class CookieAuthenticationTest < ActionDispatch::IntegrationTest
     post api_v1_login_url, params: { identifier: @user.email_address, password: "password123" }, as: :json
     assert_response :success
 
-    # 2. Attacker on sibling subdomain (e.g. attacker.cartyshop.store) with Sec-Fetch-Site: same-site
+    # 2. Attacker on sibling subdomain (e.g. attacker.example.test) with Sec-Fetch-Site: same-site
     post api_v1_addresses_url,
          params: { address: { full_name: "Sibling Attacker", address_line_1: "123 Subdomain St", city: "Nowhere", postal_code: "12345", country: "IN" } },
          headers: {
            "Sec-Fetch-Site" => "same-site",
-           "Origin" => "https://attacker.cartyshop.store",
+           "Origin" => "https://attacker.example.test",
            "Accept" => "application/json",
          },
          as: :json

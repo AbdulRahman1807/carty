@@ -26,7 +26,7 @@ describe('Store Guest Cart Storage Namespacing & Isolation', () => {
   beforeEach(() => {
     globalThis.window = {
       localStorage: createLocalStorageMock(),
-      location: { hostname: 'store-alpha.cartyshop.store', search: '' }
+      location: { hostname: 'store-alpha.example.test', search: '' }
     };
   });
 

@@ -12,6 +12,8 @@ export default function ShippingPolicy() {
   const policies = storefront?.policies || {};
   const freeShippingThreshold = freeShippingFrom(policies);
   const shippingFlatRate = policies.shipping_flat_rate ?? 50;
+  const remoteSurcharge = Number(policies.remote_surcharge ?? 0);
+  const { standard_delivery_days: standardDelivery, remote_delivery_days: remoteDelivery } = policies;
   const offersCashOnDelivery = Boolean(policies.cash_on_delivery);
   const codLimit = policies.cod_max_order_value;
 
@@ -40,7 +42,7 @@ export default function ShippingPolicy() {
             Shipping & Delivery Policy
           </h1>
           <p className="mt-3 text-sm text-neutral-500">
-            Last Updated: October 24, 2026 · Transparent logistics, dispatch timelines, and delivery coverage across India
+            Last Updated: December 14, 2026 · Transparent logistics, dispatch timelines, and delivery coverage across India
           </p>
         </div>
 
@@ -73,36 +75,26 @@ export default function ShippingPolicy() {
             <p>
               {storeName} delivers across serviceable regions within the Republic of India. Delivery availability is validated in real time during checkout based on your 6-digit Indian Postal Identification Number (PIN code).
             </p>
-            <p className="text-xs text-neutral-600">
-              Deliveries to remote, high-altitude, or island territories (e.g. Andaman & Nicobar, Lakshadweep) may be subject to a nominal remote region carrier surcharge (₹100) itemized prior to purchase.
-            </p>
+            {remoteSurcharge > 0 && (
+              <p className="text-xs text-neutral-600">
+                Deliveries to the Andaman and Nicobar Islands, Ladakh and Lakshadweep carry a remote-area surcharge of {formatMoney(remoteSurcharge)}, shown at checkout before you pay{freeShippingThreshold !== null ? '. Orders that qualify for free shipping don’t pay it' : ''}.
+              </p>
+            )}
           </section>
 
-          {/* Section 2: Order Processing & Delivery Timelines */}
+          {/* Section 2: Delivery Timelines */}
           <section className="space-y-3">
             <h2 className="text-base font-bold text-neutral-900 border-b border-neutral-100 pb-2 flex items-center gap-2">
               <Clock className="w-4 h-4 text-primary-600" />
-              2. Order Processing & Estimated Delivery Timelines
+              2. Estimated Delivery Timelines
             </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1">
-                <h3 className="font-bold text-neutral-900">Order Processing (Fulfillment)</h3>
-                <p className="text-neutral-600">
-                  Orders placed before 2:00 PM IST on business days are processed, quality-inspected, and packaged within <strong>1 to 2 business days</strong>. Orders placed on Sundays or public holidays are processed on the subsequent working day.
-                </p>
-              </div>
-              <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1">
-                <h3 className="font-bold text-neutral-900">Estimated Transit Time</h3>
-                <p className="text-neutral-600">
-                  Standard courier transit takes between <strong>3 to 7 business days</strong> depending on destination zone:
-                </p>
-                <ul className="list-disc pl-4 text-neutral-500 pt-1 space-y-0.5">
-                  <li>Metro Cities (Delhi, Mumbai, Bengaluru, Chennai): 2–4 business days</li>
-                  <li>Tier 2 & Tier 3 Regional Centers: 4–6 business days</li>
-                  <li>Special & Remote Regions: 6–9 business days</li>
-                </ul>
-              </div>
-            </div>
+            <ul className="list-disc pl-5 space-y-1 text-xs text-neutral-600">
+              {standardDelivery && <li>Standard delivery: <strong>{standardDelivery}</strong>.</li>}
+              {remoteDelivery && <li>Andaman and Nicobar Islands, Ladakh and Lakshadweep: <strong>{remoteDelivery}</strong>.</li>}
+            </ul>
+            <p className="text-xs text-neutral-600">
+              The estimate for your PIN code is shown on product pages and at checkout. These are estimates, not guarantees.
+            </p>
           </section>
 
           {/* Section 3: Live Order Tracking */}

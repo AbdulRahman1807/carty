@@ -71,11 +71,11 @@ class HtmlSanitizerServiceTest < ActiveSupport::TestCase
   end
 
   test "preserves legitimate safe URL schemes (http, https, mailto, tel)" do
-    safe_links = '<p><a href="https://cartyshop.store">Store</a> <a href="mailto:support@cartyshop.store">Email</a> <a href="tel:+1234567890">Call</a></p>'
+    safe_links = '<p><a href="https://example.test">Store</a> <a href="mailto:support@example.test">Email</a> <a href="tel:+1234567890">Call</a></p>'
     clean = HtmlSanitizerService.sanitize(safe_links)
 
-    assert_includes clean, 'href="https://cartyshop.store"'
-    assert_includes clean, 'href="mailto:support@cartyshop.store"'
+    assert_includes clean, 'href="https://example.test"'
+    assert_includes clean, 'href="mailto:support@example.test"'
     assert_includes clean, 'href="tel:+1234567890"'
   end
 

@@ -12,6 +12,7 @@ export default function ShippingTab({ settings }: Props) {
   const { businessSettings, setBusinessSettings, blockedPins, setBlockedPins } = settings;
   const flatRate = useNumberDraft(businessSettings.shipping_flat_rate, (value) => setBusinessSettings({ ...businessSettings, shipping_flat_rate: value }), { min: 0 });
   const freeAbove = useNumberDraft(businessSettings.free_shipping_threshold, (value) => setBusinessSettings({ ...businessSettings, free_shipping_threshold: value }), { min: 0 });
+  const remoteSurcharge = useNumberDraft(businessSettings.remote_surcharge, (value) => setBusinessSettings({ ...businessSettings, remote_surcharge: value }), { min: 0 });
   const returnWindow = useNumberDraft(businessSettings.return_window_days, (value) => setBusinessSettings({ ...businessSettings, return_window_days: value }), { min: 0, max: 90, integer: true });
   return (
     <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-neutral-200/80 space-y-6">
@@ -34,6 +35,16 @@ export default function ShippingTab({ settings }: Props) {
             min={0}
             step={1}
             helperText="0 turns free shipping off."
+          />
+        </div>
+        <div>
+          <Input
+            type="number"
+            label="Remote-area surcharge (₹)"
+            {...remoteSurcharge}
+            min={0}
+            step="any"
+            helperText="Added for Andaman and Nicobar Islands, Ladakh and Lakshadweep, unless shipping is free. 0 for none."
           />
         </div>
         <div>

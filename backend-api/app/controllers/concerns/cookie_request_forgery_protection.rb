@@ -21,7 +21,7 @@ module CookieRequestForgeryProtection
 
     # 2. Origin/Referer verification:
     # Sibling subdomains send Sec-Fetch-Site: 'same-site', but an untrusted sibling subdomain
-    # (e.g. attacker.cartyshop.store) must NEVER be permitted to perform cookie-authenticated mutations.
+    # (e.g. attacker.example.com) must NEVER be permitted to perform cookie-authenticated mutations.
     origin = request.headers["Origin"].presence
     if origin.present?
       return false unless trusted_origin?(origin)

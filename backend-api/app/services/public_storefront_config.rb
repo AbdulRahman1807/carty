@@ -78,10 +78,14 @@ class PublicStorefrontConfig
 
   def policies
     settings = @store.effective_business_settings
+    delivery_times = ShippingCalculator.delivery_times(@store)
     {
       # nil when free shipping is off (0), as ShippingCalculator charges it.
       free_shipping_threshold: decimal(settings["free_shipping_threshold"]).then { |threshold| threshold if threshold.positive? },
       shipping_flat_rate: decimal(settings["shipping_flat_rate"]),
+      remote_surcharge: ShippingCalculator.rates_for(@store)[:remote_surcharge],
+      standard_delivery_days: delivery_times[:standard],
+      remote_delivery_days: delivery_times[:remote],
       tax_rate: decimal(settings["tax_rate"]),
       prices_include_tax: settings["prices_include_tax"].nil? ? true : ActiveModel::Type::Boolean.new.cast(settings["prices_include_tax"]),
       return_window_days: settings["return_window_days"].to_i,

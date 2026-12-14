@@ -33,7 +33,7 @@ const removeUnavailable = (items) => {
 
 describe('removing the unavailable lines of a guest cart', () => {
   beforeEach(() => {
-    globalThis.window = { localStorage: memoryStorage(), location: { hostname: 'store-alpha.cartyshop.store', search: '' } };
+    globalThis.window = { localStorage: memoryStorage(), location: { hostname: 'store-alpha.example.test', search: '' } };
   });
 
   it('keeps the line the shopper wants when the unavailable ones come first', () => {

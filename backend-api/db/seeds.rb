@@ -121,7 +121,7 @@ end
 if Rails.env.production?
   puts "ℹ️ No owner seeded in production: create one with bin/rails store:bootstrap_admin."
 else
-  admin_email = ENV.fetch("ADMIN_INITIAL_EMAIL", "admin@cartyshop.store")
+  admin_email = ENV.fetch("ADMIN_INITIAL_EMAIL", "admin@example.com")
   admin_password = ENV.fetch("ADMIN_INITIAL_PASSWORD", "password123")
   admin_user = User.find_or_initialize_by(email_address: admin_email)
   admin_user.update!(

@@ -10,7 +10,7 @@ describe('Storefront AI Chat UI & RAG Integration', () => {
   beforeEach(async () => {
     // Setup window mock for store resolution in Node environment
     globalThis.window = {
-      location: { hostname: 'shop.cartyshop.store', search: '' },
+      location: { hostname: 'shop.example.test', search: '' },
       sessionStorage: {
         getItem: () => null,
         setItem: () => {},
