@@ -200,6 +200,19 @@ Then verify the critical paths:
 5. In Admin › Settings › Store status, publish the storefront (it needs the legal details and a verified owner email). The "coming soon" page is replaced by the store, which is now live!
 6. Add the domain to Google Search Console (and Bing Webmaster Tools, if wanted) and submit `https://store.clientdomain.com/sitemap.xml`. Product slugs are permanent, so links shared from now on keep working.
 
+#### Behind a tunnel or load balancer (no certificate on the server)
+
+When something in front of the server ends TLS (a Cloudflare Tunnel, a load balancer), set in `.env` instead of obtaining a certificate:
+
+```bash
+TLS_MODE=proxy
+APP_HOST="store.clientdomain.com"   # the public hostname the tunnel serves
+EDGE_BIND_ADDRESS=127.0.0.1         # only the proxy on this host can reach nginx
+REAL_IP_HEADER=CF-Connecting-IP     # Cloudflare; the default, X-Forwarded-For, suits most others
+```
+
+nginx then serves the store over plain HTTP on port 80, and the proxy is pointed at it (`http://localhost:80`). The visitor's address is taken from `REAL_IP_HEADER`, and only on connections from `TRUSTED_PROXY_CIDRS` (default: the private networks). Rate limits depend on it, so never publish port 80 to the internet in this mode, and after going live confirm that the backend log shows visitors' own addresses, not the proxy's.
+
 ---
 
 ## 3. Maintenance, Backups, & Upgrades

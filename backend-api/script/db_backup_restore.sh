@@ -19,14 +19,17 @@ SCRIPT_NAME="$(basename "${BASH_SOURCE[0]}")"
 if [ -n "${DATABASE_URL:-}" ]; then
   eval "$(ruby -e '
     require "uri"
+    require "shellwords"
     begin
       u = URI.parse(ENV["DATABASE_URL"])
-      puts "RESOLVED_DB_HOST=\"#{u.host}\"" if u.host
-      puts "RESOLVED_DB_PORT=\"#{u.port}\"" if u.port
-      puts "RESOLVED_DB_USER=\"#{u.user}\"" if u.user
-      puts "RESOLVED_DB_PASSWORD=\"#{u.password}\"" if u.password
-      db_name = (u.path || "")[1..-1]
-      puts "RESOLVED_DB_NAME=\"#{db_name}\"" unless db_name.nil? || db_name.empty?
+      # Percent-decoded, as Rails reads them, and quoted so the shell takes each value literally
+      # (a password with "$" or a quote in it must not be expanded).
+      show = ->(name, value) { puts "#{name}=#{Shellwords.escape(URI::DEFAULT_PARSER.unescape(value.to_s))}" unless value.to_s.empty? }
+      show.call("RESOLVED_DB_HOST", u.host)
+      show.call("RESOLVED_DB_PORT", u.port)
+      show.call("RESOLVED_DB_USER", u.user)
+      show.call("RESOLVED_DB_PASSWORD", u.password)
+      show.call("RESOLVED_DB_NAME", (u.path || "")[1..-1])
     rescue => e
       # fallback if invalid URI
     end
@@ -530,7 +533,8 @@ run_backup() {
   local file_count
   file_count="$(find "${storage_snapshot_dir}" -type f 2>/dev/null | wc -l || echo "0")"
 
-  tar --exclude="*.tmp*" -czf "${storage_dump_tmp}" -C "${storage_snapshot_dir}" . 2>/dev/null || tar -czf "${storage_dump_tmp}" -T /dev/null
+  # A failed archive fails the backup: an empty one in its place would pass for a good backup.
+  tar --exclude="*.tmp*" -czf "${storage_dump_tmp}" -C "${storage_snapshot_dir}" .
   rm -rf "${storage_snapshot_dir}"
   chmod 600 "${storage_dump_tmp}"
 

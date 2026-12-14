@@ -38,7 +38,8 @@ USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=5s --retries=3 \
     CMD wget -q --spider "http://127.0.0.1:${PORT}/healthz" || exit 1
-CMD ["npm", "run", "start"]
+# The server itself as the container's process (what `npm start` runs), so a stop signal reaches it.
+CMD ["node_modules/.bin/react-router-serve", "./build/server/index.js"]
 
 # ─── Edge: nginx in front of everything
 FROM nginx:1.31.11-alpine3.24 AS edge
@@ -58,5 +59,7 @@ RUN chmod +x /docker-entrypoint.d/40-ssl-bootstrap.sh /usr/local/bin/nginx-reloa
 
 EXPOSE 80
 EXPOSE 443
+HEALTHCHECK --interval=10s --timeout=5s --retries=3 \
+    CMD wget -q --spider http://127.0.0.1/nginx-health || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]
