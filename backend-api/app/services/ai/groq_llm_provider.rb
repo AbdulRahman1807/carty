@@ -29,7 +29,7 @@ module Ai
     )
       super()
       cfg = defined?(::Ai.configuration) ? ::Ai.configuration : nil
-      @api_key = api_key.presence || (cfg&.llm_provider == "groq" ? cfg.llm_api_key : nil) || ENV["GROQ_API_KEY"].presence || ENV["OPENAI_API_KEY"].presence
+      @api_key = api_key.presence || (cfg&.llm_provider == "groq" ? cfg.llm_api_key : nil) || ENV["GROQ_API_KEY"].presence
       @model = model.presence || (cfg&.llm_provider == "groq" ? cfg.llm_model : nil) || ENV["GROQ_CHAT_MODEL"].presence || DEFAULT_MODEL
       @connect_timeout = (connect_timeout || (cfg&.llm_provider == "groq" ? cfg.llm_connect_timeout : nil) || ENV["GROQ_CONNECT_TIMEOUT"] || DEFAULT_CONNECT_TIMEOUT).to_f
       @read_timeout = (read_timeout || (cfg&.llm_provider == "groq" ? cfg.llm_read_timeout : nil) || ENV["GROQ_READ_TIMEOUT"] || DEFAULT_READ_TIMEOUT).to_f

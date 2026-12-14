@@ -166,4 +166,13 @@ class ActivityLogTest < ActionDispatch::IntegrationTest
     get api_v1_admin_activity_events_url(category: "store"), headers: @owner_headers, as: :json
     assert_equal %w[store.published], response.parsed_body["data"]["data"].pluck("action")
   end
+
+  # The log's filters are lists of actions, so an action left off them can't be filtered to.
+  test "every recorded action is under one of the filters" do
+    recorded = Rails.root.glob("app/controllers/**/*.rb").flat_map do |path|
+      File.read(path).scan(/action: "([a-z_]+\.[a-z_]+)"/).flatten
+    end
+
+    assert_empty recorded.uniq - Api::V1::Admin::ActivityEventsController::CATEGORIES.values.flatten
+  end
 end

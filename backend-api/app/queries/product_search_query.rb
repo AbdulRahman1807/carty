@@ -330,7 +330,7 @@ class ProductSearchQuery
   end
 
   def apply_eager_loading(scope)
-    scope.includes(:category, :variants, :product_attributes, images_attachments: :blob)
+    scope.includes(:variants, :product_attributes, category: { image_attachment: :blob }, images_attachments: :blob)
   end
 
   def parse_ids(value)

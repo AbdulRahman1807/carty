@@ -363,4 +363,27 @@ class ProductCsvTest < ActiveSupport::TestCase
     assert_equal [[nil, "The file has #{limit + 1} rows; the limit is #{limit}. Split it into smaller files."]],
                  messages(importer(csv_file(rows, headers: ["Handle", "Variant SKU"])).preview)
   end
+
+  test "a line shorter than the header leaves the missing columns as they are" do
+    @tee.update!(description: "Soft cotton", hsn_code: "6109")
+
+    result = importer(upload("Handle,Variant SKU,Description,HSN code\nclassic-tee,TEE-M\n")).import!
+
+    assert result.ok?, messages(result).inspect
+    assert_equal ["Soft cotton", "6109"], [@tee.reload.description, @tee.hsn_code]
+  end
+
+  test "a draft product with no variants is exported and imports back unchanged" do
+    draft = Product.create!(organization: @store, category: @tee.category, name: "Still being written", status: "draft")
+
+    csv = ProductCsv::Exporter.new(@store).to_csv
+    assert_includes csv, draft.slug
+
+    result = importer(upload(csv)).preview
+    assert result.ok?, messages(result).inspect
+  end
+
+  test "a cell starting with a line break is escaped like any other formula" do
+    assert_equal "'\n=1+1", ProductCsv.escape_formula("\n=1+1")
+  end
 end

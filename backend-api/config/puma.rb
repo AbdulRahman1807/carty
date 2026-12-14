@@ -29,15 +29,17 @@ threads_count = raw_threads.to_s.strip.match?(/\A[1-9]\d*\z/) ? raw_threads.to_s
 threads threads_count, threads_count
 
 # Specifies the `port` that Puma will listen on to receive requests; default is 3000.
-port ENV.fetch("PORT", 3000)
-bind "tcp://0.0.0.0:3000"
+port ENV.fetch("PORT", 3000), "0.0.0.0"
 # Allow puma to be restarted by `bin/rails restart` command.
 plugin :tmp_restart
 
 # Development runs background jobs (Solid Queue) in a process of their own beside the server, so
 # slow jobs (embeddings, image versions) never hold up requests. Production runs them in the
-# worker container (docker-compose.prod.yml), so this stays off there.
-plugin :solid_queue if !ENV["SOLID_QUEUE_IN_PUMA"].to_s.empty? || ENV.fetch("RAILS_ENV", "development") == "development"
+# worker container (docker-compose.prod.yml), so this stays off there. SOLID_QUEUE_IN_PUMA=true
+# or false overrides either.
+run_jobs_here = ENV.fetch("SOLID_QUEUE_IN_PUMA", "")
+run_jobs_here = (ENV.fetch("RAILS_ENV", "development") == "development").to_s if run_jobs_here.empty?
+plugin :solid_queue if %w[true 1 yes].include?(run_jobs_here.downcase)
 
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.

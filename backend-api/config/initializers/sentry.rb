@@ -15,7 +15,10 @@ module SentryReporting
 
   def self.scrub(event)
     request = event.request
-    request.url = request.url.gsub(TOKEN_IN_PATH, '/\1/[Filtered]') if request&.url
+    return event unless request
+
+    request.query_string = nil
+    request.url = request.url.sub(/\?.*\z/m, "").gsub(TOKEN_IN_PATH, '/\1/[Filtered]') if request.url
     event
   end
 end

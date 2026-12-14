@@ -122,10 +122,10 @@ module Api
         delivery_method = ActionMailer::Base.delivery_method
         if Rails.env.production?
           has_mailer = ENV["RESEND_API_KEY"].present? || ENV["SMTP_ADDRESS"].present?
-          if delivery_method == :smtp && has_mailer
-            checks[:mailer] = { status: "up" }
-          elsif ENV["MAIL_DELIVERY_METHOD"] == "log"
+          if ENV["MAIL_DELIVERY_METHOD"] == "log"
             checks[:mailer] = { status: "degraded", warning: "Production emails written to log only" }
+          elsif delivery_method == :smtp && has_mailer
+            checks[:mailer] = { status: "up" }
           else
             all_healthy = false
             checks[:mailer] = { status: "down", error: "ActionMailer unconfigured in production" }

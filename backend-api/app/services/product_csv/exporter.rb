@@ -12,7 +12,9 @@ module ProductCsv
       BOM + CSV.generate do |csv|
         csv << HEADERS
         products.each do |product|
-          product.variants.sort_by(&:id).each_with_index do |variant, index|
+          # A product with no variants (a draft) still gets its row.
+          variants = product.variants.sort_by(&:id).presence || [nil]
+          variants.each_with_index do |variant, index|
             csv << row(product, variant, first: index.zero?).map { |value| ProductCsv.escape_formula(value) }
           end
         end
@@ -28,8 +30,14 @@ module ProductCsv
     def row(product, variant, first:)
       # The handle on every row (it groups the variants); the product's other columns on its first.
       product_columns = first ? product_values(product) : [product.slug] + Array.new(6)
-      product_columns + [variant.name, variant.sku, Inr.decimal(variant.price), variant.mrp && Inr.decimal(variant.mrp), variant.stock, variant.is_active != false ? "TRUE" : "FALSE",
-                         first ? specifications(product) : nil, first ? image_links(product) : nil,]
+      product_columns + variant_values(variant) + [first ? specifications(product) : nil, first ? image_links(product) : nil]
+    end
+
+    def variant_values(variant)
+      return Array.new(6) unless variant
+
+      [variant.name, variant.sku, Inr.decimal(variant.price), variant.mrp && Inr.decimal(variant.mrp), variant.stock,
+       variant.is_active != false ? "TRUE" : "FALSE",]
     end
 
     def product_values(product)

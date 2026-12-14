@@ -73,7 +73,7 @@ namespace :data do
       payments_count = order.payments.count
       refund_ops_count = order.payments.flat_map(&:refund_operations).size
       notif_count = NotificationDelivery.where(record_type: "Order", record_id: order.id).where.not(recipient: "anonymized@deleted.local").count
-      returns_count = order.order_returns.where.not(admin_notes: "[REDACTED]").count
+      returns_count = order.order_returns.where("admin_notes IS DISTINCT FROM ?", "[REDACTED]").count
 
       if needs_snapshot || needs_canc
         stats[:orders_anonymized] += 1
@@ -224,13 +224,13 @@ namespace :data do
         end
 
         # Order returns authored by this user
-        user_returns = OrderReturn.where(user_id: user.id).where.not(admin_notes: "[REDACTED]")
+        user_returns = OrderReturn.where(user_id: user.id).where("admin_notes IS DISTINCT FROM ?", "[REDACTED]")
         if user_returns.exists?
           stats[:returns_anonymized] += user_returns.count
           if dry_run
             logger.info("  [Dry-Run] Would anonymize #{user_returns.count} order returns for User ##{user.id}")
           else
-            user_returns.update_all(reason: "Return requested by customer", admin_notes: "[REDACTED]") # rubocop:disable Rails/SkipsModelValidations -- one-off data repair
+            user_returns.find_each(&:anonymize_customer_pii!)
           end
         end
 

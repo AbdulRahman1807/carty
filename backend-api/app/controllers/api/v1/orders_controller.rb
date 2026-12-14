@@ -84,8 +84,8 @@ module Api
       end
 
       def preview
-        items = params[:items]
-        if items.blank?
+        items = line_items_param(params[:items])
+        unless items
           return render_error("common.validation_error", "Items required", :bad_request)
         end
 
@@ -117,8 +117,7 @@ module Api
         end
 
         # Store catalog item validation: Every item must belong to this store's catalog
-        items_list = items.is_a?(Array) ? items : [items]
-        items_list.each do |item|
+        items.each do |item|
           p_id = item[:product_id] || item["product_id"]
           pv_id = item[:product_variant_id] || item["product_variant_id"]
 
@@ -167,6 +166,10 @@ module Api
       end
 
       def create
+        unless line_items_param(params[:items])
+          return render_error("common.validation_error", "Items required", :unprocessable_entity)
+        end
+
         # expected_total and address_id are read below; neither is a column on the order.
         @order = Order.new(order_params.except(:expected_total, :address_id))
         assign_order_owner!

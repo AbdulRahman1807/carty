@@ -6,6 +6,20 @@ class ApplicationController < ActionController::API
 
   before_action :set_request_context
 
+  # Failures any action can raise, answered in the API's own envelope. A controller's rescue_from
+  # for the same error takes precedence.
+  rescue_from ActiveRecord::RecordNotFound do
+    render_error("common.not_found", nil, :not_found)
+  end
+
+  rescue_from ActionController::ParameterMissing, ActionDispatch::Http::Parameters::ParseError do |error|
+    render_error("common.bad_request", error.is_a?(ActionController::ParameterMissing) ? "Missing parameter: #{error.param}" : "The request body couldn't be read", :bad_request)
+  end
+
+  rescue_from ActiveRecord::RecordNotUnique do
+    render_error("common.operation_failed", "This was changed by another request. Reload and try again.", :conflict)
+  end
+
   rescue_from ImageUpload::UnreadableImage do |error|
     render_error("common.validation_error", error.message, :unprocessable_content)
   end
@@ -20,6 +34,14 @@ class ApplicationController < ActionController::API
   end
 
   private
+
+  # The cart or order lines a request sends, or nil when they aren't a list of objects of a
+  # sensible length (each line costs a few queries to price).
+  def line_items_param(value)
+    return unless value.is_a?(Array) && value.size.between?(1, Order::MAX_LINES)
+
+    value if value.all? { |line| line.respond_to?(:key?) }
+  end
 
   # Read by ActivityEvent.record! so log entries say where an action came from.
   def set_request_context

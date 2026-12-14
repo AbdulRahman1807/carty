@@ -79,11 +79,25 @@ class StorefrontConfig
       ],
       "customer_service_links" => [
         { "label" => "Contact Us", "path" => "/contact" },
-        { "label" => "Shipping Info", "path" => "/shipping" },
-        { "label" => "Returns", "path" => "/returns" },
+        { "label" => "Shipping Info", "path" => "/shipping-policy" },
+        { "label" => "Returns", "path" => "/refund-policy" },
       ],
     },
   }.freeze
+
+  # Applies the owner's changes to the saved document as a JSON Merge Patch (RFC 7396): a key set
+  # to null is removed, so its default applies again; objects are merged; anything else replaces.
+  def self.merge_patch(saved, changes)
+    changes.each_with_object(saved.deep_dup) do |(key, value), merged|
+      if value.nil?
+        merged.delete(key)
+      elsif value.is_a?(Hash)
+        merged[key] = merge_patch(merged[key].is_a?(Hash) ? merged[key] : {}, value)
+      else
+        merged[key] = value
+      end
+    end
+  end
 
   # Cleans a saved document in place: HTML removed from text, surrounding spaces trimmed, colours
   # lower-cased, registration numbers and GSTINs upper-cased, legal emails lower-cased. Values

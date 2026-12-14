@@ -186,11 +186,11 @@ module Ai
                                      "OR to_tsvector('english', collections.name) @@ plainto_tsquery('english', :query)",
                                      query: @query)
                               .order(:id).limit(MAX_COLLECTIONS)
-      ids = collections.flat_map { |collection| collection.products_scope.limit(CANDIDATES_PER_RETRIEVER).pluck("products.id") }.uniq
-      return [] if ids.empty?
-
-      allowed = scope.where(id: ids).pluck(:id).to_set
-      ids.select { |id| allowed.include?(id) }
+      # Filtered before the limit, so a large collection's later products can still match.
+      allowed = scope.reselect("products.id").reorder(nil)
+      collections.flat_map do |collection|
+        collection.products_scope.where(products: { id: allowed }).limit(CANDIDATES_PER_RETRIEVER).pluck("products.id")
+      end.uniq
     end
 
     # The store's in-stock products, best rated first, newest among equals.

@@ -5,8 +5,7 @@ module Api
       include Crudable
 
       allow_unauthenticated_access only: [:index, :show, :autocomplete, :related, :facets]
-      # Shown by slug (or id, for old links), so show loads its own record (set_resource).
-      load_and_authorize_resource except: [:autocomplete, :show, :related, :facets]
+      # Records are found by slug or id within this store (set_resource); each action authorizes.
       before_action :refuse_draft_store, only: [:index, :show, :autocomplete, :related, :facets]
       # Two saves claiming the same SKU at the same moment both pass the model's check; the
       # database's unique index stops the second, which gets the same message as a plain duplicate.
@@ -19,6 +18,7 @@ module Api
       end
 
       def index
+        authorize! :read, Product
         query = ::ProductSearchQuery.new(
           model_class.all,
           params,
@@ -104,11 +104,12 @@ module Api
         limit = params[:limit].to_i
         limit = RELATED_LIMIT unless limit.positive?
         products = @resource.related_products([limit, MAX_RELATED_LIMIT].min)
-                            .includes(:category, :variants, :product_attributes, images_attachments: :blob)
+                            .includes(:variants, :product_attributes, category: { image_attachment: :blob }, images_attachments: :blob)
         render_success(ProductBlueprint.render_as_json(products), success_response_key)
       end
 
       def create
+        authorize! :create, Product
         product = model_class.new(resource_params.except(:images))
         product.org_id = current_store.id if product.respond_to?(:org_id)
 
@@ -128,8 +129,13 @@ module Api
       end
 
       def update
-        product = model_class.find(params.expect(:id))
+        authorize! :update, @resource
+        product = @resource
         success = false
+
+        unless image_order_complete?(product)
+          return render_error("common.validation_error", "List every photo the product keeps, once, in its new order", :unprocessable_entity)
+        end
 
         Product.transaction do
           # Destroyed, not purged: the file is deleted (purge_later) only once this save commits,
@@ -182,7 +188,8 @@ module Api
 
       # ✅ SAFE DESTROY (FIXED)
       def destroy
-        product = scoped_collection.find(params.expect(:id))
+        authorize! :destroy, @resource
+        product = @resource
 
         # Business rule: prevent deletion if active orders exist
         if product.variants.joins(:order_items).exists?
@@ -206,6 +213,15 @@ module Api
 
 
       private
+
+      # An order that left a photo out would detach it without saying so.
+      def image_order_complete?(product)
+        order = resource_params[:image_order_ids]
+        return true if order.blank?
+
+        removed = Array(resource_params[:delete_image_ids]).map(&:to_i)
+        order.map(&:to_i).sort == (product.images.attachments.map(&:id) - removed).sort
+      end
 
       # A variant on an order stays, for the order's sake: destroying it would fail, so the save
       # is refused with the reason before it is tried.

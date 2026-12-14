@@ -39,7 +39,7 @@ module ProductCsv
 
   # Cells starting with these are run as formulas by spreadsheet programs (CSV injection, OWASP):
   # exported with a leading apostrophe, which the importer removes again.
-  FORMULA_TRIGGERS = ["=", "+", "-", "@", "\t", "\r"].freeze
+  FORMULA_TRIGGERS = ["=", "+", "-", "@", "\t", "\r", "\n", "＝", "＋", "－", "＠"].freeze
 
   def self.escape_formula(value)
     return nil if value.nil?

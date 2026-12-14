@@ -150,7 +150,9 @@ module Api
       # Prices a guest's cart (kept in the browser) the same way a signed-in cart is priced.
       def summary
         lines = params.fetch(:items, [])
-        return render_error("common.validation_error", "items must be a list", :unprocessable_entity) unless lines.is_a?(Array)
+        unless lines.is_a?(Array) && lines.size <= Order::MAX_LINES
+          return render_error("common.validation_error", "items must be a list of at most #{Order::MAX_LINES} lines", :unprocessable_entity)
+        end
 
         lines = lines.map { |line| line.respond_to?(:permit) ? line.permit(:product_variant_id, :quantity).to_h : {} }
         render_success(CartSummary.call(lines: lines, organization: current_store))

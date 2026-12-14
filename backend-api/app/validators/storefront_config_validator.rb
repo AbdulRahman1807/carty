@@ -8,13 +8,14 @@
 #   validates_with StorefrontConfigValidator
 #
 # A value of the wrong type is an error where the storefront could not use it (colors, typography,
-# contact, legal, grievance_officer, and any text field given a number or object) and is ignored
-# where it simply would not be shown (layout, social_links, navigation). Values are checked as
-# StorefrontConfig.sanitize! left them.
+# contact, legal, grievance_officer, footer, and any text field given a number or object) and is
+# ignored where it simply would not be shown (layout, social_links, navigation). Values are checked
+# as StorefrontConfig.sanitize! left them.
 class StorefrontConfigValidator < ActiveModel::Validator
   HEX_COLOR_REGEX = /\A#(?:[0-9a-fA-F]{3}){1,2}\z/
-  SAFE_URL_REGEX = %r{\A(?:https?://|/)[^\s"'>]+\z}i
-  SAFE_PATH_REGEX = %r{\A/[^\s"'>]*\z}
+  # A path on this store starts with one slash: browsers read "//host" and "/\host" as another site.
+  SAFE_URL_REGEX = %r{\A(?:https?://|/(?![/\\]))[^\s"'<>\\]+\z}i
+  SAFE_PATH_REGEX = %r{\A/(?![/\\])[^\s"'<>\\]*\z}
   SOCIAL_URL_REGEX = %r{\Ahttps?://[^\s"'>]+\z}i
 
   CIN_REGEX = /\A[L|U][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{6}\z/
@@ -65,7 +66,8 @@ class StorefrontConfigValidator < ActiveModel::Validator
       layout_problems(config["layout"]),
       asset_url_problems(config),
       social_link_problems(config["social_links"]),
-      navigation_problems(config["navigation"]),
+      link_list_problems("navigation", config["navigation"]),
+      footer_problems(config["footer"]),
       contact_problems(config["contact"]),
       legal_problems(config["legal"]),
       wording_problems(config["wording"]),
@@ -147,14 +149,25 @@ class StorefrontConfigValidator < ActiveModel::Validator
     end
   end
 
-  def navigation_problems(navigation)
-    return [] unless navigation.present? && navigation.is_a?(Array)
+  def link_list_problems(path, links)
+    return [] unless links.present? && links.is_a?(Array)
 
-    navigation.each_with_index.filter_map do |item, index|
+    links.each_with_index.filter_map do |item, index|
       next if item.is_a?(Hash) && item["label"].present? && item["path"].is_a?(String) && item["path"].match?(SAFE_PATH_REGEX)
 
-      "navigation[#{index}] must contain a label and a relative path starting with /"
+      "#{path}[#{index}] must contain a label and a relative path starting with /"
     end
+  end
+
+  def footer_problems(footer)
+    return [] if footer.blank?
+    return ["footer must be an object"] unless footer.is_a?(Hash)
+
+    [
+      text_problems("footer", footer, %w[about_text copyright_text]),
+      link_list_problems("footer.quick_links", footer["quick_links"]),
+      link_list_problems("footer.customer_service_links", footer["customer_service_links"]),
+    ].flatten
   end
 
   def contact_problems(contact)

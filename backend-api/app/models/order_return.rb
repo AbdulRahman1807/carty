@@ -55,4 +55,11 @@ class OrderReturn < ApplicationRecord
   def eligible_for_receipt?
     may_complete?
   end
+
+  # Removes what the customer (or the team, about them) typed. The amounts and dates stay, as
+  # the financial record.
+  def anonymize_customer_pii!
+    order_return_items.update_all(reason: nil) # rubocop:disable Rails/SkipsModelValidations -- clearing free text
+    update_columns(reason: "Return requested by customer", customer_note: nil, admin_notes: "[REDACTED]", updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations -- anonymising return records
+  end
 end

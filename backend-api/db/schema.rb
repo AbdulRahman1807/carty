@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_100100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_100100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "fuzzystrmatch"
   enable_extension "pg_catalog.plpgsql"
@@ -129,8 +129,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_100100) do
     t.bigint "product_id", null: false
     t.bigint "product_variant_id", null: false
     t.decimal "price", precision: 10, scale: 2, null: false
-    t.integer "quantity", default: 1
-    t.decimal "total", precision: 12, scale: 2, default: "0.0"
+    t.integer "quantity", default: 1, null: false
+    t.decimal "total", precision: 12, scale: 2, default: "0.0", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["cart_id", "product_variant_id"], name: "index_cart_items_on_cart_id_and_product_variant_id", unique: true
@@ -569,7 +569,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_100100) do
     t.bigint "product_id", null: false
     t.string "sku", null: false
     t.decimal "price", precision: 10, scale: 2, null: false
-    t.integer "stock", default: 0
+    t.integer "stock", default: 0, null: false
     t.boolean "is_active", default: true
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
@@ -629,6 +629,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_100100) do
     t.jsonb "details"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index ["conflicting_payment_id"], name: "index_reconciliation_anomalies_on_conflicting_payment_id"
+    t.index ["conflicting_refund_operation_id"], name: "idx_on_conflicting_refund_operation_id_792772d0fe"
     t.index ["created_at"], name: "index_reconciliation_anomalies_on_created_at"
     t.index ["existing_payment_id"], name: "index_reconciliation_anomalies_on_existing_payment_id"
     t.index ["existing_refund_operation_id"], name: "index_reconciliation_anomalies_on_existing_refund_operation_id"
@@ -642,6 +644,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_100100) do
     t.text "notes", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index ["admin_user_id"], name: "index_reconciliation_anomaly_resolutions_on_admin_user_id"
     t.index ["reconciliation_anomaly_id"], name: "idx_on_reconciliation_anomaly_id_e24a25ef36"
   end
 
@@ -1005,7 +1008,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_100100) do
   add_foreign_key "product_variants", "products"
   add_foreign_key "products", "categories"
   add_foreign_key "products", "organizations", column: "org_id"
+  add_foreign_key "reconciliation_anomalies", "payments", column: "conflicting_payment_id", on_delete: :restrict
   add_foreign_key "reconciliation_anomalies", "payments", column: "existing_payment_id", on_delete: :restrict
+  add_foreign_key "reconciliation_anomalies", "refund_operations", column: "conflicting_refund_operation_id", on_delete: :restrict
   add_foreign_key "reconciliation_anomalies", "refund_operations", column: "existing_refund_operation_id", on_delete: :restrict
   add_foreign_key "reconciliation_anomaly_resolutions", "reconciliation_anomalies", on_delete: :restrict
   add_foreign_key "reconciliation_anomaly_resolutions", "users", column: "admin_user_id"
