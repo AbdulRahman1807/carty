@@ -1,5 +1,6 @@
 import { Eye, Package, Pencil, Tag } from "lucide-react";
 import { SafeHtml } from "../../common/SafeHtml";
+import { GST_RATES } from "../../../lib/storeSettings";
 import type { DraftProduct, ValidationErrors } from "../../../lib/productDraft";
 import { FieldError, Label, SectionHeading } from "./fields";
 import { STATUS_CONFIG, inputCls, selectCls } from "./styles";
@@ -12,9 +13,10 @@ interface Props {
   categories: { id: number; name: string }[];
 }
 
-/** The product form's name, description, status and category. */
+/** The product form's name, description, status, category and tax details. */
 export default function DetailsTab({ draft, isEdit, errors, set, categories }: Props) {
   const statusCfg = STATUS_CONFIG[draft.status] ?? STATUS_CONFIG.inactive;
+  const gstLabel = GST_RATES.find(([rate]) => String(rate) === draft.gst_rate)?.[1];
 
   return (
     <div className="space-y-7">
@@ -104,7 +106,7 @@ export default function DetailsTab({ draft, isEdit, errors, set, categories }: P
               <div data-err={errors.category_id ? true : undefined}>
                 <select
                   value={draft.category_id ?? draft.category?.id ?? ""}
-                  onChange={(e) => set("category_id", Number(e.target.value))}
+                  onChange={(e) => set("category_id", e.target.value ? Number(e.target.value) : undefined)}
                   className={selectCls(!!errors.category_id)}
                 >
                   <option value="">Select category…</option>
@@ -118,6 +120,45 @@ export default function DetailsTab({ draft, isEdit, errors, set, categories }: P
               <p className="mt-1 text-sm font-medium text-slate-800">
                 {draft.category?.name ?? <span className="text-slate-300 italic">Uncategorised</span>}
               </p>
+            )}
+          </div>
+
+          {/* Tax */}
+          <div>
+            <Label>GST rate</Label>
+            {isEdit ? (
+              <select
+                aria-label="GST rate"
+                value={draft.gst_rate ?? ""}
+                onChange={(e) => set("gst_rate", e.target.value)}
+                className={selectCls(false)}
+              >
+                <option value="">Store default</option>
+                {GST_RATES.map(([rate, label]) => (
+                  <option key={rate} value={String(rate)}>{label}</option>
+                ))}
+              </select>
+            ) : (
+              <p className="mt-1 text-sm font-medium text-slate-800">{gstLabel ?? "Store default"}</p>
+            )}
+          </div>
+          <div>
+            <Label>HSN code</Label>
+            {isEdit ? (
+              <div data-err={errors.hsn_code ? true : undefined}>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={8}
+                  aria-label="HSN code"
+                  value={draft.hsn_code ?? ""}
+                  onChange={(e) => set("hsn_code", e.target.value)}
+                  className={inputCls(!!errors.hsn_code)}
+                />
+                <FieldError error={errors.hsn_code} />
+              </div>
+            ) : (
+              <p className="mt-1 text-sm font-medium text-slate-800">{draft.hsn_code || "—"}</p>
             )}
           </div>
         </div>

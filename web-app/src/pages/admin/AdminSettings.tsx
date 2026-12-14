@@ -12,6 +12,7 @@ import ShippingTab from '../../components/admin/settings/ShippingTab';
 import StoreDetailsTab from '../../components/admin/settings/StoreDetailsTab';
 import StoreStatusTab from '../../components/admin/settings/StoreStatusTab';
 import UnpublishDialog from '../../components/admin/settings/UnpublishDialog';
+import ErrorState from '../../components/ui/ErrorState';
 import { useAuth } from '../../contexts/useAuth';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { storefrontApi } from '../../api/storefront';
@@ -26,7 +27,7 @@ import { EDITABLE_TABS, settingsFromAdminConfig, tabFromParam, type LoadedSettin
 export default function AdminSettings() {
   // The forms start from what is loaded here. Nothing is kept after leaving the page, so coming
   // back never starts them from settings read before a save.
-  const { data, isPending } = useQuery({
+  const { data, isPending, refetch } = useQuery({
     queryKey: ['admin', 'storefront-settings'],
     queryFn: () => storefrontApi.getAdminConfig(),
     gcTime: 0,
@@ -42,10 +43,15 @@ export default function AdminSettings() {
     );
   }
 
-  return <SettingsForms loaded={data ? settingsFromAdminConfig(data) : null} />;
+  // Empty forms would look like the store's settings, and saving them would replace them.
+  if (!data) {
+    return <ErrorState title="Settings couldn’t be loaded" onRetry={() => refetch()} />;
+  }
+
+  return <SettingsForms loaded={settingsFromAdminConfig(data)} />;
 }
 
-function SettingsForms({ loaded }: { loaded: LoadedSettings | null }) {
+function SettingsForms({ loaded }: { loaded: LoadedSettings }) {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 

@@ -42,6 +42,9 @@ export interface Product {
     };
     reviews_count?: number;
     average_rating?: number | string;
+    /** A fraction ("0.18"); null where the store's default rate applies. */
+    gst_rate?: string | number | null;
+    hsn_code?: string | null;
     variants: ProductVariant[];
     /** What the variants are chosen by, e.g. ["Colour", "Size"]; each is then named "Black / M". */
     option_names?: string[];

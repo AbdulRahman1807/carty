@@ -180,11 +180,11 @@ describe('What stops a save', () => {
 });
 
 describe('The save request', () => {
-  it('trims the text, drops empty contact and legal details, and splits the two lists', () => {
+  it('trims the text, sends emptied contact and legal details as null, and splits the two lists', () => {
     const payload = settingsPayload(form());
 
     assert.equal(payload.name, 'Acme');
-    assert.deepEqual(payload.storefront_config.contact, { email: 'a@acme.test', phone: undefined, address: undefined });
+    assert.deepEqual(payload.storefront_config.contact, { email: 'a@acme.test', phone: null, address: null });
     assert.equal(payload.storefront_config.store_name, 'Acme');
     assert.equal(payload.storefront_config.tagline, 'Good');
     assert.equal(payload.storefront_config.description, 'Goods');
@@ -210,15 +210,15 @@ describe('The save request', () => {
     assert.equal(sent.entity_structure, 'sole_proprietorship');
     assert.equal(sent.gst_exempt, false);
     assert.deepEqual(sent.grievance_officer, {
-      name: 'Asha', designation: 'Consumer Grievance Redressal Officer', email: undefined, phone: undefined, address: undefined,
+      name: 'Asha', designation: 'Consumer Grievance Redressal Officer', email: null, phone: null, address: null,
     });
   });
 
-  it('leaves out empty text once it is sent as JSON, so the server keeps its default', () => {
+  it('still says a detail was emptied once it is sent as JSON, so the server clears it', () => {
     const body = JSON.parse(JSON.stringify(settingsPayload(form())));
 
-    assert.deepEqual(body.storefront_config.contact, { email: 'a@acme.test' });
-    assert.equal('registered_address' in body.storefront_config.legal, false);
+    assert.deepEqual(body.storefront_config.contact, { email: 'a@acme.test', phone: null, address: null });
+    assert.equal(body.storefront_config.legal.registered_address, null);
   });
 });
 

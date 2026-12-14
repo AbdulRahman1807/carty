@@ -21,6 +21,8 @@ export type ImageItem = {
   id?: number;
   url: string;
   thumbnail_url?: string;
+  /** A photo chosen in the form and not uploaded yet; `url` is then its preview. */
+  file?: File;
 };
 
 /** The product as the form edits it (prices as typed text). */
@@ -33,6 +35,9 @@ export type ProductFormValues = {
   images: (string | ImageItem)[];
   category?: { id?: number; name: string };
   category_id?: number;
+  /** A GST rate as a fraction ("0.18"); empty for the store's default. */
+  gst_rate?: string;
+  hsn_code?: string;
   variants?: Variant[];
   /** What the variants are chosen by, e.g. ["Colour", "Size"]; the form always has two boxes. */
   option_names?: string[];
@@ -52,6 +57,8 @@ export const productToFormValues = (product: ApiProduct): ProductFormValues => (
   }),
   category: product.category ? { id: Number(product.category.id), name: product.category.name } : undefined,
   category_id: product.category_id ? Number(product.category_id) : undefined,
+  gst_rate: product.gst_rate == null ? "" : String(Number(product.gst_rate)),
+  hsn_code: product.hsn_code ?? "",
   variants: product.variants.map((variant) => ({
     id: variant.id === undefined ? undefined : Number(variant.id),
     name: variant.name,

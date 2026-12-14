@@ -36,22 +36,22 @@ export default function Footer() {
             {/* Social Media */}
             <div className="flex gap-3">
               {social.facebook && (
-                <a href={social.facebook} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
+                <a href={social.facebook} aria-label="Facebook" className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
                   <Facebook className="w-5 h-5" />
                 </a>
               )}
               {social.twitter && (
-                <a href={social.twitter} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
+                <a href={social.twitter} aria-label="Twitter" className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
                   <Twitter className="w-5 h-5" />
                 </a>
               )}
               {social.instagram && (
-                <a href={social.instagram} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
+                <a href={social.instagram} aria-label="Instagram" className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
                   <Instagram className="w-5 h-5" />
                 </a>
               )}
               {social.linkedin && (
-                <a href={social.linkedin} className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
+                <a href={social.linkedin} aria-label="LinkedIn" className="p-2 bg-neutral-800 hover:bg-primary-600 rounded-lg transition-colors" target="_blank" rel="noreferrer">
                   <Linkedin className="w-5 h-5" />
                 </a>
               )}

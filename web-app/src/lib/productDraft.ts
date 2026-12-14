@@ -63,6 +63,7 @@ const productSchema = z.object({
     .max(2000, "Max 2000 characters")
     .optional()
     .or(z.literal("")),
+  hsn_code: z.string().regex(/^(\d{4,8})?$/, "Enter 4 to 8 digits, or leave it empty").optional(),
   // Required unless the product is a draft (checked below).
   category_id: z.number().positive("Select a category").optional(),
   variants: z
@@ -161,6 +162,7 @@ export const validateDraft = (target: DraftProduct, fields: ProductField[] = [])
     status: target.status,
     description: target.description ?? "",
     category_id: catId ? Number(catId) : undefined,
+    hsn_code: target.hsn_code?.trim() ?? "",
     variants: target.variants?.filter((v) => !v._destroy),
     option_names: target.option_names ?? [],
   });

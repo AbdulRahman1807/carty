@@ -17,7 +17,8 @@ export const ALLOWED_TAGS = [
 ];
 
 export const ALLOWED_ATTR = [
-    'href', 'title', 'target', 'rel', 'class', 'id'
+    // No id: a description mustn't be able to take over one the page relies on (#modal-root).
+    'href', 'title', 'target', 'rel', 'class'
 ];
 
 export const ALLOWED_SCHEMES = ['http', 'https', 'mailto', 'tel'];
