@@ -73,7 +73,7 @@ export default function TermsOfService() {
             Terms of Service
           </h1>
           <p className="mt-3 text-sm text-neutral-500">
-            Last Updated: December 14, 2026 · Effective for all users and customers of {storeName}
+            Last Updated: October 28, 2026 · Effective for all users and customers of {storeName}
           </p>
         </div>
 
