@@ -255,6 +255,26 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     assert_not File.exist?(File.join(offsite_dir, ".backup_key")), "Encryption keys must never be in offsite storage"
   end
 
+  test "a lock held by a process that cannot be signalled is not taken over" do
+    backup_dir = File.join(@tmpdir, "foreign_lock_vault")
+    FileUtils.mkdir_p(backup_dir)
+
+    # Without flock the script locks with a directory. `kill -0` fails for another user's process.
+    cmd = %(
+      source "#{BACKUP_SCRIPT}" 2>/dev/null || true
+      command() { if [ "$2" = "flock" ]; then return 1; fi; builtin command "$@"; }
+      kill() { return 1; }
+      mkdir -p "${BACKUP_DIR}/.restore_cutover_carty.lock_d"
+      echo "$$" > "${BACKUP_DIR}/.restore_cutover_carty.lock_d/pid"
+      acquire_cutover_lock carty
+    )
+
+    _out, err, status = Open3.capture3({ "BACKUP_DIR" => backup_dir }, "bash", "-c", cmd)
+    assert_not status.success?
+    assert_no_match(/Stale restore lock/, err)
+    assert_match(/currently active for target 'carty'/, err)
+  end
+
   # --- Restore Safety & Destructive Safeguard Tests ---
 
   test "restore command rejects execution when TARGET_DB is omitted and does not default to live db" do

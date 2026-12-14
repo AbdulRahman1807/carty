@@ -37,7 +37,7 @@ function BannerPicture({ banner, priority }: { banner: Banner; priority: boolean
                 height={wide.height ?? undefined}
                 decoding="async"
                 loading={priority ? 'eager' : 'lazy'}
-                {...(priority ? { fetchpriority: 'high' } : {})}
+                fetchPriority={priority ? 'high' : undefined}
                 className="absolute inset-0 w-full h-full object-cover"
             />
         </picture>

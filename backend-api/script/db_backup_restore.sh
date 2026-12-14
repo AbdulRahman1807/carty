@@ -651,6 +651,12 @@ CUTOVER_LOCK_FD=200
 ACTIVE_CUTOVER_LOCK_TYPE=""
 ACTIVE_CUTOVER_LOCK_TARGET=""
 
+# Whether a lock's holder is still running. `kill -0` alone also fails for another user's
+# process, which would make its live lock look stale.
+process_running() {
+  kill -0 "$1" 2>/dev/null || [ -d "/proc/$1" ] || ps -p "$1" >/dev/null 2>&1
+}
+
 acquire_cutover_lock() {
   local tgt="$1"
   local lock_file="${BACKUP_DIR}/.restore_cutover_${tgt}.lock"
@@ -694,7 +700,7 @@ acquire_cutover_lock() {
     if [ -f "${lock_dir}/pid" ]; then
       lock_pid="$(cat "${lock_dir}/pid" 2>/dev/null || true)"
     fi
-    if [ -n "${lock_pid}" ] && ! kill -0 "${lock_pid}" 2>/dev/null; then
+    if [ -n "${lock_pid}" ] && ! process_running "${lock_pid}"; then
       echo "⚠️ Stale restore lock detected for '${tgt}' (PID ${lock_pid} not running). Reclaiming lock..." >&2
       rm -rf "${lock_dir}"
       continue
@@ -778,12 +784,12 @@ validate_and_parse_state_file() {
   PARSED_PID=""
 
   local seen_keys=""
-  local line key val
+  local key val
   while IFS='=' read -r key val || [ -n "${key}" ]; do
     key="$(echo "${key}" | tr -d '\r\n ')"
     [ -z "${key}" ] && continue
 
-    if echo "${seen_keys}" | grep -qw "${key}"; then
+    if grep -qw "${key}" <<< "${seen_keys}"; then
       echo "❌ ERROR: Duplicate key '${key}' detected in state file: ${sf}" >&2
       return 1
     fi
@@ -1704,7 +1710,6 @@ EOF
   }
 
   cleanup_restore_tmp() {
-    local trap_signal="${1:-EXIT}"
     local cur_phase="${cutover_phase:-}"
     # If cutover completed successfully, skip rollback
     if [ "${cur_phase}" = "COMPLETED" ]; then
@@ -1776,9 +1781,9 @@ EOF
     release_cutover_lock "${target_db:-}"
   }
 
-  trap 'cleanup_restore_tmp EXIT' EXIT
-  trap 'cleanup_restore_tmp INT; exit 130' INT
-  trap 'cleanup_restore_tmp TERM; exit 143' TERM
+  trap 'cleanup_restore_tmp' EXIT
+  trap 'cleanup_restore_tmp; exit 130' INT
+  trap 'cleanup_restore_tmp; exit 143' TERM
 
   # --- SAFEGUARD 7: Cryptographic Manifest Verification ---
   # Discover manifest file if not explicitly passed
@@ -2571,7 +2576,7 @@ run_verification() {
 
   # If live storage directory exists, copy its blob files into test_storage so Active Storage records match on disk
   if [ -d "${STORAGE_DIR}" ]; then
-    cp -al "${STORAGE_DIR}/." "${test_storage}/" 2>/dev/null || cp -r "${STORAGE_DIR}/." "${test_storage}/"
+    cp -al "${STORAGE_DIR}/." "${test_storage}/" 2>/dev/null || cp -R "${STORAGE_DIR}/." "${test_storage}/"
   fi
 
   # Create mock Active Storage blob attachment
@@ -2624,7 +2629,7 @@ run_verification() {
   echo "SELECT pg_export_snapshot();" >&4
 
   local valid_snap=""
-  for i in $(seq 1 40); do
+  for _ in $(seq 1 40); do
     valid_snap="$(grep -E '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{8}-[0-9]+' "${test_snap_out}" 2>/dev/null | head -n 1 || true)"
     if [ -n "${valid_snap}" ]; then break; fi
     sleep 0.05

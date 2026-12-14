@@ -105,6 +105,7 @@ export default function Navbar() {
             {/* Wishlist */}
             <Link
               to={isAuthenticated ? `${ROUTES.PROFILE}?tab=wishlist` : ROUTES.LOGIN}
+              aria-label={isAuthenticated && wishlistCount > 0 ? `Wishlist, ${wishlistCount} saved` : 'Wishlist'}
               className="hidden sm:flex p-2.5 hover:bg-neutral-100 rounded-lg transition-colors relative"
             >
               <Heart className="w-5 h-5 text-neutral-700" />
@@ -118,6 +119,7 @@ export default function Navbar() {
             {/* Cart */}
             <Link
               to={ROUTES.CART}
+              aria-label={cartCount > 0 ? `Cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}` : 'Cart'}
               className="relative p-2.5 hover:bg-neutral-100 rounded-lg transition-colors"
             >
               <ShoppingCart className="w-5 h-5 text-neutral-700" />
@@ -214,6 +216,8 @@ export default function Navbar() {
             {/* Mobile Menu Button */}
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={isMobileMenuOpen}
               className="md:hidden p-2 hover:bg-neutral-100 rounded-lg transition-colors"
             >
               {isMobileMenuOpen ? (

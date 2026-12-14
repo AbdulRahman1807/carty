@@ -317,7 +317,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
     };
 
-    const { summary, items } = useGuestCartPricing(cart, isAuthenticated);
+    const { summary, items, pricingFailed, retryPricing } = useGuestCartPricing(cart, isAuthenticated);
     const itemCount = items.reduce((acc, item) => acc + item.quantity, 0);
 
     return (
@@ -327,6 +327,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 items,
                 itemCount,
                 summary,
+                pricingFailed,
+                retryPricing,
                 isLoading,
                 error,
                 loadError,

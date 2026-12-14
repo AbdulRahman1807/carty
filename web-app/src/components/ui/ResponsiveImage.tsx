@@ -12,8 +12,7 @@ interface ResponsiveImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>,
     placeholder?: string;
 }
 
-// React 18 doesn't know `fetchPriority` yet; the lowercase attribute reaches the DOM as is.
-const EAGER = { loading: 'eager', fetchpriority: 'high' } as { loading: 'eager' } & Record<string, string>;
+const EAGER = { loading: 'eager', fetchPriority: 'high' } as const;
 const LAZY = { loading: 'lazy' } as const;
 
 /**

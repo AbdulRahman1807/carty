@@ -80,6 +80,26 @@ describe('Wishlist kept on the server', () => {
         assert.strictEqual(announced, 1);
     });
 
+    it('ignores a list that arrives after the customer has left', async () => {
+        const loading = wishlist.loadWishlist();
+        wishlist.clearWishlist();
+
+        await loading;
+
+        assert.strictEqual(wishlist.getWishlistCount(), 0);
+    });
+
+    it('does not restore a refused change after the customer has left', async () => {
+        await wishlist.loadWishlist();
+        failWrites = true;
+        const removing = wishlist.toggleWishlistItem('7');
+        wishlist.clearWishlist();
+
+        await assert.rejects(removing);
+
+        assert.strictEqual(wishlist.getWishlistCount(), 0);
+    });
+
     it('saves a product on the server and shows it saved at once', async () => {
         const pending = wishlist.toggleWishlistItem('5');
         assert.ok(wishlist.getWishlist().has('5'), 'shown saved before the server has answered');

@@ -7,6 +7,9 @@ const LEGACY_KEY = 'wishlist';
 const WISHLIST_EVENT = 'wishlist-updated';
 
 let saved = new Set<string>();
+// Moves on at sign-out and with each load, so an answer to an earlier request is dropped, never
+// shown to the next person.
+let session = 0;
 // Requests go out one at a time, in the order they were tapped.
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -22,7 +25,9 @@ export function getWishlistCount(): number {
 
 /** Reads the customer's saved products from the server. */
 export async function loadWishlist(): Promise<void> {
+  const asked = ++session;
   const { data } = await wishlistApi.list();
+  if (asked !== session) return;
   saved = new Set((data ?? []).map((product) => String(product.id)));
   try {
     // The browser-wide list from before wishlists were saved per customer; it isn't theirs.
@@ -34,6 +39,7 @@ export async function loadWishlist(): Promise<void> {
 }
 
 export function clearWishlist(): void {
+  session += 1;
   if (saved.size === 0) return;
   saved = new Set();
   announce();
@@ -42,6 +48,7 @@ export function clearWishlist(): void {
 /** Saves or removes a product and says which it now is. Rejects, with the change undone, if the server refuses. */
 export async function toggleWishlistItem(id: string): Promise<boolean> {
   const wasSaved = saved.has(id);
+  const asked = session;
   const set = (isSaved: boolean) => {
     if (isSaved) saved.add(id);
     else saved.delete(id);
@@ -54,7 +61,7 @@ export async function toggleWishlistItem(id: string): Promise<boolean> {
   try {
     await request;
   } catch (error) {
-    set(wasSaved);
+    if (asked === session) set(wasSaved);
     throw error;
   }
   return !wasSaved;

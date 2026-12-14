@@ -10,16 +10,29 @@ interface Props {
   itemCount: number;
   hasUnavailableItems: boolean;
   hasPriceChanges: boolean;
+  /** The totals couldn't be fetched (a guest cart is priced on request). */
+  pricingFailed: boolean;
+  onRetryPricing: () => void;
 }
 
-const pending = '…';
-
 /** The server's totals for the cart (estimates until checkout knows the address) and the way to checkout. */
-export default function CartSummaryPanel({ summary, itemCount, hasUnavailableItems, hasPriceChanges }: Props) {
+export default function CartSummaryPanel({ summary, itemCount, hasUnavailableItems, hasPriceChanges, pricingFailed, onRetryPricing }: Props) {
+  // Shown where an amount will be: still on its way, or not available.
+  const pending = pricingFailed ? '—' : '…';
+
   return (
     <div className="bg-white border border-neutral-100 rounded-3xl p-6 sm:p-8 shadow-xl shadow-neutral-200/40 sticky top-28 mb-10 lg:mb-0">
 
       <h3 className="font-display font-bold text-xl text-neutral-900 mb-6">Order Summary</h3>
+
+      {pricingFailed && (
+        <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          Your cart’s total couldn’t be loaded.{' '}
+          <button type="button" onClick={onRetryPricing} className="font-bold underline">
+            Try again
+          </button>
+        </div>
+      )}
 
       <div className="space-y-4 mb-6 text-sm font-medium text-neutral-600">
         <div className="flex justify-between items-center">
