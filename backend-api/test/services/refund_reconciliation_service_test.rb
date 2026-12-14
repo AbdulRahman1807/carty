@@ -351,4 +351,17 @@ class RefundReconciliationServiceTest < ActiveSupport::TestCase
     assert_equal [first.id, second.id], handled, "oldest first"
     assert_nil third.reload.claim_token, "the third was never claimed"
   end
+
+  test "a rate-limited refund is not sent again while Razorpay's refund list can't be read in full" do
+    op = open_refund(status: "rate_limited", gateway_refund_id: nil, created_at: 1.hour.ago)
+    partial = RazorpayGateway::PaginationResult.new(items: [], complete: false, item_count: 0, page_count: 0,
+                                                    safety_cap_reached: false, failure_reason: "timeout")
+
+    RefundService.stub(:resubmit, ->(*) { flunk "must not resubmit" }) do
+      assert_equal :incomplete_listing, reconcile(op, with: gateway(fetch_all_payment_refunds: partial))
+    end
+
+    assert_equal "rate_limited", op.reload.status
+    assert_retry_in 5.minutes, op
+  end
 end

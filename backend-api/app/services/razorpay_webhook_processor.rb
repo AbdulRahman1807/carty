@@ -47,9 +47,11 @@ class RazorpayWebhookProcessor
 
   private
 
+  # By Razorpay's payment id first: one gateway order can carry a second, duplicate payment,
+  # which has no gateway order of its own here.
   def find_payment
-    payment = Payment.find_by(payment_reference: @event.gateway_order_id) if @event.gateway_order_id.present?
-    payment || (Payment.find_by(gateway_payment_id: @event.gateway_payment_id) if @event.gateway_payment_id.present?)
+    payment = Payment.find_by(gateway_payment_id: @event.gateway_payment_id) if @event.gateway_payment_id.present?
+    payment || (Payment.find_by(payment_reference: @event.gateway_order_id) if @event.gateway_order_id.present?)
   end
 
   # The event is recorded only once the order and the payment are locked, in that order. Its row
@@ -103,7 +105,9 @@ class RazorpayWebhookProcessor
   def apply_capture(order)
     # A replay or late duplicate of a capture already applied is a no-op, checked first so a
     # malformed duplicate can never flag an order that has been fulfilled.
-    return record("already_completed") if @payment.completed?
+    if PaymentConfirmation::PAID_PAYMENT_STATUSES.include?(@payment.status)
+      return second_capture? ? apply_second_capture(order) : record("already_completed")
+    end
 
     mismatch = capture_mismatch
     return flag_for_review(order, mismatch) if mismatch
@@ -117,6 +121,33 @@ class RazorpayWebhookProcessor
     )
     @record.update!(status: CONFIRMATION_STATUSES.fetch(outcome))
     nil
+  end
+
+  # The order is already paid and Razorpay reports another payment captured against it: the
+  # customer's money was taken twice.
+  def second_capture?
+    @payment.gateway_payment_id.present? && @event.gateway_payment_id.present? &&
+      @payment.gateway_payment_id != @event.gateway_payment_id &&
+      @event.payment_entity["status"].in?([nil, "captured"])
+  end
+
+  # Recorded as a payment of its own, so it goes through the duplicate-payment flow: flagged to
+  # the team and refunded (PaymentConfirmation).
+  def apply_second_capture(order)
+    paise = @event.payment_entity["amount"].to_i
+    currency = @event.payment_entity["currency"].to_s.upcase
+    unless paise.positive? && currency == @payment.currency.to_s.upcase
+      return flag_for_review(order, Mismatch.new("Second capture with an unreadable amount or currency", "amount_mismatch"))
+    end
+
+    duplicate = order.payments.create!(
+      provider: @payment.provider, amount: BigDecimal(paise) / 100, currency: currency,
+      gateway_payment_id: @event.gateway_payment_id
+    )
+    @record.update!(payment: duplicate)
+    PaymentConfirmation.apply_duplicate!(order, duplicate, @payment,
+                                         @record.payload.to_h.merge("gateway_payment_id" => @event.gateway_payment_id))
+    record(CONFIRMATION_STATUSES.fetch(:duplicate))
   end
 
   # The payment id, gateway order, amount and currency must all match what we hold.

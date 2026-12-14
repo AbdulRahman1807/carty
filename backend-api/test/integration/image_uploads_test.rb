@@ -221,11 +221,13 @@ class ImageUploadsTest < ActionDispatch::IntegrationTest
     assert_not_includes @store.reload.logo.blob.download, "<svg"
   end
 
-  test "a GIF, stored as uploaded, is still scanned for markup" do
+  test "a GIF with markup hidden in it is written again from its pixels" do
     gif = generated_image_bytes(40, 40, format: :gif)
     product_with_images([upload_of(gif.byteslice(0...-1) + "<script>alert(1)</script>".b + ";".b, "x.gif", "image/gif")])
-    assert_response :unprocessable_entity
-    assert_match(/forbidden/, response.parsed_body["error"].to_s)
+
+    assert_response :created
+    stored = Product.find(response.parsed_body.dig("data", "id")).images.first.blob.download
+    assert_not_includes stored, "<script"
   end
 
   test "an image given as anything but an uploaded file is refused" do

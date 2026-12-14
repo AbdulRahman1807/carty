@@ -8,7 +8,10 @@ module SafeImageAttachments
   private
 
   # Why the image can't be kept, or nil when it's fine. too_large is the model's own wording.
+  # Only files being attached now are checked: a stored one was checked when it was attached, and
+  # downloading every file again on each save would cost a storage read per image.
   def image_safety_error(img, too_large:)
+    return unless checkable?(img)
     return too_large if img.blob.byte_size > ImageSafetyValidator::MAX_BYTES
 
     begin
@@ -26,6 +29,13 @@ module SafeImageAttachments
       Rails.logger.warn("#{self.class.name} image validation warning: #{e.message}")
       "could not be validated for safety."
     end
+  end
+
+  # A newly attached file, other than one ImageUpload stored earlier being attached again (which
+  # is how the product form reorders photos).
+  def checkable?(img)
+    attachable = pending_attachable(img)
+    attachable.present? && !(attachable.is_a?(ActiveStorage::Blob) && image_reencoded?(img))
   end
 
   # Re-encoded by ImageUpload (just now, or when it was first stored): its bytes came from

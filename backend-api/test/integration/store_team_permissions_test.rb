@@ -200,7 +200,9 @@ class StoreTeamPermissionsTest < ActionDispatch::IntegrationTest
   test "staff receive a return for its value or less, and only the owner can refund more" do
     order = paid_order(status: "delivered")
     order.update_columns(delivered_at: 1.day.ago)
-    order_return = OrderReturnService.request_return!(order: order, user: @customer, reason: "Too small")
+    # One of the two units, so the payment has more left than the returned item is worth.
+    order_return = OrderReturnService.request_return!(order: order, user: @customer, reason: "Too small",
+                                                      items_payload: [{ order_item_id: order.order_items.first.id, quantity: 1 }])
     patch approve_api_v1_order_return_url(order_return), headers: auth_headers_for(@staff), as: :json
     assert_response :success
 

@@ -310,7 +310,7 @@ class RazorpayGateway
       safety_cap_reached: true,
       failure_reason: :max_page_cap_reached
     )
-  rescue HTTParty::Error, Timeout::Error, SocketError, Errno::ECONNRESET => e
+  rescue HTTParty::Error, Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError => e
     PaginationResult.new(
       items: deduped_items,
       complete: false,

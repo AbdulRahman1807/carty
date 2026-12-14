@@ -6,6 +6,7 @@ module Api
     class OrderReturnsController < ApplicationController
       include Authorization
 
+      before_action :require_team_member!
       before_action :set_order_return, only: [:approve, :reject, :receive]
 
       # PATCH /api/v1/order_returns/:id/approve
@@ -57,10 +58,14 @@ module Api
 
       private
 
+      # Checked before the lookup, so nobody else learns which return ids exist. The service
+      # checks the team member belongs to the return's store.
+      def require_team_member!
+        render_error("common.forbidden", "Forbidden: store team access required") unless current_user.store_team?
+      end
+
       def set_order_return
-        target_org_id = current_user&.org_id || Current.store&.id || Organization.current_store&.id
-        scope = target_org_id ? OrderReturn.where(org_id: target_org_id) : OrderReturn.all
-        @order_return = scope.find_by(id: params[:id])
+        @order_return = OrderReturn.where(org_id: current_user.org_id).find_by(id: params[:id])
         unless @order_return
           render_error("common.not_found", "Order return not found", :not_found)
         end
