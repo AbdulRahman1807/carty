@@ -1,5 +1,5 @@
 // web-app/src/components/address/AddressFormModal.tsx
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useId } from 'react';
 import { X, Save, AlertCircle } from 'lucide-react';
 import { Address, AddressPayload } from '../../services/addressService';
 import { addressPayload, validateAddressForm, type AddressFields } from '../../lib/addressForm';
@@ -10,6 +10,7 @@ import {
 import CountrySelector from '../ui/CountrySelector';
 import CityAutocomplete from '../ui/CityAutocomplete';
 import { fillFromPin } from '../../lib/pinFill';
+import { useModalDialog } from '../../hooks/useModalDialog';
 
 interface AddressFormModalProps {
   isOpen: boolean;
@@ -88,6 +89,9 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const titleId = useId();
+  // Not closed by Escape while saving: the answer is still to come.
+  const dialogRef = useModalDialog<HTMLDivElement>(true, onClose, !isSubmitting);
 
   useEffect(() => {
     let mounted = true;
@@ -153,11 +157,11 @@ const AddressForm: React.FC<AddressFormModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl animate-in fade-in zoom-in-95">
+    <div data-modal-layer className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl animate-in fade-in zoom-in-95">
         <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between bg-linear-to-r from-gray-50 to-white">
           <div>
-            <h3 className="font-bold text-gray-900 text-lg">
+            <h3 id={titleId} className="font-bold text-gray-900 text-lg">
               {title || (initialAddress ? 'Edit Address' : 'Add New Address')}
             </h3>
             <p className="text-xs text-gray-500 mt-0.5">
