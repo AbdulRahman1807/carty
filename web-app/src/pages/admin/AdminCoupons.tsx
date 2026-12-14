@@ -7,7 +7,7 @@ import Modal from '../../components/ui/Modal';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import CouponEditor from '../../components/admin/CouponEditor';
 import { adminCouponsApi, type AdminCoupon, type CouponState } from '../../api/coupons';
-import { useCategories } from '../../hooks/useCategory';
+import { useAllCategories } from '../../hooks/useCategory';
 import { formatMoney } from '../../lib/money';
 import { apiErrorMessage } from '../../utils/apiError';
 import { describeSchedule } from '../../utils/schedule';
@@ -43,7 +43,7 @@ export default function AdminCoupons() {
     const [editing, setEditing] = useState<AdminCoupon | 'new' | null>(null);
     const [deleting, setDeleting] = useState<AdminCoupon | null>(null);
     const [deletingBusy, setDeletingBusy] = useState(false);
-    const { data: categoriesPage } = useCategories(1, 100);
+    const { data: allCategories = [] } = useAllCategories();
 
     const confirmDelete = async () => {
         if (!deleting) return;
@@ -124,7 +124,7 @@ export default function AdminCoupons() {
                 {editing !== null && (
                     <CouponEditor
                         coupon={editing === 'new' ? null : editing}
-                        categories={categoriesPage?.data ?? []}
+                        categories={allCategories}
                         onCancel={() => setEditing(null)}
                         onSaved={() => {
                             setEditing(null);

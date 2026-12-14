@@ -16,7 +16,7 @@ interface Props {
     setShipping: (shipping: ShippingDraft | null) => void;
     couriers: Courier[];
     isLoading?: boolean;
-    onUpdateStatus: (change: StatusChange) => void;
+    onUpdateStatus: (change: StatusChange) => Promise<boolean>;
 }
 
 /** Marking the order shipped: the courier and tracking number, emailed to the customer. */
@@ -71,15 +71,15 @@ export default function ShipForm({ shipping, setShipping, couriers, isLoading, o
                     size="sm"
                     isLoading={isLoading}
                     disabled={!shipping.carrier_name.trim() || !shipping.tracking_number.trim()}
-                    onClick={() => {
-                        onUpdateStatus({
+                    onClick={async () => {
+                        const shipped = await onUpdateStatus({
                             status: "shipped",
                             carrier_name: shipping.carrier_name.trim(),
                             tracking_number: shipping.tracking_number.trim(),
                             // A listed courier's link is built by the server from the number.
                             tracking_url: selectedCourier ? undefined : shipping.tracking_url.trim() || undefined,
                         });
-                        setShipping(null);
+                        if (shipped) setShipping(null);
                     }}
                 >
                     Mark shipped

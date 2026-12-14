@@ -33,15 +33,18 @@ export default function AdminOrders() {
     const updateMutation = useUpdateOrder();
     const createMutation = useCreateOrder();
 
-    const handleUpdateStatus = async (change: StatusChange) => {
-        if (!selectedOrder) return;
+    // Whether the server took the change: a form keeps what was typed until it has.
+    const handleUpdateStatus = async (change: StatusChange): Promise<boolean> => {
+        if (!selectedOrder) return false;
         try {
             const updated = await updateMutation.mutateAsync({ id: selectedOrder.id, payload: change });
             toast.success(`Order ${change.status.replace(/_/g, " ")}`);
             // The server's copy carries the new status and what can come next.
             if (updated) setSelectedOrder(updated);
+            return true;
         } catch (error) {
             toast.error(apiErrorMessage(error, "Failed to update status"));
+            return false;
         }
     };
 

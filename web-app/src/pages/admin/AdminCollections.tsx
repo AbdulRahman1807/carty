@@ -7,7 +7,7 @@ import Modal from '../../components/ui/Modal';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import CollectionEditor from '../../components/admin/CollectionEditor';
 import { adminContentApi, AdminCollection } from '../../api/content';
-import { useCategories } from '../../hooks/useCategory';
+import { useAllCategories } from '../../hooks/useCategory';
 import { apiErrorMessage } from '../../utils/apiError';
 
 /**
@@ -27,7 +27,7 @@ export default function AdminCollections() {
     const [loadingEditor, setLoadingEditor] = useState(false);
     const [deleting, setDeleting] = useState<AdminCollection | null>(null);
     const [deletingBusy, setDeletingBusy] = useState(false);
-    const { data: categoriesPage } = useCategories(1, 100);
+    const { data: allCategories = [] } = useAllCategories();
 
     const openEditor = async (collection: AdminCollection) => {
         setLoadingEditor(true);
@@ -125,7 +125,7 @@ export default function AdminCollections() {
                 {editing !== null && sortOrders && (
                     <CollectionEditor
                         collection={editing === 'new' ? null : editing}
-                        categories={categoriesPage?.data ?? []}
+                        categories={allCategories}
                         sortOrders={sortOrders}
                         onCancel={() => setEditing(null)}
                         onSaved={() => {

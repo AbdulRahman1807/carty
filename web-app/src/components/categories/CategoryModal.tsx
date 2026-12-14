@@ -186,15 +186,7 @@ export default function CategoryModal({
         {/* HEADER */}
         <div className="flex justify-between items-center px-6 py-4 border-b border-slate-100">
           <div>
-            {isEdit ? (
-              <input
-                value={draft.name}
-                onChange={(e) => set("name", e.target.value)}
-                className="text-xl font-bold outline-hidden border-b border-slate-300 focus:border-primary-400"
-              />
-            ) : (
-              <h2 className="text-xl font-bold text-slate-800">{draft.name}</h2>
-            )}
+            <h2 className="text-xl font-bold text-slate-800">{draft.name || "New category"}</h2>
           </div>
           <div className="flex gap-2">
             {isEdit ? (

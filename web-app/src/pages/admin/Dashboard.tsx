@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import {
   Package, Users, ShoppingBag, Layers,
   ArrowRight, Plus, AlertCircle,
@@ -71,12 +71,9 @@ interface StatCardProps {
 }
 
 function StatCard({ label, value, icon, gradient, iconBg, href, delay = 0 }: StatCardProps) {
-  const navigate = useNavigate();
-
-  return (
+  const card = (
     <div
-      onClick={href ? () => navigate(href) : undefined}
-      className={`group relative bg-white rounded-2xl p-6 border border-neutral-100 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 overflow-hidden ${href ? 'cursor-pointer' : ''}`}
+      className={`group relative bg-white rounded-2xl p-6 border border-neutral-100 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 overflow-hidden`}
       style={{ animationDelay: `${delay}ms` }}
     >
       {/* Subtle gradient accent at top */}
@@ -101,6 +98,9 @@ function StatCard({ label, value, icon, gradient, iconBg, href, delay = 0 }: Sta
       </div>
     </div>
   );
+
+  // A real link: reachable by keyboard and openable in a new tab.
+  return href ? <Link to={href} className="block">{card}</Link> : card;
 }
 
 /* ─────────────────────────────────────────
