@@ -187,6 +187,10 @@ services:
       APP_HOST: ${APP_HOST:?Set APP_HOST to this store's domain, e.g. shop.example.com}
       CERT_NAME: ${CERT_NAME:-${APP_HOST}}
       ENABLE_WWW_ALIAS: ${ENABLE_WWW_ALIAS:-false}
+      # "proxy" when a tunnel or load balancer terminates TLS in front (see the provisioning guide).
+      TLS_MODE: ${TLS_MODE:-direct}
+      REAL_IP_HEADER: ${REAL_IP_HEADER:-X-Forwarded-For}
+      TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-}
     depends_on:
       backend:
         condition: service_healthy
@@ -195,8 +199,8 @@ services:
     networks:
       - ecommerce_network_prod
     ports:
-      - "80:80"
-      - "443:443"
+      - "${EDGE_BIND_ADDRESS:-0.0.0.0}:80:80"
+      - "${EDGE_BIND_ADDRESS:-0.0.0.0}:443:443"
     volumes:
       - /etc/letsencrypt:/etc/letsencrypt:ro
       - /var/www/certbot:/var/www/certbot:ro

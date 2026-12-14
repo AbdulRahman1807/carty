@@ -220,6 +220,9 @@ jobs:
           ruby -c backend-api/script/backup_crypto.rb
           bash -n backend-api/script/db_backup_restore.sh
 
+      - name: ShellCheck the scripts a server runs
+        run: shellcheck --severity=warning backend-api/script/db_backup_restore.sh web-app/docker/40-ssl-bootstrap.sh web-app/docker/nginx-reload web-app/docker/nginx-wrapper
+
       # The production stack must parse with only its required settings, and what an operator writes
       # in `.env` must reach both the API and the job worker (STORE_NAME stands in for any setting
       # the compose file does not list).
@@ -316,6 +319,37 @@ jobs:
             curl -s -H 'Host: shop.example.com' 'http://localhost:3000/api/v1/health?probe=readiness' \
             | jq -e '.services.jobs.status == "up"'
           docker compose -f docker-compose.prod.yml exec -T backend sh -c 'touch /rails/backups/ci && rm /rails/backups/ci'
+
+      # The edge in front of them, with a throwaway certificate, as a server runs it.
+      - name: Start the storefront and nginx, and check what they serve
+        run: |
+          sudo mkdir -p /etc/letsencrypt/live/shop.example.com /var/www/certbot
+          sudo openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=shop.example.com \
+            -addext subjectAltName=DNS:shop.example.com \
+            -keyout /etc/letsencrypt/live/shop.example.com/privkey.pem \
+            -out /etc/letsencrypt/live/shop.example.com/fullchain.pem
+          docker compose -f docker-compose.prod.yml up -d --wait --wait-timeout 300 storefront frontend
+
+          fetch() { curl -sSk --resolve shop.example.com:443:127.0.0.1 -D headers.txt -o body.html "https://shop.example.com$1"; }
+          has() { grep -qi "^$1" headers.txt || { echo "missing header: $1"; cat headers.txt; exit 1; }; }
+
+          fetch /
+          for header in x-frame-options x-content-type-options referrer-policy strict-transport-security permissions-policy content-security-policy; do
+            has "$header:"
+          done
+
+          # A built asset is cached for good and still carries the security headers.
+          asset=$(docker compose -f docker-compose.prod.yml exec -T frontend sh -c 'cd /usr/share/nginx/html && ls assets/*.js | head -1')
+          fetch "/$asset"
+          has 'cache-control: public, max-age=31536000, immutable'
+          has 'x-content-type-options:'
+          has 'strict-transport-security:'
+
+          curl -sS -o /dev/null -w '%{redirect_url}\n' -H 'Host: someone-else.example' http://127.0.0.1/ | grep -qx 'https://shop.example.com/'
+
+      - name: Show the storefront and nginx logs
+        if: failure()
+        run: docker compose -f docker-compose.prod.yml logs --no-color --tail 200 storefront frontend
 
       - name: Show the backend and worker logs
         if: failure()

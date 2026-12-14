@@ -6,6 +6,10 @@ require "digest"
 require "fileutils"
 require "securerandom"
 
+# Everything written here is a backup or a decrypted one: readable by this user only, from the
+# moment the file exists.
+File.umask(0o077)
+
 # AES-256-GCM Authenticated Encryption Helper for Database Backups
 # File Format:
 #   [12 bytes: IV] + [16 bytes: GCM Auth Tag] + [Ciphertext stream]

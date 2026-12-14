@@ -102,7 +102,8 @@ class BackupNotifier
 
     sanitized = str.to_s.dup
     # Redact AWS secrets
-    sanitized.gsub!(/[A-Za-z0-9\/+=]{40}/, "[REDACTED_SECRET]")
+    # A whole 40-character token with both cases, not any 40 characters of a longer file path.
+    sanitized.gsub!(%r{(?<![A-Za-z0-9/+])(?=[A-Za-z0-9/+]{0,39}[a-z])(?=[A-Za-z0-9/+]{0,39}[A-Z])[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])}, "[REDACTED_SECRET]")
     sanitized.gsub!(/AKIA[0-9A-Z]{16}/, "[REDACTED_ACCESS_KEY]")
     # Redact database password in URLs
     sanitized.gsub!(%r{://([^:]+):([^@]+)@}, '://\1:[REDACTED_PASSWORD]@')

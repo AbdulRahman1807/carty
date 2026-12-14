@@ -27,8 +27,8 @@ describe('Production Nginx ACME / TLS Bootstrap & Domain Consistency (OPS-02)', 
     // Verify port 80 redirects non-challenge requests to HTTPS
     assert.match(
       content,
-      /location\s+\/\s*\{[^}]*return\s+301\s+https:\/\/\$host\$request_uri;[^}]*\}/s,
-      'Port 80 must redirect non-ACME traffic to HTTPS'
+      /location\s+\/\s*\{[^}]*return\s+301\s+https:\/\/\$\{APP_HOST\}\$request_uri;[^}]*\}/s,
+      'Port 80 must redirect non-ACME traffic to HTTPS on the store\'s own domain'
     );
 
     // Verify server_name and certificate paths use template variables
@@ -191,6 +191,44 @@ fi
     const script = fs.readFileSync(path.join(rootDir, 'web-app/docker/40-ssl-bootstrap.sh'), 'utf8');
     assert.doesNotMatch(script, /cartyshop/);
     assert.match(script, /if \[ ! -f \/etc\/nginx\/nginx\.server\.conf \]; then[^]*?exit 1/);
+  });
+
+  it('renders each TLS mode from the one config, leaving no placeholder behind', () => {
+    const template = fs.readFileSync(path.join(rootDir, 'nginx.server.conf'), 'utf8');
+    const script = fs.readFileSync(path.join(rootDir, 'web-app/docker/40-ssl-bootstrap.sh'), 'utf8');
+
+    const render = (mode) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'edge-'));
+      const certs = path.join(dir, 'letsencrypt/live/shop.example.com');
+      fs.mkdirSync(certs, { recursive: true });
+      fs.writeFileSync(path.join(certs, 'fullchain.pem'), 'cert');
+      fs.writeFileSync(path.join(certs, 'privkey.pem'), 'key');
+      fs.writeFileSync(path.join(dir, 'nginx.server.conf'), template);
+      fs.writeFileSync(path.join(dir, 'bootstrap.sh'), script
+        .replaceAll('/etc/letsencrypt', path.join(dir, 'letsencrypt'))
+        .replaceAll('/etc/nginx/conf.d', dir)
+        .replaceAll('/etc/nginx', dir));
+      execFileSync('sh', [path.join(dir, 'bootstrap.sh')], { env: { PATH: process.env.PATH, APP_HOST: 'shop.example.com', TLS_MODE: mode } });
+      const conf = fs.readFileSync(path.join(dir, 'default.conf'), 'utf8');
+      fs.rmSync(dir, { recursive: true, force: true });
+      // Directives only: comments may name a placeholder.
+      return conf.split('\n').filter((line) => !line.trim().startsWith('#')).join('\n');
+    };
+
+    const direct = render('direct');
+    assert.match(direct, /listen 443 ssl;/);
+    assert.match(direct, /return 301 https:\/\/shop\.example\.com\$request_uri;/);
+    assert.match(direct, /proxy_set_header X-Forwarded-Proto \$scheme;/);
+    assert.doesNotMatch(direct, /set_real_ip_from/);
+
+    const proxied = render('proxy');
+    assert.match(proxied, /listen 80;/);
+    assert.doesNotMatch(proxied, /listen 443|ssl_certificate|return 301/);
+    assert.match(proxied, /set_real_ip_from 172\.16\.0\.0\/12;/);
+    assert.match(proxied, /real_ip_header X-Forwarded-For;/);
+    assert.match(proxied, /proxy_set_header X-Forwarded-Proto https;/);
+
+    for (const conf of [direct, proxied]) assert.doesNotMatch(conf, /\$\{[A-Z_]+\}/);
   });
 
   it('the nginx config caches Active Storage images, and only those', () => {
