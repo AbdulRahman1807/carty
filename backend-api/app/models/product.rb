@@ -106,6 +106,7 @@ class Product < ApplicationRecord
   # GST rate as a fraction (0.05 = 5%). nil = use the store default rate. Must be one of the
   # official GST rates; the correct one for a product follows from its HSN classification.
   validate :gst_rate_is_official, if: -> { gst_rate.present? }
+  normalizes :hsn_code, with: ->(code) { code.strip.presence }
   validates :hsn_code, format: { with: /\A\d{4,8}\z/, message: "must be 4 to 8 digits" }, allow_blank: true
 
   attr_accessor :remove_image

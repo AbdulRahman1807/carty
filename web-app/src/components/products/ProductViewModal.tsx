@@ -40,7 +40,6 @@ export default function ProductModal({
 }: Props) {
   const [mode, setMode] = useState<"view" | "edit">(initialMode);
   const [draft, setDraft] = useState<DraftProduct | null>(() => (product ? draftFromProduct(product) : null));
-  const [newFiles, setNewFiles] = useState<File[]>([]);
   const [activeImg, setActiveImg] = useState(0);
   const [deletedImageIds, setDeletedImageIds] = useState<number[]>([]);
   const [errors, setErrors] = useState<ValidationErrors>({});
@@ -48,6 +47,15 @@ export default function ProductModal({
   // A save is on its way to the server: the form stays open and locked until it answers.
   const [saving, setSaving] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
+  const previewsRef = useRef<string[]>([]);
+
+  // Previews of new photos are freed once the form no longer shows them.
+  useEffect(() => {
+    const shownUrls = (draft?.images ?? []).flatMap((image) => (image.file ? [image.url] : []));
+    previewsRef.current.filter((url) => !shownUrls.includes(url)).forEach((url) => URL.revokeObjectURL(url));
+    previewsRef.current = shownUrls;
+  }, [draft]);
+  useEffect(() => () => previewsRef.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
 
   const isEdit = mode === "edit";
@@ -65,7 +73,6 @@ export default function ProductModal({
   const startOver = () => {
     setMode(initialMode);
     setDraft(product ? draftFromProduct(product) : null);
-    setNewFiles([]);
     setDeletedImageIds([]);
     setActiveImg(0);
     setErrors({});
@@ -135,6 +142,7 @@ export default function ProductModal({
     if (!validate(toSave)) return;
     // Saved specifications that are shown in a field are linked to it.
     const linked = { ...toSave, product_attributes: adoptSpecs(toSave.product_attributes ?? [], fields, savedSpecs) };
+    const newFiles = linked.images.flatMap((image) => (image.file ? [image.file] : []));
     const payload = productPayload(linked, newFiles, deletedImageIds);
     if (!onSave) return;
     // Stay in the form until the server has accepted the product: if it refuses (the reason
@@ -153,7 +161,6 @@ export default function ProductModal({
   const closeAfterSave = () => {
     setMode(initialMode);
     setDraft(product ? draftFromProduct(product) : null);
-    setNewFiles([]);
     setDeletedImageIds([]);
     setActiveImg(0);
     setErrors({});
@@ -167,7 +174,6 @@ export default function ProductModal({
       return;
     }
     setDraft(draftFromProduct(product));
-    setNewFiles([]);
     setDeletedImageIds([]);
     setErrors({});
     setMode("view");
@@ -202,8 +208,7 @@ export default function ProductModal({
   const addImages = (files: FileList | null) => {
     if (!files) return;
     const arr = Array.from(files).filter((f) => f.type.startsWith("image/"));
-    const items: ImageItem[] = arr.map((f) => ({ url: URL.createObjectURL(f) }));
-    setNewFiles((p) => [...p, ...arr]);
+    const items: ImageItem[] = arr.map((file) => ({ url: URL.createObjectURL(file), file }));
     setDraft((p) => p ? { ...p, images: [...p.images, ...items] } : p);
   };
 

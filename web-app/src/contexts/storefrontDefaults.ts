@@ -37,12 +37,7 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
     phone: '',
     address: '',
   },
-  social_links: {
-    facebook: 'https://facebook.com',
-    twitter: 'https://twitter.com',
-    instagram: 'https://instagram.com',
-    linkedin: 'https://linkedin.com',
-  },
+  social_links: {},
   navigation: [
     { label: 'Home', path: '/' },
     { label: 'Products', path: '/products' },
@@ -57,8 +52,8 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
     ],
     customer_service_links: [
       { label: 'Contact Us', path: '/contact' },
-      { label: 'Shipping Info', path: '/shipping' },
-      { label: 'Returns', path: '/returns' },
+      { label: 'Shipping Info', path: '/shipping-policy' },
+      { label: 'Returns', path: '/refund-policy' },
     ],
   },
   policies: {
