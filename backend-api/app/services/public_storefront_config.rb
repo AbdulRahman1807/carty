@@ -83,7 +83,7 @@ class PublicStorefrontConfig
       # nil when free shipping is off (0), as ShippingCalculator charges it.
       free_shipping_threshold: decimal(settings["free_shipping_threshold"]).then { |threshold| threshold if threshold.positive? },
       shipping_flat_rate: decimal(settings["shipping_flat_rate"]),
-      remote_surcharge: ShippingCalculator.rates_for(@store)[:remote_surcharge],
+      remote_surcharge: decimal(settings["remote_surcharge"]),
       standard_delivery_days: delivery_times[:standard],
       remote_delivery_days: delivery_times[:remote],
       tax_rate: decimal(settings["tax_rate"]),

@@ -13,7 +13,7 @@ test('a saved product follows the customer to another browser, and removing it s
   const customer = await newCustomer(request);
   await signIn(page, customer);
   await openSignedIn(page, PRODUCT_PATH);
-  await expect(page.getByRole('heading', { level: 2, name: PRODUCT_NAME })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: PRODUCT_NAME })).toBeVisible();
 
   const saved = wishlistCall(page, 'PUT');
   await heart(page).click();
