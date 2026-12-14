@@ -160,13 +160,15 @@ test.describe('store settings', () => {
         tagline: 'Better goods',
         description: 'We sell things',
         wording: { return_reasons: ['Arrived late', 'Other'], review_prompt: 'How did it cut?', chat_placeholder: null },
-        contact: { email: 'support@acme.test', phone: '+91 98765 43210' },
+        // A detail left blank is sent as null, so that clearing one is saved.
+        contact: { email: 'support@acme.test', phone: '+91 98765 43210', address: null },
         legal: {
           legal_entity_name: 'Acme Retail LLP',
           entity_structure: 'private_limited_company',
           registration_number: 'U74999MH2023PTC123456',
           gstin: '27ABCDE1234F1Z5',
           gst_exempt: false,
+          registered_address: null,
           customer_support_email: 'care@acme.test',
           customer_support_phone: '+91 22 1234 5678',
           grievance_officer: {
@@ -181,7 +183,7 @@ test.describe('store settings', () => {
       business_settings: {
         shipping_flat_rate: 75.5,
         free_shipping_threshold: 0,
-        // Not on any form, but sent back as it was loaded.
+        // Not touched here, so sent back as it was loaded.
         remote_surcharge: BUSINESS.remote_surcharge,
         tax_rate: 0.05,
         prices_include_tax: false,

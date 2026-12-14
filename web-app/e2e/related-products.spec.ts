@@ -7,7 +7,7 @@ const JACKET_PATH = '/products/e2e-jacket';
 
 // A titled row under the product page, found by its heading.
 const shelf = (page: Page, title: string) => page.locator('section').filter({ has: page.getByRole('heading', { name: title }) });
-const heading = (page: Page, name: string) => page.getByRole('heading', { level: 2, name });
+const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
 
 test('a product page offers other products from its category, never the product itself', async ({ page }) => {
   await open(page, PRODUCT_PATH);

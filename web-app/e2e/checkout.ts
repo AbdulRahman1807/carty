@@ -30,7 +30,7 @@ export async function openSignedIn(page: Page, path: string) {
 // waits for the page to know it, or the click is lost.
 export async function buyNow(page: Page, { signedIn = false } = {}) {
   await (signedIn ? openSignedIn : open)(page, PRODUCT_PATH);
-  await expect(page.getByRole('heading', { level: 2, name: PRODUCT_NAME })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: PRODUCT_NAME })).toBeVisible();
   await page.getByRole('button', { name: 'Buy Now' }).click();
   await expect(page.getByRole('heading', { name: 'Shipping Information' })).toBeVisible();
 }

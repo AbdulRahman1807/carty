@@ -342,9 +342,10 @@ test.describe('placing the order', () => {
       order_id: 'order_MOCK1',
       prefill: { name: 'Asha Guest', email: 'asha.guest@example.com', contact: '9876543210' },
     });
-    // The window is open and the order not yet confirmed: the page stays, with the button free again.
+    // The window is open and the order not yet confirmed: the page stays, and the button stays busy
+    // so that a second order can't be started.
     await expect(page.getByRole('heading', { name: 'Review Your Order' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Place Order' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Placing Order…' })).toBeDisabled();
   });
 });
 
