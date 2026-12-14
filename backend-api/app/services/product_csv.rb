@@ -45,10 +45,16 @@ module ProductCsv
     return nil if value.nil?
 
     text = value.to_s
-    text.start_with?(*FORMULA_TRIGGERS) ? "'#{text}" : text
+    formula?(text) ? "'#{text}" : text
   end
 
   def self.unescape_formula(text)
-    text.start_with?("'") && text[1..].start_with?(*FORMULA_TRIGGERS) ? text[1..] : text
+    text.start_with?("'") && formula?(text[1..]) ? text[1..] : text
   end
+
+  # A spreadsheet may trim leading spaces before reading a cell, so they don't make a formula safe.
+  def self.formula?(text)
+    text.sub(/\A +/, "").start_with?(*FORMULA_TRIGGERS)
+  end
+  private_class_method :formula?
 end

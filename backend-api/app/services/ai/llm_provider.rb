@@ -13,7 +13,11 @@ module Ai
       # Returns the currently configured LLM provider instance.
       # Thread-local overrides take precedence over the singleton provider.
       def current
-        Thread.current[THREAD_KEY] || (@singleton_provider ||= default_provider)
+        return Thread.current[THREAD_KEY] if Thread.current[THREAD_KEY]
+        # The shared instance was built from the process's settings, not a block's overrides.
+        return default_provider if ::Ai.configuration_overridden?
+
+        @singleton_provider ||= default_provider
       end
 
       # Factory method to construct explicit provider instances.
@@ -51,10 +55,6 @@ module Ai
       def reset!
         Thread.current[THREAD_KEY] = nil
         @singleton_provider = nil
-      end
-
-      def reset_thread_override!
-        Thread.current[THREAD_KEY] = nil
       end
 
       def key_configured?

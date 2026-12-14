@@ -123,7 +123,7 @@ export default function ProductDataGrid({
                 return Math.min(...variants.map((v) => toPaise(v.price)));
             },
             renderCell: (params) => {
-                const variants = params.row?.variants;
+                const variants = params.row?.variants ?? [];
 
                 if (!variants.length) {
                     return <span className="text-neutral-400">N/A</span>;
