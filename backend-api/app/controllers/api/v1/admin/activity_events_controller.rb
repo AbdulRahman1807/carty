@@ -11,11 +11,14 @@ module Api
         CATEGORIES = {
           "settings" => %w[settings.updated],
           "store" => %w[store.published store.unpublished],
-          "team" => %w[team.invited team.invitation_resent team.invitation_accepted team.role_changed team.removed],
-          "money" => %w[payment.refunded payment_review.resolved order.cancelled return.completed coupon.created coupon.updated coupon.deleted],
+          "team" => %w[team.invited team.invitation_resent team.invitation_accepted team.role_changed team.removed customer.deleted],
+          "money" => %w[payment.refunded payment.refund_recorded refund.marked_failed payment_review.resolved order.created_for_customer
+                        order.cancelled order.returned_to_origin return.completed coupon.created coupon.updated coupon.deleted],
           "content" => %w[collection.created collection.updated collection.deleted banner.created banner.updated banner.deleted
                           announcement.created announcement.updated announcement.deleted homepage.updated store_content.updated
-                          products.imported review.approved review.rejected review.reopened review.replied review.reply_removed],
+                          products.imported categories.reordered category.fields_reordered product_field.created
+                          product_field.updated product_field.deleted product_field.specifications_linked product_fields.reordered
+                          review.approved review.rejected review.reopened review.replied review.reply_removed],
         }.freeze
 
         before_action :require_owner!

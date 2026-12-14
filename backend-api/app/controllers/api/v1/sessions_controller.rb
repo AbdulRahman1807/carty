@@ -30,6 +30,7 @@ module Api
         @user = User.find_by(id: decoded[:user_id])
         return render_unauthorized("User not found") unless @user
         return render_unauthorized("Account has been deleted") if @user.deleted?
+        return render_unauthorized("Session not valid for this account") if decoded[:org_id].present? && decoded[:org_id].to_i != @user.org_id
 
         if @user.password_changed_at.present? && decoded[:auth_time].to_i < @user.password_changed_at.to_i
           clear_auth_cookie

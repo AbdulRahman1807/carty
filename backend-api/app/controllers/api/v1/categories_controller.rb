@@ -6,16 +6,37 @@ module Api
       include Crudable
 
       allow_unauthenticated_access only: %i[index show]
-      load_and_authorize_resource except: :reorder
+      before_action :refuse_draft_store, only: %i[index show]
 
       # In the order the store arranged them.
       def index
+        authorize! :read, Category
         categories = paginate(scoped_collection.ordered)
 
         render_success(
           categories_response(categories),
           success_response_key
         )
+      end
+
+      def show
+        authorize! :read, @resource
+        super
+      end
+
+      def create
+        authorize! :create, Category
+        super
+      end
+
+      def update
+        authorize! :update, @resource
+        super
+      end
+
+      def destroy
+        authorize! :destroy, @resource
+        super
       end
 
       # PUT /api/v1/categories/reorder  { parent_id: (blank for the top level), ids: [...] }
@@ -51,7 +72,7 @@ module Api
       # --------------------
       # Strong params
       # --------------------
-      # Memoized: CanCanCan and Crudable both read it, and the image should be processed once.
+      # Memoized, so the image is processed once.
       def resource_params
         return @resource_params if defined?(@resource_params)
 
@@ -74,7 +95,14 @@ module Api
         target_org = current_store || Current.store
         return model_class.none if target_org.blank?
 
-        model_class.where(org_id: target_org.id)
+        scope = model_class.where(org_id: target_org.id)
+        # Shoppers see only the categories that are switched on.
+        store_team_member? ? scope : scope.where(is_active: true)
+      end
+
+      # By slug, or by id (the admin and old links).
+      def set_resource
+        @resource = scoped_collection.friendly.find(params.expect(:id))
       end
 
       # --------------------

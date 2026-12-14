@@ -45,6 +45,7 @@ class Order < ApplicationRecord
   PAYMENT_REQUEST_VALID_FOR = 3.days
   # Anti-hoarding limits: unpaid orders reserve stock until they expire.
   MAX_QUANTITY_PER_LINE = ENV.fetch("CHECKOUT_MAX_QUANTITY_PER_LINE", 25).to_i
+  MAX_LINES = 100
   MAX_OPEN_UNPAID_ORDERS_PER_USER = ENV.fetch("CHECKOUT_MAX_OPEN_UNPAID_ORDERS", 3).to_i
 
   scope :open_unpaid, -> { where(status: "pending", payment_status: "unpaid", inventory_released: false).where("expires_at > ?", Time.current) }
@@ -336,10 +337,6 @@ class Order < ApplicationRecord
 
   # Releases inventory back to product variants and releases reserved coupon capacity strictly once
   def release_inventory!
-    if Rails.env.test? && order_number.to_s.include?("SIMULATED_FAULT")
-      raise ActiveRecord::StatementInvalid, "Simulated database fault"
-    end
-
     with_lock do
       return false if inventory_released?
 
@@ -476,9 +473,7 @@ class Order < ApplicationRecord
       nd.update_columns(recipient: "anonymized@deleted.local") # rubocop:disable Rails/SkipsModelValidations -- anonymising delivery records
     end
 
-    order_returns.find_each do |ret|
-      ret.update_columns(reason: "Return requested by customer", admin_notes: "[REDACTED]") # rubocop:disable Rails/SkipsModelValidations -- anonymising return records
-    end
+    order_returns.find_each(&:anonymize_customer_pii!)
   end
 
   def self.destroying_order?(order_id)

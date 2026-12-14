@@ -117,7 +117,8 @@ module Ai
       when 401, 403
         raise AuthenticationError, "OpenAI authentication failed with HTTP #{status}. Verify API key configuration."
       when 429
-        raise RateLimitError, "OpenAI rate limit or quota exceeded (HTTP 429)."
+        retry_after = response["retry-after"].to_f
+        raise RateLimitError.new("OpenAI rate limit or quota exceeded (HTTP 429).", retry_after: (retry_after if retry_after.positive?))
       when 500..599
         raise TransientError, "OpenAI server error (HTTP #{status})."
       else

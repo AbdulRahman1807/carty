@@ -1,3 +1,6 @@
+# Development data only: this deletes every product, category, cart and order line first.
+abort "seed_mock_data.rb must not run in production" if Rails.env.production?
+
 # Find the first user and organization to attach data to
 user = User.first || User.create!(email_address: "demo@example.com", password: "password", password_confirmation: "password", role: "customer")
 org = Organization.first || Organization.create!(name: "Demo Org", slug: "demo-org", is_active: true)

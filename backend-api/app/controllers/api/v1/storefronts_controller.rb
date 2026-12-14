@@ -104,9 +104,8 @@ module Api
         before = settings_snapshot(org)
 
         if params[:storefront_config].present?
-          new_config = org.storefront_config.is_a?(Hash) ? org.storefront_config.deep_dup : {}
-          new_config.deep_merge!(storefront_config_params.to_h)
-          org.storefront_config = new_config
+          saved_config = org.storefront_config.is_a?(Hash) ? org.storefront_config : {}
+          org.storefront_config = StorefrontConfig.merge_patch(saved_config, storefront_config_params.to_h)
         end
 
         if params[:business_settings].present?

@@ -210,7 +210,7 @@ class User < ApplicationRecord
       # 3. Anonymize personal identifiable information in historical order snapshots
       #    and customer order returns while preserving financial and tax audit fields
       orders.find_each(&:anonymize_customer_pii!)
-      OrderReturn.where(user_id: id).update_all(reason: "Return requested by customer", admin_notes: "[REDACTED]") # rubocop:disable Rails/SkipsModelValidations -- anonymising returns in one statement
+      OrderReturn.where(user_id: id).find_each(&:anonymize_customer_pii!)
 
       # 4. Scrub direct notification delivery records
       NotificationDelivery.where(record_type: "User", record_id: id).update_all(recipient: "anonymized@deleted.local") # rubocop:disable Rails/SkipsModelValidations -- anonymising delivery records in one statement

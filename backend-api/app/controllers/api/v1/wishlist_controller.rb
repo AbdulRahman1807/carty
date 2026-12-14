@@ -10,7 +10,7 @@ module Api
         products = Product
           .where(org_id: current_store&.id, status: "active")
           .joins(:wishlist_items).merge(current_user.wishlist_items)
-          .includes(:category, :variants, :product_attributes, images_attachments: :blob)
+          .includes(:variants, :product_attributes, category: { image_attachment: :blob }, images_attachments: :blob)
           .order("wishlist_items.created_at DESC, wishlist_items.id DESC")
 
         render_success(ProductBlueprint.render_as_json(products), nil, "Wishlist retrieved successfully")

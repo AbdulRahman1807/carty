@@ -30,6 +30,7 @@ module ProductCsv
     HANDLE_FORMAT = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
     PRICE_FORMAT = /\A\d+(?:\.\d{1,2})?\z/
     STOCK_FORMAT = /\A\d+\z/
+    VARIANT_CELLS = [VARIANT_NAME, VARIANT_SKU, VARIANT_PRICE, VARIANT_MRP, VARIANT_STOCK, VARIANT_ACTIVE].freeze
     BOOLEANS = { "true" => true, "yes" => true, "y" => true, "1" => true, "false" => false, "no" => false, "n" => false, "0" => false }.freeze
 
     RowError = Struct.new(:row, :message) do
@@ -134,8 +135,9 @@ module ProductCsv
       return file_error("The #{duplicated.join(', ')} column appears more than once.") if duplicated.any?
 
       rows = lines.drop(header_index + 1).each.with_index.filter_map do |values, index|
-        record = header_cells.zip(values).to_h
-        cells = IMPORTED_HEADERS.each_with_object({}) { |header, hash| hash[header] = clean(record[header]) if headers.include?(header) }
+        # A line shorter than the header leaves the missing columns out, not blank: blank clears a field.
+        record = header_cells.first(values.size).zip(values).to_h
+        cells = IMPORTED_HEADERS.each_with_object({}) { |header, hash| hash[header] = clean(record[header]) if headers.include?(header) && record.key?(header) }
         Row.new(header_index + index + 2, cells) unless cells.values.all?(&:blank?)
       end
       return file_error("The file has no products.") if rows.empty?
@@ -296,6 +298,9 @@ module ProductCsv
 
     # Returns [[variant, row, new?], ...] for the rows that make a variant.
     def assign_variants(product, rows, creating)
+      # A product with no variants yet (a draft) is exported as one row with those cells empty.
+      return [] if rows.one? && VARIANT_CELLS.all? { |header| rows.first[header].blank? }
+
       rows.filter_map do |row|
         sku = row[VARIANT_SKU]
         if sku.blank?

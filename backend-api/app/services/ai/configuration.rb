@@ -174,7 +174,7 @@ module Ai
     def resolve_llm_api_key
       ENV["LLM_API_KEY"].presence ||
         if @llm_provider == "groq"
-          ENV["GROQ_API_KEY"].presence || ENV["OPENAI_API_KEY"].presence
+          ENV["GROQ_API_KEY"].presence
         else
           ENV["OPENAI_API_KEY"].presence || credentials_openai_key
         end

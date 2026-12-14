@@ -67,8 +67,8 @@ class OrganizationStorefrontConfigTest < ActiveSupport::TestCase
             ],
             "customer_service_links" => [
               { "label" => "Contact Us", "path" => "/contact" },
-              { "label" => "Shipping Info", "path" => "/shipping" },
-              { "label" => "Returns", "path" => "/returns" },
+              { "label" => "Shipping Info", "path" => "/shipping-policy" },
+              { "label" => "Returns", "path" => "/refund-policy" },
             ],
           },
         },

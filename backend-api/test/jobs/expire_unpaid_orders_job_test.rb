@@ -95,13 +95,15 @@ class ExpireUnpaidOrdersJobTest < ActiveJob::TestCase
   end
 
   test "Case 5: one malformed order does not prevent processing other expired orders" do
-    order_1 = create_order_with_variant(1, 10.minutes.ago)
-    order_1.update_columns(order_number: "ORD-SIMULATED_FAULT-#{order_1.id}")
+    order_1 = create_order_with_variant(2, 10.minutes.ago)
     order_2 = create_order_with_variant(1, 10.minutes.ago)
 
     result = nil
     # The failure is still reported (error tracking), though the batch goes on.
-    assert_error_reported(ActiveRecord::StatementInvalid) { result = ExpireUnpaidOrdersJob.perform_now }
+    # order_1 holds two units, so restocking two is the one that fails.
+    with_restock_fault(->(quantities) { quantities.values == [2] }) do
+      assert_error_reported(ActiveRecord::StatementInvalid) { result = ExpireUnpaidOrdersJob.perform_now }
+    end
     assert_equal 1, result[:expired] # order2 succeeded
     assert_equal 1, result[:errors]  # order1 handled gracefully without failing the batch
     assert_equal "cancelled", order_2.reload.status
@@ -110,17 +112,13 @@ class ExpireUnpaidOrdersJobTest < ActiveJob::TestCase
 
   test "Case 6: temporary database failure can be retried safely" do
     order = create_order_with_variant(1, 5.minutes.ago)
-    order.update_columns(order_number: "ORD-SIMULATED_FAULT-#{order.id}")
 
     # First attempt fails due to simulated database error
-    result_1 = ExpireUnpaidOrdersJob.perform_now
+    result_1 = with_restock_fault(->(_) { true }) { ExpireUnpaidOrdersJob.perform_now }
     assert_equal 0, result_1[:expired]
     assert_equal 1, result_1[:errors]
     assert_equal "pending", order.reload.status
     assert_not order.inventory_released?
-
-    # Clear fault condition (simulating DB reconnection)
-    order.update_columns(order_number: "ORD-CLEARED-#{order.id}")
 
     # Second attempt succeeds
     result_2 = ExpireUnpaidOrdersJob.perform_now
@@ -198,5 +196,18 @@ class ExpireUnpaidOrdersJobTest < ActiveJob::TestCase
     result_max = ExpireUnpaidOrdersJob.perform_now(999_999)
     assert_equal 1, result_max[:expired]
     assert_equal 0, result_max[:errors]
+  end
+
+  private
+
+  # Makes restocking fail as a database error would, for the calls the condition picks.
+  def with_restock_fault(condition)
+    restock = ProductVariant.method(:restock!)
+    fault = lambda do |quantities|
+      raise ActiveRecord::StatementInvalid, "Simulated database fault" if condition.call(quantities)
+
+      restock.call(quantities)
+    end
+    ProductVariant.stub(:restock!, fault) { yield }
   end
 end

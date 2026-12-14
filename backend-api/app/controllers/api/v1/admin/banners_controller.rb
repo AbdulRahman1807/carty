@@ -46,7 +46,9 @@ module Api
         def reorder
           ids = Array(params[:ids]).map(&:to_i)
           banners = scope.where(id: ids).index_by(&:id)
-          return render_error("common.validation_error", "Send every banner's id once, in the new order", :unprocessable_entity) unless banners.size == ids.uniq.size && ids.size == scope.count
+          unless ids.sort == scope.ids.sort
+            return render_error("common.validation_error", "Send every banner's id once, in the new order", :unprocessable_entity)
+          end
 
           Banner.transaction do
             ids.each_with_index { |id, index| banners[id].update!(position: index) }

@@ -107,6 +107,10 @@ class OrderPlacement
     if addr.blank? || addr["address"].blank? || (meta[:postal_required] && postal.blank?)
       return refuse("Delivery address with street address and zip code is required to place an order")
     end
+    # The state decides how GST is split (CGST and SGST, or IGST), so it can't be left out.
+    if addr["city"].blank? || (meta[:subdivision_required] && addr["state"].blank?)
+      return refuse("Delivery address needs a city and #{(meta[:subdivision_label] || 'state').downcase}")
+    end
 
     errors = ShippingAddressValidation.errors(addr)
     if errors.any?
@@ -130,6 +134,9 @@ class OrderPlacement
         @order.errors.add(:base, "Items required")
         raise ActiveRecord::Rollback
       end
+
+      lock_customer_orders!
+      raise ActiveRecord::Rollback if check_open_unpaid
 
       items_payload = reserve_items!
       coupon = lock_coupon!
@@ -166,6 +173,15 @@ class OrderPlacement
   end
 
   # Takes each line's quantity out of stock and adds the line to the order.
+  # Held until the transaction ends, so this customer's orders are placed one at a time.
+  def lock_customer_orders!
+    return if @order.user.guest?
+
+    ActiveRecord::Base.connection.execute(
+      ActiveRecord::Base.sanitize_sql([ "SELECT pg_advisory_xact_lock(hashtext(?))", "orders:customer:#{@order.user_id}" ])
+    )
+  end
+
   def reserve_items!
     # Lock every stock row this order can touch up front, in ascending id order. Locking
     # them one by one in the order the request lists them lets two concurrent orders for the
@@ -177,6 +193,7 @@ class OrderPlacement
     ProductVariant.where(id: explicit_variant_ids).or(ProductVariant.where(product_id: implicit_product_ids))
                   .order(:id).lock.pluck(:id)
 
+    ordered_units = Hash.new(0)
     @items.map do |item|
       product = Product.find_by(id: value(item, :product_id))
       rollback!("Product not found") unless product
@@ -194,7 +211,8 @@ class OrderPlacement
 
       qty = value(item, :quantity).to_i
       rollback!("Invalid quantity") if qty < 1
-      rollback!("You can order at most #{Order::MAX_QUANTITY_PER_LINE} units of #{product.name} per order") if qty > Order::MAX_QUANTITY_PER_LINE
+      ordered_units[variant.id] += qty
+      rollback!("You can order at most #{Order::MAX_QUANTITY_PER_LINE} units of #{product.name} per order") if ordered_units[variant.id] > Order::MAX_QUANTITY_PER_LINE
 
       variant.lock!
       rollback!("Only #{variant.stock} items available") if qty > variant.stock

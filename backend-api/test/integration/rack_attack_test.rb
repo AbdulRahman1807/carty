@@ -300,4 +300,24 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     get "/api/v1/address_metadata/autocomplete", params: { q: "kora" }, headers: { "REMOTE_ADDR" => "198.51.100.121" }
     assert_response :success, "another IP has its own count"
   end
+
+  test "a coupon tried inside the order is limited like one tried beside it" do
+    headers = { "REMOTE_ADDR" => "198.51.100.40" }
+    20.times do
+      post preview_api_v1_orders_url, params: { order: { coupon_code: "GUESS" }, items: [] }, headers: headers, as: :json
+      assert_not_equal 429, response.status
+    end
+
+    post preview_api_v1_orders_url, params: { order: { coupon_code: "GUESS" }, items: [] }, headers: headers, as: :json
+    assert_response :too_many_requests
+  end
+
+  test "adding a format to the path doesn't get around a limit" do
+    headers = { "REMOTE_ADDR" => "198.51.100.41" }
+    30.times { post "/api/v1/refresh.json", headers: headers, as: :json }
+    assert_not_equal 429, response.status
+
+    post "/api/v1/refresh", headers: headers, as: :json
+    assert_response :too_many_requests
+  end
 end

@@ -50,7 +50,8 @@ module Ai
     test "raises ConfigurationError when API key is missing from args and environment" do
       provider_without_key = GroqLlmProvider.new(api_key: nil)
 
-      with_env("LLM_API_KEY" => nil, "GROQ_API_KEY" => nil, "OPENAI_API_KEY" => nil) do
+      # An OpenAI key is never sent to Groq.
+      with_env("LLM_API_KEY" => nil, "GROQ_API_KEY" => nil, "OPENAI_API_KEY" => "sk-openai") do
         error = assert_raises ConfigurationError do
           provider_without_key.chat_completion(messages: @valid_messages)
         end

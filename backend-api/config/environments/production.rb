@@ -45,7 +45,7 @@ Rails.application.configure do
   # Trusted Proxies Configuration for ActionDispatch::RemoteIp
   if ENV["TRUSTED_PROXIES"].present?
     require "ipaddr"
-    custom_proxies = ENV["TRUSTED_PROXIES"].split(",").map(&:strip).map { |cidr| IPAddr.new(cidr) }
+    custom_proxies = ENV["TRUSTED_PROXIES"].split(",").map(&:strip).compact_blank.map { |cidr| IPAddr.new(cidr) }
     config.action_dispatch.trusted_proxies = ActionDispatch::RemoteIp::TRUSTED_PROXIES + custom_proxies
   end
 
@@ -82,7 +82,14 @@ Rails.application.configure do
   }
 
   # Production ActionMailer delivery configuration (Resend SMTP or standard SMTP)
-  if ENV["RESEND_API_KEY"].present? || ENV["SMTP_ADDRESS"].present?
+  if ENV["MAIL_DELIVERY_METHOD"] == "log"
+    # Explicit opt-in only (local smoke tests, demo stores): emails are written to the log, not
+    # sent, even when delivery credentials are also set.
+    config.action_mailer.delivery_method = :log
+  elsif ENV["RESEND_API_KEY"].present? || ENV["SMTP_ADDRESS"].present?
+    password = ENV["RESEND_API_KEY"].presence || ENV["SMTP_PASSWORD"].presence
+    raise "Email delivery needs a password: set SMTP_PASSWORD (or RESEND_API_KEY)." unless password
+
     config.action_mailer.delivery_method = :smtp
     config.action_mailer.perform_deliveries = true
     config.action_mailer.smtp_settings = {
@@ -90,13 +97,10 @@ Rails.application.configure do
       port: ENV.fetch("SMTP_PORT", 587).to_i,
       domain: production_host,
       user_name: ENV.fetch("SMTP_USERNAME", "resend"),
-      password: ENV["RESEND_API_KEY"] || ENV["SMTP_PASSWORD"],
+      password: password,
       authentication: :plain,
       enable_starttls_auto: true,
     }
-  elsif ENV["MAIL_DELIVERY_METHOD"] == "log"
-    # Explicit opt-in only (e.g. local production smoke tests). Emails are written to the log, not sent.
-    config.action_mailer.delivery_method = :log
   else
     raise "Email delivery is not configured. Set SMTP_ADDRESS (+ SMTP_USERNAME/SMTP_PASSWORD) or " \
           "RESEND_API_KEY. To deliberately log emails instead of sending them, set MAIL_DELIVERY_METHOD=log."
