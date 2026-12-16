@@ -27,9 +27,9 @@ module Api
       # PATCH/PUT /api/v1/team_invitations/:token  { password, password_confirmation, name }
       def update
         member = TeamMembershipService.accept_invitation!(
-          token: params[:token],
-          password: params[:password],
-          password_confirmation: params[:password_confirmation],
+          token: text_param(:token),
+          password: text_param(:password),
+          password_confirmation: text_param(:password_confirmation),
           name: params[:name]
         )
         render_success({ email_address: member.email_address }, "common.success", "Your account is ready. Sign in to continue.")

@@ -37,6 +37,26 @@ module Api
         assert_response :unauthorized
       end
 
+      test "a list, an object or a NUL byte in place of the password is a wrong password, not an error" do
+        [["x"], { a: 1 }, "a\u0000b"].each do |password|
+          post api_v1_login_url, params: { email_address: @user.email_address, password: password }, as: :json
+          assert_response :unauthorized, password.inspect
+        end
+
+        post api_v1_login_url, params: { identifier: ["a@example.com"], password: "password123" }, as: :json
+        assert_response :unauthorized
+      end
+
+      test "a sign-in for an address with no account still checks a password" do
+        checked = 0
+        SessionsController.stand_in_user.stub(:authenticate, ->(_password) { checked += 1 and false }) do
+          post api_v1_login_url, params: { email_address: "nobody@example.com", password: "wrongpassword" }, as: :json
+        end
+
+        assert_response :unauthorized
+        assert_equal 1, checked
+      end
+
       # -------------------------------------------------------------
       # Token Refresh Tests
       # -------------------------------------------------------------

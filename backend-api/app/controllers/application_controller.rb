@@ -35,6 +35,14 @@ class ApplicationController < ActionController::API
 
   private
 
+  # A request value that has to be plain text, such as a password or a link's token: a String
+  # without NUL bytes, otherwise nil. A list or an object is never one, and a NUL byte makes
+  # BCrypt and the database raise (a 500), so none of them get as far as being checked.
+  def text_param(key)
+    value = params[key]
+    value if value.is_a?(String) && value.exclude?("\0")
+  end
+
   # The cart or order lines a request sends, or nil when they aren't a list of objects of a
   # sensible length (each line costs a few queries to price).
   def line_items_param(value)

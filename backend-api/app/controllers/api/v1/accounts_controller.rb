@@ -17,9 +17,9 @@ module Api
 
       # PATCH/PUT /api/v1/account/password
       def change_password
-        current_password = params[:current_password]
-        new_password = params[:password]
-        new_confirmation = params[:password_confirmation]
+        current_password = text_param(:current_password)
+        new_password = text_param(:password)
+        new_confirmation = text_param(:password_confirmation)
 
         if current_password.blank? || new_password.blank?
           return render_error(
@@ -53,7 +53,7 @@ module Api
 
       # DELETE /api/v1/me (password confirmation required)
       def destroy
-        password = params[:password]
+        password = text_param(:password)
         if password.blank?
           return render_error(
             "common.validation_error",
