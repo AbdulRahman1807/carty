@@ -383,7 +383,10 @@ module ProductCsv
       saved = Product.transaction(requires_new: true) { product.save || raise(ActiveRecord::Rollback) }
       report_invalid(product, first, variant_rows) unless saved
     rescue ActiveRecord::RecordNotUnique, ActiveRecord::StatementInvalid => e
-      add_error(first.number, "Couldn't be saved: #{e.cause&.message&.lines&.first&.strip || e.message}")
+      # What the database said (table, index and column names) goes to the log, not to the person
+      # who uploaded the file.
+      Rails.logger.warn("[ProductCsv::Importer] row #{first.number}: #{e.cause&.message || e.message}")
+      add_error(first.number, e.is_a?(ActiveRecord::RecordNotUnique) ? "Couldn't be saved: it clashes with a product or SKU that already exists" : "Couldn't be saved")
     end
 
     def report_invalid(product, first, variant_rows)
