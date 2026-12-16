@@ -82,8 +82,14 @@ module Api
           return render_error("common.forbidden", "Only the store owner can issue refunds", :forbidden)
         end
 
-        payment = Payment.find_by(id: params[:payment_id]) ||
-                  Payment.find_by(payment_reference: params[:razorpay_order_id])
+        # Some payments (cash on delivery) have no reference, so a request naming nothing must
+        # not be allowed to match one of them.
+        if params[:payment_id].blank? && params[:razorpay_order_id].blank?
+          return render_error("common.validation_error", "Name the payment to refund: payment_id or razorpay_order_id", :bad_request)
+        end
+
+        payment = Payment.find_by(id: params[:payment_id].presence) ||
+                  (Payment.find_by(payment_reference: params[:razorpay_order_id]) if params[:razorpay_order_id].is_a?(String) && params[:razorpay_order_id].present?)
         return render_error("payments.not_found", "Payment record not found", :not_found) unless payment
 
         order = payment.order

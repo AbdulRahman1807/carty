@@ -327,6 +327,18 @@ class CashOnDeliveryTest < ActionDispatch::IntegrationTest
     assert_not_includes body, "5-7 business days"
   end
 
+  test "a return's refund reference that is too long is refused when received, before anything is restocked" do
+    order = delivered_cod_order
+    order_return = approved_return(order)
+
+    patch receive_api_v1_order_return_url(order_return), params: { restock: true, refund_method: "upi", refund_reference: "U" * 101 },
+                                                          headers: auth_headers_for(@staff), as: :json
+
+    assert_response :unprocessable_entity
+    assert_includes response.body, "at most 100 characters"
+    assert_equal "approved", order_return.reload.status
+  end
+
   test "a cash payment can't be refunded through Razorpay" do
     payment = delivered_cod_order.payments.sole
 

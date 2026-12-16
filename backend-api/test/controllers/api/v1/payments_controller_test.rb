@@ -1116,6 +1116,15 @@ module Api
         assert_equal json["data"]["refund_id"], refund_op.gateway_refund_id
       end
 
+      test "Admin refund: a request naming no payment is refused, even when a payment has no reference" do
+        cash = @order.payments.create!(provider: "cash_on_delivery", payment_reference: nil, amount: 100, currency: "INR", status: "completed")
+
+        post api_v1_payments_refund_url, params: { idempotency_key: "rfnd_blank_key_1" }, headers: auth_headers_for(@admin), as: :json
+
+        assert_response :bad_request
+        assert_empty cash.refund_operations
+      end
+
       test "Admin refund: returns 400 Bad Request when Idempotency-Key is missing" do
         admin_headers = auth_headers_for(@admin)
         payment = create_pending_payment(@order, "order_test_missing_key")

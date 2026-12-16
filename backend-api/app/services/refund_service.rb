@@ -214,7 +214,7 @@ class RefundService
     rescue RazorpayGateway::RateLimitedError => e
       # HTTP 429: Transient rate limit throttling.
       # DO NOT mark failed! Preserve intent and allow controlled retry with the same key.
-      refund_op.mark_rate_limited!(e.message)
+      record_after_dispatch(refund_op, payment, order) { refund_op.mark_rate_limited!(e.message) }
       Rails.logger.warn("[RefundService] Gateway rate limit for refund_op #{refund_op.id}: #{e.message}")
       [nil, {
         success: false,
@@ -225,7 +225,7 @@ class RefundService
     rescue RazorpayGateway::ClientError => e
       # Definitive 4xx client rejection (400, 401, 403, 404, 422): non-execution is established.
       # Mark failed and release reservation.
-      refund_op.mark_failed!(e.message, e.respond_to?(:error_data) ? (e.error_data || {}) : {})
+      record_after_dispatch(refund_op, payment, order) { refund_op.mark_failed!(e.message, e.respond_to?(:error_data) ? (e.error_data || {}) : {}) }
       [nil, {
         success: false,
         error: e.message,
@@ -239,7 +239,7 @@ class RefundService
            Timeout::Error, Errno::ECONNRESET, Errno::ECONNREFUSED, SocketError => e
       # Ambiguous gateway outcome (408 timeout, 409 conflict, 5xx server error, network drop, malformed 2xx body).
       # PRESERVE reservation via reconciliation_needed. Never release reservation on ambiguous response.
-      refund_op.mark_reconciliation_needed!(e.message)
+      record_after_dispatch(refund_op, payment, order) { refund_op.mark_reconciliation_needed!(e.message) }
       Rails.logger.error("[RefundService] Gateway uncertainty for refund_op #{refund_op.id}: #{e.message}")
       [nil, {
         success: false,
@@ -248,14 +248,14 @@ class RefundService
       },]
     rescue RazorpayGateway::GatewayError => e
       if e.respond_to?(:http_code) && [400, 401, 403, 404, 422].include?(e.http_code)
-        refund_op.mark_failed!(e.message, e.respond_to?(:error_data) ? (e.error_data || {}) : {})
+        record_after_dispatch(refund_op, payment, order) { refund_op.mark_failed!(e.message, e.respond_to?(:error_data) ? (e.error_data || {}) : {}) }
         [nil, {
           success: false,
           error: e.message,
           status_code: :unprocessable_entity,
         },]
       else
-        refund_op.mark_reconciliation_needed!(e.message)
+        record_after_dispatch(refund_op, payment, order) { refund_op.mark_reconciliation_needed!(e.message) }
         Rails.logger.error("[RefundService] Gateway error uncertainty for refund_op #{refund_op.id}: #{e.message}")
         [nil, {
           success: false,
@@ -264,7 +264,7 @@ class RefundService
         },]
       end
     rescue StandardError => e
-      refund_op.mark_reconciliation_needed!(e.message)
+      record_after_dispatch(refund_op, payment, order) { refund_op.mark_reconciliation_needed!(e.message) }
       Rails.logger.error("[RefundService] Unexpected exception during refund dispatch for refund_op #{refund_op.id}: #{e.message}")
       Rails.error.report(e, handled: true, context: { refund_operation_id: refund_op.id })
       [nil, {
@@ -275,6 +275,16 @@ class RefundService
     end
   end
   # rubocop:enable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/MethodLength
+
+  # Writes what a failed gateway call means for the refund, under the same locks as the other
+  # writers (order, then payment, then the refund) and on the refund as it is now. The call ran
+  # outside any lock, and Razorpay's webhook may have settled the refund while it was in flight;
+  # the in-memory copy still says "submitted", and saving it would put a processed refund back to
+  # needing reconciliation. The model's transitions refuse to leave "processed".
+  def self.record_after_dispatch(refund_op, payment, order, &block)
+    order.with_lock { payment.with_lock { refund_op.with_lock(&block) } }
+  end
+  private_class_method :record_after_dispatch
 
   # PHASE 3: Outcome Persistence under strict lock ordering (Order first, then Payment)
   # Inspect actual refund entity status from the gateway contract!

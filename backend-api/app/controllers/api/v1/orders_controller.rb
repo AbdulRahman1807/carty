@@ -116,8 +116,10 @@ module Api
           return render_error("common.forbidden", "This store is currently in draft mode and not accepting orders", :forbidden)
         end
 
-        # Store catalog item validation: Every item must belong to this store's catalog
-        items.each do |item|
+        # Store catalog item validation: Every item must belong to this store's catalog.
+        # A line naming only a product with one variant is priced on that variant, as placing the
+        # order does (OrderPlacement), so the quote and the order agree.
+        priced_items = items.map do |item|
           p_id = item[:product_id] || item["product_id"]
           pv_id = item[:product_variant_id] || item["product_variant_id"]
 
@@ -144,12 +146,15 @@ module Api
             unless variant.is_active?
               return render_error("common.operation_failed", "#{variant.name.presence || product.name} is no longer available", :unprocessable_entity)
             end
+
+            item = item.to_unsafe_h.merge("product_variant_id" => variant.id)
           end
+          item
         end
 
         begin
           quote = PricingService.quote(
-            items: items,
+            items: priced_items,
             shipping_address: shipping_addr,
             coupon_code: coupon_code,
             user: current_user,

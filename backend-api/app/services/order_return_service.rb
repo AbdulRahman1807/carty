@@ -250,6 +250,12 @@ class OrderReturnService
           )
         end
 
+        # The refund is recorded after this commits (ReturnRefundJob), so a reference that can't
+        # be saved there would fail unseen, after the stock was restocked.
+        if refund_reference.to_s.strip.length > RefundOperation::EXTERNAL_REFERENCE_MAX_LENGTH
+          raise ReturnError.new("The refund reference can be at most #{RefundOperation::EXTERNAL_REFERENCE_MAX_LENGTH} characters", :unprocessable_entity)
+        end
+
         # Only once the refund is accepted: a refused receipt must leave stock as it was.
         if restock
           ProductVariant.restock!(order_return.order_return_items.joins(:order_item).group("order_items.product_variant_id").sum(:quantity))

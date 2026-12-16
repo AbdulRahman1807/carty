@@ -16,6 +16,9 @@ class RefundOperation < ApplicationRecord
   # later observation (a webhook, the reconciliation poller, the refund audit) may move it on.
   UNSETTLED = %i[requested submitted rate_limited reconciliation_needed failed].freeze
 
+  # The longest reference (a UPI or bank transaction id) recorded for a refund paid by hand.
+  EXTERNAL_REFERENCE_MAX_LENGTH = 100
+
   # What a caller's idempotency key may look like: it is sent to Razorpay and stored, so it is
   # bounded and plain.
   IDEMPOTENCY_KEY_FORMAT = /\A[a-zA-Z0-9_\-.:]{10,128}\z/
@@ -58,7 +61,7 @@ class RefundOperation < ApplicationRecord
   validates :gateway_refund_id, uniqueness: true, allow_nil: true
   validates :status, inclusion: { in: STATUSES }
   validates :refund_method, inclusion: { in: REFUND_METHODS }
-  validates :external_reference, length: { maximum: 100 }
+  validates :external_reference, length: { maximum: EXTERNAL_REFERENCE_MAX_LENGTH }
   validates :observation_generation, numericality: { greater_than_or_equal_to: 0 }
   validates :reconciliation_attempts_count, numericality: { greater_than_or_equal_to: 0 }
 

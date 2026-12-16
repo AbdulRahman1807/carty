@@ -202,6 +202,27 @@ class RefundServiceTest < ActiveSupport::TestCase
     end
   end
 
+  test "a timeout after a webhook settled the refund leaves it processed" do
+    payment = create_payment(amount: 1000.0)
+    intent_key = "intent_settled_#{SecureRandom.hex(6)}"
+
+    # While the request is in flight, Razorpay's webhook settles the refund; then the call times out.
+    mock_gw = Object.new
+    mock_gw.define_singleton_method(:refund_payment) do |**|
+      RefundOperation.where(idempotency_key: intent_key).update_all(status: "processed", gateway_refund_id: "rfnd_settled")
+      raise RazorpayGateway::NetworkTimeoutError, "Gateway request timed out"
+    end
+
+    RazorpayGateway.stub(:for_store, mock_gw) do
+      RefundService.process_refund(payment: payment, amount: 300.0, actor: @admin, idempotency_key: intent_key)
+    end
+
+    op = payment.refund_operations.find_by(idempotency_key: intent_key)
+    assert_equal "processed", op.status
+    assert_equal "rfnd_settled", op.gateway_refund_id
+    assert_equal 300.0, payment.reload.total_refunded_amount.to_f
+  end
+
   test "HTTP 409 conflict marks operation reconciliation_needed and preserves reservation" do
     payment = create_payment(amount: 1000.0)
     intent_key = "intent_409_#{SecureRandom.hex(6)}"
