@@ -21,22 +21,6 @@ class Rack::Attack
   # Counts live in Rails.cache: Solid Cache in production, shared by every container.
   Rack::Attack.cache.store = Rails.cache
 
-  # Helper to safely extract normalized email from JSON or Form request body
-  def self.extract_email(req)
-    email = nil
-    if req.content_type&.include?("application/json")
-      body = req.body.read
-      req.body.rewind
-      data = JSON.parse(body) rescue {}
-      email = data.dig("user", "email_address") || data["email_address"] || data["email"]
-    elsif req.POST.present?
-      email = req.POST.dig("user", "email_address") || req.POST["email_address"] || req.POST["email"]
-    end
-    email.to_s.strip.downcase.presence
-  rescue StandardError
-    nil
-  end
-
   # The request's JSON or form body as a hash ({} when it can't be read).
   def self.body_params(req)
     if req.content_type&.include?("application/json")
@@ -51,14 +35,28 @@ class Rack::Attack
     {}
   end
 
+  # The request's parameters as the controllers see them: the query string and the body together,
+  # the body winning a clash (as in Rails' params). A throttle that keyed on the body alone could
+  # be sidestepped by sending the account in the query string.
+  def self.request_params(req)
+    req.GET.merge(body_params(req))
+  rescue StandardError
+    {}
+  end
+
   # The account a sign-in names, read and normalized as SessionsController#authenticate_user does:
   # the storefront sends `identifier` (an email or a phone number).
   def self.extract_login_identifier(req)
-    data = body_params(req)
-    value = (data["identifier"] || data["email_address"] || data["email"] || data["phone"]).to_s.strip
+    data = request_params(req)
+    value = [data["identifier"], data["email_address"], data["email"], data["phone"]].find { |v| v.is_a?(String) }.to_s.strip
     return nil if value.empty?
 
     value.include?("@") ? value.downcase : PhoneNumber.normalize(value).presence || value.downcase
+  end
+
+  # The address a password reset is asked for: the one PasswordsController#create reads.
+  def self.extract_reset_email(req)
+    request_params(req)["email"].to_s.strip.downcase.presence
   end
 
   # The code a preview tries, wherever OrdersController#preview would read it from.
@@ -72,14 +70,7 @@ class Rack::Attack
 
   # The order number a guest order lookup asks about, normalized as OrdersController#lookup does.
   def self.extract_order_number(req)
-    number = if req.content_type&.include?("application/json")
-      body = req.body.read
-      req.body.rewind
-      (JSON.parse(body) rescue {})["order_number"]
-    else
-      req.POST["order_number"]
-    end
-    number.to_s.strip.delete_prefix("#").upcase.presence
+    request_params(req)["order_number"].to_s.strip.delete_prefix("#").upcase.presence
   rescue StandardError
     nil
   end
@@ -124,7 +115,7 @@ class Rack::Attack
   # Throttle POST /api/v1/passwords by Account (Password Reset)
   throttle("passwords/account", limit: ENV.fetch("RATE_LIMIT_PASSWORD_RESET_ACCOUNT", 3).to_i, period: 60.seconds) do |req|
     if req.route_path == "/api/v1/passwords" && req.post?
-      extract_email(req)
+      extract_reset_email(req)
     end
   end
 

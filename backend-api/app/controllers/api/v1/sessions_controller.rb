@@ -1,6 +1,11 @@
 module Api
   module V1
     class SessionsController < ApplicationController
+      # Checked in place of a missing account (see authenticate_user).
+      def self.stand_in_user
+        @stand_in_user ||= User.new(password: SecureRandom.hex(16))
+      end
+
       allow_unauthenticated_access only: %i[ create refresh destroy ]
       rate_limit to: 10, within: 3.minutes, only: :create,
                  with: -> { render_error("common.rate_limit", "Too many login attempts. Please try again later.") }
@@ -74,13 +79,17 @@ module Api
       private
 
       def authenticate_user
-        identifier = params[:identifier] || params[:email_address] || params[:email] || params[:phone]
+        identifier = text_param(:identifier) || text_param(:email_address) || text_param(:email) || text_param(:phone)
         normalized_phone = PhoneNumber.normalize(identifier)
         normalized_email = identifier.to_s.strip.downcase
+        password = text_param(:password).to_s
 
         @user = user_for_sign_in(normalized_email, normalized_phone)
 
-        if @user.nil? || !@user.authenticate(params[:password])
+        # With no matching account the password is still checked against a stand-in, so a wrong
+        # sign-in takes as long for an address that has no account as for one that has.
+        password_matches = (@user || self.class.stand_in_user).authenticate(password)
+        unless @user && password_matches
           render_unauthorized("Invalid email or password")
           return false
         end

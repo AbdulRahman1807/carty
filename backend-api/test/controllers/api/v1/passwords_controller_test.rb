@@ -19,6 +19,19 @@ module Api
         assert_response :success
       end
 
+      test "a list or an object in place of the password is refused, and changes nothing" do
+        user = users(:customer)
+        token = user.generate_token_for(:password_reset)
+
+        [{ password: ["x"] }, { password: { a: 1 } }, { password: "a\u0000b" }].each do |body|
+          patch api_v1_password_url(token), params: body, as: :json
+          assert_response :unprocessable_entity, body.inspect
+        end
+
+        assert user.reload.authenticate("password123"), "the password is unchanged"
+        assert_nil user.password_changed_at
+      end
+
       test "a reset without a new password is refused, and changes nothing" do
         user = users(:customer)
         token = user.generate_token_for(:password_reset)

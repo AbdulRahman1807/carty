@@ -83,6 +83,15 @@ class Api::V1::AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_includes body["error"], "Current password is incorrect"
   end
 
+  test "PATCH /api/v1/account/password refuses a list in place of a password" do
+    patch "/api/v1/account/password",
+          params: { current_password: ["x"], password: ["newpassword123"] },
+          headers: auth_headers_for(@user),
+          as: :json
+
+    assert_response :unprocessable_entity
+  end
+
   test "PATCH /api/v1/account/password rejects unchanged password" do
     patch "/api/v1/account/password",
           params: {
