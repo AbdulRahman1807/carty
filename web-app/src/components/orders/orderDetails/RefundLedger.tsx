@@ -1,20 +1,27 @@
 import { useState } from "react";
 import { AlertTriangle, ArrowDownCircle, RefreshCw, ShieldAlert, XCircle } from "lucide-react";
 import { toast } from "react-toastify/unstyled";
-import { MANUAL_REFUND_METHODS, type RefundOperation } from "../../../api/order";
+import { MANUAL_REFUND_METHODS, type Payment, type RefundOperation } from "../../../api/order";
 import { AdminRefundAPI } from "../../../api/adminRefund";
 import { useAuth } from "../../../contexts/useAuth";
-import { formatMoney } from "../../../lib/money";
+import { formatMoney, formatPaise } from "../../../lib/money";
 import { apiErrorMessage } from "../../../utils/apiError";
 import Button from "../../ui/Button";
 import ConfirmDialog from "../../ui/ConfirmDialog";
-import { canMarkFailed } from "../../../lib/adminOrder";
+import { canMarkFailed, refundableOf } from "../../../lib/adminOrder";
+import PaymentRefundDialog from "./PaymentRefundDialog";
 
 /**
  * The order's refunds, with a Reconcile button for the owner on each gateway refund, and Mark
- * failed on one Razorpay never confirmed.
+ * failed on one Razorpay never confirmed. The owner can also refund a payment that still has
+ * money in it (`refundablePayments`): a duplicate payment, or part of what the customer paid.
  */
-export default function RefundLedger({ refundOperations, onChanged }: { refundOperations: RefundOperation[]; onChanged?: () => void }) {
+export default function RefundLedger({ refundOperations, refundablePayments = [], onChanged }: {
+    refundOperations: RefundOperation[];
+    refundablePayments?: Payment[];
+    onChanged?: () => void;
+}) {
+    const [refunding, setRefunding] = useState<Payment | null>(null);
     const [reconcilingId, setReconcilingId] = useState<number | null>(null);
     const [failing, setFailing] = useState<RefundOperation | null>(null);
     const [markingFailed, setMarkingFailed] = useState(false);
@@ -59,6 +66,7 @@ export default function RefundLedger({ refundOperations, onChanged }: { refundOp
                 message={`Only do this after checking your Razorpay dashboard: the refund of ${failing ? formatMoney(failing.amount, { showPaise: true }) : ""} must not be there. The store checks Razorpay again first. The customer is not refunded; refund the order again afterwards.`}
                 confirmText="Mark failed"
             />
+            {refunding && <PaymentRefundDialog payment={refunding} onClose={() => setRefunding(null)} onRefunded={() => onChanged?.()} />}
             <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-neutral-900 flex items-center gap-2">
                     <ArrowDownCircle className="w-4 h-4 text-neutral-600" />
@@ -151,6 +159,23 @@ export default function RefundLedger({ refundOperations, onChanged }: { refundOp
                                 )}
                             </div>
                             )}
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            {isOwner && refundablePayments.length > 0 && (
+                <div className="border border-neutral-100 rounded-2xl overflow-hidden divide-y divide-neutral-100">
+                    {refundablePayments.map((payment) => (
+                        <div key={payment.id} className="p-4 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="text-xs text-neutral-600 space-y-0.5">
+                                <p className="text-sm font-semibold text-neutral-900">
+                                    {formatMoney(payment.amount, { showPaise: true })} paid
+                                    {payment.duplicate_of_payment_id && <span className="ml-2 text-xs font-bold text-amber-700">Duplicate payment</span>}
+                                </p>
+                                <p>{formatPaise(refundableOf(payment), { showPaise: true })} can still be refunded.</p>
+                            </div>
+                            <Button size="sm" variant="outline" onClick={() => setRefunding(payment)}>Refund…</Button>
                         </div>
                     ))}
                 </div>

@@ -1,4 +1,4 @@
-import type { Order, RefundOperation } from '../api/order';
+import type { Order, Payment, RefundOperation } from '../api/order';
 import { toPaise, type Money } from './money';
 
 // The admin order view's rules (components/orders/OrderDetailsModal).
@@ -33,6 +33,16 @@ export function hasDiscrepancy(order: Order | null | undefined, refundOperations
 /** A refund Razorpay never confirmed, which the owner may mark failed after checking the Razorpay dashboard. */
 export function canMarkFailed(refund: RefundOperation): boolean {
   return !refund.gateway_refund_id && (refund.status === "rate_limited" || refund.status === "reconciliation_needed");
+}
+
+/** What is left of a payment to refund, in paise: what was paid less what was refunded. */
+export function refundableOf(payment: Payment): number {
+  return Math.max(toPaise(payment.amount) - toPaise(payment.total_refunded_amount), 0);
+}
+
+/** The payments the owner may still refund: money received, and some of it not yet refunded. */
+export function refundablePayments(order: Order | null | undefined): Payment[] {
+  return (order?.payments ?? []).filter((p) => (p.status === 'completed' || p.status === 'partially_refunded') && refundableOf(p) > 0);
 }
 
 // The refund field accepts rupees with at most two decimals.

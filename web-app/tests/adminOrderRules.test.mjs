@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { amountDueOnDelivery, paidInCash, refundOperationsOf, hasDiscrepancy, canMarkFailed, refundNotAllowed } = await import('../src/lib/adminOrder.ts');
+const { amountDueOnDelivery, paidInCash, refundOperationsOf, hasDiscrepancy, canMarkFailed, refundNotAllowed, refundableOf, refundablePayments } = await import('../src/lib/adminOrder.ts');
 
 describe('admin order rules', () => {
   it('lists each refund once, from the order and from its payments', () => {
@@ -42,5 +42,16 @@ describe('admin order rules', () => {
     for (const typed of ['', '-1', '12.345', '1e3', 'abc', '5,00']) {
       assert.equal(refundNotAllowed(typed, '500.00', true), true, typed);
     }
+  });
+
+  it('offers a refund on a payment that was received and still has money in it', () => {
+    const paid = { id: 1, status: 'completed', amount: '1000.00', total_refunded_amount: '0.00' };
+    const part = { id: 2, status: 'partially_refunded', amount: '500.00', total_refunded_amount: '120.50' };
+    const all = { id: 3, status: 'partially_refunded', amount: '500.00', total_refunded_amount: '500.00' };
+    const waiting = { id: 4, status: 'pending', amount: '500.00', total_refunded_amount: '0.00' };
+    assert.equal(refundableOf(part), 37950);
+    assert.equal(refundableOf(all), 0);
+    assert.deepEqual(refundablePayments({ payments: [paid, part, all, waiting] }).map((p) => p.id), [1, 2]);
+    assert.deepEqual(refundablePayments(null), []);
   });
 });
