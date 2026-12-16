@@ -436,6 +436,8 @@ run_backup() {
   local psql_pid=""
   local fifo=""
   local snap_out=""
+  # Set once a failure has been reported by name, so the trap doesn't report it a second time.
+  local failure_reported=""
 
   cleanup_backup_failure() {
     local exit_code=$?
@@ -453,7 +455,7 @@ run_backup() {
 
     release_cutover_lock "${DB_NAME}"
 
-    if [ ${exit_code} -ne 0 ]; then
+    if [ ${exit_code} -ne 0 ] && [ -z "${failure_reported:-}" ]; then
       send_notification failure "Backup operation failed at ${timestamp} (exit code ${exit_code})" \
         "{\"timestamp\":\"${timestamp}\",\"stage\":\"staging_or_transport\",\"error_code\":${exit_code}}"
     fi
@@ -580,8 +582,8 @@ EOF
   mv "${storage_enc_tmp}" "${storage_enc}"
   mv "${manifest_enc_tmp}" "${manifest_enc}"
 
-  # Disable failure trap as local generation is complete
-  trap - EXIT INT TERM
+  # The failure trap stays on through offsite transport and retention: it releases the lock, and
+  # without it a failure there (an offsite copy that fails) left the lock behind.
 
   local db_size storage_size manifest_size
   db_size="$(ls -lh "${db_enc}" | awk '{print $5}')"
@@ -597,6 +599,7 @@ EOF
     echo "❌ ERROR: Offsite replication failed! Local archives exist, but offsite backup FAILED." >&2
     send_notification failure "Offsite replication failed for snapshot ${timestamp}" \
       "{\"timestamp\":\"${timestamp}\",\"error\":\"offsite_transport_failed\"}"
+    failure_reported=1
     exit 1
   fi
 

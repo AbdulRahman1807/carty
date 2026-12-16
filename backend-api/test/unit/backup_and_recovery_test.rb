@@ -1033,6 +1033,36 @@ class BackupAndRecoveryTest < ActiveSupport::TestCase
     assert_not_includes listing, "deleted_upload"
   end
 
+  test "a backup whose offsite copy fails releases its lock on a system without flock" do
+    db = active_test_db_config
+    source_db = unique_database_name("ecommerce_src_offsite_fail")
+    Open3.capture3({ "PGPASSWORD" => db[:password] }, "psql", "-h", db[:host], "-p", db[:port], "-U", db[:user], "-d", "postgres", "-c", "CREATE DATABASE #{source_db};")
+    storage = File.join(@tmpdir, "live_storage")
+    FileUtils.mkdir_p(storage)
+    vault = File.join(@tmpdir, "vault")
+
+    # The same PATH without flock, so the script takes its mkdir lock (as on macOS).
+    bin = File.join(@tmpdir, "bin_without_flock")
+    FileUtils.mkdir_p(bin)
+    ENV.fetch("PATH").split(":").reverse_each do |dir|
+      Dir.children(dir).each { |name| FileUtils.ln_sf(File.join(dir, name), File.join(bin, name)) unless name == "flock" }
+    rescue SystemCallError
+      next
+    end
+
+    env = {
+      "DB_HOST" => db[:host], "DB_PORT" => db[:port], "DB_USER" => db[:user], "DB_PASSWORD" => db[:password],
+      "DATABASE_URL" => "", "DB_NAME" => source_db, "STORAGE_DIR" => storage, "BACKUP_DIR" => vault,
+      "BACKUP_ENCRYPTION_KEY" => SecureRandom.hex(32), "BACKUP_OFFSITE_REQUIRED" => "false",
+      "BACKUP_OFFSITE_COMMAND" => "false", "PATH" => bin,
+    }
+    _out, err, status = Open3.capture3(env, "/bin/bash", BACKUP_SCRIPT, "backup")
+
+    assert_not status.success?, "the backup reports the failed offsite copy"
+    assert_match(/Offsite replication failed/, err)
+    assert_empty Dir.glob(File.join(vault, "*.lock_d"), File::FNM_DOTMATCH), "the lock was left behind"
+  end
+
   # ============================================================================
   # OPS-05 Phase A: S3StorageProvider Unit Tests
   # ============================================================================
