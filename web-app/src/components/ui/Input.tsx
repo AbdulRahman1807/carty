@@ -88,10 +88,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
           />
 
           {rightIcon && (
-            <div
-              className="absolute right-3.5 text-neutral-400 flex items-center justify-center shrink-0"
-              aria-hidden="true"
-            >
+            <div className="absolute right-3.5 text-neutral-400 flex items-center justify-center shrink-0">
               {rightIcon}
             </div>
           )}
