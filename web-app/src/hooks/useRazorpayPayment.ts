@@ -58,7 +58,14 @@ export function useRazorpayPayment() {
 
     const Razorpay = window.Razorpay;
     await new Promise<void>((resolve, reject) => {
+      // The payment ends once. Closing the window while a payment is being verified (the window is
+      // closed by Razorpay once it succeeds, and a customer can close it too) must not replace
+      // the answer to the verification with "dismissed".
+      let ended = false;
+      let paid = false;
       const end = async (result: PaymentEnd) => {
+        if (ended) return;
+        ended = true;
         try {
           await onEnd(result);
           resolve();
@@ -77,6 +84,7 @@ export function useRazorpayPayment() {
         prefill: { name: prefill.name || '', email: prefill.email || '', contact: prefill.contact || '' },
         theme: { color: storefront?.colors?.primary || '#4f46e5' },
         handler: async (response: RazorpaySuccessResponse) => {
+          paid = true;
           let verification;
           try {
             verification = await PaymentAPI.verify({
@@ -96,7 +104,7 @@ export function useRazorpayPayment() {
           await end({ kind: 'verified', confirmation: outcome.confirmation });
         },
         modal: {
-          ondismiss: () => { void end({ kind: 'dismissed' }); },
+          ondismiss: () => { if (!paid) void end({ kind: 'dismissed' }); },
         },
       });
       checkout.open();
