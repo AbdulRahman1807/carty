@@ -348,6 +348,12 @@ jobs:
 
           curl -sS -o /dev/null -w '%{redirect_url}\n' -H 'Host: someone-else.example' http://127.0.0.1/ | grep -qx 'https://shop.example.com/'
 
+          # A name that isn't the store's own gets no answer over HTTPS: the handshake is refused.
+          if curl -sSk -o /dev/null --resolve someone-else.example:443:127.0.0.1 https://someone-else.example/; then
+            echo "nginx answered for a name that isn't the store's" >&2
+            exit 1
+          fi
+
           # The certificate names www too, so nginx serves it.
           docker compose -f docker-compose.prod.yml exec -T frontend grep -q 'server_name shop.example.com www.shop.example.com' /etc/nginx/conf.d/default.conf
 

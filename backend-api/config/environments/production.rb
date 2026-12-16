@@ -20,7 +20,8 @@ Rails.application.configure do
   # Each client deployment must set its own domain; there is deliberately no default.
   production_host = ENV.fetch("APP_HOST") { raise KeyError, "APP_HOST must be set to this store's domain (e.g. shop.example.com)" }
   config.hosts << production_host
-  config.hosts << ".#{production_host}"
+  # The one alias nginx can serve (ENABLE_WWW_ALIAS), not every subdomain.
+  config.hosts << "www.#{production_host}"
   config.hosts << "localhost" if ENV["ALLOW_LOCAL_HOST"] == "true"
   # The name the storefront's server-side rendering uses to reach this API inside the private
   # network (the `backend` service in docker-compose.prod.yml). Server-side fetch cannot send the
