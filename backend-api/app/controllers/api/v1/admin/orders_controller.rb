@@ -30,12 +30,15 @@ module Api
           shipping_address = delivery_address(customer)
           return render_error("common.not_found", "That address isn't one of the customer's saved addresses", :not_found) if shipping_address.nil?
 
+          items = line_items_param(params[:items])
+          return render_error("common.validation_error", "Add between 1 and #{Order::MAX_LINES} items to the order", :unprocessable_entity) unless items
+
           payment_method = params[:payment_method].presence || "online"
           order = Order.new(organization: store, user: customer, payment_method: payment_method)
           order.expires_at = Order::PAYMENT_REQUEST_VALID_FOR.from_now unless order.cash_on_delivery?
           placement = OrderPlacement.call(
             order: order,
-            items: params[:items],
+            items: items,
             shipping_address: shipping_address,
             expected_total: params[:expected_total].presence,
             placed_by_store_team: true,

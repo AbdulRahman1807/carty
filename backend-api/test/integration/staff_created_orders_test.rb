@@ -46,6 +46,13 @@ class StaffCreatedOrdersTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "items that aren't a list of lines are refused, not a server error" do
+    [["bad"], "bad", [], Array.new(Order::MAX_LINES + 1) { { product_id: @variant.product_id, product_variant_id: @variant.id, quantity: 1 } }].each do |items|
+      create_order(items: items)
+      assert_response :unprocessable_entity, items.inspect.first(40)
+    end
+  end
+
   test "a saved address of the customer can be used, but not someone else's" do
     address = @customer.addresses.create!(full_name: "Asha Rao", phone_number: "9876500000", address_line_1: "2 FC Road",
                                           city: "Pune", state: "Maharashtra", postal_code: "411004", country: "IN")

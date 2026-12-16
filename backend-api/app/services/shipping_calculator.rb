@@ -309,10 +309,12 @@ class ShippingCalculator
         addr["state"].present? || addr["city"].present? || addr["address"].present?
     end
 
+    # Whether the state is one of the store's remote zones, named in full or by its code ("LA" is Ladakh).
     def remote_zone?(state)
       return false if state.blank?
 
-      remote_zones.any? { |rz| rz.casecmp?(state) }
+      names = [state, GstCalculator.normalize_state(state)].compact
+      remote_zones.any? { |zone| names.any? { |name| zone.casecmp?(name) } }
     end
 
     def resolve_logistics_tier(state)

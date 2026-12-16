@@ -100,6 +100,16 @@ class Api::V1::CartsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
+  test "POST /api/v1/cart/merge refuses items that aren't a list of lines, and accepts an empty list" do
+    [["bad"], "bad", Array.new(Order::MAX_LINES + 1) { { product_id: @product.id, product_variant_id: @variant.id, quantity: 1 } }].each_with_index do |items, i|
+      post "/api/v1/cart/merge", params: { migration_id: "mig_bad_items_#{i}", items: items }, headers: @auth_headers, as: :json
+      assert_response :unprocessable_entity, items.inspect.first(40)
+    end
+
+    post "/api/v1/cart/merge", params: { migration_id: "mig_no_items", items: [] }, headers: @auth_headers, as: :json
+    assert_response :success
+  end
+
   test "POST /api/v1/cart/merge merges items and returns valid cart response" do
     @user.cart&.cart_items&.destroy_all
 

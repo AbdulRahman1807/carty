@@ -308,7 +308,7 @@ module Api
             shipping_address: {
               address: "Blacklisted Area",
               city: "Unknown",
-              state: "Unknown",
+              state: "Karnataka",
               zip_code: "999999", # Blacklisted unserviceable pincode
             },
           },
@@ -559,6 +559,27 @@ module Api
         assert_response :unprocessable_entity
         json = response.parsed_body
         assert_includes json["error"], "Invalid 6-digit postal code format"
+      end
+
+      test "placing an order for a state that isn't an Indian state or union territory is rejected with 422" do
+        post api_v1_orders_url, params: {
+          order: { shipping_address: { address: "123 MG Road", city: "Bengaluru", state: "XX", zip_code: "560001" } },
+          items: [{ product_id: @product.id, product_variant_id: @variant.id, quantity: 1 }],
+        }, headers: @headers, as: :json
+
+        assert_response :unprocessable_entity
+        assert_includes response.parsed_body["error"], "State or union territory not recognised"
+      end
+
+      test "the store team's order search treats % and _ as plain characters" do
+        mine = Order.create!(user: @user, organization: @org, order_number: "ORD-LIKE-100%OFF", status: "pending", payment_status: "unpaid")
+        other = Order.create!(user: @user, organization: @org, order_number: "ORD-LIKE-100XOFF", status: "pending", payment_status: "unpaid")
+
+        get "/api/v1/orders", params: { search: "100%OFF", per_page: 50 }, headers: auth_headers_for(@admin)
+
+        numbers = response.parsed_body.dig("data", "data").pluck("order_number")
+        assert_includes numbers, mine.order_number
+        assert_not_includes numbers, other.order_number
       end
 
       test "preview endpoint with unserviceable pincode returns serviceable false and error" do

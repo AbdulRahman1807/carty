@@ -46,6 +46,13 @@ class ShippingCalculatorTest < ActiveSupport::TestCase
     assert_equal "regional_remote_zone", result.rule_applied
   end
 
+  test "a remote zone given by its state code still pays the surcharge" do
+    result = ShippingCalculator.calculate(subtotal: 400.0, address: { "state" => "LA", "city" => "Leh", "zip_code" => "194101" })
+
+    assert_equal "regional_remote_zone", result.rule_applied
+    assert_equal 150.0, result.shipping_fee.to_f
+  end
+
   test "validates 6-digit postal code format" do
     valid_res = ShippingCalculator.serviceability({ "zip_code" => "560001" })
     assert valid_res[:serviceable]
