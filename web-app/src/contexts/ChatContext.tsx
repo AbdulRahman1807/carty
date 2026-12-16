@@ -18,6 +18,7 @@ import {
 } from '../api/chatService';
 import { apiErrorMessage } from '../utils/apiError';
 import { ChatContext, type ChatContextType } from './useChat';
+import { useAuth } from './useAuth';
 
 function generateMessageId(): string {
   return `msg_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
@@ -130,6 +131,14 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
     sessionStorage.removeItem(CHAT_SESSION_STORAGE_KEY);
     setLiveAnnouncement('Conversation cleared.');
   }, [setMessages]);
+
+  // Signing out ends the conversation: the next person on a shared computer doesn't read it.
+  const { user } = useAuth();
+  const wasSignedIn = useRef(false);
+  useEffect(() => {
+    if (wasSignedIn.current && !user) clearChat();
+    wasSignedIn.current = Boolean(user);
+  }, [user, clearChat]);
 
   // Synchronize messages with sessionStorage so conversation persists across page navigation
   // (only once changed here: the stored copy is what was read).
