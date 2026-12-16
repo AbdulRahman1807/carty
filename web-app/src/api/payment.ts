@@ -30,6 +30,16 @@ export interface VerifyPaymentResponse {
     duplicate_payment?: boolean;
 }
 
+export interface RefundPaymentPayload {
+    payment_id: number;
+    /** Rupees, two decimals at most. Leave out to refund what is left of the payment. */
+    amount?: string;
+    reason?: string;
+    /** For a payment collected in cash on delivery: how the store paid the customer back. */
+    refund_method?: string;
+    refund_reference?: string;
+}
+
 export const loadRazorpayScript = (): Promise<boolean> => {
     return new Promise((resolve) => {
         if (typeof window === "undefined") return resolve(false);
@@ -70,6 +80,17 @@ const PaymentAPI = {
             headers["X-Guest-Order-Token"] = payload.guest_token;
         }
         return apiService.post<VerifyPaymentResponse>("/payments/verify", payload, { headers });
+    },
+
+    /**
+     * POST /api/v1/payments/refund (owner only)
+     * Refunds a payment in full or in part. The same idempotency key sent again answers with the
+     * first request's result instead of refunding twice.
+     */
+    refund(payload: RefundPaymentPayload, idempotencyKey: string) {
+        return apiService.post<{ status: string; refund_id?: string; is_reused: boolean }>("/payments/refund", payload, {
+            headers: { "Idempotency-Key": idempotencyKey },
+        });
     },
 };
 

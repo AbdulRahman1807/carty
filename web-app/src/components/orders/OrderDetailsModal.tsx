@@ -1,7 +1,7 @@
 import type { Order, StatusChange } from "../../api/order";
 import OrderGstDetails from "./OrderGstDetails";
 import OrderReturnsPanel from "./OrderReturnsPanel";
-import { amountDueOnDelivery, hasDiscrepancy, paidInCash, refundOperationsOf } from "../../lib/adminOrder";
+import { amountDueOnDelivery, hasDiscrepancy, paidInCash, refundablePayments, refundOperationsOf } from "../../lib/adminOrder";
 import OrderOverview from "./orderDetails/OrderOverview";
 import StatusManager from "./orderDetails/StatusManager";
 import OrderItemsTable from "./orderDetails/OrderItemsTable";
@@ -56,7 +56,7 @@ export default function OrderDetailsModal({ order, onUpdateStatus, onChanged, is
             <OrderReturnsPanel returns={order?.order_returns ?? []} onChanged={() => onChanged?.()} paidInCash={paidInCash(order)} />
 
             {/* Refund Ledger & Reconciliation Section */}
-            <RefundLedger refundOperations={refundOperations} onChanged={() => onChanged?.()} />
+            <RefundLedger refundOperations={refundOperations} refundablePayments={refundablePayments(order)} onChanged={() => onChanged?.()} />
         </div>
     );
 }

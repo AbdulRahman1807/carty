@@ -77,6 +77,8 @@ export interface Payment {
     total_refunded_amount: Money;
     financial_discrepancy: boolean;
     requires_manual_review: boolean;
+    /** Set when this payment paid an order that was already paid: it is to be refunded. */
+    duplicate_of_payment_id?: number | null;
     last_refund_audited_at?: string;
     created_at: string;
     updated_at: string;

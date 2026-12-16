@@ -6,7 +6,7 @@ class PaymentBlueprint < Blueprinter::Base
 
   fields :order_id, :amount, :currency, :status, :provider, :gateway_payment_id,
          :payment_reference, :total_refunded_amount, :financial_discrepancy,
-         :requires_manual_review, :last_refund_audited_at, :created_at, :updated_at
+         :requires_manual_review, :duplicate_of_payment_id, :last_refund_audited_at, :created_at, :updated_at
 
   field :gateway_order_id do |payment|
     payment.payment_reference
