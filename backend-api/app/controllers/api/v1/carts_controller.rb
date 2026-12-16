@@ -109,7 +109,11 @@ module Api
       def merge
         cart = find_or_create_cart
         migration_id = params[:migration_id].presence || request.headers["X-Cart-Migration-Id"].presence
-        items = params[:items] || []
+        # An empty list is a migration with nothing to move (it is recorded all the same).
+        items = params[:items].blank? ? [] : line_items_param(params[:items])
+        unless items
+          return render_error("common.validation_error", "items must be a list of at most #{Order::MAX_LINES} lines", :unprocessable_entity)
+        end
 
         result = CartMigrationService.migrate_guest_cart(
           cart: cart,

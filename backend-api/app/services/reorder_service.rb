@@ -53,9 +53,12 @@ class ReorderService
 
   private
 
-  # The order's lines, one entry per size (an order can list the same one twice).
+  # The order's lines, one entry per size (an order can list the same one twice), in ascending
+  # variant order: stock rows are always locked in that order (see OrderPlacement), so a reorder
+  # and an order for the same sizes can't each hold one row and wait for the other.
   def wanted
-    @order.order_items.includes(:product, :product_variant).reject { |line| line.product_variant_id.nil? }.group_by(&:product_variant_id)
+    @order.order_items.includes(:product, :product_variant).reject { |line| line.product_variant_id.nil? }
+          .group_by(&:product_variant_id).sort.to_h
   end
 
   def unavailable_reason(product, variant)

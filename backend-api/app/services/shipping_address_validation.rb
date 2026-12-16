@@ -53,6 +53,10 @@ module ShippingAddressValidation
     state = addr["state"].to_s.strip
     if meta[:subdivision_required] && state.present? && state.length < 2
       errs << "#{meta[:subdivision_label] || 'State'} is required"
+    # An Indian state or union territory that isn't one of the 36 can't be a place of supply, so the
+    # GST on the order would not be split into CGST/SGST or IGST.
+    elsif country == "IN" && state.present? && GstCalculator.normalize_state(state).nil?
+      errs << "State or union territory not recognised"
     end
 
     errs

@@ -36,7 +36,7 @@ module Api
         scope = scope.where(payment_method: params[:payment_method]) if params[:payment_method].present?
 
         if params[:search].present?
-          term = "%#{params[:search].to_s.strip}%"
+          term = "%#{Order.sanitize_sql_like(params[:search].to_s.strip)}%"
           scope = scope.left_joins(:user).where(
             "orders.order_number ILIKE :term OR orders.tracking_number ILIKE :term OR orders.carrier_name ILIKE :term OR users.name ILIKE :term OR users.email_address ILIKE :term",
             term: term

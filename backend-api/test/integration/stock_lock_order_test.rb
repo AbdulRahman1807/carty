@@ -74,6 +74,15 @@ class StockLockOrderTest < ActionDispatch::IntegrationTest
     assert_equal(before.map { |stock| stock + 2 }, [@low, @high].map { |v| v.reload.stock })
   end
 
+  test "a reorder locks the variants in id order, as checkout does" do
+    order = place_order!
+    cart = @customer.cart || @customer.create_cart!(organization: @store)
+
+    locks = variant_lock_order { ReorderService.call(cart: cart, order: order) }
+
+    assert_equal [@low.id, @high.id], locks
+  end
+
   test "restocking a partial return puts back only the units returned" do
     order = place_order!
     OrderFulfillmentService.ship!(order, carrier_name: "Delhivery", tracking_number: "1234567890123", actor: @staff)
