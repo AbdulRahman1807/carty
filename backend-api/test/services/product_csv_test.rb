@@ -35,6 +35,20 @@ class ProductCsvTest < ActiveSupport::TestCase
     result.errors.map { |e| [e.row, e.message] }
   end
 
+  test "a database error on a row is reported without what the database said" do
+    secret = 'PG::UniqueViolation: ERROR: duplicate key value violates unique constraint "index_products_on_org_id_and_secret_name"'
+    real_transaction = Product.method(:transaction)
+    # The savepoint a row is saved in fails; the import's own transaction is left alone.
+    fake_transaction = lambda do |**options, &block|
+      raise ActiveRecord::RecordNotUnique, secret if options[:requires_new]
+
+      real_transaction.call(**options, &block)
+    end
+    result = Product.stub(:transaction, fake_transaction) { importer(csv_file([new_product_row])).import! }
+
+    assert_equal [[2, "Couldn't be saved: it clashes with a product or SKU that already exists"]], messages(result)
+  end
+
   def material_field
     ProductField.create!(organization: @store, label: "Material", kind: "pick_list", choices: %w[Cotton Linen])
   end
