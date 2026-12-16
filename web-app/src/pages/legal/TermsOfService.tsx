@@ -73,7 +73,7 @@ export default function TermsOfService() {
             Terms of Service
           </h1>
           <p className="mt-3 text-sm text-neutral-500">
-            Last Updated: October 28, 2026 · Effective for all users and customers of {storeName}
+            Last Updated: December 17, 2026 · Effective for all users and customers of {storeName}
           </p>
         </div>
 
@@ -160,7 +160,9 @@ export default function TermsOfService() {
               3. Product Offerings, Pricing & Taxes
             </h2>
             <p>
-              All product prices are quoted in Indian Rupees (INR) and are inclusive of applicable Goods and Services Tax (GST) at the rate applicable to each product. The GST contained in your order is shown at checkout and on your tax invoice.
+              {policies.prices_include_tax === false
+                ? 'All product prices are quoted in Indian Rupees (INR) and are exclusive of Goods and Services Tax (GST), which is added at checkout at the rate applicable to each product. The GST on your order is shown at checkout and on your tax invoice.'
+                : 'All product prices are quoted in Indian Rupees (INR) and are inclusive of applicable Goods and Services Tax (GST) at the rate applicable to each product. The GST contained in your order is shown at checkout and on your tax invoice.'}
             </p>
             <ul className="list-disc pl-5 space-y-1.5 text-xs text-neutral-600">
               <li>{storeName} reserves the right to correct typographical pricing errors before order confirmation.</li>

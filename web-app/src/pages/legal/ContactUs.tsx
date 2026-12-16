@@ -7,6 +7,8 @@ export default function ContactUs() {
   const { config: storefront } = useStorefront();
   const storeName = storefront?.store_name || 'Carty';
   const contact = storefront?.contact || {};
+  const grievance = storefront?.legal?.grievance_officer || {};
+  const legal = storefront?.legal || {};
 
   return (
     <div className="min-h-screen bg-neutral-50 py-12 px-4 sm:px-6 lg:px-8">
@@ -112,8 +114,12 @@ export default function ContactUs() {
             <div className="bg-white p-4 rounded-xl border border-amber-200 text-xs text-neutral-800 space-y-2">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
+                  <span className="text-neutral-500 block">Grievance Officer:</span>
+                  <span className="font-bold text-neutral-900">{grievance.name || '[Configured Grievance Officer Name]'}</span>
+                </div>
+                <div>
                   <span className="text-neutral-500 block">Designation:</span>
-                  <span className="font-bold text-neutral-900">Consumer Grievance & Compliance Officer</span>
+                  <span className="font-bold text-neutral-900">{grievance.designation || 'Consumer Grievance & Compliance Officer'}</span>
                 </div>
                 <div>
                   <span className="text-neutral-500 block">Platform Brand:</span>
@@ -121,17 +127,17 @@ export default function ContactUs() {
                 </div>
                 <div>
                   <span className="text-neutral-500 block">Grievance Email:</span>
-                  <span className="font-bold text-neutral-900">{contact.email || '[Configured Grievance Email]'}</span>
+                  <span className="font-bold text-neutral-900">{grievance.email || legal.customer_support_email || contact.email || '[Configured Grievance Email]'}</span>
                 </div>
                 <div>
                   <span className="text-neutral-500 block">Grievance Telephone:</span>
-                  <span className="font-bold text-neutral-900">{contact.phone || '[Configured Grievance Phone]'}</span>
+                  <span className="font-bold text-neutral-900">{grievance.phone || legal.customer_support_phone || contact.phone || '[Configured Grievance Phone]'}</span>
                 </div>
               </div>
               <div className="pt-2 border-t border-neutral-100">
                 <span className="text-neutral-500 block">Postal Address:</span>
                 <span className="font-medium text-neutral-800">
-                  {contact.address || '[Storefront Configuration Required: Specify Registered Grievance Office Address in Admin Settings]'}
+                  {grievance.address || legal.registered_address || contact.address || '[Storefront Configuration Required: Specify Registered Grievance Office Address in Admin Settings]'}
                 </span>
               </div>
             </div>
