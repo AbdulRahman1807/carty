@@ -353,6 +353,20 @@ module Api
         assert_equal 75.5, data["order_items"].first["price"].to_f
       end
 
+      test "preview prices a line that names only a product with a single variant, as placing the order does" do
+        product = Product.new(name: "One size #{SecureRandom.hex(3)}", category: @product.category, organization: @org, status: "active")
+        product.variants.build(name: "Default", sku: "ONE-#{SecureRandom.hex(3)}", price: 300, stock: 5, is_active: true)
+        product.save!
+
+        post preview_api_v1_orders_url, params: {
+          items: [{ product_id: product.id, quantity: 2 }],
+          shipping_address: { state: "Karnataka", city: "Bengaluru", zip_code: "560001" },
+        }, headers: @headers, as: :json
+
+        assert_response :success
+        assert_equal 600.0, response.parsed_body.dig("data", "subtotal").to_f
+      end
+
       test "preview endpoint returns authoritative breakdown without persisting order" do
         initial_orders_count = Order.count
 
