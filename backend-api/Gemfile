@@ -38,7 +38,7 @@ gem "httparty", "~> 0.25"
 # RazorpayGateway wraps API responses in OpenStruct, which leaves Ruby's default gems in Ruby 3.5
 gem "ostruct", "~> 0.6"
 # Product CSV import and export (Admin › Products). Leaves Ruby's default gems in Ruby 3.4.
-gem "csv", "~> 3.3"
+gem "csv", "~> 3.4"
 # GST tax invoices as PDF (TaxInvoicePdf). Fonts come from the OS (fonts-dejavu-core).
 gem "prawn", "~> 2.5"
 gem "prawn-table", "~> 0.2.2"
@@ -47,7 +47,7 @@ gem "typesense", "~> 5.1"
 
 
 # Active Storage variants: resized AVIF/WebP/JPEG product images (libvips, see ResponsiveImage)
-gem "image_processing", "~> 2.0"
+gem "image_processing", "~> 2.3"
 # image_processing 2 no longer installs its libvips binding itself
 gem "ruby-vips", "~> 2.2"
 
@@ -83,7 +83,7 @@ end
 
 group :test do
   # Reads generated PDFs back as text in tests (TaxInvoicePdf).
-  gem "pdf-reader", "~> 2.12"
+  gem "pdf-reader", "~> 2.18"
 
   # Minitest::Mock and #stub, which minitest 6 moved out into this gem.
   gem "minitest-mock", "~> 5.27"
